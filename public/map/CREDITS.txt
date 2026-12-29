@@ -1,0 +1,104 @@
+Roll Lah! Singapore | Map sources, licences and downloads
+
+Map © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Open Database Licence 1.0 (ODbL)
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The map is adapted from Fly Around SG by garfield-oo7 and contributors.
+This snapshot includes the 21 December 2026 Geofabrik extract and local
+OpenStreetMap information. The OpenStreetMap-derived database, including
+our changes, is available under ODbL 1.0. We use the ODbL 1.0 option for
+Google Open Buildings 2.5D Temporal v1, 30 June 2023, a source of estimated
+building heights. See Sirko et al. on building and road detection.
+https://sites.research.google/gr/open-buildings/temporal/
+https://arxiv.org/abs/2310.11622
+
+Download and inspect the data
+The downloadable files in this directory are gzip-compressed UTF-8 JSON.
+The map/build_map.py script transforms the upstream snapshot into these
+files. The ODbL applies to the derived database separately from the code
+licence. Individual government and vegetation layers retain the terms below.
+
+Source snapshot, including the original transformation scripts
+https://github.com/garfield-oo7/fly-around-sg/archive/c8254746c3e579b1c9bb9a5f6f60780d47d1383d.zip
+Source inventory, including separate layer export instructions
+https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/DATA_LICENSES.md
+
+All coordinates are in metres east and south of 1.285° N, 103.856° E.
+Open overview.bin to get the chunk list, land rings, island names, and
+simplified inland water and park shapes. Mainland and island coastlines are
+merged from clipped source tiles. Each chunk identifier names a sibling
+file with a .bin extension. Four by four source tiles form a 2,048 m chunk.
+Each b row gives building height, facade class, name, outer footprint and
+the index into sky.bin's sky list of simplified centres and dimensions.
+Part outlines are consolidated into parents. A selection of landmarks
+has been removed from these files to allow for bespoke game models.
+Each r row gives street width, name and centreline. Each a row identifies
+water or green space and its outline. Rings and lines alternate x and z.
+The l rows contain street lamp positions. The t rows contain x, z and
+estimated tree height. Heights, labels and footprints may be approximate.
+The map is intended for play and is unsuitable for navigation or surveying.
+
+Singapore agency information
+Contains information from the sources below made available under the
+Singapore Open Data Licence. No government agency endorses this project.
+https://data.gov.sg/open-data-licence
+https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+
+Land Transport Authority, DataMall geospatial data, September 2026.
+Fly Around SG projected, clipped and matched street and path geometry.
+Roll Lah! converts the ground-level lamp coordinates to world metres.
+https://datamall.lta.gov.sg/content/datamall/en/static-data.html
+Housing & Development Board, HDB Property Information and HDB Existing
+Building, accessed 23 December 2026. Fly Around SG used matched addresses
+and footprints to estimate building heights, block numbers and facades.
+https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view
+https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view
+
+Terrain
+GEDTM30, Yu-Feng Ho and colleagues, OpenGeoHub, June 2025.
+https://zenodo.org/records/15689805
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Fly Around SG sampled and adjusted the terrain. Roll Lah! samples it at
+120 m intervals, rounded to metres, for relief at city scale. The result
+is in relief.bin. The last three sky.bin fields are width, depth and yaw
+in degrees from an area-adjusted rectangle along the longest facade.
+Download the final conversion script from /map/refine.py.
+
+Vegetation
+The canopy and land-cover data are licensed under Creative Commons
+Attribution 4.0. The base game derived tree locations and heights from the
+canopy and mapped tree locations. Roll Lah! further samples and rounds
+the estimates for a lightweight, stylised view. The trees are indicative.
+https://creativecommons.org/licenses/by/4.0/
+High Resolution Canopy Height Maps, Meta and World Resources Institute,
+2024. Source imagery © 2016 Maxar. Accessed 23 December 2026.
+https://registry.opendata.aws/dataforgood-fb-forests/
+ESA WorldCover 10 m 2021 v200, Zanaga et al. © ESA WorldCover project 2021.
+Contains modified Copernicus Sentinel data (2021) processed by the ESA
+WorldCover consortium, including forest and mangrove classes.
+https://doi.org/10.5281/zenodo.7254221
+
+Fly Around SG software
+MIT License
+
+Copyright (c) 2026 garfield-oo7 and Fly Around SG contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
