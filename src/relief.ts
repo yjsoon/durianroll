@@ -1,49 +1,152 @@
 import * as T from 'three'
 import { clamp } from './geo'
-// A decimated copy of the base game's GEDTM30 grid. At city scale, exaggeration
-// would hide roads and towers, so elevation is capped at the measured height.
+import squares from './atlas-files.json'
+
+const ox = -28170,
+  oz = -20940
+const span = 3840
+const cells = 32
+type TextureRead = (id: string) => Promise<CanvasImageSource>
+type Patch = {
+  i: number
+  j: number
+  id: string
+  mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
+  pending: boolean
+  detail?: T.Texture
+}
+// Read a source-derived land-use tile into the same texture for either renderer.
+// The test harness supplies a disk reader in place of HTMLImageElement.
+export const tileReader: { read: TextureRead } = {
+  async read(id) {
+    const image = new Image()
+    image.src = '/map/atlas/' + id + '.webp'
+    await image.decode()
+    return image
+  },
+}
+function tile(img: CanvasImageSource) {
+  const { width, height } = img as HTMLImageElement
+  const c = document.createElement('canvas')
+  c.width = width
+  c.height = height
+  c.getContext('2d')!.drawImage(img, 0, 0)
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 2
+  return map
+}
+// Each patch is a section of the same 120 m triangulated height field. One
+// low-res image spans the island. Only nearby streets get their own texture.
 export class Relief {
-  mesh: T.Mesh
+  mesh = new T.Group()
+  patches: Patch[] = []
+  overview?: T.Texture
+  requested = false
+  private retryAt = 0
+  nextX = Infinity
+  nextZ = Infinity
   constructor(public h: number[][]) {
-    const points: number[] = [],
-      colors: number[] = [],
-      indices: number[] = []
-    const nx = h[0].length,
-      c = new T.Color()
-    for (let j = 0; j < h.length; j++)
-      for (let i = 0; i < nx; i++) {
-        const y = h[j][i]
-        points.push(-28170 + i * 120, y, -20940 + j * 120)
-        c.set(y > 90 ? 0x4ea45b : y > 52 ? 0x68b654 : y > 32 ? 0x83c464 : 0xadd772)
-        colors.push(c.r, c.g, c.b)
-        if (i && j) {
-          const p = j * nx + i
-          if (Math.min(y, h[j - 1][i], h[j][i - 1], h[j - 1][i - 1]) >= 0)
-            indices.push(p - nx - 1, p - 1, p, p - nx - 1, p, p - nx)
-        }
-      }
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    geo.setIndex(indices)
-    geo.computeVertexNormals()
-    this.mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true }))
     this.mesh.visible = false
+    for (const id of squares) {
+      const [i, j] = id.split('_').map(Number)
+      const p: number[] = [],
+        uv: number[] = [],
+        indices: number[] = []
+      for (let row = 0; row <= cells; row++)
+        for (let col = 0; col <= cells; col++) {
+          const a = i * cells + col,
+            b = j * cells + row
+          p.push(ox + a * 120, Math.max(0, h[b]?.[a] || 0), oz + b * 120)
+          uv.push((i + col / cells) / 15, 1 - (j + row / cells) / 10)
+          if (row > 0 && col > 0) {
+            const k = row * 33 + col
+            indices.push(k - 34, k - 1, k, k - 34, k, k - 33)
+          }
+        }
+      const geo = new T.BufferGeometry()
+      geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+      geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      geo.setIndex(indices)
+      geo.computeVertexNormals()
+      geo.userData.ground = true
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial())
+      this.patches.push({ id, i, j, mesh: m, pending: false })
+      this.mesh.add(m)
+    }
+  }
+  private apply(s: Patch, detail?: T.Texture) {
+    s.detail = detail
+    s.mesh.material.map = detail || this.overview || null
+    const uv = s.mesh.geometry.attributes.uv
+    for (let a = 0; a < uv.count; a++) {
+      const x = (a % 33) / 32,
+        z = Math.floor(a / 33) / 32
+      uv.setXY(a, detail ? x : (s.i + x) / 15, detail ? 1 - z : 1 - (s.j + z) / 10)
+    }
+    uv.needsUpdate = true
+  }
+  private ensure(x: number, z: number, sea: boolean) {
+    if (!this.requested && performance.now() >= this.retryAt) {
+      this.requested = true
+      void tileReader
+        .read('island')
+        .then((img) => {
+          this.overview = tile(img)
+          for (const s of this.patches) if (!s.detail) s.mesh.material.map = this.overview
+        })
+        .catch(() => {
+          // A missing image must not start a new request every frame.
+          this.retryAt = performance.now() + 5000
+          this.requested = false
+        })
+    }
+    if (sea || Math.hypot(x - this.nextX, z - this.nextZ) < 450) return
+    this.nextX = x
+    this.nextZ = z
+    for (const s of this.patches) {
+      const dist = Math.hypot(x - ox - span * (s.i + 0.5), z - oz - span * (s.j + 0.5))
+      if (dist < 6100 && !s.detail && !s.pending) {
+        s.pending = true
+        void tileReader
+          .read(s.id)
+          .then((img) => this.apply(s, tile(img)))
+          .catch(() => {})
+          .finally(() => {
+            s.pending = false
+          })
+      } else if (dist > 7550 && s.detail) {
+        s.detail.dispose()
+        this.apply(s)
+      }
+    }
   }
   at(x: number, z: number) {
     if (!this.mesh.visible) return 0
-    const a = (x + 28170) / 120,
-      b = (z + 20940) / 120,
+    const a = (x - ox) / 120,
+      b = (z - oz) / 120,
       i = Math.floor(a),
       j = Math.floor(b),
       u = a - i,
       v = b - j
     if (i < 0 || i >= this.h[0].length - 1 || j < 0 || j >= this.h.length - 1) return 0
-    const f = (j: number) => this.h[j][i] * (1 - u) + this.h[j][i + 1] * u
-    return this.mesh.scale.y * Math.max(0, f(j) * (1 - v) + f(j + 1) * v)
+    const h = this.h
+    // Interpolate on the same diagonal used for the actual triangles.
+    const y00 = Math.max(0, h[j][i]),
+      y01 = Math.max(0, h[j + 1][i]),
+      y10 = Math.max(0, h[j][i + 1]),
+      y11 = Math.max(0, h[j + 1][i + 1])
+    return (
+      this.mesh.scale.y *
+      (y00 * (1 - Math.max(u, v)) + y11 * Math.min(u, v) + (u > v ? y10 * (u - v) : y01 * (v - u)))
+    )
   }
-  setScale(d: number, sea: boolean) {
-    this.mesh.visible = !sea && d > 150
-    this.mesh.scale.y = clamp((d - 150) / 125, 0.001, 1)
+  setScale(d: number, sea: boolean, x: number, z: number) {
+    // A reload can start offshore before an overview has been requested.
+    // That case needs the coastline texture, but never the detailed patches.
+    if (sea || d > 27) this.ensure(x, z, sea)
+    this.mesh.visible = !sea && d > 56 && !!this.overview
+    this.mesh.position.y = d <= 145 ? -0.048 : 0.015
+    this.mesh.scale.y = clamp((d - 150) / 125, 0.00001, 1)
   }
 }

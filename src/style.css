@@ -85,7 +85,6 @@ nav,
 #tips,
 #toasts,
 .osm,
-#target,
 #pickup {
   position: absolute;
 }
@@ -285,8 +284,7 @@ nav {
 }
 #tips,
 #toasts,
-#pickup,
-#target {
+#pickup {
   left: 50%;
   transform: translateX(-50%);
 }
@@ -333,7 +331,6 @@ kbd:last-child {
   color: #ffdb49;
 }
 #target {
-  top: 108px;
   font-size: 17px;
 }
 #target i {
@@ -613,7 +610,6 @@ article {
     width: max-content;
   }
   #target {
-    top: 146px;
     width: max-content;
   }
   #menu h1 {
@@ -639,8 +635,12 @@ article {
   #toasts {
     bottom: 26%;
   }
+  #center {
+    gap: 5px;
+  }
   #target {
-    top: 65px;
+    font-size: 13px;
+    padding: 4px 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -667,5 +667,673 @@ article {
   }
   #center {
     top: 61px;
+  }
+}
+.places {
+  margin-bottom: 18px;
+}
+.food {
+  text-align: left;
+  gap: 4px;
+  padding: 13px 16px;
+}
+.food b {
+  font: 900 16px Nunito;
+}
+#replay {
+  position: absolute;
+  bottom: calc(var(--gap) + 12px);
+  right: var(--gap);
+  display: flex;
+  align-items: center;
+  color: white;
+  background: #122f43ed;
+  border-radius: 40px;
+  padding: 6px 7px 8px 16px;
+  gap: 10px;
+  font: 700 17px Fredoka;
+  font-variant-numeric: tabular-nums;
+}
+#replay button {
+  font: 700 17px Fredoka;
+  color: var(--navy);
+  border-width: 2px;
+  box-shadow: 0 2px var(--navy);
+  padding: 7px 11px;
+}
+#playNow {
+  background: var(--gold);
+}
+#replay button:hover {
+  background: white;
+}
+#speed {
+  min-width: 54px;
+}
+.watching :is(#book, #tips, #challenge, #radar, #target),
+.closeup :is(#radar, #target, #challenge) {
+  display: none;
+}
+#hud.watching #location {
+  pointer-events: none;
+}
+.watching #pickup {
+  bottom: calc(var(--gap) + 35px);
+  left: var(--gap);
+  transform: none;
+}
+.watching #toasts {
+  bottom: 22%;
+}
+.closeup #pickup {
+  bottom: calc(var(--gap) + 35px);
+  left: var(--gap);
+  transform: none;
+}
+#pickup,
+#toasts {
+  max-width: min(62vw, 540px);
+  white-space: normal;
+  text-align: center;
+}
+#pickup {
+  width: max-content;
+}
+#pickup svg {
+  flex-shrink: 0;
+}
+#pickup b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  .watching #pickup,
+  .closeup #pickup {
+    max-width: 51vw;
+  }
+  #replay {
+    font-size: 15px;
+    gap: 5px;
+  }
+  #replay button {
+    font-size: 15px;
+  }
+}
+@media (max-width: 720px) {
+  #replay {
+    padding: 5px 5px 6px 13px;
+    bottom: 32px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .watching #pickup,
+  .closeup #pickup {
+    bottom: 99px;
+    max-width: 90vw;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #toasts,
+  #pickup {
+    max-width: 87vw;
+  }
+  #pickup {
+    font-size: 14px;
+  }
+  #district {
+    max-width: 38vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-height: 490px) {
+  #toasts {
+    font-size: 14px;
+  }
+  .watching #pickup,
+  .closeup #pickup {
+    bottom: 36px;
+    left: 10px;
+    transform: none;
+    max-width: 46vw;
+  }
+  .watching #pickup span,
+  .closeup #pickup span {
+    display: none;
+  }
+  #pickup {
+    max-width: 45vw;
+  }
+  #replay {
+    bottom: 20px;
+  }
+}
+@media (max-width: 640px) and (min-height: 501px) {
+  #pickup {
+    bottom: 118px;
+  }
+  #tips {
+    bottom: 127px;
+  }
+}
+
+#service {
+  padding: 4px 13px 4px 5px;
+  color: var(--paper);
+  background: #163649f2;
+  display: flex;
+  align-items: center;
+  border-radius: 22px;
+  gap: 8px;
+  font:
+    900 14px Nunito,
+    sans-serif;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+#service b {
+  font:
+    700 18px Fredoka,
+    sans-serif;
+  background: #adf05e;
+  color: #153542;
+  padding: 1px 8px 2px;
+  border-radius: 16px;
+}
+@media (max-width: 720px), (max-height: 490px) {
+  #service {
+    font-size: 12px;
+    gap: 5px;
+    padding-right: 10px;
+  }
+  #service b {
+    font-size: 15px;
+  }
+}
+
+#findFood,
+#findStop {
+  width: 100%;
+  border: 2px solid var(--navy);
+  background: white;
+  color: var(--navy);
+  padding: 12px 15px;
+  font:
+    700 16px Nunito,
+    sans-serif;
+  margin: 20px 0 3px;
+  border-radius: 15px;
+  user-select: text;
+}
+.stop small,
+.food small {
+  font:
+    700 14px Nunito,
+    sans-serif;
+}
+.entry {
+  margin-top: 13px;
+  background: #fffdf1;
+  border-radius: 19px;
+  box-shadow: 0 3px var(--navy);
+  border: 2px solid var(--navy);
+  padding: 0 9px 8px;
+}
+.entry.listing {
+  background: #16364909;
+  border-color: #16364925;
+  box-shadow: none;
+}
+.entry .stop {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-shadow: none;
+  border: 0;
+  border-radius: 15px;
+  padding: 12px 6px 7px;
+  background: transparent;
+}
+.entry button.stop:hover {
+  background: #edf7e8;
+  transform: none;
+}
+.stop b {
+  max-width: 73%;
+}
+.lines {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 3px 2px;
+}
+.lines i,
+.lines button {
+  font:
+    700 16px Fredoka,
+    sans-serif;
+  background: #e0e7e6;
+  color: #526876;
+  padding: 5px 9px;
+  border-radius: 10px;
+  border: 0;
+  min-width: 37px;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lines button {
+  background: #dbf6c0;
+  color: #153d35;
+  box-shadow: 0 2px #5f9369;
+}
+.lines .current,
+.lines button:hover {
+  background: #a9e85a;
+  box-shadow: 0 2px #154943;
+}
+#stops:empty {
+  display: none;
+}
+#district {
+  max-width: min(285px, 25vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.stop .arriving {
+  color: #12614e;
+  font-weight: 900;
+}
+#target {
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  #center {
+    gap: 6px;
+  }
+  #target {
+    max-width: 60vw;
+  }
+  #district {
+    max-width: 37vw;
+  }
+}
+@media (max-width: 390px) {
+  #replay {
+    gap: 3px;
+    padding: 5px 5px 6px 10px;
+    right: 50%;
+    transform: translateX(50%);
+    font-size: 13px;
+  }
+  #replay button {
+    font-size: 14px;
+    padding: 6px 8px;
+  }
+}
+@media (max-height: 435px) and (max-width: 640px) {
+  #center {
+    top: 57px;
+  }
+  #target {
+    max-width: 40vw;
+  }
+  #tips {
+    bottom: 8px;
+  }
+  #pickup {
+    max-width: 40vw;
+    bottom: 25px;
+  }
+  #service:not([hidden]) + #target {
+    display: none;
+  }
+}
+
+.displayCase {
+  border: 2px solid var(--navy);
+  padding: 0 14px 13px;
+  border-radius: 22px;
+  background: #caf1e4;
+  box-shadow: 0 3px var(--navy);
+  margin-bottom: 18px;
+}
+#exhibit canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  max-height: 38dvh;
+  object-fit: contain;
+}
+#exhibit canvas:active {
+  cursor: grabbing;
+}
+#exhibit canvas:focus-visible {
+  outline: 3px solid #fa843f;
+  outline-offset: -4px;
+  border-radius: 15px;
+}
+.turnBtns {
+  display: flex;
+  gap: 7px;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 -5px 4px;
+}
+.turnBtns strong {
+  flex: 1;
+  font:
+    700 24px/1.1 Fredoka,
+    sans-serif;
+}
+.turnBtns button {
+  font:
+    700 28px/1 Fredoka,
+    sans-serif;
+  min-width: 40px;
+  height: 40px;
+  border-width: 2px;
+  box-shadow: 0 2px var(--navy);
+}
+#displaySize {
+  font-size: 14px;
+  color: #03594e;
+}
+#menu #notes {
+  margin: 8px auto;
+  font-size: 15px;
+  line-height: 1.33;
+  max-width: 38ch;
+}
+.displayCase small {
+  font:
+    900 13px Nunito,
+    sans-serif;
+  color: #315865;
+}
+button.row {
+  width: 100%;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+button.row:hover,
+button.row[aria-pressed='true'] {
+  background: #d6f6d8;
+  border-radius: 8px;
+  transform: none;
+}
+button.row small {
+  display: block;
+  font-size: 12px;
+}
+button.row span {
+  font:
+    700 15px Fredoka,
+    sans-serif;
+  padding: 4px 10px;
+  background: #fff;
+  border-radius: 20px;
+}
+@media (max-height: 500px) {
+  .displayCase {
+    padding: 0 7px 9px;
+  }
+  .turnBtns strong {
+    font-size: 19px;
+  }
+  #menu #notes {
+    font-size: 14px;
+  }
+}
+
+#menu.map-open {
+  width: min(585px, 94vw);
+}
+.map-open article {
+  padding: 22px;
+}
+#atlas {
+  touch-action: none;
+  cursor: grab;
+  border: 2px solid var(--navy);
+}
+#atlas:active {
+  cursor: grabbing;
+}
+#atlas:focus-visible {
+  outline: 3px solid #ed7834;
+  outline-offset: 3px;
+}
+#menu .mapHint {
+  font-size: 15px;
+  margin: 12px auto 16px;
+}
+.mapTools {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin: 12px 0 16px;
+}
+.mapTools button,
+#selection button {
+  font:
+    700 17px Fredoka,
+    sans-serif;
+  min-height: 39px;
+  min-width: 40px;
+  gap: 4px;
+  padding: 4px 13px;
+  box-shadow: 0 2px var(--navy);
+  border-width: 2px;
+}
+.mapTools button:nth-child(-n + 2) {
+  flex: 1;
+}
+.mapTools button:nth-child(n + 3) {
+  font-size: 24px;
+  line-height: 1;
+  padding: 4px;
+}
+.mapTools svg {
+  width: 18px;
+  height: 18px;
+}
+#selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  text-align: left;
+  gap: 9px;
+  padding: 11px 10px 13px;
+  background: #d5efe6;
+  border-radius: 17px;
+  margin: 13px 0;
+}
+#selection strong,
+#selection small {
+  display: block;
+}
+#selection div,
+#selection b {
+  flex: 1;
+  min-width: 125px;
+}
+#selection small {
+  color: #395666;
+  font-size: 13px;
+}
+.legend {
+  display: flex;
+  gap: 7px 15px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 14px;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend span::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  background: #e66731;
+  border-radius: 50%;
+}
+.legend span:nth-child(2)::before {
+  background: #018575;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.legend span:nth-child(3)::before {
+  background: #216396;
+  border-radius: 2px;
+}
+@media (max-width: 490px) {
+  .map-open article {
+    padding: 20px 11px;
+  }
+  .mapTools {
+    gap: 6px;
+  }
+  .mapTools button,
+  #selection button {
+    font-size: 15px;
+    padding: 4px 9px;
+  }
+  .legend {
+    font-size: 12px;
+    gap: 6px 9px;
+  }
+  .legend span {
+    gap: 4px;
+  }
+  #selection {
+    gap: 7px;
+  }
+  .places {
+    padding: 8px;
+  }
+}
+@media (max-width: 365px) {
+  .mapTools svg {
+    display: none;
+  }
+  .mapTools button {
+    min-width: 35px;
+  }
+  .legend {
+    font-size: 11px;
+  }
+}
+
+/* Keep the 3D canvas edge-to-edge and inset only the game's controls. */
+#hud {
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+}
+#menu {
+  max-height: min(
+    86dvh,
+    calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px)
+  );
+  max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 20px);
+}
+.isleList {
+  display: grid;
+  gap: 8px;
+}
+.isleList button {
+  justify-content: space-between;
+  border: 2px solid #89b4bf;
+  border-radius: 16px;
+  box-shadow: none;
+  background: #e7f6f6;
+  padding: 9px 12px;
+  text-align: left;
+}
+.isleList span {
+  font:
+    700 16px Fredoka,
+    sans-serif;
+  white-space: nowrap;
+}
+.isleList .eligible {
+  background: var(--gold);
+  border-color: var(--navy);
+}
+@media (max-height: 490px) {
+  .watching #pickup,
+  .closeup #pickup {
+    max-width: min(46vw, calc(100% - 330px));
+  }
+  #replay button {
+    font-size: 14px;
+    padding: 6px 9px;
+  }
+}
+@media (max-height: 490px) and (max-width: 560px) {
+  .watching #pickup,
+  .closeup #pickup {
+    bottom: 82px;
+    max-width: 82%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 355px) {
+  #replay button {
+    padding: 6px 7px;
+  }
+  #speed {
+    min-width: 36px;
+  }
+}
+
+#splash #loadtext {
+  font:
+    700 20px/1.3 Fredoka,
+    sans-serif;
+  max-width: 90%;
+}
+#firstTip {
+  max-width: min(34ch, 86vw);
+  margin: 0 auto;
+  font:
+    700 1rem/1.45 Nunito,
+    sans-serif;
+}
+#retry,
+#reopen {
+  padding: 10px 18px;
+  background: var(--gold);
+}
+#recover[open] {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 28px;
+  border: 3px solid var(--navy);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  background: var(--paper);
+  color: var(--navy);
+  font:
+    700 21px Fredoka,
+    sans-serif;
+}
+#recover::backdrop {
+  background: #72dcedd6;
+}
+@media (max-height: 370px) {
+  #splash {
+    gap: 10px;
+  }
+  #splash .logo {
+    font-size: 45px;
   }
 }

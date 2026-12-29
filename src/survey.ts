@@ -1,0 +1,413 @@
+import * as T from 'three'
+import { Art, white, gold, ink } from './art'
+import { forecourts } from './layby'
+import { lanes, arrows } from './markings'
+import type { Game } from './game'
+
+export type SurveyData = {
+  rd: number[][][]
+  foot: number[][]
+  kerb: number[][]
+  lane: [string, ...number[]][]
+  arrow: [number, number, number, string][]
+  cross: number[][]
+  signals: number[]
+  bollard: number[][]
+  rail: number[][]
+  link: number[][]
+  bus: [number, number, number, string][]
+  shelter: number[][]
+}
+const yellow = 0xffc126,
+  slate = 0x34535a
+const tint = new T.Color()
+function strip(
+  a: Art,
+  c: number,
+  x: number,
+  z: number,
+  u: number,
+  v: number,
+  y: number,
+  w: number,
+  off = 0,
+) {
+  const dx = u - x,
+    dz = v - z,
+    len = Math.hypot(dx, dz)
+  if (len < 0.002 || w <= 0) return
+  const nx = -dz / len,
+    nz = dx / len,
+    i = a.p.length / 3
+  const a0 = off - w * 0.5,
+    a1 = off + w * 0.5
+  a.p.push(
+    x + nx * a0,
+    y,
+    z + nz * a0,
+    x + nx * a1,
+    y,
+    z + nz * a1,
+    u + nx * a0,
+    y,
+    v + nz * a0,
+    u + nx * a1,
+    y,
+    v + nz * a1,
+  )
+  tint.setHex(c)
+  for (let j = 0; j < 4; j++) {
+    a.n.push(0, 1, 0)
+    a.c.push(tint.r, tint.g, tint.b)
+  }
+  a.i.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
+}
+function paint(a: Art, line: number[], code: string, level = 0.031) {
+  const [c, w, dash = 0, gap = 0, spacing = 0, zig = 0] = lanes[code] || ['W', 0.12]
+  const color = c === 'Y' ? yellow : c === 'R' ? 0xe34431 : white
+  const cycle = dash + gap
+  let phase = 0
+  for (let j = 2; j < line.length; j += 2) {
+    const x = line[j - 2],
+      z = line[j - 1],
+      dx = line[j] - x,
+      dz = line[j + 1] - z,
+      len = Math.hypot(dx, dz)
+    if (len < 0.008) continue
+    for (const off of spacing ? [spacing / 2, -spacing / 2] : [0]) {
+      if (!cycle && !zig) {
+        strip(a, color, x, z, x + dx, z + dz, level, w, off)
+        continue
+      }
+      const period = zig ? 1 : cycle
+      for (let start = -(phase % period); start < len; start += period) {
+        const i = Math.max(0, start) / len,
+          k = Math.min(len, start + (zig ? 1 : dash)) / len
+        if (i >= k) continue
+        const shift = zig * ((Math.round(phase + start) % 2) - 0.5)
+        strip(
+          a,
+          color,
+          x + dx * i - (dz * shift) / len,
+          z + dz * i + (dx * shift) / len,
+          x + dx * k + (dz * shift) / len,
+          z + dz * k - (dx * shift) / len,
+          level,
+          w,
+          off,
+        )
+      }
+    }
+    phase += len
+  }
+}
+function arrow(a: Art, x: number, z: number, bearing: number, code: string) {
+  const t = (bearing * Math.PI) / 180,
+    dx = Math.sin(t),
+    dz = -Math.cos(t)
+  const line = (f: number, r: number, p: number, q: number, width = 0.21) => {
+    strip(
+      a,
+      code === 'J' ? yellow : white,
+      x + f * dx - r * dz,
+      z + f * dz + r * dx,
+      x + p * dx - q * dz,
+      z + p * dz + q * dx,
+      0.035,
+      width,
+    )
+  }
+  line(-1.8, 0, 0.52, 0, 0.26)
+  for (const branch of arrows[code] || 'S') {
+    const side = branch.toUpperCase() === 'L' ? -1 : 1
+    if (branch === 'S') {
+      line(0, 0, 1.66, 0, 0.247)
+      for (const s of [-1, 1]) line(0.71, s * 0.442, 1.632, 0, 0.237)
+    } else if (branch === 'U') {
+      line(0.44, 0, 0.84, side * 0.55)
+      line(0.84, side * 0.55, 0.51, side * 1.02)
+      line(0.55, side * 1.02, -0.67, side * 1.02)
+      for (const s of [-1, 1]) line(-0.72, side * 1.02, -0.11, side * 1.02 + s * 0.31)
+    } else {
+      const slight = branch === branch.toLowerCase()
+      const tip = slight ? 1.31 : 0.51
+      line(-0.396, 0, 0.51, 0.424 * side)
+      line(0.489, 0.346 * side, tip, 1.25 * side)
+      line(tip, 1.26 * side, tip - (slight ? 0.7 : 0.34), 0.56 * side)
+      line(tip, 1.26 * side, tip + (slight ? -0.15 : 0.34), 0.56 * side)
+    }
+  }
+}
+function fill(a: Art, rings: number[][], color: number, y: number) {
+  const paths = rings.map((r) => {
+    const p: T.Vector2[] = []
+    for (let i = 0; i < r.length; i += 2) p.push(new T.Vector2(r[i], -r[i + 1]))
+    return p
+  })
+  if (paths[0].length < 3) return
+  const faces = T.ShapeUtils.triangulateShape(paths[0], paths.slice(1))
+  const start = a.p.length / 3
+  tint.setHex(color)
+  for (const line of paths)
+    for (const { x, y: z } of line) {
+      a.p.push(x, y, -z)
+      a.n.push(0, 1, 0)
+      a.c.push(tint.r, tint.g, tint.b)
+    }
+  for (const [p, q, r] of faces) a.i.push(start + p, start + q, start + r)
+}
+type Bake = (a: Art) => void
+type Cell = { x: number; z: number; parts: Bake[]; mesh?: T.Mesh; w?: number; h?: number }
+const size = 128
+class SurveyTile {
+  root = new T.Group()
+  cells = new Map<number, Cell>()
+  active = new Set<Cell>()
+  ahead: Cell[] = []
+  cursor = 0
+  warmX = Infinity
+  warmZ = Infinity
+  warmRange = 0
+  // Bake sign paint, footways and kerbs off-screen before crossing a
+  // grid boundary. Never make road availability depend on frame rate.
+  anticipate() {
+    const { x, z, d } = this.g
+    const range = Math.max(226, 6 * d) + 72
+    if (Math.abs(this.warmX - x) < 38 && Math.abs(this.warmZ - z) < 38 && range < this.warmRange + 26)
+      return
+    this.warmX = x
+    this.warmZ = z
+    this.warmRange = range
+    this.ahead = []
+    this.cursor = 0
+    for (let i = Math.floor((x - range) / size); i <= Math.floor((x + range) / size); i++) {
+      for (let j = Math.floor((z - range) / size); j <= Math.floor((z + range) / size); j++) {
+        const c = this.cells.get(i * 1000 + j)
+        if (c && !c.mesh) this.ahead.push(c)
+      }
+    }
+    for (const cell of this.broad) {
+      if (!cell.mesh && Math.abs(cell.x - x) < range + cell.w! && Math.abs(cell.z - z) < range + cell.h!)
+        this.ahead.push(cell)
+    }
+  }
+  bake(cell: Cell) {
+    const a = new Art()
+    for (const f of cell.parts) f(a)
+    cell.mesh = a.mesh(false)
+    cell.mesh.visible = false
+    this.root.add(cell.mesh)
+    return cell.mesh
+  }
+  warmOne() {
+    while (this.cursor < this.ahead.length) {
+      const cell = this.ahead[this.cursor++]
+      if (cell.mesh) continue
+      this.bake(cell)
+      return true
+    }
+    return false
+  }
+  broad: Cell[] = []
+  constructor(public g: Game) {}
+  add(key: string, data: SurveyData) {
+    const group = (x: number, z: number, f: Bake) => {
+      const i = Math.floor(x / size),
+        j = Math.floor(z / size)
+      const k = i * 1000 + j
+      let cell = this.cells.get(k)
+      if (!cell) {
+        cell = { x: (i + 0.5) * size, z: (j + 0.5) * size, parts: [] }
+        this.cells.set(k, cell)
+      }
+      if (cell.mesh) {
+        cell.mesh.removeFromParent()
+        cell.mesh.geometry.dispose()
+        cell.mesh = undefined
+      }
+      cell.parts.push(f)
+    }
+    // A kerb or asphalt island can span an entire 512 m source tile.
+    // Test the full bounds of long features rather than a single vertex.
+    const span = (p: number[], f: Bake) => {
+      let left = Infinity,
+        right = -Infinity,
+        top = Infinity,
+        bottom = -Infinity
+      for (let i = 0; i < p.length; i += 2) {
+        left = Math.min(left, p[i])
+        right = Math.max(right, p[i])
+        top = Math.min(top, p[i + 1])
+        bottom = Math.max(bottom, p[i + 1])
+      }
+      const x = (left + right) * 0.5,
+        z = (top + bottom) * 0.5,
+        w = (right - left) * 0.5,
+        h = (bottom - top) * 0.5
+      if (w < 70 && h < 70) group(x, z, f)
+      else this.broad.push({ x, z, w, h, parts: [f] })
+    }
+    forecourts(key, group)
+    if (key === '-2_-1') {
+      // The survey has two separate kerb rings around Blk 18. The
+      // centreline-derived asphalt stops at the long island's north edge.
+      const pocket = [
+        -2595.8, -101.5, -2598.6, -101, -2601.3, -100.3, -2605.3, -98.7, -2610.8, -95.8, -2613.4, -94.6,
+        -2614.9, -94.4, -2639.5, -93.5, -2643.3, -93.8, -2645.9, -94.9, -2654.2, -99, -2657.1, -100.2,
+        -2660.5, -100.5, -2660.5, -101.47, -2645.8, -101, -2646, -100.4, -2645.2, -99.3, -2642.6, -97.9,
+        -2641.1, -97.7, -2616, -98.6, -2613.9, -100, -2613.2, -101, -2613.3, -101.7, -2595.8, -102.6,
+      ]
+      const median = [
+        -2616, -98.6, -2613.9, -100, -2613.2, -101, -2613.3, -101.7, -2613.7, -102, -2645.8, -101, -2646,
+        -100.4, -2645.2, -99.3, -2642.6, -97.9, -2641.1, -97.7,
+      ]
+      span(pocket, (a) => {
+        fill(a, [pocket], 0x8c959d, 0.023)
+        fill(a, [median], 0x94c458, 0.037)
+        strip(a, 0xead7b5, -2643.67, -92.2, -2612.2, -93.2, 0.051, 2.4)
+        strip(a, yellow, -2641, -94.01, -2614, -94.88, 0.032, 0.145)
+      })
+    }
+    for (const rings of data.rd) span(rings[0], (a) => fill(a, rings, 0x949aa1, 0.016))
+    for (const p of data.link) span(p, (a) => fill(a, [p], 0xe6dbc8, 0.042))
+    for (const [c, ...p] of data.lane) span(p, (a) => paint(a, p, c))
+    for (const [x, z, heading, c] of data.arrow) group(x, z, (a) => arrow(a, x, z, heading, c))
+    for (const p of data.foot)
+      span(p, (a) => {
+        for (let j = 2; j < p.length; j += 2)
+          strip(a, 0xe9d5b8, p[j - 2], p[j - 1], p[j], p[j + 1], 0.039, 1.92)
+      })
+    for (const p of data.kerb)
+      span(p, (a) => {
+        for (let j = 2; j < p.length; j += 2) {
+          const dx = p[j] - p[j - 2],
+            dz = p[j + 1] - p[j - 1],
+            len = Math.hypot(dx, dz)
+          if (len > 0.035)
+            a.box(
+              0xe7e0cb,
+              p[j - 2] + dx / 2,
+              0.044,
+              p[j - 1] + dz / 2,
+              len + 0.026,
+              0.102,
+              0.187,
+              Math.atan2(-dz, dx),
+            )
+        }
+      })
+    data.cross.forEach((line, i) => {
+      const signal = data.signals.includes(i)
+      group(line[0], line[1], (a) => {
+        for (let j = 2; j < line.length; j += 2) {
+          const x = line[j - 2],
+            z = line[j - 1],
+            dx = line[j] - x,
+            dz = line[j + 1] - z,
+            len = Math.hypot(dx, dz)
+          if (len < 0.3) continue
+          if (!signal) {
+            for (let n = 0.34; n < len; n += 1.1) {
+              const u = x + (dx * n) / len,
+                v = z + (dz * n) / len
+              strip(
+                a,
+                white,
+                u - (dz * 1.5) / len,
+                v + (dx * 1.5) / len,
+                u + (dz * 1.5) / len,
+                v - (dx * 1.5) / len,
+                0.032,
+                0.56,
+              )
+            }
+          }
+          if (j !== 2) continue
+          a.cyl(slate, x, 1.441, z, 0.104, 2.88)
+          if (signal) {
+            const angle = Math.atan2(dx, dz)
+            a.box(ink, x, 2.322, z, 0.352, 0.94, 0.314, angle)
+            for (const [k, c] of [0xf8532e, 0x704923, 0x1e6a5e].entries())
+              a.sphere(c, x + (0.16 * dx) / len, 2.611 - 0.283 * k, z + (0.16 * dz) / len, 0.217)
+          } else {
+            for (let n = 0; n < 5; n++) a.cyl(white, x, 0.365 + n * 0.536, z, 0.115, 0.26)
+            a.sphere(gold, x, 2.91, z, 0.379)
+          }
+        }
+      })
+    })
+  }
+  update() {
+    const { x, z, d } = this.g
+    this.root.visible = d < 68
+    if (!this.root.visible) return
+    const active = new Set<Cell>()
+    const range = Math.max(226, 6 * d)
+    const show = (cell: Cell) => {
+      const mesh = cell.mesh ?? this.bake(cell)
+      mesh.visible = true
+      active.add(cell)
+    }
+    for (let i = Math.floor((x - range) / size); i <= Math.floor((x + range) / size); i++)
+      for (let j = Math.floor((z - range) / size); j <= Math.floor((z + range) / size); j++) {
+        const cell = this.cells.get(i * 1000 + j)
+        if (cell) show(cell)
+      }
+    for (const cell of this.broad) {
+      if (Math.abs(cell.x - x) < range + cell.w! && Math.abs(cell.z - z) < range + cell.h!) show(cell)
+    }
+    for (const cell of this.active) {
+      if (!active.has(cell) && cell.mesh) cell.mesh.visible = false
+    }
+    if (this.root.children.length > 240)
+      for (const cell of [...this.cells.values(), ...this.broad]) {
+        if (cell.mesh && Math.hypot(cell.x - x, cell.z - z) > 1200) {
+          cell.mesh.geometry.dispose()
+          cell.mesh.removeFromParent()
+          cell.mesh = undefined
+        }
+      }
+    this.active = active
+    this.anticipate()
+  }
+}
+
+// Keep just the local survey in memory even after many map jumps. Each
+// square owns all its cells, including features that cross the square's edge.
+export class Survey {
+  root = new T.Group()
+  loaded = new Map<string, SurveyTile>()
+  constructor(public g: Game) {}
+  add(key: string, data: SurveyData) {
+    if (this.loaded.has(key)) return
+    this.g.pavements.add(key, data)
+    const tile = new SurveyTile(this.g)
+    tile.add(key, data)
+    tile.anticipate()
+    this.root.add(tile.root)
+    this.loaded.set(key, tile)
+  }
+  warmOne() {
+    if (this.g.d >= 68) return
+    for (const tile of this.loaded.values()) if (tile.warmOne()) break
+  }
+  trim() {
+    for (const [key, tile] of this.loaded) {
+      const [i, j] = key.split('_').map(Number)
+      const distance = Math.max(
+        Math.abs((i + 0.5) * 2048 - this.g.x),
+        Math.abs((j + 0.5) * 2048 - this.g.z),
+      )
+      if (distance < 3450 && this.g.d < 85) continue
+      for (const m of tile.root.children) if (m instanceof T.Mesh) m.geometry.dispose()
+      tile.root.removeFromParent()
+      this.loaded.delete(key)
+      this.g.pavements.remove(key)
+    }
+  }
+  update() {
+    this.trim()
+    this.root.visible = this.g.d < 68
+    if (this.root.visible) for (const tile of this.loaded.values()) tile.update()
+  }
+}

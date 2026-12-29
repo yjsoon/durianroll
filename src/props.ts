@@ -1,9 +1,11 @@
+import { signGeometry } from './signs'
+import { hawkerFood } from './kopitiam'
 import { vehicle } from './vehicles'
 import { snack } from './snacks'
 import { animal } from './animals'
 import { husk } from './durian'
 import * as T from 'three'
-import { Art, white, cream, gold, red, ink, teal, gem, cone, pipe, orb, tree } from './art'
+import { Art, white, cream, gold, red, ink, teal, gem, cone, tree } from './art'
 export const specs = [
   ['Sweet wrapper', 0.064, 'Don’t litter lah!'],
   ['Chope tissue', 0.105, 'Seat taken!'],
@@ -27,22 +29,207 @@ export const specs = [
   ['Double-decker', 12, 'Move in please!'],
   ['Street lamp', 8, 'Lights out!'],
   ['Market van', 5.2, 'Fresh delivery!'],
+  ['Chicken rice', 0.25, 'More chilli please!'],
+  ['Laksa', 0.19, 'Add hum, can?'],
+  ['Bandung', 0.145, 'Pink and icy!'],
+  ['Kaya toast', 0.21, 'Extra butter!'],
+  ['Dim sum', 0.18, 'Last basket!'],
+  ['Sugarcane juice', 0.15, 'With lemon!'],
+  ['Food tray', 0.39, 'Return tray, please!'],
+  ['Pasar bag', 0.34, 'Got good deal!'],
+  ['Fruit crate', 0.56, 'Mango season!'],
+  ['Tray cart', 1.48, 'Clear the tables!'],
+  ['Recycling bin', 1.14, 'Blue bin only!'],
+  ['Bicycle rack', 2.72, 'Lock up properly!'],
+  ['Market stall', 3.25, 'Closing time!'],
+  ['Bus shelter', 9.4, 'Wait here, can?'],
+  ['Seat', 0.45, 'No need to chope!'],
+  ['Takeaway box', 0.21, 'Dabao!'],
+  ['Covered walkway', 4.8, 'Rain or shine!'],
+  ['Road sign', 2.75, 'SLOW means slow lah!'],
+  ['Bollard', 0.91, 'One less obstacle!'],
+  ['Railing', 2.6, 'Whole row also can!'],
+  ['Chwee kueh', 0.18, 'Extra chai poh!'],
+  ['Nasi lemak', 0.25, 'More sambal, can?'],
+  ['Prawn mee', 0.19, 'Wah, the broth!'],
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
+  if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
   const a = new Art(),
-    pink = 0xff6388,
-    blue = 0x2281ed,
     metal = 0xacc6cd,
-    brown = 0x774736,
     green = 0x85bc25
   const wheel = (x: number, y: number, z: number, d: number) => {
     a.cyl(ink, x, y, z, d, 0.086, d, Math.PI / 2)
     a.cyl(metal, x, y, z, d * 0.58, 0.092, d * 0.58, Math.PI / 2)
   }
+  if ((k >= 22 && k <= 28) || (k >= 42 && k <= 44)) {
+    cache.set(k, hawkerFood(k >= 42 ? k - 35 : k - 22))
+    return cache.get(k)!
+  }
   switch (k) {
+    case 40:
+      a.cyl(0x324a57, 0, 0.49, 0, 0.126, 0.98)
+      a.cyl(0xffc117, 0, 0.8, 0, 0.13, 0.142)
+      a.cyl(0x98a7a9, 0, 0.98, 0, 0.13, 0.04)
+      a.cyl(0x708282, 0, 0.048, 0, 0.204, 0.096)
+      break
+    case 41:
+      for (const side of [-1, 1]) a.box(0x40595d, side * 0.495, 0.196, 0, 0.026, 0.398, 0.028)
+      for (const y of [0.17, 0.385]) a.box(0x267e79, 0, y, 0, 1.014, 0.029, 0.03)
+      break
+    case 29:
+      a.box(0x219d98, 0, 0.295, 0, 0.8, 0.59, 0.53)
+      for (let j = 0; j < 8; j++)
+        for (const side of [-1, 1]) {
+          a.box(j % 2 ? 0xff7151 : cream, -0.35 + j * 0.1, 0.301, 0.267 * side, 0.055, 0.576, 0.012)
+          a.box(j % 2 ? cream : 0xf6bd26, 0, 0.079 + 0.067 * j, 0.274 * side, 0.808, 0.031, 0.012)
+        }
+      a.box(ink, 0, 0.58, 0, 0.7, 0.024, 0.45)
+      for (const side of [-1, 1]) {
+        a.add(new T.TorusGeometry(0.23, 0.034, 5, 18, Math.PI), 0x167c6f, 0, 0.606, side * 0.19, 1, 1.48, 1)
+        a.add(gem, green, 0.128 * side, 0.647, 0, 0.31, 0.254, 0.29)
+      }
+      break
+    case 30:
+      a.box(0xe09847, 0, 0.075, 0, 1, 0.128, 0.72)
+      for (let n = 0; n < 3; n++) {
+        for (const side of [-1, 1]) {
+          a.box(n % 2 ? 0xe1a357 : 0xd88e41, 0, 0.115 + n * 0.135, 0.35 * side, 1, 0.095, 0.032)
+          a.box(0xb76c2b, 0.48 * side, 0.115 + n * 0.135, 0, 0.032, 0.095, 0.67)
+        }
+        for (let j = 0; j < 4; j++)
+          a.add(
+            gem,
+            [gold, 0xf79c19, 0x8ebf36][n],
+            j * 0.219 - 0.328,
+            0.382 + 0.04 * (j % 2),
+            n * 0.195 - 0.19,
+            0.227,
+            0.224,
+            0.214,
+            j,
+          )
+      }
+      for (const side of [-1, 1])
+        for (const s of [-1, 1]) a.box(0xffca80, 0.436 * side, 0.234, 0.333 * s, 0.072, 0.455, 0.069)
+      break
+    case 31:
+      for (const side of [-1, 1])
+        for (const s of [-1, 1]) {
+          wheel(0.29 * side, 0.058, 0.172 * s, 0.11)
+          a.box(ink, 0.29 * side, 0.48, 0.17 * s, 0.031, 0.803, 0.031)
+        }
+      for (let i = 0; i < 4; i++) {
+        const yy = 0.154 + 0.222 * i
+        a.box(metal, 0, yy, 0, 0.651, 0.035, 0.402)
+        a.box(teal, 0, yy + 0.038, 0, 0.58, 0.057, 0.342)
+        for (let v = 0; v < 4; v++)
+          a.box(i % 2 ? 0xff7356 : cream, 0, yy + 0.084 + v * 0.021, 0, 0.49, 0.014, 0.319)
+      }
+      a.box(ink, 0, 0.911, 0, 0.66, 0.031, 0.39)
+      break
+    case 32:
+      a.box(0x157abc, 0, 0.421, 0, 0.56, 0.806, 0.55)
+      a.box(0x226499, 0, 0.875, 0, 0.618, 0.134, 0.59)
+      for (const side of [-1, 1]) {
+        wheel(-0.18, 0.081, side * 0.24, 0.155)
+        a.box(cream, 0, 0.61, side * 0.278, 0.334, 0.23, 0.016)
+        a.box(0x2f9955, 0.02, 0.59, side * 0.29, 0.122, 0.117, 0.01, 0.2, 0.56)
+      }
+      a.box(ink, 0, 0.95, 0, 0.331, 0.024, 0.19)
+      break
+    case 33:
+      for (let i = 0; i < 5; i++) {
+        const f = (i - 2) * 0.22
+        for (const j of [-1, 1]) a.cyl(ink, f, 0.123, j * 0.13, 0.024, 0.246)
+        a.box(metal, f, 0.234, 0, 0.026, 0.031, 0.28)
+      }
+      for (const j of [-1, 1]) a.box(ink, 0, 0.028, j * 0.13, 1, 0.034, 0.037)
+      break
+    case 34:
+      for (const i of [-1, 1])
+        for (const j of [-1, 1]) a.box(ink, 0.402 * i, 0.359, 0.2 * j, 0.025, 0.718, 0.024)
+      a.box(teal, 0, 0.154, 0, 0.822, 0.273, 0.42)
+      a.box(cream, 0, 0.31, 0, 0.885, 0.043, 0.475)
+      for (let n = 0; n < 9; n++) {
+        const x = (n - 4) * 0.104
+        a.box(n % 2 === 0 ? red : cream, x, 0.724, 0, 0.104, 0.046, 0.65, 0, 0, 0.137)
+        a.box(n % 2 === 0 ? red : cream, x, 0.629, 0.316, 0.104, 0.13, 0.026)
+        for (const j of [-1, 1])
+          a.add(gem, [gold, green, red][Math.floor(n / 3)], x, 0.362, j * 0.071, 0.102)
+      }
+      break
+    case 35:
+    case 38:
+      a.box(teal, 0, 0.338, 0, 1, 0.03, 0.258)
+      a.box(cream, 0, 0.353, 0, 1, 0.017, 0.26)
+      for (const s of [-1, 1]) a.box(ink, 0.44 * s, 0.163, -0.1, 0.024, 0.33, 0.024)
+      if (k === 35) {
+        a.box(0xdacdb8, 0, 0.002, 0.036, 1.05, 0.012, 0.357)
+        a.box(0xf3d591, 0, 0.009, 0.162, 0.992, 0.004, 0.021)
+        for (let n = 0; n < 12; n++) a.box(0xc5baaa, -0.451 + n * 0.082, 0.009, 0.03, 0.003, 0.002, 0.253)
+        // Open through the top half. Framed steel slats, an eave,
+        // noticeboard, drip edge and separate lights over each bench.
+        a.box(0x245c64, 0, 0.325, -0.099, 0.918, 0.025, 0.022)
+        a.box(0x386875, 0, 0.328, 0.116, 0.986, 0.022, 0.017)
+        a.box(0x66b5aa, 0, 0.354, 0.134, 1, 0.015, 0.012)
+        a.box(0xa4d5c9, 0, 0.072, -0.112, 0.89, 0.116, 0.012)
+        a.box(0x37767c, 0, 0.134, -0.112, 0.89, 0.014, 0.018)
+        for (let i = -3; i <= 3; i++) {
+          a.box(ink, i * 0.111, 0.173, -0.111, 0.006, 0.306, 0.015)
+          a.box(cream, i * 0.111, 0.119, -0.111, 0.107, 0.008, 0.016)
+          if (i % 2) {
+            a.box(0x84bcb4, i * 0.111, 0.289, -0.11, 0.103, 0.05, 0.014)
+            a.box(white, i * 0.111, 0.319, 0.006, 0.147, 0.007, 0.022)
+          }
+        }
+        for (let i = -1; i <= 1; i++) {
+          a.box(0x597681, i * 0.264, 0.316, 0, 0.015, 0.019, 0.248)
+          a.box(0x395969, i * 0.263, 0.055, -0.126, 0.219, 0.022, 0.018)
+        }
+        a.box(0xf8c542, 0.445, 0.009, 0.124, 0.131, 0.002, 0.052)
+        for (let n = 0; n < 11; n++) a.box(0xffef89, 0.389 + n * 0.011, 0.011, 0.124, 0.004, 0.003, 0.046)
+        a.box(ink, 0.03, 0.054, -0.039, 0.654, 0.012, 0.062)
+        a.box(0xc2d2cb, 0.03, 0.064, -0.039, 0.654, 0.009, 0.059)
+        for (let i = -2; i <= 2; i++) {
+          a.box(ink, 0.03 + i * 0.145, 0.025, -0.04, 0.014, 0.051, 0.038)
+          a.box(ink, 0.03 + i * 0.145, 0.077, -0.034, 0.005, 0.037, 0.048)
+        }
+        a.box(ink, -0.417, 0.143, 0.089, 0.011, 0.286, 0.011)
+        a.box(white, -0.417, 0.239, 0.094, 0.099, 0.125, 0.011)
+        a.box(0x2e75a2, -0.417, 0.278, 0.101, 0.094, 0.048, 0.009)
+        a.box(gold, -0.417, 0.204, 0.101, 0.094, 0.041, 0.009)
+        a.box(ink, 0.259, 0.24, -0.109, 0.312, 0.114, 0.022)
+        a.box(0x174f68, 0.259, 0.245, -0.109, 0.295, 0.099, 0.024)
+        // Stop code boards under both ends of the roof. Leave the
+        // front of the platform clear for the passenger to board.
+        for (const sign of [-1, 1]) {
+          a.box(ink, sign * 0.477, 0.277, 0, 0.016, 0.113, 0.269)
+          a.box(0x68b6a2, sign * 0.47, 0.219, 0, 0.018, 0.006, 0.27)
+        }
+        for (const j of [-1, 1]) {
+          a.box(0x798e91, 0.439 * j, 0.155, 0.068, 0.019, 0.311, 0.019)
+          a.box(ink, 0.439 * j, 0.123, -0.018, 0.023, 0.014, 0.172)
+          a.box(0xb7d3c7, 0.439 * j, 0.051, -0.032, 0.011, 0.067, 0.142)
+          a.box(0x356977, 0.439 * j, 0.086, -0.03, 0.016, 0.009, 0.147)
+        }
+      }
+      break
+    case 36:
+      a.cyl(0x4c6262, 0, 0.444, 0, 0.164, 0.888)
+      a.cyl(0x637372, 0, 0.047, 0, 0.39, 0.094)
+      a.cyl(0x9e3c2e, 0, 0.895, 0, 0.781, 0.135)
+      a.cyl(0xf55e45, 0, 0.959, 0, 0.79, 0.081)
+      break
+    case 37:
+      a.box(0xf3dfb6, 0, 0.164, 0, 0.9, 0.322, 0.691)
+      a.box(white, 0, 0.35, 0, 1, 0.124, 0.774)
+      a.box(red, 0, 0.416, 0, 0.048, 0.013, 0.777)
+      for (const s of [-1, 1]) a.box(red, 0, 0.21, 0.392 * s, 0.048, 0.41, 0.014)
+      break
     case 0:
     case 1:
     case 2:
@@ -132,13 +319,44 @@ export function model(k: number) {
   return g
 }
 
+const liveries = new Map<string, T.BufferGeometry>()
+export function bus(route: string, dest: string) {
+  const key = route + ' ' + dest
+  const geometry = liveries.get(key) ?? vehicle(19, route, dest)
+  liveries.delete(key)
+  liveries.set(key, geometry)
+  if (liveries.size > 36) {
+    const oldest = liveries.keys().next().value!
+    liveries.get(oldest)!.dispose()
+    liveries.delete(oldest)
+  }
+  return geometry
+}
 // Distant objects are simplified before instancing to keep a street playable on phones.
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
   const found = coarse.get(k)
   if (found) return found
   const a = new Art()
-  if (k === 17 || k === 18) {
+  if (k >= 22 && k <= 28) {
+    const cup = k === 24 || k === 27
+    a.cyl(
+      [cream, 0xb83625, 0xff6291, 0xc58246, 0xd8914c, 0xb3db56, red][k - 22],
+      0,
+      cup ? 0.395 : 0.14,
+      0,
+      cup ? 0.51 : 0.88,
+      cup ? 0.79 : 0.28,
+    )
+    if (cup) a.box(white, 0.045, 0.85, 0, 0.043, 0.3, 0.036)
+  } else if (k === 40) {
+    a.box(0x324a57, 0, 0.5, 0, 0.13, 1, 0.13)
+    a.box(gold, 0, 0.798, 0, 0.139, 0.142, 0.139)
+  } else if (k >= 29 && k !== 30) return model(k)
+  else if (k === 30) {
+    a.box(0xbc7934, 0, 0.24, 0, 0.99, 0.48, 0.71)
+    a.box(gold, 0, 0.47, 0, 0.84, 0.093, 0.545)
+  } else if (k === 17 || k === 18) {
     a.box(0x896248, 0, 0.28, 0, 0.054, 0.56, 0.054)
     a.add(gem, k === 17 ? 0x69bd38 : 0x66b848, 0, 0.692, 0, 0.7, k === 17 ? 0.3 : 0.578, 0.675)
   } else if (k === 20) a.box(0x4b626b, 0, 0.5, 0, 0.018, 1, 0.018)

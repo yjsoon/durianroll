@@ -1,9 +1,8 @@
 import * as T from 'three'
-import { Art, cream, gold, red, teal, ink, orb, gem, pipe, label, white } from './art'
+import { Art, cream, gold, red, teal, ink, orb, gem, label, white } from './art'
 import { mulberry } from './geo'
 
-const slate = 0x315560,
-  wood = 0xa15c33,
+const wood = 0xa15c33,
   trim = 0xffcd88,
   fruit = [0xffac22, 0x92ce46, 0xf05c37, 0x73bf72]
 const pot = new T.CylinderGeometry(0.23, 0.168, 0.41, 10)
@@ -199,6 +198,7 @@ export function curb(a: Art) {
   const rand = mulberry(777)
   for (let i = -1; i < 15; i++) {
     const x = 7 * i + 1
+    if (x >= 33 && x < 66) continue
     a.box(0x565b5e, x, 0.025, -3.41, 1.018, 0.011, 0.219)
     for (let j = 0; j < 14; j++) a.box(0x2e3f49, x - 0.437 + j * 0.067, 0.032, -3.41, 0.036, 0.005, 0.157)
     for (let j = 0; j < 5; j++) {
@@ -220,7 +220,7 @@ export function curb(a: Art) {
     }
   }
   // Damp stains along the drain, long narrow concrete joints and a manhole.
-  a.box(0x747b81, 42, 0.021, -3.41, 116, 0.002, 0.212)
+  a.box(0x747b81, 9, 0.021, -3.41, 48, 0.002, 0.212)
   a.cyl(0x5c656e, 1.5, 0.021, -2.319, 0.689, 0.006)
   a.cyl(0x848b8c, 1.5, 0.025, -2.319, 0.628, 0.005)
   for (let i = -3; i <= 3; i++)

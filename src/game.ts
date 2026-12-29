@@ -1,7 +1,15 @@
-import { mulberry, clamp, segDist, inPoly, type Pt } from './geo'
-import { specs } from './props'
-import { heading, start, world, local, theta } from './market'
-export type Sky = [number, number, number, number, number, number, number, number]
+import { Pavements } from './pavements'
+import { postHeight } from './signs'
+import { celebration } from './finale'
+import { clamp, segDist, type Pt } from './geo'
+import { makeProp, type Item } from './items'
+import { opening } from './stock'
+import { advance } from './motion'
+import type { Traffic } from './traffic'
+export { opening, makeProp, type Item }
+import { marketOutline } from './market-shell'
+import { heading, start, world, local, aisle, hallLocal } from './market'
+export type Sky = [number, number, number, number, number, number, number, number, number?]
 export type Overview = {
   land: number[][]
   green: number[][]
@@ -12,20 +20,10 @@ export type Overview = {
 export type Chunk = {
   b: [number, string, string, number[], number][]
   r: [number, string, number[]][]
+  sign?: [number, number, number, number][]
+  paint?: [number, number, number, number][]
   l: [number, number][]
   t: [number, number, number][]
-}
-export type Item = {
-  id: string
-  k: number
-  x: number
-  z: number
-  s: number
-  yaw: number
-  name: string
-  r: number
-  points?: Pt[]
-  idx?: number
 }
 export type Goal = { title: string; time: number; target: number }
 export const trials: Goal[] = [
@@ -44,7 +42,7 @@ export const format = (d: number) =>
 export const spots: [string, number, number][] = [
   ['Tiong Bahru', start.x, start.z],
   ['Chinatown', -1370, 228],
-  ['Marina Bay', -189, 128],
+  ['Marina Bay', -420, 210],
   ['Orchard', -2710, -2157],
   ['Sentosa', -3961, 3781],
   ['Little India', -712, -2425],
@@ -71,14 +69,14 @@ export const spots: [string, number, number][] = [
   ['Jurong Island', -17809, 2316],
   ['Pulau Ubin', 11344, -14287],
   ['Pulau Tekong', 21674, -13045],
-  ['Southern Islands', -185, 7147],
+  ['Southern Islands', -919, 7036],
   ['Bukit Merah', -4578, 725],
   ['Hougang', 3992, -9450],
   ['Serangoon', 1920, -7284],
   ['Clementi', -10170, -3415],
   ['Choa Chu Kang', -12350, -11333],
-  ['Mandai', -6550, -13388],
-  ['Central Catchment', -5200, -9550],
+  ['Mandai', -6800, -13240],
+  ['Central Catchment', -5130, -8943],
 ]
 export const ring = (a: number[]) =>
   Array.from({ length: a.length / 2 }, (_, i): Pt => [a[2 * i], a[2 * i + 1]])
@@ -95,97 +93,37 @@ export function bounds(a: number[]) {
   }
   return { x: (l + r) / 2, z: (b + t) / 2, w: r - l, d: t - b }
 }
-export function makeProp(
-  id: string,
-  k: number,
-  x: number,
-  z: number,
-  yaw = 0,
-  s: number = specs[k][1],
-): Item {
-  return { id, k, x, z, s, yaw, name: specs[k][0], r: s * ([17, 18, 20, 14].includes(k) ? 0.094 : 0.37) }
-}
-export function opening() {
-  const p: Item[] = []
-  const put = (k: number, f: number, r: number, yaw = 0) => {
-    const { x, z } = world(f, r)
-    p.push(makeProp('a' + p.length, k, x, z, theta + yaw))
-  }
-  const rand = mulberry(249)
-  // A trail of edible-sized pickups heading towards the market.
-  for (const [k, x, z, a] of [
-    [1, -5, -1.96, 0.7],
-    [2, -4.5, -0.46, 0],
-    [3, -4.8, -2.51, 0],
-    [0, -4.67, -1.24, 0.3],
-    [1, -4.17, -1.36, -0.32],
-    [2, -3.46, -1.1, 0],
-    [4, -3.26, -2.38, 0],
-    [1, -3.69, 0.21, 0.3],
-    [6, -3.12, -0.147, 0],
-    [6, -2.48, -2.81, 0],
-    [2, -2.84, -1.5, 0],
-    [3, -2.36, -1.27, -0.48],
-    [1, -2.09, -1.04, 0.35],
-    [9, -0.28, 0.31, 3.5],
-    [8, -0.2, -3.6, 1],
-    [11, 2, -4.36, 1],
-    [13, 4, -3.77, 0.35],
-    [7, 2, 0.73, 0],
-    [13, -1, 2.98, -0.49],
-  ])
-    put(k, x, z, a)
-  put(2, -6.19, -2.48)
-  put(1, -6.62, -0.16, 0.5)
-  put(6, -6.46, 0.046)
-  put(3, -6.41, -2.28, 0.2)
-  put(4, -5.8, 0.59)
-  put(1, -6.87, -2.24, 0.81)
-  put(8, -4.49, -3.75)
-  put(13, -2.82, -4.25, 1.58)
-  put(9, -3.64, 1.057, 2.15)
-  for (let i = 0; i < 165; i++) {
-    const f = i * 0.61 - 1.48
-    put(i < 10 ? i % 5 : Math.floor(rand() * 7), f, -1.24 + Math.sin(i * 0.76) * 0.27, rand() * 6)
-    if (i % 3 === 0) put(i < 15 ? 5 : Math.min(13, 6 + Math.floor(i / 14)), f, -1.25 + rand() - 0.5, 1)
-    for (let j = 0; j < 2; j++) put(Math.floor(rand() * 7), f + rand(), rand() * 7 - 6, rand() * 6)
-  }
-  for (let i = 0; i < 15; i++) {
-    const f = i * 6.67 + 4
-    put(14, f, 9.1)
-    put(12, f, 9.1)
-    put(8, f - 0.86, 9.1)
-    put(8, f + 0.86, 9.1)
-    put([9, 11, 13, 10, 8][i % 5], f + 1.9, -4.93)
-    put(i % 2 ? 6 : 8, f + 0.53, -3.95)
-    put(7, f + 1.25, -3.52)
-    if (i > 1) put([11, 12, 13, 14][i % 4], f + 0.5, -0.56)
-  }
-  for (const f of [2.4, 29.6, 54.8, 81.8]) put(20, f, 2.24)
-  for (const f of [6.6, 13.8, 27.2, 42, 47, 58, 68, 75, 87, 95])
-    put(f === 13.8 || f === 42 ? 17 : 18, f, 2.28)
-  for (let i = 0; i < 10; i++) put(i % 2 ? 18 : 17, i * 12 - 7, 8.45)
-  for (const [k, f, r] of [
-    [15, 7, 5.15],
-    [19, 27, 5.23],
-    [16, 18, 6.6],
-    [16, 16, 5],
-    [21, 36, 5],
-    [15, 46, 5],
-    [19, 61, -0.8],
-    [19, 75, 5],
-    [15, 92, -0.76],
-    [16, 54, 5.7],
-    [16, 83, -1.4],
-  ])
-    put(k, f, r, r > 0 ? Math.PI : 0)
-  return p
-}
 export const canTake = (d: number, size: number) => size * 4 <= d + 1e-7
-export const growth = (d: number, size: number) => 0.202 * size * Math.min(1, (4 * size) / d) ** 1.08
+export const growth = (d: number, size: number) =>
+  (d < 22 ? 0.43 : 0.225) * size * Math.min(1, (4 * size) / d) ** 0.91
 const gridKey = (x: number, z: number) => Math.floor(x / 256) * 1e5 + Math.floor(z / 256)
+// Use numeric lookups in the physics and camera loops. Keep the original
+// string IDs for saves, tests and the collection, with one source of truth.
+class Inventory extends Set<string> {
+  buildings = new Uint8Array(0)
+  private mark(id: string, value: number) {
+    if (/^b(0|[1-9]\d*)$/.test(id)) this.buildings[Number(id.slice(1))] = value
+  }
+  indexBuildings(count: number) {
+    this.buildings = new Uint8Array(count)
+    for (const id of this) this.mark(id, 1)
+  }
+  override add(id: string) {
+    this.mark(id, 1)
+    return super.add(id)
+  }
+  override delete(id: string) {
+    this.mark(id, 0)
+    return super.delete(id)
+  }
+  override clear() {
+    this.buildings.fill(0)
+    super.clear()
+  }
+}
 export class Game {
   passages = new PassageIndex()
+  pavements = new Pavements()
   bank = 0
   x = start.x
   z = start.z
@@ -196,11 +134,76 @@ export class Game {
   count = 0
   elapsed = 0
   moving = false
-  taken = new Set<string>()
+  readonly taken = new Inventory()
+  private blockRadius = new Float64Array(0)
   book = new Map<string, number>()
   islands: Item[] = []
   special: Item[] = []
-  items = opening()
+  traffic?: Traffic
+  actors: Item[] = []
+  stock: Item[] = opening()
+  private objects: Item[] = []
+  set items(items: Item[]) {
+    this.objects = items
+    this.actors = items.filter((it) => it.motion)
+    this.moveActors(0)
+  }
+  get items() {
+    return this.objects
+  }
+  streetTime = 0
+  onDeck = true
+  showcase = 0
+  constructor() {
+    this.items = this.stock
+  }
+  get indoors() {
+    if (!this.onDeck || this.d >= 9) return false
+    const { u, v } = hallLocal(this.x, this.z)
+    return u >= -8 && u < 49.7 && Math.abs(v) < 10
+  }
+  moveActors(dt: number) {
+    const inside = this.indoors
+    const exiting = inside && hallLocal(this.x, this.z).u >= 23
+    for (const it of this.actors) {
+      if ((!!it.indoor !== inside && !exiting) || this.taken.has(it.id)) continue
+      advance(it, this.streetTime, dt, this)
+    }
+  }
+  refresh(chunks: Chunk[]) {
+    if (this.indoors && hallLocal(this.x, this.z).u < 20) {
+      this.items = this.stock
+      return
+    }
+    if (this.d >= 150) {
+      this.items = []
+      return
+    }
+    const { x, z, d } = this
+    const traffic = this.traffic?.around(x, z, d, this.streetTime) || []
+    this.items = this.stock.concat(
+      extras(x, z, d, chunks),
+      this.pavements.around(x, z, d),
+      traffic.filter((it) => it.k !== -4 || !it.id.startsWith('edge') || !this.pavements.has(it.x, it.z)),
+    )
+  }
+  constrainHall() {
+    let { u, v } = hallLocal(this.x, this.z)
+    if (u > 49.48 || this.d >= 9) {
+      this.onDeck = false
+      this.message('Seng Poh Road · Turn left for Tiong Bahru Road')
+      return
+    }
+    // The aisle opens into a broad descending travelator. Bevel the corners
+    // so a growing ball rolls through the gate rather than jamming on rails.
+    const r = Math.min(1.25, this.d * 0.42)
+    const approach = clamp((u - 30) / 5, 0, 1)
+    u = Math.max(-6.84 + r, u)
+    if (u < 45) v = clamp(v, -3.32 + r + (3.32 - 2.5) * approach, 6.62 - r - (6.62 - 2.5) * approach)
+    const p = aisle(u, v)
+    this.x = p.x
+    this.z = p.z
+  }
   blocks = new Map<number, number[]>()
   sky: Sky[] = []
   footprints = new Map<number, Pt[]>()
@@ -212,15 +215,18 @@ export class Game {
   sea = false
   collectedIslands = 0
   landmarks = 0
-  pickup = (item: Item) => {}
-  message = (s: string) => {}
+  pickup = (_item: Item) => {}
+  message = (_s: string) => {}
   get visual() {
     return Math.min(this.d, 2800)
   }
   configure(data: Overview, sky: Sky[], special: Item[]) {
     this.sky = sky
     this.special = special
-    sky.forEach(([x, z], i) => {
+    this.taken.indexBuildings(sky.length)
+    this.blockRadius = new Float64Array(sky.length)
+    sky.forEach(([x, z, w, b], i) => {
+      this.blockRadius[i] = Math.hypot(w, b) * 0.5
       if (i === 57235 || i === 57247) return
       const k = gridKey(x, z)
       if (!this.blocks.has(k)) this.blocks.set(k, [])
@@ -253,15 +259,20 @@ export class Game {
       }
   }
   take(t: Item) {
-    if (this.taken.has(t.id) || !canTake(this.d, t.s)) return
+    if (t.k === -4 || this.taken.has(t.id) || !canTake(this.d, t.s)) return
     this.taken.add(t.id)
     this.count++
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)
     if (t.k === -2) this.landmarks++
+    if (t.id === 'LMarina Bay Sands') {
+      this.showcase = 6.4
+      this.vx = this.vz = 0
+      this.message('Marina Bay Sands · Got the whole SkyPark!')
+    }
     if (!this.sea) {
       const add = growth(this.d, t.s)
-      if (this.d < 22) this.d += add
-      else this.bank = Math.min(this.bank + add, this.d * 0.26)
+      if (this.d < 1.65) this.d += add
+      else this.bank = Math.min(this.bank + add, this.d * (this.d < 22 ? 0.63 : 0.26))
     }
     if (t.k === -3) {
       this.collectedIslands++
@@ -291,16 +302,32 @@ export class Game {
     this.vx -= nx * f
     this.vz -= nz * f
   }
+  reach(t: Item) {
+    const d = this.visual
+    const assist = t.k >= 0 && t.s <= 0.4 && canTake(d, t.s) ? clamp((1.66 - d) * 0.22, 0, 0.225) : 0
+    return d * 0.67 + t.r + assist
+  }
   contact(t: Item) {
+    if (t.k === -4 || (t.motion && t.motion.fade < 0.27)) return
     const d = this.visual,
       dist = Math.hypot(t.x - this.x, t.z - this.z)
-    if (dist > t.r + d * 0.67 || this.taken.has(t.id)) return
+    if (
+      dist > this.reach(t) ||
+      this.taken.has(t.id) ||
+      (t.lift && t.lift > d + 0.042) ||
+      (t.table && this.taken.has(t.table))
+    )
+      return
     if (canTake(this.d, t.s)) {
       this.take(t)
       return
     }
     if (d > 9 || t.k === -3) return
     if (t.points) {
+      if (t.id === 'market') {
+        const { u, v } = hallLocal(this.x, this.z)
+        if (u > 45.7 && Math.abs(v) < 2.48 && this.d < 5) return
+      }
       if (this.passages.has(this.x, this.z)) return
       // Adapted from Fly Around SG World.resolve, with a rolling radius.
       for (let iteration = 0; iteration < 4; iteration++) {
@@ -319,6 +346,9 @@ export class Game {
     } else if (t.k === -2) {
       this.collide(t.x, t.z, t.r + d * 0.46)
     } else if (t.k >= 0 && t.s > 1.6 * d) {
+      // Thin roadside furniture should never strand a small durian
+      // between two connected sections of the footpath.
+      if (t.k === 41) return
       const long = [15, 16, 19, 21].includes(t.k)
       if (long) {
         const c = Math.cos(t.yaw),
@@ -328,13 +358,29 @@ export class Game {
       } else this.collide(t.x, t.z, d * 0.41 + t.r * 0.78)
     }
   }
+  grow(dt: number, inside: boolean) {
+    if (this.bank <= 0) return
+    const step = Math.min(
+      this.bank,
+      this.d * (inside ? 0.102 : this.d < 22 ? 0.168 : 0.048) * dt,
+      Math.max(0, (inside ? 3.18 : 1600) - this.d),
+    )
+    this.d += step
+    this.bank -= step
+  }
   step(dt: number, side: number, forward: number, boost = false) {
     if (this.won) {
       this.winTime += dt
-      if (this.winTime > 2.1) this.result = 'Win liao lor!'
+      if (this.winTime > celebration) this.result = 'Win liao lor!'
       return
     }
     if (this.result) return
+    if (this.showcase > 0) {
+      this.showcase = Math.max(0, this.showcase - dt)
+      return
+    }
+    this.streetTime += dt
+    if (this.d < 150) this.moveActors(dt)
     if (side || forward) this.moving = true
     if (!this.moving) return
     this.elapsed += dt
@@ -344,7 +390,12 @@ export class Game {
     }
     const d = this.visual,
       sp =
-        ((this.sea ? 2500 : Math.max(1.85, Math.pow(d, 0.77) * 2.1)) * (boost ? 1.8 : 1)) /
+        ((this.sea
+          ? 2500
+          : this.indoors
+            ? Math.min(3.45, 1.08 + 0.94 * d)
+            : Math.max(1.85, Math.pow(d, 0.77) * 2.1)) *
+          (boost ? 1.8 : 1)) /
         Math.max(1, Math.hypot(side, forward))
     const f = 1 - Math.exp(-dt * 8),
       c = Math.cos(this.yaw),
@@ -364,15 +415,39 @@ export class Game {
         }
       return
     }
-    if (d < 230) for (const t of this.items) this.contact(t)
-    for (const t of this.special) this.contact(t)
+    const { u, v } = hallLocal(this.x, this.z)
+    if (!this.onDeck && !this.taken.has('market') && this.d < 5 && u < 48.6 && u > 45 && Math.abs(v) < 2.34)
+      this.onDeck = true
+    const hall = this.indoors
+    if (d < 150)
+      for (const t of this.items) {
+        if (
+          !!t.indoor !== hall ||
+          t.k === -4 ||
+          Math.abs(t.x - this.x) > t.r + d * 0.67 + 0.225 ||
+          Math.abs(t.z - this.z) > t.r + d * 0.67 + 0.225
+        )
+          continue
+        this.contact(t)
+      }
+    if (hall) {
+      this.constrainHall()
+      this.grow(dt, true)
+      if (this.trial && this.d >= this.trial.target) this.result = 'Steady lah!'
+      return
+    }
+    this.onDeck = false
+    for (const t of this.special) {
+      this.contact(t)
+      if (this.showcase > 0) return
+    }
     this.nearby(this.x, this.z, d * 0.7 + 110, (i) => {
       const [x, z, w, b, h] = this.sky[i],
-        r = Math.hypot(w, b) * 0.5
+        r = this.blockRadius[i]
       if (
         Math.abs(x - this.x) > r + d * 0.67 ||
         Math.abs(z - this.z) > r + d * 0.67 ||
-        this.taken.has('b' + i)
+        this.taken.buildings[i]
       )
         return
       const pts = this.footprints.get(i),
@@ -392,11 +467,7 @@ export class Game {
         name: this.names.get(i) || (h > 35 ? 'Tower block' : 'Building'),
       })
     })
-    if (this.bank > 0) {
-      const growthStep = Math.min(this.bank, this.d * 0.048 * dt)
-      this.d = Math.min(1600, this.d + growthStep)
-      this.bank -= growthStep
-    }
+    this.grow(dt, false)
     if (this.d >= 1600 && this.taken.has('LMarina Bay Sands')) {
       this.sea = true
       this.d = Math.max(this.d, this.islands[0].s * 4)
@@ -410,63 +481,32 @@ export function extras(x: number, z: number, diam: number, chunks: Chunk[]) {
     range = Math.min(550, Math.max(35, diam * 9))
   const outskirts = (x: number, z: number) => {
     const { f, r } = local(x, z)
-    return f < -14 || f > 100 || r < -7 || r > 11
+    return f < -14 || f > 100 || r < -70 || r > 11
   }
   const near = (u: number, v: number, d = range) => Math.abs(x - u) < d && Math.abs(z - v) < d
-  // Food stalls and bike parking provide the bridge from street furniture to cars.
-  if (diam >= 3 && diam < 38) {
-    const step = 16,
-      reach = Math.min(155, range)
-    for (let i = Math.floor((x - reach) / step); i < (x + reach) / step; i++)
-      for (let j = Math.floor((z - reach) / step); j < (z + reach) / step; j++) {
-        const rand = mulberry(i * 48271 + j * 7229)
-        const u = (i + rand()) * step,
-          v = (j + rand()) * step
-        if (!outskirts(u, v)) continue
-        for (let n = 0; n < 3; n++)
-          p.push(makeProp('stall' + i + '/' + j + '/' + n, [12, 13, 14][n], u + n * 1.47, v, rand() * 6))
-      }
-  }
-  if (diam < 9) {
-    const step = 6,
-      reach = Math.min(42, range)
-    for (let i = Math.floor((x - reach) / step); i < (x + reach) / step; i++)
-      for (let j = Math.floor((z - reach) / step); j < (z + reach) / step; j++) {
-        const rand = mulberry(i * 7829 + j * 573)
-        for (let n = 0; n < 17; n++) {
-          const a = (i + rand()) * step,
-            b = (j + rand()) * step
-          if (!outskirts(a, b)) continue
-          const k = Math.floor(rand() * (n < 12 ? 7 : n < 16 ? 10 : 15))
-          p.push(makeProp('p' + i + '/' + j + '/' + n, k, a, b, rand() * 6))
-        }
-      }
-  }
   for (const chunk of chunks) {
+    if (diam < 74)
+      for (const [u, v, bearing, kind] of chunk.sign || []) {
+        if (!near(u, v, Math.max(135, diam * 5))) continue
+        // LTA's bearing is clockwise from north. Chevron bearings give
+        // the direction of their arrow, perpendicular to the reader.
+        const angle = (-bearing * Math.PI) / 128 + (kind === 4 || kind === 25 ? Math.PI / 2 : 0)
+        const sign = makeProp(
+          'sgn' + u + '/' + v + '/' + kind + '/' + bearing,
+          39,
+          u,
+          v,
+          angle,
+          postHeight(kind),
+        )
+        sign.sign = kind
+        p.push(sign)
+      }
     for (const [u, v, h] of chunk.t || [])
       if (near(u, v, Math.max(range, 120)) && outskirts(u, v))
         p.push(makeProp('t' + u + '/' + v, h < 8 ? 17 : 18, u, v, 0, clamp(h, 5, 21)))
     for (const [u, v] of chunk.l || [])
       if (near(u, v, Math.max(range, 100)) && outskirts(u, v)) p.push(makeProp('l' + u + '/' + v, 20, u, v))
-    for (const [w, , line] of chunk.r) {
-      if (w < 3) continue
-      for (let j = 2; j < line.length; j += 2) {
-        const a = line[j - 2],
-          b = line[j - 1],
-          dx = line[j] - a,
-          dz = line[j + 1] - b,
-          len = Math.hypot(dx, dz)
-        if (!near(a, b, Math.max(130, range) + len)) continue
-        const rand = mulberry((a * 31 + b * 97) | 0)
-        for (let f = 7 + rand() * 8; f < len; f += 21) {
-          const u = a + (dx * f) / len,
-            v = b + (dz * f) / len
-          const k = [15, 16, 16, 21, 19, 13][Math.floor(rand() * 6)]
-          if (outskirts(u, v) && near(u, v, Math.max(130, range)))
-            p.push(makeProp('v' + u + '/' + v, k, u, v, Math.atan2(-dz, dx)))
-        }
-      }
-    }
   }
   return p
 }
@@ -484,7 +524,19 @@ function worldItem(name: string, f: number, r: number, w: number, h: number, id:
   return { id, name, k: -2, ...world(f, r), s: Math.max(w, h), r: Math.hypot(w, h) * 0.51, yaw: 0, points }
 }
 export const marketSites = (): Item[] => [
-  worldItem('Tiong Bahru Market', 35, -35, 95, 55, 'market'),
+  {
+    id: 'market',
+    name: 'Tiong Bahru Market',
+    k: -2,
+    ...world(46, -40),
+    s: 109,
+    r: 71,
+    yaw: 0,
+    points: marketOutline.map(([f, r]) => {
+      const p = world(f, r)
+      return [p.x, p.z] as Pt
+    }),
+  },
   worldItem('Block 71', 17.85, 24.3, 57, 25, '71'),
   worldItem('Block 58', 84.2, 24.3, 57, 25, '58'),
 ]
@@ -492,14 +544,24 @@ export const marketSites = (): Item[] => [
 // OSM roads can run through concourses, car parks, checkpoints and void decks.
 // Preserve a navigable corridor under the roof instead of sealing the road.
 export class PassageIndex {
-  cells = new Map<number, [number, Pt, Pt][]>()
-  add(roads: Chunk['r']) {
+  cells = new Map<number, [number, Pt, Pt, string][]>()
+  private sources = new Map<string, Set<number>>()
+  remove(id: string) {
+    for (const k of this.sources.get(id) || []) {
+      const keep = this.cells.get(k)!.filter((part) => part[3] !== id)
+      if (keep.length) this.cells.set(k, keep)
+      else this.cells.delete(k)
+    }
+    this.sources.delete(id)
+  }
+  add(roads: Chunk['r'], id = '') {
+    if (id && !this.sources.has(id)) this.sources.set(id, new Set())
     for (const [width, , line] of roads) {
       const w = Math.max(0.45, width * 0.5 - 0.1)
       for (let i = 2; i < line.length; i += 2) {
         const a: Pt = [line[i - 2], line[i - 1]],
           b: Pt = [line[i], line[i + 1]]
-        const seg: [number, Pt, Pt] = [w, a, b]
+        const seg: [number, Pt, Pt, string] = [w, a, b, id]
         for (
           let c = Math.floor((Math.min(a[0], b[0]) - w) / 16);
           c <= Math.floor((Math.max(a[0], b[0]) + w) / 16);
@@ -513,6 +575,7 @@ export class PassageIndex {
             const key = c * 1e4 + r
             if (!this.cells.has(key)) this.cells.set(key, [])
             this.cells.get(key)!.push(seg)
+            if (id) this.sources.get(id)!.add(key)
           }
       }
     }

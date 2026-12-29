@@ -1,0 +1,170 @@
+import * as T from 'three'
+import { Passengers } from './passengers'
+import { walker } from './people'
+import { animal } from './animals'
+import { mat } from './art'
+import { tau } from './motion'
+import { model, smallModel, bus } from './props'
+import { hallFloor, hallLocal, local } from './market'
+import type { Game } from './game'
+import type { Item } from './items'
+import { clamp } from './geo'
+export function floorAt(it: Item) {
+  if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
+  const { f, r } = local(it.x, it.z)
+  if (f > -16 && f < 100) {
+    if (r > 1.18 && r < 3.1 && (f < 43 || f > 51)) return 0.221
+    if ((r > 8.2 && r < 13) || (r < -3.58 && (f < 35 || f > 65 || r < -6.04))) return 0.094
+  }
+  return it.k === -4 ? 0.086 : 0.039
+}
+// Geometry is baked once per pose. The simulation retains the same item
+// across map refreshes and picking, including the yaw on a bend.
+export class Actors {
+  root = new T.Group()
+  passengers = new Passengers()
+  groups = new Map<string, T.InstancedMesh>()
+  private routes = new Map<string, T.InstancedMesh>()
+  active = new Set<T.InstancedMesh>()
+  dummy = new T.Object3D()
+  shades = new T.InstancedMesh(
+    new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0x302a38, transparent: true, opacity: 0.24, depthWrite: false }),
+    1024,
+  )
+  constructor() {
+    this.shades.frustumCulled = false
+    this.shades.count = 0
+    this.root.add(this.shades, this.passengers.root)
+  }
+  update(g: Game, cam: T.Vector3) {
+    this.passengers.update(g, cam)
+    for (const o of this.active) {
+      o.visible = false
+      o.count = 0
+    }
+    this.active.clear()
+    this.shades.count = 0
+    const indoors = g.indoors,
+      ob = this.dummy,
+      exiting = indoors && hallLocal(g.x, g.z).u >= 23
+    const dx = cam.x - g.x,
+      dz = cam.z - g.z,
+      len = Math.hypot(dx, dz) || 0.01
+    const cx = dx / len,
+      cz = dz / len
+    for (const it of g.actors) {
+      const m = it.motion!,
+        person = it.k === -4,
+        pet = it.k === 9 || it.k === 10,
+        car = !person && !pet
+      if (g.taken.has(it.id) || m.fade <= 0.01 || (!!it.indoor !== indoors && !exiting)) continue
+      const rx = it.x - g.x,
+        rz = it.z - g.z,
+        r = Math.hypot(rx, rz)
+      if (r > (car ? Math.max(155, g.d * 5) : indoors ? 23 : 43)) continue
+      const behind = rx * cx + rz * cz,
+        offset = Math.abs(rx * cz - rz * cx)
+      if (behind > len + (car ? it.s : 2)) continue
+      if (person && Math.hypot(rx - dx, rz - dz) < 1.58) continue
+      if (car) {
+        // A centred test misses the nose / tail or the side of a bus that
+        // actually envelops the camera. Project its oriented bounds onto
+        // the line of sight, including its full width and roof height.
+        const c = Math.cos(it.yaw),
+          s = Math.sin(it.yaw)
+        const along = Math.abs(c * cx - s * cz),
+          across = Math.abs(c * cz + s * cx)
+        const rad = it.s * (it.k === 19 ? 0.111 : 0.223),
+          half = it.s * 0.513
+        const reach = along * half + across * rad,
+          side = across * half + along * rad
+        const span = clamp((behind - reach) / len, 0, 1)
+        if (
+          behind + reach > 0 &&
+          behind - reach < len + 0.13 &&
+          offset < side + g.d * 0.38 * (1 - span) + 0.035 &&
+          g.d * 0.14 * (1 - span) + span * cam.y < it.s * 0.38 + 0.12
+        )
+          continue
+      } else if (
+        behind > 0 &&
+        behind < len + 0.46 &&
+        offset < (person ? 0.46 : 0.14) + g.d * 0.26 &&
+        it.s + 0.1 + floorAt(it) > g.d * 0.16 + (behind * cam.y) / len
+      )
+        continue
+      const simple = r > (car ? it.s * 8 : pet ? 12 : 21)
+      if (person && simple) continue
+      const frames = person ? 16 : 12
+      const frame = Math.floor(((m.phase / tau) % 1) * frames + 0.5) % frames
+      const key = simple
+        ? 'far' + it.k
+        : person
+          ? 'p' + m.walk + '/' + frame
+          : pet
+            ? 'a' + it.k + '/' + frame
+            : it.route
+              ? it.route + it.dest
+              : 'v' + it.k
+      let mesh = this.groups.get(key)
+      if (!mesh) {
+        const geo = simple
+          ? smallModel(it.k)
+          : person
+            ? walker(m.walk!, (frame * tau) / frames)
+            : pet
+              ? animal(it.k, (frame * tau) / frames)
+              : it.route
+                ? bus(it.route, it.dest!)
+                : model(it.k)
+        mesh = new T.InstancedMesh(geo, mat, car && !it.route ? 256 : 32)
+        mesh.castShadow = !simple
+        mesh.receiveShadow = true
+        mesh.frustumCulled = false
+        mesh.count = 0
+        this.root.add(mesh)
+        this.groups.set(key, mesh)
+        if (!simple && it.route) this.routes.set(key, mesh)
+      }
+      if (mesh.count >= mesh.instanceMatrix.count) continue
+      if (!this.active.has(mesh)) {
+        mesh.visible = true
+        mesh.instanceMatrix.needsUpdate = true
+        this.active.add(mesh)
+      }
+      const y = floorAt(it),
+        s = it.s * clamp(m.fade * 1.45, 0, 1)
+      ob.position.set(it.x, y, it.z)
+      ob.rotation.set(0, it.yaw, 0)
+      ob.scale.setScalar(s)
+      ob.updateMatrix()
+      mesh.setMatrixAt(mesh.count++, ob.matrix)
+      if (this.shades.count >= 1024) continue
+      ob.position.y += 0.012
+      ob.position.x += 0.031 * s
+      ob.scale.set(
+        s * (car ? 1.035 : pet ? 0.83 : 0.372),
+        1,
+        s * (car ? (it.k === 19 ? 0.25 : 0.494) : pet ? 0.35 : 0.245),
+      )
+      ob.updateMatrix()
+      this.shades.setMatrixAt(this.shades.count++, ob.matrix)
+    }
+    // A trip can visit hundreds of different services. A bus that
+    // left the district should not hold a GPU instance buffer forever.
+    if (this.routes.size > 20)
+      for (const [key, mesh] of this.routes) {
+        if (this.active.has(mesh)) continue
+        mesh.removeFromParent()
+        mesh.dispose()
+        this.groups.delete(key)
+        this.routes.delete(key)
+        if (this.routes.size <= 14) break
+      }
+    this.shades.visible = this.shades.count > 0
+    this.shades.instanceMatrix.clearUpdateRanges()
+    if (this.shades.count) this.shades.instanceMatrix.addUpdateRange(0, this.shades.count * 16)
+    this.shades.instanceMatrix.needsUpdate = true
+  }
+}

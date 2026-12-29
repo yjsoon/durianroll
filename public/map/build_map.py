@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse, collections, gzip, json, math, pathlib
 import shapely as shp
 from shapely.geometry.polygon import orient
+from shapely.ops import split
 
 CUSTOM = set("""
 r21297472 w256163011 w256163012 w46595395 w261191086 w827855854 w116800998
@@ -243,12 +244,65 @@ def main():
         return clean_ring([round(u) for pt in g.exterior.coords[:-1] for u in pt])
 
     coast = union(land, 800)
-    # Inland cut-outs (e.g. reservoirs) should stay blue.
+    # The LTA drains divide Edgedale Plains into two dry pieces. The two
+    # causeways, meanwhile, connect Coney Island to the main coast polygon.
+    # Cut across each narrow causeway. Preserve the existing save ID for
+    # Coney and leave both parts of the estate as unnumbered scenery.
+    pieces = [coast[0]]
+    for line in [[(6530, -14600), (6530, -14400)], [(8030, -12790), (8420, -12790)]]:
+        pieces = [
+            part
+            for shape in pieces
+            for part in split(shape, shp.LineString(line)).geoms
+        ]
+    main = max(pieces, key=lambda g: g.area)
+    coney = next(p for p in pieces if p.contains(shp.Point(7410, -13900)))
+    assert 850_000 < coney.area < 1_150_000 and coney is not main
+    coast[0] = main
+    coast.append(coast[17])
+    coast[17] = coney
+    coast.extend(p for p in pieces if p is not main and p is not coney and p.area > 800)
+    # A hole in one piece of land can contain another, e.g. a canal
+    # enclosing flats. Keep dry ground out of the inland water layer.
+    index = shp.STRtree(coast)
     for p in coast:
         for h in p.interiors:
             hole = shp.Polygon(h)
             if hole.area > 1000:
-                water.append(hole)
+                for i in index.query(hole):
+                    if coast[i] is not p:
+                        hole = hole.difference(coast[i])
+                if not hole.is_empty:
+                    water.append(hole)
+
+    def flat_outlines(polys, eps):
+        # The game draws simple rings. Divide a holed shape through its
+        # interior and keep both halves instead of painting over the hole.
+        for p in polys:
+            clean = shp.set_precision(p.simplify(eps), 1)
+            queue = list(shp.get_parts(clean))
+            while queue:
+                g = queue.pop()
+                if g.geom_type != "Polygon" or g.area < 2:
+                    continue
+                holes = [
+                    shp.Polygon(h) for h in g.interiors if shp.Polygon(h).area > 16
+                ]
+                if not holes:
+                    yield [
+                        round(x)
+                        for pt in orient(g, sign=-1).exterior.coords[:-1]
+                        for x in pt
+                    ]
+                    continue
+                biggest = max(holes, key=lambda a: a.area)
+                point = biggest.representative_point()
+                left, top, right, base = g.bounds
+                cutter = shp.LineString([(left - 2, point.y), (right + 2, point.y)])
+                parts = [part for part in split(g, cutter).geoms if part.area > 0]
+                assert len(parts) >= 2
+                queue.extend(parts)
+
     print("coast", len(coast), flush=True)
     blue = union(water, 2900)
     parks = union(green, 10000)
@@ -256,14 +310,14 @@ def main():
         "chunks": sorted(chunks),
         "land": [outline(g, 3) for g in coast],
         "islands": [ISLANDS.get(n, "") for n in range(len(coast))],
-        "green": [outline(g, 16) for g in parks],
-        "water": [outline(g, 6) for g in blue],
+        "green": list(flat_outlines(parks, 16)),
+        "water": list(flat_outlines(blue, 1.5)),
     }
     write("overview", overview)
     print(
-        len(parks),
+        len(overview["green"]),
         "park outlines,",
-        len(blue),
+        len(overview["water"]),
         "water outlines;",
         sum(x.stat().st_size for x in out.glob("*.bin")),
         "bytes",

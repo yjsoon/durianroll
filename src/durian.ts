@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Art, orb, pipe, ink, cream } from './art'
+import { Art, gem, pipe } from './art'
 import { mulberry } from './geo'
 const V = T.Vector3
 
@@ -95,12 +95,30 @@ export function durian() {
     eyes.sphere(0x262536, sign * 0.152, 0.016, 0.466, 0.077, 0.106, 0.04)
     eyes.sphere(0xfff7d6, sign * 0.152 - 0.009, 0.038, 0.485, 0.023, 0.026, 0.012)
   }
-  a.add(orb, 0x3d291d, 0, -0.059, 0.475, 0.111, 0.022, 0.016)
+  // The mouth opens when the newest pickup lands. Model the tongue and
+  // eye highlights separately so the face continues to read at city scale.
+  const smile = new Art()
+  smile.sphere(0x4d2829, 0, 0, 0, 0.114, 0.087, 0.018)
+  smile.sphere(0xff8160, 0.002, -0.019, 0.008, 0.074, 0.035, 0.009)
+  const mouth = smile.mesh(false)
+  mouth.position.set(0, -0.064, 0.478)
+  mouth.name = 'chomp'
+  mouth.scale.y = 0.32
+  const glints = new Art()
+  for (const sign of [-1, 1]) {
+    const x = sign * 0.152 - 0.007
+    glints.add(gem, 0xfff5c7, x, 0.022, 0.49, 0.018, 0.06, 0.009)
+    glints.add(gem, 0xfff5c7, x, 0.022, 0.49, 0.053, 0.018, 0.009)
+    glints.sphere(0xffffff, x + 0.018, -0.006, 0.489, 0.015)
+  }
+  const stars = glints.mesh(false)
+  stars.name = 'joy'
+  stars.visible = false
   const main = a.mesh()
-  fruit.rotation.set(-0.19, -0.909, 0.064, 'YXZ')
+  fruit.rotation.set(-0.19, -(Math.PI - 0.662), 0.064, 'YXZ')
   const expression = eyes.mesh(false)
   expression.name = 'blink'
-  fruit.add(main, expression)
+  fruit.add(main, expression, mouth, stars)
   group.add(fruit)
   return group
 }

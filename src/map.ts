@@ -1,53 +1,39 @@
 import * as T from 'three'
-import { Art, mat, polygon, cream, teal, white, ink, cube, gem } from './art'
-import {
-  Game,
-  ring,
-  bounds,
-  type Overview,
-  type Chunk,
-  type Sky,
-  type Item,
-  extras,
-  opening,
-  marketSites,
-} from './game'
-import { mulberry, inPoly, clamp } from './geo'
-import { flats, market, road, world, local, start } from './market'
+import { signGeometry, signMaterial } from './signs'
+import { lettering } from './road-paint'
+import { skylineBatch, dimensions } from './skyline'
+import { frontage, walkUp, windows, expo } from './frontage'
+import { Survey, type SurveyData } from './survey'
+import measured from './street-files.json'
+const streetKeys = new Set(measured)
+import { Hall } from './hall'
+import { Actors, floorAt } from './actors'
+import { arrival } from './outings'
+import { Traffic, type Network } from './traffic'
+import { Art, mat, polygon, cream, white } from './art'
+import { Game, ring, type Overview, type Chunk, type Sky, type Item, marketSites } from './game'
+import { inPoly, clamp } from './geo'
+import { StopSigns } from './stop-sign'
+import { marketFloor } from './market-shell'
+import { streetGroup, flats, market, road, world, local, start, hallLocal } from './market'
 import { model, smallModel } from './props'
 import { Relief } from './relief'
 import { landmarks } from './landmarks'
-const callbacks = new Map<string, (a: any) => void>()
-const failures = new Map<string, number>()
-const worker = new Worker(new URL('./load.worker.ts', import.meta.url), { type: 'module' })
-worker.onmessage = ({ data: { name, data, error } }) => {
-  if (error) {
-    const n = (failures.get(name) || 0) + 1
-    failures.set(name, n)
-    if (n === 3) {
-      const notice = document.getElementById('loadtext')
-      if (notice) notice.textContent = 'Map download interrupted. Retrying…'
-    }
-    setTimeout(() => worker.postMessage(name), Math.min(10000, n * 1250))
-    return
-  }
-  callbacks.get(name)?.(data)
-  callbacks.delete(name)
-}
-export const load = <T>(name: string) =>
-  new Promise<T>((resolve) => {
-    callbacks.set(name, resolve)
-    worker.postMessage(name)
-  })
+import { load } from './map-loader'
+export { load }
 const near = (x: number, z: number, x1: number, z1: number, r: number) =>
   Math.abs(x - x1) < r && Math.abs(z - z1) < r
 const palette = [0xf0e2c9, 0xfff3db, 0xe6e7de, 0xd6dcd5, 0xeac9af, 0xf7eee0, 0xd2e6e8]
+const whiteTone = new T.Color(0xffffff)
+const distantWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.57))
+const whiteWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.94))
 const skyPalette = [0x6695af, 0x7ab0c3, 0x99b6c6, 0x789bb8]
 const layers = new Map<number, T.MeshLambertMaterial>()
 function facade(style: number) {
   if (layers.has(style)) return layers.get(style)!
   const c = document.createElement('canvas')
-  c.width = c.height = 128
+  c.width = style >= 2 ? 512 : 128
+  c.height = style >= 2 ? 384 : 128
   const p = c.getContext('2d')!,
     glass = style === 1,
     shop = style === 2
@@ -65,6 +51,7 @@ function facade(style: number) {
     rect('#b3babb', 7, 100, 114, 6)
     rect(shop ? '#2a9f93' : '#edb590', 0, 114, 128, 14)
   } else rect('#98b8ce', 3, 5, 123, 14)
+  if (style >= 2) windows(p, style)
   const map = new T.CanvasTexture(c)
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.colorSpace = T.SRGBColorSpace
@@ -73,15 +60,40 @@ function facade(style: number) {
   layers.set(style, m)
   return m
 }
-function architecture(height: number, type: string, id: number, r: number[], x: number, z: number) {
+const wall = new T.PlaneGeometry(1, 1)
+function architecture(
+  height: number,
+  type: string,
+  id: number,
+  r: number[],
+  x: number,
+  z: number,
+  name: string,
+) {
   const g = new T.Group(),
     a = new Art(),
-    s = type === 'shophouse' ? 2 : height > 59 && !type.startsWith('hdb') ? 1 : 0
+    old = walkUp(x, z, height, type),
+    bay = name.includes('Marina Bay Sands'),
+    s = bay
+      ? 5
+      : old
+        ? 3
+        : type === 'shophouse'
+          ? 2
+          : height > 59 && !type.startsWith('hdb')
+            ? 1
+            : type.startsWith('hdb')
+              ? 4
+              : 0
   const h = Math.max(height, 2),
     floors = Math.max(1, Math.round(h / 3.25))
   const flat = r.map((v, i) => v - (i % 2 ? z : x))
   const roof = polygon(flat),
-    tint = s === 1 ? skyPalette[id % 4] : palette[id % 7]
+    tint = bay ? 0xf7faf8 : s === 3 ? 0xfffdf2 : s === 1 ? skyPalette[id % 4] : palette[id % 7]
+  let area = 0
+  for (let n = 0; n < flat.length; n += 2)
+    area += flat[n] * flat[(n + 3) % flat.length] - flat[n + 1] * flat[(n + 2) % flat.length]
+  const face = area < 0 ? 1 : -1
   a.add(roof, s === 2 ? 0xd77548 : 0xeee6cf, 0, h, 0)
   roof.dispose()
   const details = new Art(),
@@ -96,15 +108,26 @@ function architecture(height: number, type: string, id: number, r: number[], x: 
       bz = flat[j + 1],
       width = Math.hypot(bx - ax, bz - az)
     const n = Math.max(1, Math.round(width / 3.5))
-    const wall = new T.PlaneGeometry(width, h)
     const angle = Math.atan2(az - bz, bx - ax)
-    a.add(wall, tint, (ax + bx) / 2, h / 2, (az + bz) / 2, 1, 1, 1, angle)
-    wall.dispose()
+    a.add(
+      wall,
+      tint,
+      (ax + bx) / 2,
+      h / 2,
+      (az + bz) / 2,
+      Math.fround(width) || 1e-8,
+      Math.fround(h),
+      1,
+      angle,
+    )
     if (width > 3.9) {
       const cx = (ax + bx) * 0.5,
         cz = (az + bz) * 0.5
       details.box(s === 2 ? 0xbe4d2e : cream, cx, h - 0.052, cz, width + 0.14, 0.233, 0.49, angle)
-      if (hdb) {
+      if (old || hdb) frontage(details, id, old, h, name, cx, cz, width, angle, face)
+      if (bay) {
+        expo(details, h, cx, cz, width, angle, face)
+      } else if (hdb && !old) {
         // Painted stair cores, horizontal bands and recessed ground-floor arcades
         details.box(0x55646b, cx, 1.454, cz, width, 2.871, 0.11, angle)
         const count = Math.ceil(width / 5.2)
@@ -149,7 +172,9 @@ function architecture(height: number, type: string, id: number, r: number[], x: 
             )
       }
     }
-    uvs.push(0, floors, n, floors, 0, 0, n, 0)
+    const cols = s >= 2 ? n / 4 : n,
+      rows = s >= 2 ? floors / 3 : floors
+    uvs.push(0, rows, cols, rows, 0, 0, cols, 0)
   }
   const top = a.p.length / 3 - uvs.length / 2
   if (h > 9 && inPoly(0, 0, ring(flat))) {
@@ -157,12 +182,9 @@ function architecture(height: number, type: string, id: number, r: number[], x: 
     details.box(0xb5c8c5, 0, h + 1.347, 0, 4.112, 0.19, 3.314)
     if (hdb) details.cyl(0x8fa9b4, 0, h + 2.401, 0, 2.385, 1.974)
   }
-  const extras = details.geo()
-  a.add(extras, 0xffffff, 0, 0, 0)
-  const geo = a.geo()
+  const geo = a.geo(details)
   const coords = new Float32Array(geo.attributes.position.count * 2)
   coords.set(uvs, top * 2)
-  extras.dispose()
   geo.setAttribute('uv', new T.BufferAttribute(coords, 2))
   const m = new T.Mesh(geo, facade(s))
   m.castShadow = true
@@ -171,7 +193,7 @@ function architecture(height: number, type: string, id: number, r: number[], x: 
   g.position.set(x, 0, z)
   return g
 }
-function strip(a: Art, line: number[], w: number, x: number, z: number, bound: number) {
+function strip(a: Art, line: number[], w: number, x: number, z: number, bound: number, surveyed: boolean) {
   for (let j = 2; j < line.length; j += 2) {
     const ax = line[j - 2],
       az = line[j - 1],
@@ -183,16 +205,16 @@ function strip(a: Art, line: number[], w: number, x: number, z: number, bound: n
     if (!near(x, z, u, v, bound + l * 0.5) || l < 0.2) continue
     const ry = Math.atan2(-dz, dx)
     const { f, r } = local(u, v)
-    if (f > -16 && f < 98 && r > -3.3 && r < 8 && l < 65) continue
-    a.box(0xd2c7ae, u, -0.064, v, l + 1, 0.067, w + 2.36, ry)
-    a.box(0x93989c, u, -0.02, v, l + 0.71, 0.036, w, ry)
-    if (w >= 5 && near(u, v, x, z, 180)) {
+    if (surveyed && f > -16 && f < 98 && r > -3.3 && r < 8 && l < 65) continue
+    a.ground(0xd2c7ae, u, -0.0305, v, l + 1, w + 2.36, ry)
+    a.ground(0x93989c, u, -0.002, v, l + 0.71, w, ry)
+    if (!surveyed && w >= 5 && near(u, v, x, z, 180)) {
       for (let side of [-1, 1]) {
         const off = side * (w * 0.5 - 0.23)
-        a.box(0xffd443, u - (dz / l) * off, 0.002, v + (dx / l) * off, l, 0.004, 0.105, ry)
+        a.ground(0xffd443, u - (dz / l) * off, 0.004, v + (dx / l) * off, l, 0.105, ry)
       }
       for (let d = 1; d < l; d += 6)
-        a.box(white, ax + (dx * d) / l, 0.001, az + (dz * d) / l, 2, 0.005, 0.115, ry)
+        a.ground(white, ax + (dx * d) / l, 0.0035, az + (dz * d) / l, 2, 0.115, ry)
     }
   }
 }
@@ -204,44 +226,79 @@ function clear(o: T.Object3D) {
 }
 function terrain(r: number[], y: number, color: number) {
   const m = new T.Mesh(polygon(r), new T.MeshLambertMaterial({ color, side: T.DoubleSide }))
+  m.geometry.userData.ground = true
   m.position.y = y
   m.receiveShadow = true
   return m
 }
-function skylineBatch() {
-  // Repeat the same window module at approximate storey height on the
-  // instanced skyline. The roof uses the blank corner of the facade atlas.
-  const box = cube.clone(),
-    uv = box.attributes.uv
-  for (let i = 0; i < uv.count; i++) {
-    const roof = Math.abs(box.attributes.normal.getY(i)) > 0.5
-    uv.setXY(i, roof ? 0 : uv.getX(i) * 5, roof ? 0 : uv.getY(i) * 6)
-  }
-  const material = new T.MeshLambertMaterial({ map: facade(0).map })
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <uv_vertex>',
-      `#include <uv_vertex>
-    float facadeLength=abs(normal.x)>0.5?length(instanceMatrix[2].xyz):length(instanceMatrix[0].xyz);
-    vMapUv*=vec2(max(1.,floor(facadeLength/4.+.5))/5.,max(1.,floor(length(instanceMatrix[1].xyz)/3.3+.5))/6.);
-   `,
-    )
-  }
-  return new T.InstancedMesh(box, material, 135000)
-}
 export class IslandMap {
   relief?: Relief
   chunks = new Map<string, Chunk>()
-  pending = new Set<string>()
+  pending = new Map<string, Promise<void>>()
+  plannedStreets = new Map<string, Promise<void>>()
+  private defer = new Map<string, number>()
   terrain = new T.Group()
+  seaPlane = new T.Mesh(
+    new T.PlaneGeometry(1, 1, 16, 16),
+    new T.MeshBasicMaterial({ color: 0x39bed2, depthWrite: false }),
+  )
   layers: T.Mesh[] = []
   land: T.Mesh[] = []
   specials = new Map<string, T.Group>()
+  // IDs and dimensions are immediately available for collisions and
+  // discovery. Populate the expensive meshes only near their district.
+  private pendingLandmarks = new Map<string, () => T.Group>()
+  landmark(id: string) {
+    const root = this.specials.get(id)!
+    const make = this.pendingLandmarks.get(id)
+    if (make) {
+      const model = make()
+      root.name = model.name
+      root.add(...model.children.slice())
+      this.pendingLandmarks.delete(id)
+    }
+    return root
+  }
   details = new Map<number, T.Group>()
+  private nearbyFacades: Chunk['b'] = []
+  private prepared = new Map<number, T.Group>()
+  private nextFacade = 0
+  private warmFrame = 0
+  // Construct detailed buildings one at a time before the player needs
+  // them. Only the usual distance check can actually put one in the scene.
+  prepare() {
+    if (!this.ready || this.dirty || this.game.sea) return
+    if (this.pendingLandmarks.size && this.game.d > 1.6) {
+      const { x, z, d } = this.game
+      for (const l of this.game.special) {
+        if (
+          !this.pendingLandmarks.has(l.id) ||
+          this.game.taken.has(l.id) ||
+          !near(x, z, l.x, l.z, Math.max(2100, d * 16))
+        )
+          continue
+        this.landmark(l.id)
+        return
+      }
+    }
+    if (this.game.d >= 68) return
+    if (++this.warmFrame % 2 && this.prepared.size < 70) {
+      const next = this.nearbyFacades[this.nextFacade]
+      if (next) {
+        this.nextFacade++
+        const [h, f, name, r, id] = next,
+          [x, z] = this.game.sky[id]
+        this.prepared.set(id, architecture(h, f, id, r, x, z, name))
+        return
+      }
+    }
+    this.survey.warmOne()
+  }
   sample = new T.Object3D()
   horizon = skylineBatch()
   props = new Map<number, T.InstancedMesh>()
   street = road()
+  plinth = streetGroup()
   routes?: T.Mesh
   oldx = Infinity
   oldz = Infinity
@@ -249,14 +306,23 @@ export class IslandMap {
   skyX = Infinity
   skyZ = Infinity
   skyD = 0
-  indices = new Map<number, number>()
+  // Dense building IDs index the instance buffer directly. The empty
+  // slot is -1 so building 0 and the first visible mesh are both valid.
+  private slots: Int32Array
+  private rotations = new Map<number, [number, number]>()
   next = 0
   dirty = false
   lastX = Infinity
   lastZ = Infinity
   lastD = 0
   propsDirty = false
-  startup = opening()
+  startup: Item[]
+  indoor = false
+  inAisle = false
+  hall = new Hall()
+  actors = new Actors()
+  stopSigns = new StopSigns()
+  survey: Survey
   ready = false
   constructor(
     public scene: T.Scene,
@@ -264,6 +330,10 @@ export class IslandMap {
     public data: Overview,
     sky: Sky[],
   ) {
+    this.slots = new Int32Array(sky.length).fill(-1)
+    this.startup = game.stock
+    this.survey = new Survey(game)
+    scene.add(this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
     const things = marketSites()
     this.specials.set('market', market())
     this.specials.set('71', flats(71))
@@ -271,12 +341,14 @@ export class IslandMap {
     for (const l of landmarks) {
       const id = 'L' + l.name
       things.push({ id, k: -2, x: l.x, z: l.z, s: l.size, r: l.radius, name: l.name, yaw: 0 })
-      const g = l.make()
+      const g = new T.Group()
       g.position.set(l.x, 0, l.z)
+      this.pendingLandmarks.set(id, l.make)
       this.specials.set(id, g)
     }
     game.configure(data, sky, things)
-    scene.add(this.street, this.terrain, this.horizon, ...this.specials.values())
+    this.plinth.add(marketFloor())
+    scene.add(this.plinth, this.street, this.terrain, this.horizon, ...this.specials.values())
     this.horizon.count = 0
     this.horizon.frustumCulled = false
     for (let i = 0; i < data.land.length; i++) {
@@ -298,22 +370,67 @@ export class IslandMap {
       this.layers.push(layer)
       this.terrain.add(layer)
     }
-    const sea = new T.Mesh(
-      new T.PlaneGeometry(300000, 300000),
-      new T.MeshBasicMaterial({ color: 0x39bed2 }),
-    )
+    const sea = this.seaPlane
+    sea.geometry.userData.ground = true
+    // Draw water between the sky and the terrain without writing depth.
+    // A single 300 km triangle used to clip through streets at oblique
+    // angles on mobile-precision rasterisers.
+    sea.renderOrder = -8
     sea.rotation.x = -Math.PI / 2
-    sea.position.y = -15
+    sea.position.y = -0.26
     scene.add(sea)
   }
-  async request(key: string) {
-    if (this.pending.has(key) || this.chunks.has(key) || !this.data.chunks.includes(key)) return
-    this.pending.add(key)
+  private delay(key: string) {
+    this.defer.set(key, performance.now() + 15000)
+  }
+  private async surveyTile(key: string) {
+    try {
+      const data = await load<SurveyData>('streets/' + key)
+      this.survey.add(key, data)
+      this.oldx = Infinity
+      this.dirty = true
+    } catch {
+      // The centreline layer is still usable without the optional LTA tile.
+      this.delay('streets/' + key)
+    } finally {
+      this.plannedStreets.delete(key)
+    }
+  }
+  async request(key: string, foreground = true) {
+    if (!foreground && (this.defer.get(key) ?? 0) > performance.now()) return
+    let detail = this.plannedStreets.get(key)
+    if (
+      this.game.d < 68 &&
+      streetKeys.has(key) &&
+      !this.survey.loaded.has(key) &&
+      !detail &&
+      (foreground || (this.defer.get('streets/' + key) ?? 0) <= performance.now())
+    ) {
+      detail = this.surveyTile(key)
+      this.plannedStreets.set(key, detail)
+    }
+    if (!this.chunks.has(key) && this.data.chunks.includes(key)) {
+      if (!this.pending.has(key))
+        this.pending.set(
+          key,
+          this.loadChunk(key).finally(() => this.pending.delete(key)),
+        )
+      try {
+        await this.pending.get(key)
+        this.defer.delete(key)
+      } catch (e) {
+        this.delay(key)
+        if (foreground) throw e
+      }
+    }
+    if (foreground && detail) await detail
+  }
+  private async loadChunk(key: string) {
     const c = await load<Chunk>(key)
     this.chunks.set(key, c)
-    this.pending.delete(key)
+    this.skyD = 0
     this.dirty = true
-    this.game.passages.add(c.r)
+    this.game.passages.add(c.r, key)
     for (const [h, f, n, r, i] of c.b) {
       this.game.footprints.set(i, ring(r))
       this.game.names.set(
@@ -329,23 +446,47 @@ export class IslandMap {
       )
     }
   }
-  async init() {
-    load<{ h: number[][] }>('relief').then((data) => {
-      this.relief = new Relief(data.h)
-      this.scene.add(this.relief.mesh)
-    })
-    await Promise.all([this.request('-2_0'), this.request('-2_-1')])
+  // The horizon has its own immutable footprint index. Release the
+  // detailed contours, road clearance cells and furniture after a jump.
+  private trim(x: number, z: number) {
+    if (this.chunks.size <= 12) return
+    for (const [key, tile] of this.chunks) {
+      const [i, j] = key.split('_').map(Number)
+      if (near(x, z, (i + 0.5) * 2048, (j + 0.5) * 2048, 3530)) continue
+      this.chunks.delete(key)
+      this.game.passages.remove(key)
+      for (const b of tile.b) this.game.footprints.delete(b[4])
+      this.skyD = 0
+    }
+  }
+  async init(network?: Network) {
+    void load<{ h: number[][] }>('relief')
+      .then((data) => {
+        this.relief = new Relief(data.h)
+        this.scene.add(this.relief.mesh)
+      })
+      .catch(() => {
+        /* Keep flat terrain if the height layer is unavailable. */
+      })
+    const [life] = await Promise.all([
+      network ?? load<Network>('life'),
+      this.request('-2_0'),
+      this.request('-2_-1'),
+    ])
+    this.game.traffic = new Traffic(life)
     this.update(0)
     this.ready = true
   }
-  async jump(x: number, z: number) {
+  async jump(x: number, z: number, exact = false) {
     const g = this.game
-    const key = Math.floor(x / 2048) + '_' + Math.floor(z / 2048)
+    const home = x === start.x && z === start.z
+    const landing = !exact && g.d < 10 ? arrival(x, z) : undefined
+    let bx = landing?.x ?? x,
+      bz = landing?.z ?? z
+    const key = Math.floor(bx / 2048) + '_' + Math.floor(bz / 2048)
     await this.request(key)
-    let best = Infinity,
-      bx = x,
-      bz = z
-    if (g.d < 10)
+    let best = Infinity
+    if (!exact && !home && !landing && g.d < 10)
       for (const [, , p] of this.chunks.get(key)?.r || []) {
         for (let i = 2; i < p.length; i += 2) {
           const u = (p[i - 2] + p[i]) / 2,
@@ -358,46 +499,97 @@ export class IslandMap {
           }
         }
       }
-    g.x = x === start.x ? x : bx
-    g.z = z === start.z ? z : bz
+    // Travel lets the street run while leaving the player exactly as
+    // they arrived. Rolling, growth and the game clock resume on input.
+    g.moving = false
+    g.x = bx
+    g.z = bz
+    if (landing) g.yaw = landing.yaw
     g.vx = g.vz = 0
+    g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
+    if (home && !g.onDeck) Object.assign(g, world(50, -2))
     this.dirty = true
-    this.update(0)
+    this.next = 0
+    this.update(g.streetTime)
+    return landing
   }
   update(t: number) {
     const g = this.game,
       { x, z } = g,
       d = g.visual
-    this.relief?.setScale(d, g.sea)
-    for (const [id, b] of this.specials) b.position.y = this.relief?.at(b.position.x, b.position.z) || 0
-    this.street.visible = near(x, z, start.x, start.z, Math.max(680, d * 9)) && d < 310
-    for (const s of g.special)
-      this.specials.get(s.id)!.visible =
-        !g.taken.has(s.id) && near(x, z, s.x, s.z, Math.max(1500, d * 12)) && !g.sea
+    this.prepare()
+    this.hall.update(g)
+    if (this.indoor !== g.indoors) {
+      this.indoor = g.indoors
+      this.dirty = true
+    }
+    const front = this.indoor && hallLocal(x, z).u < 19
+    if (front !== this.inAisle) {
+      this.inAisle = front
+      this.dirty = true
+      this.skyD = 0
+    }
+    this.seaPlane.position.set(x, -Math.max(0.26, Math.min(15, d * 0.018)), z)
+    this.seaPlane.scale.setScalar(Math.max(6900, d * 69))
+    this.relief?.setScale(d, g.sea, x, z)
+    this.terrain.visible = !this.relief?.mesh.visible && !g.won
+    if (g.sea && this.relief?.overview && !this.land[0].userData.atlas) {
+      // The coastline polygons are individually removable in the finale.
+      for (const m of this.land) {
+        const p = m.geometry.attributes.position,
+          uv = m.geometry.attributes.uv
+        for (let i = 0; i < p.count; i++)
+          uv.setXY(i, (p.getX(i) + 28170) / 57600, 1 - (p.getZ(i) + 20940) / 38400)
+        uv.needsUpdate = true
+        ;(m.material as T.Material).dispose()
+        m.material = new T.MeshBasicMaterial({ map: this.relief.overview, side: T.DoubleSide, fog: false })
+        m.userData.atlas = true
+      }
+    }
+    for (const b of this.specials.values()) b.position.y = this.relief?.at(b.position.x, b.position.z) || 0
+    this.street.visible = !this.inAisle && near(x, z, start.x, start.z, Math.max(680, d * 9)) && d < 310
+    this.plinth.visible = this.street.visible && !g.taken.has('market') && !this.indoor
+    for (const s of g.special) {
+      const visible =
+        !this.inAisle &&
+        !(this.indoor && s.id === 'market') &&
+        !g.taken.has(s.id) &&
+        near(x, z, s.x, s.z, Math.max(1500, d * 12)) &&
+        !g.sea
+      const obj = visible ? this.landmark(s.id) : this.specials.get(s.id)!
+      obj.visible = visible
+    }
     for (const a of g.islands) this.land[a.idx!].visible = !g.taken.has(a.id)
     for (const [i, b] of this.details)
-      if (g.taken.has('b' + i)) {
+      if (g.taken.buildings[i]) {
         clear(b)
         this.details.delete(i)
       }
     if (g.sea) {
       this.horizon.visible = false
       this.terrain.visible = !g.won
-      this.land[18].visible = !g.taken.has('i17')
       for (const l of this.layers) l.visible = false
     }
-    this.terrain.scale.y = Math.max(1, d * 0.02)
-    if (this.propsDirty) {
-      this.propsDirty = false
-      this.updateProps()
-    }
+    this.terrain.scale.y = g.sea ? 1 : Math.max(1, d * 0.02)
+    if (
+      this.indoor &&
+      !this.dirty &&
+      Math.abs(d - this.lastD) < 0.16 * d &&
+      Math.hypot(x - this.lastX, z - this.lastZ) < 2.5 &&
+      !this.propsDirty
+    )
+      return
+    const refreshProps = this.propsDirty
+    this.propsDirty = false
     if (
       !this.dirty &&
       Math.hypot(x - this.lastX, z - this.lastZ) < Math.max(5, d * 0.61) &&
       Math.abs(d - this.lastD) < d * 0.14 &&
       this.next > t
-    )
+    ) {
+      if (refreshProps) this.updateProps()
       return
+    }
     this.lastX = x
     this.lastZ = z
     this.lastD = d
@@ -407,16 +599,20 @@ export class IslandMap {
       const r = Math.max(360, d * 5)
       for (let i = Math.floor((x - r) / 2048); i <= Math.floor((x + r) / 2048); i++)
         for (let j = Math.floor((z - r) / 2048); j <= Math.floor((z + r) / 2048); j++)
-          void this.request(i + '_' + j)
+          void this.request(i + '_' + j, false)
     }
+    this.trim(x, z)
     const chunks = [...this.chunks.entries()]
       .filter(([k]) => {
         const [i, j] = k.split('_').map(Number)
         return near(x, z, i * 2048 + 1024, j * 2048 + 1024, 2050)
       })
       .map(([, v]) => v)
-    if (d < 150) g.items = this.startup.concat(extras(x, z, d, chunks))
-    else g.items = []
+    g.refresh(chunks)
+    if (this.inAisle) {
+      this.survey.root.visible = false
+      this.survey.trim()
+    } else this.survey.update()
     this.updateProps()
     const distance = Math.hypot(x - this.oldx, z - this.oldz)
     if (
@@ -432,11 +628,25 @@ export class IslandMap {
       const a = new Art()
       if (d < 145)
         for (const chunk of chunks)
-          for (const [w, , line] of chunk.r) strip(a, line, w, x, z, Math.max(260, d * 5))
+          for (const [w, , line] of chunk.r)
+            strip(
+              a,
+              line,
+              w,
+              x,
+              z,
+              Math.max(260, d * 5),
+              this.survey.loaded.has(Math.floor(line[0] / 2048) + '_' + Math.floor(line[1] / 2048)),
+            )
+      if (d < 65)
+        for (const chunk of chunks)
+          for (const [u, v, heading, k] of chunk.paint || [])
+            if (near(u, v, x, z, Math.max(235, d * 5))) lettering(a, u, v, heading, k)
       this.routes = a.mesh(false)
       this.routes.userData.version = this.chunks.size
       this.scene.add(this.routes)
     }
+    if (this.routes) this.routes.visible = !this.inAisle
     if (g.sea) {
       for (const m of this.details.values()) m.visible = false
     } else if (
@@ -454,56 +664,218 @@ export class IslandMap {
     const g = this.game,
       { x, z } = g,
       d = g.visual,
-      focus = d < 40 ? 175 : 0
+      focus = !this.inAisle && d < 40 ? Math.min(118, 78 + 1.6 * d) : 0
+    // A pedestrian can stand by a mall or an airport terminal hundreds
+    // of metres from its centre. Promote its actual footprint based on
+    // the nearest edge. Otherwise the distant box can cover the road.
+    const within = (id: number, r: number) => {
+      const [u, v, w, l] = g.sky[id]
+      const pad = Math.min(40, r * 0.35)
+      return (
+        Math.abs(u - x) < r + Math.max(0, 0.5 * w - pad) && Math.abs(v - z) < r + Math.max(0, 0.5 * l - pad)
+      )
+    }
     for (const [i, b] of this.details)
-      if (!focus || !near(x, z, b.position.x, b.position.z, focus + 40)) {
+      if (!focus || !within(i, focus + 40)) {
         clear(b)
         this.details.delete(i)
       }
-    if (focus)
+    this.nearbyFacades.length = 0
+    this.nextFacade = 0
+    const reach = this.inAisle ? 129 : focus + 57
+    for (const [id, b] of this.prepared)
+      if (d >= 40 || !within(id, reach + 23) || g.taken.buildings[id]) {
+        this.prepared.delete(id)
+        clear(b)
+      }
+    if (d < 40)
       for (const chunk of chunks)
-        for (const [h, f, , r, id] of chunk.b) {
+        for (const entry of chunk.b) {
+          const [h, f, name, r, id] = entry
           const [u, v] = g.sky[id]
           if (
             id === 57235 ||
             id === 57247 ||
             this.details.has(id) ||
-            !near(x, z, u, v, focus) ||
-            g.taken.has('b' + id)
+            !within(id, reach) ||
+            g.taken.buildings[id]
           )
             continue
-          const b = architecture(h, f, id, r, u, v)
+          if (!focus || !within(id, focus)) {
+            if (!this.prepared.has(id)) this.nearbyFacades.push(entry)
+            continue
+          }
+          const b = this.prepared.get(id) ?? architecture(h, f, id, r, u, v, name)
+          this.prepared.delete(id)
           this.scene.add(b)
           this.details.set(id, b)
         }
-    const m = this.horizon,
-      ob = this.sample,
-      col = new T.Color()
+    const proximity = (i: number) => Math.abs(g.sky[i][0] - x) + Math.abs(g.sky[i][1] - z)
+    this.nearbyFacades.sort((a, b) => proximity(a[4]) - proximity(b[4]))
+    const m = this.horizon
+    const matrices = m.instanceMatrix.array
     let count = 0
-    this.indices.clear()
-    ob.rotation.set(0, 0, 0)
-    g.nearby(x, z, Math.max(860, d * 9), (i) => {
-      if (this.details.has(i) || g.taken.has('b' + i)) return
+    const panel = m.geometry.attributes.panel as T.InstancedBufferAttribute
+    this.slots.fill(-1)
+    this.cut.clear()
+    g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
+      if (this.details.has(i) || g.taken.buildings[i]) return
       const [u, v, w, b, h, width, depth, angle] = g.sky[i]
+      if (d < 175 && h < 34 && Math.max(Math.abs(x - u), Math.abs(z - v)) > Math.max(780, d * 8)) return
       if (d > 350 && Math.max(w, b, h) < 0.026 * d && Math.hypot(x - u, z - v) > d * 3) return
       const ground = this.relief?.at(u, v) || 0
-      ob.rotation.y = (angle * Math.PI) / 180
-      ob.position.set(u, h * 0.5 + ground * 0.5, v)
-      ob.scale.set(width, h + ground, depth)
-      ob.updateMatrix()
-      this.indices.set(i, count)
-      m.setMatrixAt(count, ob.matrix)
-      m.setColorAt(count++, col.set(h > 60 ? skyPalette[i % 4] : palette[i % 7]))
+      // Snapshot bearings are whole degrees. Reuse a Y rotation and
+      // write Three's column-major scale / rotation / translation directly.
+      let rot = this.rotations.get(angle)
+      if (!rot) {
+        const half = (angle * Math.PI) / 360,
+          s = Math.sin(half)
+        rot = [1 - 2 * s * s, Math.cos(half) * 2 * s]
+        this.rotations.set(angle, rot)
+      }
+      const c = rot[0],
+        s = rot[1],
+        j = count * 16
+      matrices[j] = width * c
+      matrices[j + 1] = 0
+      matrices[j + 2] = -width * s
+      matrices[j + 3] = 0
+      matrices[j + 4] = 0
+      matrices[j + 5] = h + ground
+      matrices[j + 6] = 0
+      matrices[j + 7] = 0
+      matrices[j + 8] = depth * s
+      matrices[j + 9] = 0
+      matrices[j + 10] = depth * c
+      matrices[j + 11] = 0
+      matrices[j + 12] = u
+      matrices[j + 13] = (h + ground) * 0.5
+      matrices[j + 14] = v
+      matrices[j + 15] = 1
+      this.slots[i] = count
+      const [style, rows, cols, side] = dimensions(g.sky[i])
+      panel.setXYZW(count, style, rows, cols, side)
+      m.setColorAt(count++, (style === 7 ? whiteWall : distantWall)[i % 7])
     })
     m.count = count
+    panel.clearUpdateRanges()
+    if (count) panel.addUpdateRange(0, count * 4)
+    panel.needsUpdate = true
     m.instanceMatrix.clearUpdateRanges()
+    if (count) m.instanceMatrix.addUpdateRange(0, count * 16)
     m.instanceMatrix.needsUpdate = true
-    if (m.instanceColor) m.instanceColor.needsUpdate = true
+    if (m.instanceColor) {
+      m.instanceColor.clearUpdateRanges()
+      if (count) m.instanceColor.addUpdateRange(0, count * 3)
+      m.instanceColor.needsUpdate = true
+    }
+  }
+  // Temporarily cut down only the roofs intersecting the sightline to the
+  // durian. Keep the lower storeys for orientation and restore the instance
+  // when the camera clears it. No shared geometry or collision data changes.
+  cut = new Map<number, number>()
+  obstacles: { item: Item; m: T.InstancedMesh; slot: number; stored?: T.Matrix4 }[] = []
+  hidden = new T.Matrix4().makeScale(0, 0, 0)
+  private cutProps(cam: T.Vector3, target: T.Vector3, d: number) {
+    const ax = cam.x - target.x,
+      az = cam.z - target.z,
+      dist = Math.hypot(ax, az) || 0.01,
+      dx = ax / dist,
+      dz = az / dist
+    for (const o of this.obstacles) {
+      const { item: s, m, slot } = o
+      const x = s.x - target.x,
+        z = s.z - target.z
+      const f = x * dx + z * dz
+      const edge = clamp(1 - f / dist, 0, 1) * d * 0.48
+      const h = target.y + (cam.y - target.y) * clamp(f / dist, 0, 1)
+      const lateral = Math.abs(x * dz - z * dx)
+      const k = s.k
+      const w =
+        (k === 40
+          ? 0.085
+          : k === 39
+            ? 0.13
+            : k === 17 || k === 18
+              ? h < s.s * 0.43
+                ? 0.05
+                : 0.36
+              : k === 20
+                ? 0.042
+                : k === 35 || k === 21
+                  ? 0.446
+                  : 0.31) * s.s
+      const top = ([12, 19, 21, 15, 16, 35].includes(k) ? 0.46 : 1) * s.s + floorAt(s)
+      const hide = f > 0 && f < dist + w && h - edge < top && lateral < edge + w
+      if (k === 35) {
+        const plate = this.stopSigns.signs.get(s.id)
+        if (plate) plate.visible = !hide
+      }
+      if (hide === !!o.stored) continue
+      if (hide) {
+        o.stored = new T.Matrix4()
+        m.getMatrixAt(slot, o.stored)
+        m.setMatrixAt(slot, this.hidden)
+      } else {
+        m.setMatrixAt(slot, o.stored!)
+        o.stored = undefined
+      }
+      m.instanceMatrix.addUpdateRange(slot * 16, 16)
+      m.instanceMatrix.needsUpdate = true
+    }
+  }
+  cover(cam: T.Vector3, target: T.Vector3, d: number) {
+    const m = this.horizon,
+      g = this.game
+    this.hall.cover(g, cam)
+    if (d < 60) this.cutProps(cam, target, d)
+    if (!this.cut.size && (d < 24 || d > 780 || g.sea)) return
+    const dx = cam.x - target.x,
+      dz = cam.z - target.z,
+      dy = cam.y - target.y
+    const dist = Math.hypot(dx, dz) || 0.01,
+      ux = dx / dist,
+      uz = dz / dist
+    const next = new Map<number, number>()
+    const set = (id: number, h: number) => {
+      const i = this.slots[id]
+      if (i < 0 || g.taken.buildings[id]) return
+      const arr = m.instanceMatrix.array
+      arr[i * 16 + 5] = h
+      arr[i * 16 + 13] = h * 0.5
+      m.instanceMatrix.addUpdateRange(i * 16, 16)
+      m.instanceMatrix.needsUpdate = true
+    }
+    if (d >= 24 && d <= 780 && !g.sea) {
+      g.nearby(target.x + 0.5 * dx, target.z + 0.5 * dz, dist * 0.5 + 190, (i) => {
+        if (this.slots[i] < 0) return
+        const [x, z, w, b, h] = g.sky[i]
+        const roof = h + (this.relief?.at(x, z) || 0)
+        if (roof < target.y - 0.44 * d) return
+        const ax = x - target.x,
+          az = z - target.z
+        const f = ax * ux + az * uz,
+          r = Math.abs(ax * uz - az * ux)
+        const half = (Math.abs(w * ux) + Math.abs(b * uz)) * 0.49
+        if (
+          f < -half ||
+          f > dist + half ||
+          r > (Math.abs(w * uz) + Math.abs(b * ux)) * 0.5 + d * 0.45 * clamp(1 - f / dist, 0, 1)
+        )
+          return
+        const cap = Math.max(0.09, target.y + dy * clamp((f - half) / dist, 0, 1) - 0.52 * d)
+        if (cap >= roof) return
+        next.set(i, roof)
+        set(i, cap)
+      })
+    }
+    for (const [id, h] of this.cut) if (!next.has(id)) set(id, h)
+    this.cut = next
   }
   removeBuilding(i: number) {
-    const index = this.indices.get(i)
-    if (index === undefined) return
-    this.horizon.setMatrixAt(index, new T.Matrix4().makeScale(0, 0, 0))
+    const index = this.slots[i]
+    if (index === undefined || index < 0) return
+    this.horizon.setMatrixAt(index, this.hidden)
     this.horizon.instanceMatrix.addUpdateRange(index * 16, 16)
     this.horizon.instanceMatrix.needsUpdate = true
   }
@@ -523,21 +895,35 @@ export class IslandMap {
       d = g.visual,
       ob = this.sample
     for (const m of this.props.values()) m.count = 0
+    this.stopSigns.begin()
+    this.obstacles.length = 0
+    const exiting = this.indoor && hallLocal(g.x, g.z).u >= 20
     for (const s of g.items) {
+      if (s.motion || (!!s.indoor !== this.indoor && (!exiting || s.s < 0.4))) continue
       if (
         (s.s < 0.6 && Math.hypot(g.x - s.x, g.z - s.z) > Math.max(12, d * 4) && s.id.startsWith('a')) ||
         s.s < d * 0.02 ||
-        !near(g.x, g.z, s.x, s.z, Math.max(s.s > 2 ? 145 : s.s > 0.39 ? 42 : 18, d * 7)) ||
-        g.taken.has(s.id)
+        !near(
+          g.x,
+          g.z,
+          s.x,
+          s.z,
+          Math.max(s.k === 40 || s.k === 41 ? 110 : s.s > 2 ? 145 : s.s > 0.39 ? 42 : 18, d * 7),
+        ) ||
+        g.taken.has(s.id) ||
+        (s.table && g.taken.has(s.table))
       )
         continue
       const coarse =
         Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
         Math.max(s.s * ([17, 18].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
-      const key = s.k + (coarse ? 100 : 0)
+      const key = s.sign !== undefined ? 200 + s.sign : s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {
-        m = new T.InstancedMesh(coarse ? smallModel(s.k) : model(s.k), mat, 2600)
+        m =
+          s.sign !== undefined
+            ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 320)
+            : new T.InstancedMesh(coarse ? smallModel(s.k) : model(s.k), mat, 2600)
         m.count = 0
         m.castShadow = !coarse
         m.receiveShadow = true
@@ -545,17 +931,18 @@ export class IslandMap {
         this.scene.add(m)
         this.props.set(key, m)
       }
-      if (m.count >= 2600) continue
-      const { r, f } = local(s.x, s.z)
-      const pavement = f > -16 && f < 100 && ((r < -3.53 && r > -7.55) || (r > 8 && r < 11.7))
-      const verge = f > -6 && f < 100 && r > 1.25 && r < 3.25
-      const floor = verge ? 0.224 : pavement ? 0.066 : 0.03
-      ob.position.set(s.x, floor, s.z)
+      if (m.count >= m.instanceMatrix.count) continue
+      const floor = floorAt(s)
+      if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
+      ob.position.set(s.x, floor + (s.lift || 0), s.z)
       ob.rotation.set(0, s.yaw, 0)
-      ob.scale.setScalar(s.s)
+      if (s.rail !== undefined) ob.scale.set(s.rail, 2.6, 2.6)
+      else ob.scale.setScalar(s.s)
       ob.updateMatrix()
+      if (d < 60 && s.s > d * 0.37 && near(s.x, s.z, g.x, g.z, 12 + d * 10 + s.s))
+        this.obstacles.push({ m, item: s, slot: m.count })
       m.setMatrixAt(m.count++, ob.matrix)
-      if (!coarse && blobs.count < 1600 && d < 95) {
+      if (s.k !== 41 && !coarse && !s.lift && blobs.count < 1600 && d < 95) {
         const vehicle = [13, 15, 16, 19, 21].includes(s.k),
           shade = [17, 18].includes(s.k)
         ob.position.set(
@@ -572,10 +959,17 @@ export class IslandMap {
         blobs.setMatrixAt(blobs.count++, ob.matrix)
       }
     }
+    this.stopSigns.finish()
+    blobs.instanceMatrix.clearUpdateRanges()
+    if (blobs.count) blobs.instanceMatrix.addUpdateRange(0, blobs.count * 16)
     blobs.instanceMatrix.needsUpdate = true
     blobs.visible = blobs.count > 0
     for (const m of this.props.values()) {
-      m.instanceMatrix.needsUpdate = true
+      if (m.count) {
+        m.instanceMatrix.clearUpdateRanges()
+        m.instanceMatrix.addUpdateRange(0, m.count * 16)
+        m.instanceMatrix.needsUpdate = true
+      }
       m.visible = !!m.count
     }
   }

@@ -1,0 +1,622 @@
+/** Exercise the entry point, HUD and replay controls under a local DOM.
+ * LinkeDOM handles markup and events but has no layout or graphics engine.
+ * We substitute disk tiles, dialog methods, a canvas backing and a clock.
+ * This test is deliberately independent of a browser or a live site. */
+import { finishTiles } from './tiles-test'
+import { tileReader } from './src/relief'
+import { parseHTML, HTMLCanvasElement, HTMLInputElement, HTMLButtonElement } from 'linkedom'
+import { registerHooks } from 'node:module'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { radarPickups } from './src/radar'
+import { createCanvas, Path2D, GlobalFonts } from '@napi-rs/canvas'
+import { LiteRenderer } from './src/lite'
+import { Game } from './src/game'
+import { turns } from './src/drive'
+import { heading } from './src/market'
+import { spawnSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+if (['controls', 'freeRoll', 'offshore'].includes(process.argv[2])) Object.assign(globalThis, { Path2D })
+const mode = process.argv[2]
+if (!mode) {
+  for (const name of [
+    'controls',
+    'trial',
+    'replay',
+    'restore',
+    'reset',
+    'offshore',
+    'invalid',
+    'interrupted',
+    'network',
+    'freeRoll',
+  ]) {
+    const proc = spawnSync(process.execPath, ['--import', 'tsx', 'ui-test.ts', name], { stdio: 'inherit' })
+    assert.equal(proc.status, 0, 'Test failed ' + name)
+  }
+  process.exit(0)
+}
+registerHooks({
+  resolve(spec, context, next) {
+    if (spec.endsWith('.css')) return { url: 'data:text/javascript,export default {}', shortCircuit: true }
+    return next(spec, context)
+  },
+})
+const { window, document } = parseHTML(readFileSync('index.html', 'utf8'))
+const $ = (id: string) => document.getElementById(id) as any
+const wait = () => new Promise<void>((r) => setImmediate(r))
+const data = new Map<string, string>()
+const existing = JSON.stringify({
+  x: -2637,
+  z: 0,
+  d: 1.24,
+  bank: 0,
+  count: 15,
+  elapsed: 3,
+  taken: ['h0', 'h1'],
+  onDeck: true,
+  yaw: 2.479,
+})
+if (mode === 'replay' || mode === 'restore' || mode === 'trial') data.set('sgMarketSave', existing)
+const tiles: string[] = []
+if (mode === 'offshore') {
+  const read = tileReader.read
+  tileReader.read = (id) => {
+    tiles.push(id)
+    return read(id)
+  }
+  data.set(
+    'sgMarketSave',
+    JSON.stringify({
+      ...JSON.parse(existing),
+      x: -4550,
+      z: 3400,
+      d: 3500,
+      sea: true,
+      onDeck: false,
+      count: 3800,
+      collectedIslands: 1,
+      taken: ['i40', 'LMarina Bay Sands'],
+      sticky: [
+        null,
+        { item: { k: 9999 } },
+        {
+          item: { k: -3, id: 'i40', idx: 40, name: 'Pulau Jong', s: 239, r: 60, yaw: 0 },
+          p: [0, 0.45, 0],
+          q: [0, 0, 0, 1],
+          d: 2800,
+          s: 0.34,
+        },
+      ],
+      rotation: [0, 0, 0, 1],
+      moving: true,
+      won: true,
+      step: null,
+    }),
+  )
+}
+if (mode === 'invalid') {
+  data.set('sgGuide', '["one", "two"]')
+  data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), d: 0, step: null }))
+}
+const storage = {
+  getItem: (key: string) => data.get(key) ?? null,
+  setItem: (k: string, v: string) => data.set(k, v),
+  removeItem: (k: string) => data.delete(k),
+}
+for (const [font, w] of [
+  ['Fredoka', '700'],
+  ['Nunito', '900'],
+]) {
+  GlobalFonts.registerFromPath(
+    'node_modules/@fontsource/' +
+      font.toLowerCase() +
+      '/files/' +
+      font.toLowerCase() +
+      '-latin-' +
+      w +
+      '-normal.woff',
+    font,
+  )
+}
+const backings = new WeakMap()
+HTMLCanvasElement.prototype.getContext = function (kind: string) {
+  if (kind !== '2d') return null
+  // LinkeDOM does not copy the dimensions on a parsed canvas to the
+  // backing element until these IDL properties are explicitly set.
+  if (!backings.has(this) && this.getAttribute('width')) {
+    this.width = Number(this.getAttribute('width'))
+    this.height = Number(this.getAttribute('height'))
+  }
+  let c = backings.get(this)
+  if (!c || c.width !== this.width || c.height !== this.height) {
+    c = createCanvas(this.width || 1, this.height || 1)
+    backings.set(this, c)
+  }
+  return c.getContext('2d')
+} as any
+const query = mode === 'replay' ? '?watch=mbs' : mode === 'trial' ? '?trial=0' : ''
+let changed = ''
+const location = {
+  href: 'https://game.invalid/' + query,
+  search: query,
+  replace: (s: string) => {
+    changed = s
+  },
+  reload: () => {
+    changed = 'replay'
+  },
+}
+Object.assign(window, { localStorage: storage, sessionStorage: storage, location })
+Object.assign(document, { fonts: { ready: Promise.resolve() } })
+Object.assign(window.HTMLElement.prototype, {
+  showModal() {
+    this.open = true
+  },
+  close() {
+    this.open = false
+  },
+  setPointerCapture() {},
+})
+class Worker {
+  onmessage: any
+  postMessage(name: string) {
+    if (mode === 'network' && name === 'overview') {
+      setImmediate(() => this.onmessage({ data: { name, error: 404, retry: false } }))
+      return
+    }
+    const data = JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
+    setImmediate(() => this.onmessage({ data: { name, data } }))
+  }
+}
+const callbacks: ((n: number) => void)[] = []
+Object.assign(globalThis, {
+  window,
+  document,
+  Event: window.Event,
+  HTMLInputElement,
+  HTMLButtonElement,
+  location,
+  addEventListener: window.addEventListener.bind(window),
+  innerWidth: 393,
+  innerHeight: 852,
+  devicePixelRatio: 2,
+  requestAnimationFrame: (fn: (t: number) => void) => callbacks.push(fn),
+  Worker,
+})
+// Render paths are exercised by test-render / test-angles. This test runs
+// the update loop with an empty raster step so it can cover a full replay.
+let frames = 0
+LiteRenderer.prototype.render = function () {
+  frames++
+}
+let game: Game
+const tick = Game.prototype.step
+Game.prototype.step = function (...args) {
+  game = this
+  tick.apply(this, args)
+}
+const oldError = console.error
+console.error = (...args: any[]) => {
+  if (mode === 'network' && String(args[0]).includes('Failed to load overview')) return
+  if (args.length === 1 && String(args[0]).includes('WebGL context')) return
+  oldError(...args)
+}
+await import('./src/main.ts')
+for (let n = 0; n < 250 && !callbacks.length; n++) await wait()
+if (mode === 'network') {
+  assert(!callbacks.length)
+  assert($('hud').hidden && !$('splash').hidden)
+  assert(!$('retry').hidden && $('loadtext').textContent.includes('connection'))
+  $('retry').click()
+  assert.equal(changed, 'replay')
+  assert(!data.has('sgMarketSave'))
+  console.log('Network failure and retry button passed')
+  process.exit(0)
+}
+assert(callbacks.length, $('loadtext')?.textContent)
+assert($('splash').hidden && !$('hud').hidden)
+let now = performance.now()
+const step = async (n: number, ms = 1000 / 30) => {
+  for (let i = 0; i < n; i++) {
+    now += ms
+    for (const fn of callbacks.splice(0)) fn(now)
+    if (i % 15 === 0) await wait()
+  }
+}
+function key(type: string, code: string) {
+  window.dispatchEvent(Object.assign(new window.Event(type), { code, repeat: false }))
+}
+function action(label: string) {
+  const node = Array.from(document.querySelectorAll('dialog button')).find((b) =>
+    b.textContent?.includes(label),
+  )
+  assert(node, label + ' button missing')
+  ;(node as any).click()
+}
+const close = () => $('close').click()
+const jump = async () => {
+  for (let n = 0; n < 50 && $('menu').open; n++) await wait()
+  assert(!$('menu').open, 'jump did not resume')
+}
+await step(3)
+if (mode === 'controls') {
+  assert.equal($('size').textContent.trim(), '60 cm')
+  assert.equal(game!.elapsed, 0)
+  const food = radarPickups(game!, 7)
+  assert(food.length > 3 && food.every((t) => t.indoor && t.s <= 0.15))
+  assert(game!.indoors)
+  $('pause').click()
+  assert($('menu').open && $('menu').textContent.includes('15 cm'))
+  action('Map data & credits')
+  assert($('menu').textContent.includes('OpenStreetMap'))
+  action('Back')
+  action('Resume')
+  key('keydown', 'KeyW')
+  await step(55)
+  key('keyup', 'KeyW')
+  assert(game!.count >= 5)
+  key('keydown', 'KeyM')
+  assert($('atlas'))
+  if (process.argv[3]) {
+    mkdirSync(process.argv[3], { recursive: true })
+    for (const id of ['atlas', 'mini'])
+      writeFileSync(process.argv[3] + '/' + id + '.png', backings.get($(id)).toBuffer('image/png'))
+  }
+  const atlas = $('atlas')
+  atlas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 475, height: 320 })
+  const archive = (name: string) => {
+    if (process.argv[3])
+      writeFileSync(process.argv[3] + '/' + name + '.png', backings.get(atlas).toBuffer('image/png'))
+  }
+  $('locate').click()
+  await step(1)
+  archive('near')
+  for (const [i, code] of ['Minus', 'Minus', 'Minus', 'Minus', 'Minus'].entries()) {
+    atlas.onkeydown({ code, preventDefault() {} })
+    await step(1)
+    if (i === 1) archive('regional')
+  }
+  // Changi Airport is a sufficiently distinct landmark at island scale.
+  const pointer = { pointerId: 3, clientX: 371.6, clientY: 123.7 }
+  atlas.onpointerdown(pointer)
+  atlas.onpointerup(pointer)
+  await step(1)
+  archive('picked')
+  assert($('selection').textContent.includes('Jewel Changi Airport'))
+  $('track').click()
+  await step(3)
+  assert(!$('target').hidden && $('target').textContent.includes('Jewel Changi Airport'))
+  key('keydown', 'KeyM')
+  $('unpin').click()
+  assert($('selection').hidden)
+  action('Bus stops')
+  $('findStop').value = '03509'
+  $('findStop').oninput()
+  const first = $('stops').querySelector('button')
+  assert(first.textContent.includes('106 to SHENTON WAY'))
+  const afterRoll = { count: game!.count, d: game!.d, elapsed: game!.elapsed }
+  first.click()
+  await jump()
+  const whenLanded = game!.streetTime
+  await step(72)
+  assert(!game!.moving)
+  assert(game!.streetTime > whenLanded)
+  assert.deepEqual({ count: game!.count, d: game!.d, elapsed: game!.elapsed }, afterRoll)
+  assert.equal($('district').textContent, 'Bayfront Avenue')
+  const dots = radarPickups(game!, 87)
+  assert(
+    dots.length > 0 &&
+      dots.length <= 24 &&
+      dots.every((t) => !t.indoor && !game!.taken.has(t.id) && t.s <= game!.d * 0.25 + 1e-7),
+  )
+  assert($('service').textContent.includes('SHENTON WAY'))
+  $('location').click()
+  action('Bus stops')
+  $('findStop').value = '851 10141'
+  $('findStop').oninput()
+  const chip = $('stops').querySelector('.lines .current')
+  assert.equal(chip.textContent, '851')
+  chip.click()
+  await jump()
+  await step(70)
+  assert.equal($('district').textContent, 'Tiong Bahru Road')
+  assert($('service').textContent.includes('851') && $('service').textContent.includes('BT MERAH'))
+  assert.deepEqual({ count: game!.count, d: game!.d, elapsed: game!.elapsed }, afterRoll)
+  $('location').click()
+  action('Hawker centres')
+  $('findFood').value = 'not a known centre'
+  $('findFood').oninput()
+  assert(!$('noCentres').hidden)
+  $('findFood').value = 'tiong bahru'
+  $('findFood').oninput()
+  assert($('noCentres').hidden)
+  assert.equal(
+    Array.from($('menu').querySelectorAll('button.food')).filter((b: any) => !b.hidden).length,
+    1,
+  )
+  action('Tiong Bahru Market')
+  await jump()
+  assert(game!.indoors)
+  const pos = { x: game!.x, z: game!.z },
+    count = game!.count
+  const touch = { pointerId: 1, pointerType: 'touch', clientX: 80, clientY: 630 }
+  $('view').onpointerdown(touch)
+  assert(!$('stick').hidden)
+  $('view').onpointermove({ ...touch, clientY: 530 })
+  await step(38)
+  $('view').onlostpointercapture(touch)
+  assert($('stick').hidden)
+  assert(Math.hypot(pos.x - game!.x, pos.z - game!.z) > 1)
+  assert(game!.count >= count)
+  $('book').click()
+  assert($('menu').textContent.includes('Chope tissue'))
+  const preview = $('exhibit').querySelector('canvas')
+  assert(preview && preview.getAttribute('tabindex') === '0')
+  const before = game!.elapsed
+  action('Your durian')
+  assert.equal($('displayName').textContent, 'Your durian')
+  $('following').click()
+  assert.notEqual($('displayName').textContent, 'Your durian')
+  $('previous').click()
+  assert.equal($('displayName').textContent, 'Your durian')
+  await step(2)
+  const n = frames
+  preview.onkeydown({ code: 'ArrowUp', preventDefault() {} })
+  await step(2)
+  assert.equal(frames, n + 1)
+  preview.onpointerdown(touch)
+  preview.onpointermove({ ...touch, clientX: 153 })
+  preview.onlostpointercapture()
+  await step(2)
+  assert.equal(frames, n + 2)
+  assert.equal(game!.elapsed, before)
+  close()
+  assert(!$('exhibit'))
+  $('challenge').click()
+  action('Catch the bus')
+  assert(changed.includes('trial=1'))
+  assert(JSON.parse(data.get('sgMarketSave')!).count === game!.count)
+}
+if (mode === 'freeRoll') {
+  // Normal pointer handlers at a deliberately uneven input cadence. Use
+  // the known street corners for directions, never set the position,
+  // diameter, velocity, camera or collection on the game itself.
+  const canvas = $('view')
+  const thumb = { pointerType: 'touch', pointerId: 5, clientX: 88, clientY: 633 }
+  const look = { pointerType: 'touch', pointerId: 6, clientX: 288, clientY: 377 }
+  const down = () => {
+    canvas.onpointerdown(thumb)
+    canvas.onpointerdown(look)
+  }
+  const release = () => {
+    canvas.onlostpointercapture(thumb)
+    canvas.onlostpointercapture(look)
+  }
+  const g = game!,
+    seen = new Set<string>()
+  const shots = [
+    0, 8, 14, 18, 21, 23, 30, 37, 43, 51, 61, 68, 71, 78, 83, 87, 91, 98, 111, 119, 130, 141, 148, 153, 170,
+    183, 199, 213, 229, 239,
+  ]
+  const outDir = process.argv[3]
+  if (outDir) mkdirSync(outDir, { recursive: true })
+  const pickup = g.pickup
+  g.pickup = (it) => {
+    assert(!seen.has(it.id))
+    seen.add(it.id)
+    pickup(it)
+  }
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+  let corner = 0,
+    stop = 0,
+    prevCount = 0,
+    prompt = 0,
+    repeat = 0,
+    rested = false
+  let enteredSea = false,
+    hotel = false
+  down()
+  for (let n = 0; n < 10500 && !g.result; n++) {
+    const atSea = g.sea
+    if (g.showcase > 0 || g.won) {
+      if (!hotel) {
+        console.log('Touch pickup at MBS', g.elapsed.toFixed(1), g.d.toFixed(2), g.count)
+        assert(g.taken.has('LMarina Bay Sands'))
+        hotel = true
+      }
+      release()
+      await step(1, 52)
+      continue
+    }
+    if (hotel && !enteredSea) {
+      enteredSea = true
+      down()
+    }
+    if (g.d > 30 && !rested) {
+      release()
+      $('pause').click()
+      const time = g.elapsed
+      await step(9, 60)
+      assert.equal(time, g.elapsed)
+      action('Resume')
+      down()
+      rested = true
+    }
+    const distance = (point: { x: number; z: number }) => Math.hypot(point.x - g.x, point.z - g.z)
+    let target = turns[corner]
+    if (
+      !atSea &&
+      !hotel &&
+      g.d < 1360 &&
+      ((corner === 0 && !g.indoors) || distance(target) < target.gate)
+    ) {
+      if (++corner >= turns.length) {
+        corner = 22
+        repeat++
+      }
+      target = turns[corner]
+    }
+    const goal = atSea
+      ? g.islands.find((a) => !g.taken.has(a.id))!
+      : g.d >= 1360
+        ? g.special.find((a) => a.id === 'LMarina Bay Sands')!
+        : target
+    const direction = g.indoors ? heading : hotel && !atSea ? g.yaw : Math.atan2(goal.x - g.x, g.z - goal.z)
+    const yaw = wrap(direction - g.yaw)
+    const drag = atSea ? 0 : Math.round(Math.min(17, Math.max(-17, yaw * 22)))
+    if (look.clientX + drag < 224 || look.clientX + drag > 383) {
+      canvas.onlostpointercapture(look)
+      look.clientX = 288
+      canvas.onpointerdown(look)
+    }
+    look.clientX += drag
+    canvas.onpointermove(look)
+    const aim = direction - g.yaw + 0.043 * Math.sin(0.071 * n)
+    const power = atSea ? Math.min(68, Math.max(24, distance(goal) / 37)) : 65
+    const x = thumb.clientX + Math.round(power * Math.sin(aim)),
+      y = thumb.clientY - Math.round(power * Math.cos(aim))
+    canvas.onpointermove({ ...thumb, clientX: x, clientY: y })
+    await step(1, [38, 45, 52, 40, 63][n % 5])
+    if (outDir && shots.length && g.elapsed >= shots[0]) {
+      writeFileSync(
+        outDir + '/' + shots.shift()!.toFixed(2) + '.png',
+        backings.get($('mini')).toBuffer('image/png'),
+      )
+    }
+    if (g.count !== prevCount) {
+      stop = g.elapsed
+      prevCount = g.count
+    }
+    if (g.elapsed - stop > 25 && prompt++ < 3)
+      console.log('No new pickups', g.d, corner, g.x, g.z, distance(goal), goal.x, goal.z)
+    if (g.elapsed - stop > 42) break
+  }
+  console.log('Touch finish', corner, repeat, g.d, g.x, g.z, g.count, g.elapsed, g.result)
+  assert(rested && hotel && g.won && g.result === 'Win liao lor!')
+  assert.equal(g.count, seen.size)
+  assert.equal(g.collectedIslands, 22)
+  assert($('menu').open && $('menu').textContent.includes('Win liao lor!'))
+  const guide = JSON.parse(data.get('sgGuide')!)
+  for (const name of ['Marina Bay Sands', 'Kopi peng', 'Pulau Ubin', 'Singapore']) assert(guide[name], name)
+  assert(!data.has('sgMarketSave'), 'winning should close the finished save')
+}
+if (mode === 'replay') {
+  assert(!$('replay').hidden)
+  assert.equal($('sound').getAttribute('aria-pressed'), 'false')
+  $('sound').click()
+  assert.equal($('sound').getAttribute('aria-pressed'), 'true')
+  assert(!data.has('sgSound'))
+  $('pause').click()
+  assert($('stamp').textContent.includes('Paused'))
+  await step(10)
+  assert.equal(game!.count, 0)
+  $('speed').click()
+  assert.equal($('speed').textContent, '2×')
+  $('pause').click()
+  await step(1080, 72)
+  assert(game!.taken.has('LMarina Bay Sands'))
+  assert.equal($('stamp').textContent, 'Got MBS!')
+  assert(!$('islandRun').hidden)
+  $('islandRun').click()
+  await step(930, 72)
+  assert.equal($('stamp').textContent, 'Win liao lor!')
+  assert.equal(game!.collectedIslands, 22)
+  $('playNow').click()
+  assert(changed && !changed.includes('watch'))
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert(!data.has('sgGuide'))
+}
+if (mode === 'trial') {
+  key('keydown', 'ArrowUp')
+  await step(350, 60)
+  assert.equal(game!.result, 'Steady lah!')
+  assert($('menu').open)
+  action('Back to free roll')
+  assert(changed && !changed.includes('trial'))
+  assert.equal(data.get('sgMarketSave'), existing)
+}
+if (mode === 'restore') {
+  assert.equal(game!.d, 1.24)
+  assert.equal(game!.count, 15)
+  assert(game!.taken.has('h1'))
+  await step(120)
+  assert.equal(game!.elapsed, 3)
+  assert.equal(game!.count, 15)
+  key('keydown', 'KeyW')
+  await step(16)
+  key('keyup', 'KeyW')
+  assert(game!.elapsed > 3 && game!.count > 15)
+  $('pause').click()
+  action('Watch the MBS run')
+  assert(changed.includes('watch=mbs'))
+}
+if (mode === 'interrupted') {
+  key('keydown', 'ArrowUp')
+  await step(45)
+  const current = game!.elapsed,
+    position = game!.x
+  assert(current > 1 && game!.moving)
+  const canvas = $('view')
+  canvas.dispatchEvent(new window.Event('webglcontextlost', { cancelable: true }))
+  assert($('recover').open && $('menu').open)
+  assert.equal(JSON.parse(data.get('sgMarketSave')!).elapsed, current)
+  const paused = frames
+  await step(24)
+  assert.equal(game!.elapsed, current)
+  assert.equal(frames, paused)
+  canvas.dispatchEvent(new window.Event('webglcontextrestored'))
+  assert($('menu').open && !$('recover').open)
+  assert.equal(frames, paused + 1)
+  window.dispatchEvent(new window.Event('resize'))
+  assert.equal(frames, paused + 2)
+  assert.equal(game!.x, position)
+  action('Resume')
+  await step(25)
+  assert(game!.elapsed > current && Math.hypot(game!.vx, game!.vz) < 0.02, 'old input still held')
+}
+if (mode === 'reset') {
+  key('keydown', 'KeyW')
+  await step(41)
+  key('keyup', 'KeyW')
+  assert(game!.count > 1 && game!.elapsed < 6)
+  $('pause').click()
+  action('Start over')
+  action('Restart roll')
+  window.dispatchEvent(new window.Event('pagehide'))
+  assert(JSON.parse(data.get('sgGuide')!)['Chope tissue'])
+  assert(!data.has('sgMarketSave'))
+}
+if (mode === 'offshore') {
+  await finishTiles()
+  await step(9)
+  assert(game!.sea && game!.collectedIslands === 1 && game!.d === 3500 && game!.taken.has('i40'))
+  assert(!game!.moving && !game!.won)
+  assert.deepEqual(tiles, ['island'])
+  key('keydown', 'KeyM')
+  const remaining = Array.from(document.querySelectorAll('button[data-island]')) as HTMLButtonElement[]
+  assert.equal(remaining.length, 21)
+  assert(remaining[0].textContent!.includes('Ready'))
+  const large = remaining.at(-1)!
+  assert(large.textContent!.includes('Singapore'))
+  large.click()
+  await step(1)
+  assert($('selection').textContent.includes('Collect at') && !$('track'))
+  remaining[0].click()
+  await step(1)
+  assert($('selection').textContent.includes('Ready to collect'))
+  if (process.argv[3])
+    writeFileSync(process.argv[3] + '/isle.png', backings.get($('atlas')).toBuffer('image/png'))
+  $('track').click()
+  await step(3)
+  assert(!$('target').hidden && !$('menu').open)
+  window.dispatchEvent(new window.Event('pagehide'))
+  assert.equal(JSON.parse(data.get('sgMarketSave')!).sticky.length, 1)
+}
+if (mode === 'invalid') {
+  assert.equal(game!.d, 0.6)
+  assert(game!.indoors && !game!.elapsed && !game!.taken.size)
+  window.dispatchEvent(new window.Event('pagehide'))
+  assert.deepEqual(JSON.parse(data.get('sgGuide')!), {})
+}
+console.log(mode, 'passed', frames, 'frame updates')

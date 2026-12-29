@@ -1,3 +1,9 @@
+import { objective } from './src/guide'
+import { Driver } from './src/drive'
+import { Traffic, type Network } from './src/traffic'
+import { advance } from './src/motion'
+import { hallLocal } from './src/market'
+import { heading as insideHeading } from './src/market'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -21,6 +27,19 @@ import { inPoly } from './src/geo.ts'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 const overview = read('overview'),
   sky = read('sky').sky
+// The drains in Edgedale Plains cut a ring out of the mainland. They
+// must leave the neighbourhood dry and Coney Island separately removable.
+assert.equal(overview.islands[17], 'Coney Island')
+assert(inPoly(7410, -13900, ring(overview.land[17])))
+for (const [x, z] of [
+  [7318, -12844],
+  [6842, -13174],
+  [5591, -14330],
+]) {
+  assert(!inPoly(x, z, ring(overview.land[17])))
+  assert(overview.land.some((p: number[]) => inPoly(x, z, ring(p))))
+  assert(!overview.water.some((p: number[]) => inPoly(x, z, ring(p))))
+}
 const specials = landmarks.map((l) => ({
   k: -2,
   id: 'L' + l.name,
@@ -31,6 +50,9 @@ const specials = landmarks.map((l) => ({
   s: l.size,
   name: l.name,
 }))
+const network: Network = read('life')
+const routeKeys = ['-2_0', '-2_-1', '-1_0', '-1_-1', '0_0', '0_-1']
+const survey = routeKeys.map((s) => read('streets/' + s))
 const cache = new Map<string, Chunk>()
 const get = (key: string) => {
   if (!cache.has(key)) cache.set(key, read(key))
@@ -44,7 +66,9 @@ function setup() {
     g.passages.add(c.r)
     for (const [, , , r, i] of c.b) g.footprints.set(i, ring(r))
   }
-  g.items = opening().concat(extras(g.x, g.z, g.d, chunks))
+  routeKeys.forEach((name, i) => g.pavements.add(name, survey[i]))
+  g.traffic = new Traffic(network)
+  g.refresh(chunks)
   return g
 }
 for (const l of landmarks) {
@@ -59,6 +83,16 @@ for (let k = 0; k < specs.length; k++)
 assert(canTake(0.6, 0.15))
 assert(!canTake(0.6, 0.151))
 const g = setup()
+// Loading, deleting, or clearing inventory must also reach the fast
+// numeric index. IDs for bus stops and other items can start with b.
+g.taken.add('bus15')
+g.taken.add('b0')
+g.taken.add('b120050')
+assert(g.taken.buildings[0] && g.taken.buildings[120050] && !g.taken.buildings[15])
+g.taken.delete('b0')
+assert(!g.taken.buildings[0])
+g.taken.clear()
+assert(!g.taken.buildings[120050])
 let lastSize = 0.6,
   stage = 1
 const run = (seconds: number, side: number, forward: number) => {
@@ -107,59 +141,165 @@ function finish(end: Game) {
     assert(end.taken.has(island.id), island.name)
   }
   assert(end.won)
-  end.step(2.2, 0, 0)
+  end.step(5.1, 0, 0)
   assert.equal(end.result, 'Win liao lor!')
   console.log('Passed island route', end.result, end.collectedIslands, Math.round(end.elapsed) + 's')
   assert(end.collectedIslands === 22)
 }
 
-function roadTest() {
+function roadTest(frameStep: number, challenge?: number) {
   const a = setup()
-  const initial = opening()
+  if (challenge !== undefined) a.trial = trials[challenge]
+  assert(a.indoors)
   const chunks = [get('-2_0'), get('-2_-1'), get('-1_0'), get('-1_-1'), get('0_0'), get('0_-1')]
-  const minX = -3090,
-    maxX = 1000,
-    minZ = -1160,
-    maxZ = 1350
-  let nextX = 0,
-    nextZ = 0,
+  const driver = new Driver(a)
+  let nextX = Infinity,
+    nextZ = Infinity,
     lastD = 0,
-    level = 1,
-    turned = 0
-  let oldX = a.x,
-    oldZ = a.z,
-    failed = 0
-  for (let n = 0; n < 60 * 480 && !a.sea; n++) {
+    indoor = true,
+    milestone = 1
+  let previous = 0.6
+  const ids = new Set<string>(),
+    food = new Set<string>(),
+    routes = new Set<string>()
+  a.pickup = (item) => {
+    assert(!ids.has(item.id), 'duplicate ' + item.id)
+    assert(item.k !== -4, 'pedestrian collected')
+    assert(canTake(a.d, item.s), item.name + ' at ' + format(a.d))
+    ids.add(item.id)
+    if (item.indoor) food.add(item.name)
+    if (item.k === 19) routes.add(item.route!)
+    assert.equal(ids.size, a.count)
+  }
+  let atSands = 0
+  for (let n = 0; n < 60 * (a.trial?.time ?? 210) && !driver.done && !a.result; n++) {
     if (
-      Math.hypot(a.x - nextX, a.z - nextZ) > Math.max(5, a.visual * 0.61) ||
-      Math.abs(a.visual - lastD) > a.visual * 0.14
+      n % frameStep === 0 &&
+      (Math.hypot(a.x - nextX, a.z - nextZ) >= Math.max(5, a.d * 0.61) ||
+        Math.abs(a.d - lastD) > a.d * 0.14 ||
+        indoor !== a.indoors)
     ) {
       nextX = a.x
       nextZ = a.z
-      lastD = a.visual
-      a.items = a.visual < 150 ? initial.concat(extras(a.x, a.z, a.visual, chunks)) : []
+      lastD = a.d
+      indoor = a.indoors
+      a.refresh(chunks)
     }
-    if (a.d > 1360) {
-      a.yaw = Math.atan2(520 - a.x, a.z - 140)
-    } else if (n % 90 === 0 && n > 0) {
-      if (Math.hypot(a.x - oldX, a.z - oldZ) < 0.35) {
-        a.yaw += 1.34
-        failed++
-      } else if (a.x > maxX || a.x < minX || a.z > maxZ || a.z < minZ) a.yaw = Math.atan2(-1500 - a.x, a.z)
-      else if (a.d > 5) a.yaw += Math.sin(n * 0.27) * 0.37
-      oldX = a.x
-      oldZ = a.z
+    driver.tick(1 / 60)
+    assert(Number.isFinite(a.x) && Number.isFinite(a.z) && Number.isFinite(a.d))
+    assert(a.d >= previous)
+    previous = a.d
+    if (a.d >= milestone) {
+      if (frameStep === 2) console.log('Route', driver.duration.toFixed(1), format(a.d), a.count)
+      milestone *= 2
     }
-    a.step(1 / 60, 0, 1)
-    if (a.d > level) {
-      console.log('Route', a.elapsed.toFixed(1), Math.round(a.x), Math.round(a.z), format(a.d), a.count)
-      level *= 2
-    }
+    if (a.showcase > 0 && !atSands) atSands = driver.duration
   }
-  assert(a.sea)
+  if (a.trial) {
+    assert.equal(a.result, 'Steady lah!', a.trial.title)
+    assert(a.d >= a.trial.target && a.elapsed <= a.trial.time)
+    console.log(a.trial.title, 'success in', a.elapsed.toFixed(2), 's')
+    return
+  }
+  assert(driver.done && !driver.stuck, 'replay failed or jammed at turn ' + driver.at)
+  assert(atSands > 0 && atSands < 210)
   assert(a.taken.has('LMarina Bay Sands'))
-  assert(a.elapsed < 360)
-  console.log('End-to-end', a.sea, a.elapsed, format(a.d), a.landmarks, failed)
-  finish(a)
+  assert(routes.size >= 1)
+  assert(
+    food.has('Bandung') && food.has('Kopi peng') && food.has('Chope tissue') && food.has('Sugarcane juice'),
+  )
+  const peak = a.d
+  assert(!a.sea)
+  console.log(
+    'Roll at ' + (60 / frameStep).toFixed(1) + ' fps simulation',
+    format(peak),
+    atSands.toFixed(2) + 's to MBS',
+    ids.size + ' items including buses',
+    Array.from(routes).join(', '),
+    driver.stuck + ' jams',
+  )
+  if (frameStep === 2) {
+    driver.onward()
+    assert(!driver.done && driver.full)
+    while (!driver.done && driver.duration < 350) driver.tick(1 / 60)
+    assert(driver.done && a.sea && a.won)
+    assert.equal(a.result, 'Win liao lor!')
+    assert.equal(a.collectedIslands, 22)
+    console.log(
+      'Passed MBS replay continuation through',
+      a.collectedIslands,
+      'islands at',
+      driver.duration.toFixed(2) + 's',
+    )
+  } else {
+    for (let i = 0; i < 60 * 60 && !a.sea; i++) a.step(1 / 60, 0, 1)
+    finish(a)
+  }
 }
-roadTest()
+for (const i of trials.keys()) roadTest(3, i)
+roadTest(2)
+roadTest(1)
+roadTest(5)
+roadTest(12)
+
+assert.equal(network.centres.find((q) => q[2] === 'Tiong Bahru Market')?.[3], 83)
+const traffic = new Traffic(network)
+for (const [stop, route, dest, name] of [
+  ['10141', '33', 'KENT RIDGE', 'Tiong Bahru Road'],
+  ['10149', '33', 'BEDOK', 'Tiong Bahru Road'],
+  ['03501', '106', 'BT BATOK', 'Bayfront Avenue'],
+  ['03509', '106', 'SHENTON WAY', 'Bayfront Avenue'],
+]) {
+  const idx = network.roads.findIndex((road) =>
+    road[4].some((s) => s[1] === stop && s[2] === route && s[3] === dest),
+  )
+  assert(idx >= 0, stop)
+  assert.equal(network.roads[idx][0], name)
+  const vehicle = traffic.street(idx).objects.find((i) => i.k === 19)!
+  assert.equal(vehicle.route, route)
+  assert.equal(vehicle.dest, dest)
+  const timing = vehicle.motion!
+  const arrival =
+    (timing.stop! + timing.halts!.indexOf(timing.stop!) * timing.dwell! - timing.offset) / timing.speed
+  const passenger = { x: 0, z: 0, d: 0 }
+  advance(vehicle, arrival + 0.5, 0, passenger)
+  const { x, z } = vehicle
+  const [sx, sz] = network.stops.find((q) => q[2] === stop)!
+  assert(Math.hypot(x - sx, z - sz) < 12, 'stop mismatch at ' + stop)
+  advance(vehicle, arrival + 2.3, 0, passenger)
+  assert(Math.hypot(vehicle.x - x, vehicle.z - z) < 0.0001, 'failed to dwell at ' + stop)
+  advance(vehicle, arrival + 6.5, 0, passenger)
+  assert(Math.hypot(vehicle.x - x, vehicle.z - z) > 8, 'failed to depart ' + stop)
+}
+assert(!network.roads.some(([name, , , , stops]) => name === 'Seng Poh Road' && stops.length))
+const guide = setup()
+guide.elapsed = 9
+guide.d = 3.18
+assert.equal(objective(guide, 0)?.name, 'Seng Poh Road')
+guide.items = []
+guide.onDeck = false
+guide.d = 190
+const goal = objective(guide, 0)!
+assert(goal && Number.isFinite(goal.x) && Number.isFinite(goal.z))
+guide.d = 1359
+assert.notEqual(objective(guide, 0)?.name, 'Marina Bay Sands')
+guide.d = 1360
+assert.equal(objective(guide, 9)?.name, 'Marina Bay Sands')
+guide.sea = true
+assert.equal(objective(guide, 9)?.name, guide.islands[0].name)
+const auto = setup()
+const people = auto.actors.filter((p) => p.k === -4 && p.indoor)
+assert(people.length >= 8)
+const positions = people.map((p) => [p.x, p.z])
+for (let n = 0; n < 120; n++) auto.step(1 / 60, 0, 0)
+assert.equal(auto.elapsed, 0)
+assert(people.every(({ x, z }, i) => Math.hypot(x - positions[i][0], z - positions[i][1]) > 0.1))
+for (const p of people) {
+  p.s = 0.01
+  auto.take(p)
+}
+assert.equal(auto.count, 0)
+assert.equal(auto.d, 0.6)
+console.log(
+  'Verified moving crowd, no player movement on idle and confirmed bus service directions, arrivals and departures.',
+)

@@ -4,6 +4,7 @@
  * Local frame in metres, +x east, +z south. One draw call per landmark.
  */
 import * as T from 'three'
+import { mat } from './art'
 
 type V = [number, number, number]
 type Point = [number, number]
@@ -133,14 +134,7 @@ class Batch {
     g.setAttribute('color', new T.Uint8BufferAttribute(this.colors, 3, true))
     g.computeVertexNormals()
     g.computeBoundingSphere()
-    const mesh = new T.Mesh(
-      g,
-      new T.MeshLambertMaterial({
-        side: T.DoubleSide,
-        vertexColors: true,
-        flatShading: true,
-      }),
-    )
+    const mesh = new T.Mesh(g, mat)
     mesh.castShadow = mesh.receiveShadow = true
     const root = new T.Group()
     root.name = mesh.name = name
@@ -179,6 +173,28 @@ function sands(b: Batch) {
           dark,
         )
       }
+      // The garden elevation has a curved profile with cream fins,
+      // blue-grey balcony glass and irregular bands of planters.
+      for (let n = -3; n <= 3; n++) {
+        const u = (n * length) / 6,
+          edge = Math.abs(n) === 3
+        const offset = edge ? 0.91 : 0.61
+        b.rod(
+          p(u, y0, garden(y0) + offset),
+          p(u, y1, garden(y1) + offset),
+          edge ? 1.12 : 0.38,
+          edge ? white : pearl,
+        )
+        if (!edge && i > 1 && i < 13 && (i * 13 + n * 7) % 4 !== 2) {
+          const y = y0 + 2
+          b.rod(
+            p(u - 2.8, y, garden(y) + 1),
+            p(u + 2.7, y, garden(y) + 1),
+            0.82,
+            n % 2 ? 0x5da05e : 0x8fbb68,
+          )
+        }
+      }
       for (let j = 0; j < 4; j++) {
         const y = y0 + j * 3.375
         for (const v of [bay(y) - 0.3, garden(y) + 0.45]) {
@@ -197,6 +213,37 @@ function sands(b: Batch) {
         b.rod(p(side * end, 181, offset), p(side * (end + 1.6), 195, offset), 1.5, white)
       }
     }
+  }
+  // Tie the three feet together with the glazed, ribbed hotel lobby.
+  // The glass ends stay recessed between the outward-leaning east wings.
+  const lobby = [
+    [-84, 144],
+    [-50, 103],
+    [-17, 50],
+    [6, 8],
+    [27, -36],
+    [42, -82],
+    [53, -102],
+  ]
+  for (let i = 1; i < lobby.length; i++) {
+    const [x, z] = lobby[i - 1],
+      [nx, nz] = lobby[i],
+      len = hypot(nx - x, nz - z),
+      a = atan2(nz - z, nx - x)
+    const p = frame(x, z, a)
+    const [cx, , cz] = p(len * 0.5, 0, 0)
+    b.box(cx, 0.15, cz, len + 2.4, 13.6, 21, 0x437f9e, a)
+    b.box(cx, 11.9, cz, len + 3.1, 1.25, 23.3, ivory, a)
+    b.box(cx, 14, cz, len + 4.2, 1.2, 24, pearl, a)
+    b.box(cx, 4.3, cz, len + 3, 1.08, 23.8, slate, a)
+    for (let j = 0; j < len; j += 4.4) {
+      b.rod(p(j, 0, -10.8), p(j, 14.6, -10.8), 0.36, white)
+      b.rod(p(j, 0, 10.8), p(j, 14.6, 10.8), 0.36, pearl)
+      b.rod(p(j, 14.6, -10.8), p(j, 19, 0), 0.42, white)
+      b.rod(p(j, 14.6, 10.8), p(j, 19, 0), 0.42, white)
+    }
+    for (const side of signs)
+      b.quad(p(0, 14.8, side * 10), p(len, 14.8, side * 10), p(len, 18.8, 0), p(0, 18.8, 0), 0x9ed6d8)
   }
   // The sky park is a shallow, asymmetric hull. The bow projects past tower 3.
   const plan = [

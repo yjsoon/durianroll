@@ -1,6 +1,7 @@
+import { arcade } from './market-shell'
 import { stalls, lantern, balconies, curb } from './streetscape'
 import * as T from 'three'
-import { Art, red, teal, gold, white, cream, ink, gem, pipe, orb, cone, label } from './art'
+import { Art, red, teal, gold, white, cream, ink, gem, cone, label } from './art'
 import { mulberry } from './geo'
 export const theta = 0.662,
   cs = Math.cos(theta),
@@ -10,14 +11,23 @@ export const local = (x: number, z: number) => ({
   f: (x + 2643) * cs - (z - 74) * sn,
   r: (x + 2643) * sn + (z - 74) * cs,
 })
-export const start = world(-5.5, -1.24),
-  heading = Math.PI / 2 - theta
+// The food centre is on level 2, above the wet market. The long aisle faces
+// the opening opposite Seng Poh Lane. U goes down the aisle, V to its right.
+export const hallYaw = theta - Math.PI / 2
+export const aisle = (u: number, v: number) => world(50 - v, u - 55)
+export function hallLocal(x: number, z: number) {
+  const { f, r } = local(x, z)
+  return { u: r + 55, v: 50 - f }
+}
+export const deck = 4.22
+export const hallFloor = (u: number) => deck * Math.min(1, Math.max(0, (46 - u) / 11))
+export const start = aisle(0, 0),
+  heading = Math.PI - theta
 const navy = 0x244352,
-  leaf = 0x488746,
   coral = 0xec6343,
   concrete = 0xdcd2b8,
   wall = 0xfff7df
-function streetGroup() {
+export function streetGroup() {
   const g = new T.Group()
   g.rotation.y = theta
   g.position.set(-2643, 0, 74)
@@ -27,28 +37,20 @@ export function road() {
   const g = streetGroup(),
     a = new Art(),
     r = mulberry(994)
-  // Seng Poh Road. All offsets measured from the road survey, in metres.
-  for (let j = -16; j < 100; j += 2) a.box(0x989ba3, j + 1, 0.008, 2.25, 2.001, 0.024, 11.6)
-  for (let z of [-3.29, -3.08, 7.66, 7.86])
-    for (let j = -16; j < 100; j += 2) a.box(0xffc943, j + 1, 0.023, z, 2.001, 0.005, 0.105)
-  for (let j = -2; j < 19; j++) {
-    a.box(white, j * 5, 0.024, 5.61, 2.06, 0.004, 0.126)
-    a.box(white, j * 5, 0.024, 0.82, 2.06, 0.004, 0.126)
-  }
-  for (let j = 0; j < 16; j++) a.box(white, 35, 0.026, -3.1 + j * 0.699, 3.1, 0.008, 0.358)
-  for (const side of [-1, 1]) {
-    const z = side === 1 ? 10 : -5.5
-    a.box(0xefd8b9, 42, 0.006, z, 116, 0.09, 4)
-    for (let i = -16; i < 100; i++) {
-      const c = [0xd0c1ab, 0xe1cfb4, 0xd5c6ae, 0xe6d6bd][i & 3]
-      a.box(c, i + 0.495, 0.05, z, 0.974, 0.018, 3.96)
-      a.box(0xfff2da, i + 0.49, 0.065, z - side * 1.935, 0.976, 0.082, 0.183)
-    }
-    for (let l = -1; l <= 1; l++) a.box(0xbfb59e, 42, 0.061, z + l, 116, 0.004, 0.02)
+  // Draw paving around the two surveyed parking bays. The surface,
+  // junctions and markings are supplied by the LTA detail layer.
+  for (let i = -16; i < 100; i++) {
+    const f = i + 0.5
+    const z = -3.59 - Math.min(2.62, Math.max(0, Math.min((f - 34) * 0.255, (65 - f) * 0.255)))
+    const w = 7.65 + z
+    if (w > 0.05)
+      a.box([0xd7c8ae, 0xe6d6bc, 0xe3d7bf][(i + 18) % 3], f, 0.038, z - w * 0.5, 0.986, 0.056, w)
+    if (f < 43 || f > 56) a.box(0xe6d6bd, f, 0.032, 10.1, 0.985, 0.067, 3.84)
   }
   for (let [x, w] of [
-    [13, 38],
-    [69, 67],
+    [19.1, 46],
+    [65.3, 27.3],
+    [91, 18],
   ]) {
     a.box(0xeee4cb, x, 0.06, 2.24, w, 0.23, 2.03)
     a.box(0x89c647, x, 0.173, 2.24, w - 0.3, 0.085, 1.75)
@@ -81,7 +83,7 @@ export function road() {
   a.box(white, 4.55, 2.68, 1.59, 0.126, 0.641, 3.32)
   label(g, 'Seng Poh Rd', 4.48, 2.68, 1.59, 3.21, 0.567, '#168058', '#fff', -Math.PI / 2)
   // Coloured pennants
-  for (let f of [21, 51, 77]) {
+  for (let f of [21, 72]) {
     for (let i = 0; i < 27; i++) {
       const z = -7 + i * 0.704,
         y = 6.9 - 0.98 * Math.sin((i / 26) * Math.PI)
@@ -108,7 +110,7 @@ export function market() {
   const g = streetGroup(),
     a = new Art(),
     r = mulberry(42)
-  a.box(0xd9cbb5, 25, 4.64, -39, 86, 9.28, 51)
+  arcade(a)
   a.box(0x4c4a40, 46, 1.96, -11.82, 77, 3.95, 2.4)
   a.box(0x31575b, 46, 6.47, -12, 77, 4.61, 4.2)
   for (const [y, w, h, c] of [
@@ -123,6 +125,7 @@ export function market() {
   }
   for (let i = 0; i <= 18; i++) {
     const x = 8.1 + i * 4.2
+    if (i === 9 || i === 10) continue
     a.box(cream, x, 4.67, -8.1, 0.41, 9, 0.47)
     a.box(0x86cdb0, x, 1.22, -8.08, 0.49, 2.43, 0.56)
     a.box(0x73b7aa, x + 2.1, 5.15, -8.11, 4.2, 0.85, 0.16)
@@ -149,6 +152,9 @@ export function market() {
       )
     lantern(a, x, 2.68, -6.86)
   }
+  a.box(0x244951, 50, 1.928, -8.36, 5.22, 3.744, 0.182)
+  for (let i = 0; i < 9; i++) a.box(0x8aa4aa, 50, 0.12 + i * 0.145, -7.642 - i * 0.08, 4.18, 0.166, 0.173)
+  label(g, '↑  FOOD CENTRE  •  02', 50, 3.32, -7.384, 5.936, 0.694, '#127568', '#fff7dd')
   stalls(g, a)
   // Round west pavilion
   const drum = new T.CylinderGeometry(0.5, 0.5, 1, 44)
@@ -254,7 +260,93 @@ export function flats(index: number) {
       i * 0.314,
     )
   balconies(a, x)
+  serviceSide(a, x, index)
+  label(g, String(index), x + 57.09, 8.13, 20.7, 3, 2.21, '#fff3db', '#18504e', Math.PI / 2)
   label(g, String(index), x - 0.02, 7.91, 13.93, 3.19, 2.49, '#fff3db', '#18504e', -2)
   g.add(a.mesh())
   return g
+}
+
+// The walk from Seng Poh Lane used to end at a flat wall. Wrap the short
+// ends in bands, louvres and corner windows. Across the lane at the back,
+// service balconies and drying poles face the neighbouring low-rise flats.
+function serviceSide(a: Art, x: number, index: number) {
+  const rim = index === 58 ? 0x6da790 : 0x7098a8,
+    pane = 0x346073
+  const r = mulberry(index)
+  const rear = 36.982
+  for (const y of [3.87, 7.26, 10.53]) {
+    a.box(cream, x + 28.51, y, rear, 57.38, 0.25, 0.86)
+    a.box(rim, x + 28.51, y + 0.141, rear + 0.31, 57.38, 0.072, 0.26)
+    for (const side of [x, x + 57]) {
+      a.box(cream, side, y, 26.39, 0.39, 0.25, 21.36)
+      a.box(rim, side, y + 0.143, 26.39, 0.41, 0.071, 21.36)
+    }
+  }
+  for (const side of [-1, 1]) {
+    const end = x + (side > 0 ? 57 : 0)
+    for (const z of [17.19, 24.02, 32.725]) {
+      a.box(0xd8c9ad, end + side * 0.051, 5.41, z, 0.159, 10.69, 0.435)
+    }
+    for (const y of [1.85, 5.82, 9.02]) {
+      for (const z of [20.78, 28.53, 34.87]) {
+        if (y === 9.02 && z === 20.78) continue
+        const w = z === 34.87 ? 2.95 : 4.64
+        a.box(pane, end + side * 0.028, y, z, 0.215, 1.87, w)
+        a.box(cream, end + side * 0.148, y - 0.943, z, 0.265, 0.119, w + 0.148)
+        a.box(white, end + side * 0.128, y + 0.51, z, 0.055, 0.091, w)
+        for (const k of [-1, 0, 1])
+          a.box(cream, end + side * 0.134, y, z + k * w * 0.25, 0.053, 1.88, 0.077)
+        a.box(rim, end + side * 0.18, y, z + side * w * 0.391, 0.048, 1.811, w * 0.235)
+      }
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const c = x + (i + 0.5) * 7.111
+    a.box(0xd9c4ae, c - 3.23, 5.4, rear + 0.234, 0.181, 10.76, 0.234)
+    a.box(i % 3 === 1 ? 0xb5865a : rim, c - 1.65, 1.49, rear + 0.075, 2.63, 2.96, 0.197)
+    a.box(pane, c + 1.56, 1.93, rear + 0.084, 2.94, 1.67, 0.183)
+    a.box(cream, c + 1.56, 1.96, rear + 0.18, 0.063, 1.79, 0.077)
+    a.box(0xa15946, c, 3.17, rear + 0.38, 6.47, 0.17, 1.14, 0, 0, 0.219)
+    for (const y of [5.83, 9.11]) {
+      a.box(pane, c, y, rear + 0.047, 5.54, 1.86, 0.205)
+      a.box(white, c, y + 0.49, rear + 0.184, 5.54, 0.081, 0.084)
+      a.box(cream, c, y - 1.05, rear + 0.42, 5.88, 0.235, 1.138)
+      for (let k = -2; k <= 2; k++) a.box(white, c + k * 0.932, y, rear + 0.167, 0.059, 1.875, 0.066)
+      a.box(rim, c + 0.45, y - 0.635, rear + 0.824, 4.82, 0.67, 0.217)
+      a.box(cream, c + 0.45, y - 0.217, rear + 0.886, 4.84, 0.12, 0.21)
+      a.box(0xdae4d9, c - 2.42, y - 0.446, rear + 0.416, 1.07, 0.65, 0.526)
+      a.cyl(0x5b7882, c - 2.56, y - 0.446, rear + 0.704, 0.54, 0.057, 0.54, Math.PI / 2)
+      if (r() > 0.55) continue
+      a.box(0x604f44, c + 0.37, y + 0.424, rear + 1.125, 3.68, 0.048, 0.061)
+      for (let k = 0; k < 3; k++) {
+        a.box(
+          [0xcf4c2f, white, 0x60c5c4, 0xf9b939][(i + k) % 4],
+          c - 0.57 + 0.87 * k,
+          y + 0.07,
+          rear + 1.15,
+          0.655,
+          0.789,
+          0.047,
+          0,
+          (r() - 0.5) * 0.16,
+          0.09,
+        )
+      }
+    }
+  }
+  // Three rows of terracotta roof tiles and two small access hatches.
+  for (const [z, rx] of [
+    [19.84, -0.072],
+    [30.77, 0.072],
+  ]) {
+    a.box(0xcb7051, x + 28.6, 11.037, z, 56.28, 0.165, 10.95, 0, 0, rx)
+  }
+  for (let i = 0; i < 59; i++) a.box(0xae533b, x + 0.75 + i * 0.956, 11.19, 25.28, 0.067, 0.345, 22.43)
+  a.box(0xdc9063, x + 28.55, 11.496, 25.28, 56.26, 0.219, 0.419)
+  for (const f of [x + 8.16, x + 47.83]) {
+    a.box(wall, f, 11.65, 31.92, 4.21, 1.13, 3.4)
+    a.box(pane, f, 11.91, 31.92, 4.243, 0.287, 3.415)
+    a.box(cream, f, 12.263, 31.92, 4.43, 0.156, 3.571)
+  }
 }

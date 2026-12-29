@@ -6,7 +6,16 @@ export const cream = 0xfff2d6,
   teal = 0x148e88,
   gold = 0xffbd2e,
   white = 0xfffdf1
-export const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+// The same cel ramp is sampled by the WebGL and portable renderers.
+export const bands = Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 0, 27, 27, 91, 91, 158, 158, 235, 255])
+export const ramp = new T.DataTexture(bands, bands.length, 1, T.RedFormat)
+ramp.magFilter = ramp.minFilter = T.NearestFilter
+ramp.needsUpdate = true
+export const mat: T.Material = new T.MeshToonMaterial({
+  gradientMap: ramp,
+  vertexColors: true,
+  side: T.DoubleSide,
+})
 export const cube = new T.BoxGeometry(),
   gem = new T.DodecahedronGeometry(0.5, 0),
   orb = new T.SphereGeometry(0.5, 12, 8),
@@ -19,6 +28,8 @@ const m = new T.Matrix4(),
   u = new T.Vector3(),
   e = new T.Euler()
 export class Art {
+  private closed = true
+  private done = 0
   p: number[] = []
   c: number[] = []
   n: number[] = []
@@ -36,6 +47,20 @@ export class Art {
     rz = 0,
     rx = 0,
   ) {
+    if (
+      !g.userData.closed &&
+      ![
+        'BoxGeometry',
+        'CylinderGeometry',
+        'ConeGeometry',
+        'DodecahedronGeometry',
+        'IcosahedronGeometry',
+        'SphereGeometry',
+        'OctahedronGeometry',
+      ].includes(g.type)
+    )
+      this.closed = false
+    this.done += g.attributes.position.count
     m.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), u.set(w, h, d))
     const b = this.p.length / 3,
       a = g.attributes.position,
@@ -70,7 +95,73 @@ export class Art {
     rz = 0,
     rx = 0,
   ) {
-    return this.add(cube, color, x, y, z, w, h, d, ry, rz, rx)
+    if (rz || rx || w <= 0 || h <= 0 || d <= 0) return this.add(cube, color, x, y, z, w, h, d, ry, rz, rx)
+    // Fascias, railings and balconies are all vertical, with flat normals.
+    // Rotate one normal per face, leaving the cube vertex/UV order intact.
+    const c = Math.cos(ry),
+      s = Math.sin(ry)
+    const p = cube.attributes.position.array,
+      n = cube.attributes.normal.array
+    const offset = this.p.length / 3
+    this.done += 24
+    col.set(color)
+    for (let k = 0; k < 72; k += 12) {
+      const nx = n[k] * c + n[k + 2] * s,
+        nz = n[k + 2] * c - n[k] * s,
+        ny = n[k + 1]
+      for (let j = k; j < k + 12; j += 3) {
+        const dx = p[j] * w,
+          dz = p[j + 2] * d
+        this.p.push(x + c * dx + s * dz, y + h * p[j + 1], z + c * dz - s * dx)
+        this.n.push(nx, ny, nz)
+        this.c.push(col.r, col.g, col.b)
+      }
+      const i = offset + k / 3
+      this.i.push(i, i + 2, i + 1, i + 2, i + 3, i + 1)
+    }
+    return this
+  }
+  // Thin paint, asphalt and foam only need an upward-facing rectangle.
+  ground(
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    length: number,
+    width: number,
+    yaw = 0,
+    grade = 0,
+  ) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw)
+    const ax = c * length * 0.5,
+      az = -s * length * 0.5,
+      bx = s * width * 0.5,
+      bz = c * width * 0.5
+    const i = this.p.length / 3,
+      dh = grade * length * 0.5
+    this.p.push(
+      x - ax - bx,
+      y - dh,
+      z - az - bz,
+      x - ax + bx,
+      y - dh,
+      z - az + bz,
+      x + ax - bx,
+      y + dh,
+      z + az - bz,
+      x + ax + bx,
+      y + dh,
+      z + az + bz,
+    )
+    col.set(color)
+    for (let j = 0; j < 4; j++) {
+      this.c.push(col.r, col.g, col.b)
+      this.n.push(0, 1, 0)
+    }
+    this.i.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
+    this.closed = false
+    return this
   }
   sphere(color: number, x: number, y: number, z: number, w: number, h = w, d = w) {
     return this.add(orb, color, x, y, z, w, h, d)
@@ -78,12 +169,32 @@ export class Art {
   cyl(color: number, x: number, y: number, z: number, w: number, h: number, d = w, rx = 0) {
     return this.add(pipe, color, x, y, z, w, h, d, 0, 0, rx)
   }
-  geo() {
+  geo(details?: Art) {
+    // A building's walls come first so their window UVs stay contiguous.
+    // Write both parts directly into the final buffers. Large market
+    // frontages previously grew four JS arrays again before uploading.
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3))
-    g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3))
-    g.setIndex(this.i)
+    const attribute = (name: string, key: 'p' | 'c' | 'n') => {
+      const a = this[key],
+        b = details?.[key]
+      const values = new Float32Array(a.length + (b?.length ?? 0))
+      values.set(a)
+      if (b) values.set(b, a.length)
+      g.setAttribute(name, new T.BufferAttribute(values, 3))
+    }
+    attribute('position', 'p')
+    attribute('color', 'c')
+    attribute('normal', 'n')
+    if (details) {
+      const offset = this.p.length / 3
+      const Index = offset + details.p.length / 3 > 65535 ? Uint32Array : Uint16Array
+      const indices = new Index(this.i.length + details.i.length)
+      indices.set(this.i)
+      for (let j = 0; j < details.i.length; j++) indices[j + this.i.length] = offset + details.i[j]
+      g.setIndex(new T.BufferAttribute(indices, 1))
+    } else g.setIndex(this.i)
+    const closed = (a: Art) => a.closed && a.p.length === a.done * 3
+    g.userData.closed = closed(this) && (!details || closed(details))
     return g
   }
   mesh(shadow = true) {

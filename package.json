@@ -5,8 +5,21 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "test": "node --import tsx test.ts",
+    "stress": "node --import tsx stress.ts",
+    "capture": "node --import tsx capture.ts",
     "local": "vite",
+    "arrivals": "node --import tsx arrivals.ts | python public/map/build_arrivals.py",
+    "curbs": "node --import tsx curbs.ts | python public/map/build_curbs.py",
+    "audit-surfaces": "node --import tsx curbs.ts --check | python public/map/build_curbs.py --check",
+    "audit-verges": "node --import tsx verge-test.ts",
+    "test-worker": "node --import tsx worker-test.ts",
+    "test-buses": "node --import tsx bus-test.ts",
+    "test-audio": "node --import tsx audio-test.ts",
+    "test-collection": "node --import tsx collection-test.ts",
+    "test-ui": "node --import tsx ui-test.ts",
+    "test-travel": "node --import tsx travel-test.ts",
     "audit-roads": "node --import tsx streets.ts",
+    "test-angles": "node --import tsx look-test.ts",
     "test-render": "node --import tsx render-test.ts",
     "test-map": "node --import tsx map-test.ts"
   },
@@ -18,6 +31,7 @@
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",
     "@types/three": "0.180.0",
+    "linkedom": "^0.18.12",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "vite": "6.4.1"

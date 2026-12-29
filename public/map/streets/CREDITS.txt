@@ -1,0 +1,52 @@
+Roll Lah! Singapore street detail
+
+Contains information from the Land Transport Authority (LTA) DataMall
+geospatial datasets, September 2026, made available under the Singapore
+Open Data Licence. No government agency endorses this project.
+https://datamall.lta.gov.sg/content/datamall/en/static-data.html
+https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+https://data.gov.sg/open-data-licence
+
+Fly Around SG projected the Singapore street survey, rounded coordinates,
+and cut street features into tiles. We assembled 193 island-wide chunks, changed
+coordinates to metres, repaired polygon edges and inferred visual details
+including bus stop orientation and crossing style. Road names and asphalt
+areas also use OpenStreetMap information. For bus services, signs and
+painted words on the roads, see ../CREDITS.txt.
+
+Map © OpenStreetMap contributors, licensed under ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The OSM-derived database, including our changes, is available under ODbL.
+Download the compressed .bin files from this directory or reproduce them
+using build_streets.py and the source snapshot. The LTA survey remains
+subject to the Singapore Open Data Licence. See README.txt for details.
+
+Upstream snapshot
+https://github.com/garfield-oo7/fly-around-sg/archive/c8254746c3e579b1c9bb9a5f6f60780d47d1383d.zip
+Full upstream attribution
+https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/DATA_LICENSES.md
+
+Sign and marking styles and shelter dimensions adapted from Fly Around SG
+MIT License
+
+Copyright (c) 2026 garfield-oo7 and Fly Around SG contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

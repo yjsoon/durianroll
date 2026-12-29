@@ -1,0 +1,162 @@
+import { clamp } from './geo'
+import type { Motion, Item, Path } from './items'
+
+export const tau = 2 * Math.PI
+type Point = { x: number; z: number }
+export function pathFor(points: Point[], offset = 0): Path {
+  const line: number[] = [],
+    distance: number[] = [0]
+  let length = 0
+  for (let j = 0; j < points.length; j++) {
+    const { x, z } = points[j]
+    if (j) {
+      length += Math.hypot(x - points[j - 1].x, z - points[j - 1].z)
+      distance.push(length)
+    }
+    line.push(x, z)
+  }
+  return { line, distance, length, offset }
+}
+export function position(p: Path, at: number, out: Point & { yaw: number }, lateral = p.offset) {
+  let a = 1,
+    b = p.distance.length - 1
+  while (a < b) {
+    const i = (a + b) >>> 1
+    if (at <= p.distance[i]) b = i
+    else a = i + 1
+  }
+  const j = a * 2,
+    x = p.line[j - 2],
+    z = p.line[j - 1]
+  const len = p.distance[a] - p.distance[a - 1] || 0.000001
+  const dx = (p.line[j] - x) / len,
+    dz = (p.line[j + 1] - z) / len,
+    t = clamp(at - p.distance[a - 1], 0, len)
+  out.x = x + dx * t - dz * lateral
+  out.z = z + dz * t + dx * lateral
+  out.yaw = Math.atan2(-dz, dx)
+}
+export function motor(path: Path, speed: number, offset: number, pace = 1, turn = false): Motion {
+  return { path, speed, offset, pace, turn, wait: 0, phase: 0, fade: 1, velocity: speed }
+}
+export function patrol(
+  id: string,
+  a: Point,
+  b: Point,
+  style: number,
+  speed: number,
+  offset: number,
+  indoor: boolean,
+): Item {
+  const s = [1.56, 1.75, 1.61, 1.66, 1.6, 1.79][style],
+    stride = s * ([1, 4].includes(style) ? 0.81 : style === 2 ? 0.42 : 0.61)
+  const motion = motor(pathFor([a, b]), speed, offset, stride, true)
+  motion.walk = style
+  return { ...a, id, k: -4, s, yaw: 0, r: 0.232, name: 'Pedestrian', motion, indoor }
+}
+export function advance(it: Item, t: number, dt: number, player: { x: number; z: number; d: number }) {
+  const m = it.motion!,
+    p = m.path,
+    len = p.length
+  if (m.turn) {
+    // A smooth deceleration and turn at either end of a footpath.
+    const phase = (m.offset + m.speed * t) % (2 * len)
+    const going = phase < len,
+      along = going ? phase : len * 2 - phase
+    const easing = Math.min(0.49, len * 0.22),
+      edge = Math.min(along, len - along)
+    const corner = clamp(edge / easing, 0, 1)
+    const f = along + (along < len * 0.5 ? 1 : -1) * 0.5 * easing * (1 - corner) ** 2
+    position(p, f, it, p.offset + Math.sin(t * 0.94 + m.offset) * 0.072)
+    it.yaw += (going ? 0 : Math.PI) + (going ? 1 : -1) * (1 - corner) ** 2 * Math.PI * 0.5
+    m.phase = ((going ? f : 2 * len - f) * tau) / m.pace
+    m.velocity = m.speed * corner
+    if (it.k === -4) {
+      const radius = player.d * 0.6 + 0.62,
+        dx = it.x - player.x,
+        dz = it.z - player.z,
+        l = Math.hypot(dx, dz)
+      if (l < radius && l > 1e-5) {
+        const repel = Math.min(0.72, radius - l) / l
+        it.x += dx * repel
+        it.z += dz * repel
+      }
+      m.fade = clamp((l + 0.9 - player.d * 0.52) / 0.52, 0, 1)
+    }
+    return
+  }
+  // Vehicles are driven along directed centreline geometry. Queue for the
+  // player and use a smooth braking zone at stops. Only local traffic ticks.
+  if (dt && player.d < 4.5 && m.fade > 0.1) {
+    const c = Math.cos(it.yaw),
+      s = Math.sin(it.yaw),
+      dx = player.x - it.x,
+      dz = player.z - it.z,
+      forward = c * dx - s * dz,
+      lateral = Math.abs(s * dx + c * dz)
+    const gap = forward - it.s * 0.49 - player.d * 0.57
+    const yieldToPlayer = forward > 0 && lateral < 0.47 * player.d + (it.k === 19 ? 1.41 : 1.04)
+    const rate = yieldToPlayer ? clamp(gap * 0.32, 0, 1) : 1
+    m.velocity += (m.speed * rate - m.velocity) * (1 - Math.exp(-dt * (rate < 1 ? 13 : 3.5)))
+    m.wait += dt * (m.speed - m.velocity)
+  }
+  const dwell = m.dwell || 0
+  const cycle = len + dwell * (m.halts?.length || 0)
+  let f = (m.offset + m.speed * t - m.wait) % cycle
+  if (f < 0) f += cycle
+  // Use elapsed route phase, including dwell time. A bus stopping at
+  // the start or end of a streamed segment must remain visible.
+  const phase = f
+  m.boarding = undefined
+  if (m.halts)
+    for (const stop of m.halts) {
+      const delta = f - stop
+      if (delta > dwell) f -= dwell
+      else if (delta > 0) {
+        f = stop
+        m.boarding = delta / dwell
+        break
+      }
+      const gap = f - stop,
+        range = Math.min(11, stop * 0.48, (len - stop) * 0.48)
+      if (range > 0 && Math.abs(gap) < range) {
+        const u = Math.abs(gap) / range
+        f = stop + gap * u * (2 - u)
+        break
+      }
+      if (f < stop) break
+    }
+  let lateral = m.lateral ?? p.offset,
+    steer = 0
+  if (m.bays)
+    for (const [at, goal, id] of m.bays) {
+      const delta = f - at,
+        distance = Math.abs(delta)
+      if (distance > 57) continue
+      if (id === '10141') {
+        // Enter the Blk 18 pocket from the left of the traffic island.
+        const q = clamp((31.4 - distance) / 19, 0, 1)
+        if (distance < 31.4) {
+          lateral = -1.54 - 7.66 * q * q * (3 - 2 * q)
+          steer = (7.66 * 6 * q * (1 - q) * Math.sign(delta)) / 19
+        } else {
+          const u = clamp((55 - distance) / 23.6, 0, 1)
+          steer = ((lateral + 1.54) * 6 * u * (1 - u) * Math.sign(delta)) / 23.6
+          lateral += (-1.54 - lateral) * u * u * (3 - 2 * u)
+        }
+        break
+      }
+      const run = id === '03509' ? 27 : clamp(16 + Math.abs(goal - lateral) * 2.33, 18, 43)
+      const q = clamp((run + (id === '03509' ? 13 : 8) - distance) / run, 0, 1)
+      if (q <= 0) continue
+      steer = ((lateral - goal) * 6 * q * (1 - q) * Math.sign(delta)) / run
+      lateral += (goal - lateral) * q * q * (3 - 2 * q)
+      break
+    }
+  position(p, f, it, lateral)
+  // Follow the tangent as the bus enters and leaves the lay-by.
+  // Otherwise a twelve metre vehicle can appear to slide sideways.
+  if (steer) it.yaw -= Math.atan(steer)
+  m.fade = m.closed ? 1 : clamp(Math.min(phase, cycle - phase) / Math.min(9, len * 0.14), 0, 1)
+  m.phase = (f * tau) / m.pace
+}

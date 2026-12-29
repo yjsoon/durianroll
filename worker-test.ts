@@ -1,0 +1,115 @@
+/** Run the production worker as a separate JS thread. Read the exact bytes
+ * published by Vite. Substitute a static file transport so no server, sign-in
+ * or API key is required. Covers coalescing, corrupt responses and retry. */
+import assert from 'node:assert/strict'
+import { Worker as Thread } from 'node:worker_threads'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { load } from './src/map-loader'
+import type { Overview, Sky, Chunk } from './src/game'
+import type { SurveyData } from './src/survey'
+import type { Network } from './src/traffic'
+import streets from './src/street-files.json'
+import atlas from './src/atlas-files.json'
+
+const assets = 'dist/assets'
+const filename = readdirSync(assets).find((f) => /^load\.worker-.*\.js$/.test(f))
+assert(filename, 'Run npm run build before testing the worker')
+const counts = new Map<string, number>()
+const server = `
+const {workerData,parentPort}=require('node:worker_threads')
+const {readFile}=require('node:fs/promises')
+const {gunzipSync}=require('node:zlib')
+globalThis.self=globalThis
+globalThis.postMessage=m=>parentPort.postMessage(m)
+let transient=true
+globalThis.fetch=async(url,{signal})=>{
+  if(url==='/map/missing.bin')return new Response(null,{status:404})
+  if(url==='/map/brief.bin'){
+    if(transient){transient=false;return new Response(null,{status:503})}
+    return Response.json({ok:true})
+  }
+  if(url==='/map/corrupt.bin')return new Response('<html>Invalid payload</html>')
+  if(url==='/map/plain.bin'){
+    return new Response(gunzipSync(await readFile('dist/map/overview.bin')))
+  }
+  return new Response(await readFile('dist'+url,{signal}))
+}
+import(workerData.module).then(()=>{
+  parentPort.on('message',data=>self.onmessage({data}))
+})
+`
+let current: Transport
+class Transport {
+  onmessage: any
+  onerror: any
+  thread = new Thread(server, { eval: true, workerData: { module: resolve(assets, filename!) } })
+  constructor() {
+    current = this
+    this.thread.on('message', (data) => this.onmessage({ data }))
+    this.thread.on('error', (e) => {
+      console.error(e)
+      this.onerror(e)
+    })
+  }
+  postMessage(name: string) {
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+    this.thread.postMessage(name)
+  }
+  terminate() {
+    void this.thread.terminate()
+  }
+}
+Object.assign(globalThis, { Worker: Transport, document: { getElementById: () => null } })
+try {
+  const one = load<Overview>('overview')
+  const two = load<Overview>('overview')
+  assert.equal(one, two)
+  const overview = await one
+  assert.equal(counts.get('overview'), 1)
+  assert.deepEqual(await load('plain'), overview)
+  await assert.rejects(load('missing'), /404/)
+  assert.equal(counts.get('missing'), 1)
+  const [brief, bad] = await Promise.allSettled([load('brief'), load('corrupt')])
+  assert.deepEqual(brief, { status: 'fulfilled', value: { ok: true } })
+  assert.equal(bad.status, 'rejected')
+  assert.equal(counts.get('brief'), 2)
+  assert.equal(counts.get('corrupt'), 3)
+  const [sky, life, relief] = await Promise.all([
+    load<{ sky: Sky[] }>('sky'),
+    load<Network>('life'),
+    load<{ h: number[][] }>('relief'),
+  ])
+  assert(life.stops.length > 5000 && relief.h.length > 220)
+  const ids = new Set<number>()
+  for (const id of overview.chunks) {
+    const chunk = await load<Chunk>(id)
+    assert(chunk.r && chunk.b)
+    for (const b of chunk.b) {
+      assert(sky.sky[b[4]] && !ids.has(b[4]))
+      ids.add(b[4])
+    }
+  }
+  assert.equal(ids.size, sky.sky.length)
+  for (const key of streets) {
+    const detail = await load<SurveyData>('streets/' + key)
+    assert(detail.foot && detail.kerb && detail.lane)
+  }
+  for (const k of ['island', ...atlas]) assert(statSync('dist/map/atlas/' + k + '.webp').size > 250)
+  const files = readdirSync('dist/sounds')
+  assert.equal(files.filter((f) => f.endsWith('.mp3')).length, 6)
+  const html = readFileSync('dist/index.html', 'utf8')
+  for (const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g))
+    assert(statSync('dist' + match[1]).size > 0)
+  console.log(
+    'Built worker decoded',
+    overview.chunks.length,
+    'chunks,',
+    streets.length,
+    'surveys and',
+    ids.size,
+    'buildings. Plain and compressed responses, duplicate requests, 404, 503, corrupt data and asset inventory passed.',
+  )
+} finally {
+  current!.terminate()
+}

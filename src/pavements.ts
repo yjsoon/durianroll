@@ -1,0 +1,136 @@
+import { makeProp, type Item } from './items'
+import { local } from './market'
+import { pathFor, patrol, position } from './motion'
+import { hash, mulberry } from './geo'
+import type { SurveyData } from './survey'
+
+const grid = (i: number, j: number) => 1000 * i + j
+const tileAt = (x: number, z: number) => Math.floor(x / 2048) + '_' + Math.floor(z / 2048)
+const cellSize = 96
+type Feature = () => Item[]
+type Bucket = { features: Feature[]; items?: Item[] }
+
+// The survey is already streamed with the nearby map. Keep a spatial
+// index of the raw features and only assemble the closest bits of path.
+// A railing breaks up bay by bay instead of pulling up an entire street.
+export class Pavements {
+  tiles = new Map<string, Map<number, Bucket>>()
+  has(x: number, z: number) {
+    return this.tiles.has(tileAt(x, z))
+  }
+  remove(id: string) {
+    this.tiles.delete(id)
+  }
+  add(key: string, { bollard, rail, foot }: Pick<SurveyData, 'bollard' | 'rail' | 'foot'>) {
+    const cells = new Map<number, Bucket>()
+    this.tiles.set(key, cells)
+    const add = (x: number, z: number, make: Feature) => {
+      const i = grid(Math.floor(x / cellSize), Math.floor(z / cellSize))
+      if (!cells.has(i)) cells.set(i, { features: [] })
+      cells.get(i)!.features.push(make)
+    }
+    for (const [i, [x, z]] of bollard.entries())
+      add(x, z, () => [makeProp('post' + key + '/' + i, 40, x, z)])
+    for (const [i, p] of rail.entries())
+      for (let j = 2; j < p.length; j += 2) {
+        const u = p[j - 2],
+          v = p[j - 1],
+          dx = p[j] - u,
+          dz = p[j + 1] - v
+        const l = Math.hypot(dx, dz)
+        if (l < 0.23) continue
+        const divisions = Math.max(1, Math.ceil(l / 2.6))
+        const count = Math.ceil(divisions / 10)
+        for (let group = 0; group < count; group++) {
+          const n = group * 10,
+            m = Math.min(divisions, n + 10),
+            mid = ((n + m) * 0.5) / divisions
+          add(u + dx * mid, v + dz * mid, () => {
+            const parts: Item[] = []
+            const yaw = Math.atan2(-dz, dx),
+              len = l / divisions
+            for (let k = n; k < m; k++) {
+              const f = (k + 0.5) / divisions
+              const section = makeProp(
+                'rail' + key + '/' + i + '/' + j + '/' + k,
+                41,
+                u + dx * f,
+                v + dz * f,
+                yaw,
+                Math.max(1.07, len),
+              )
+              section.rail = len
+              parts.push(section)
+            }
+            return parts
+          })
+        }
+      }
+    // Follow the actual vertices, not a straight line across the corner.
+    for (const [i, p] of foot.entries()) {
+      const seed = hash(key + ':' + i)
+      const path = pathFor(
+        Array.from({ length: p.length / 2 }, (_, n) => ({ x: p[n * 2], z: p[n * 2 + 1] })),
+      )
+      if (path.length < 8) continue
+      const rand = mulberry(seed)
+      const walkers = Math.floor(path.length / 26 + rand())
+      for (let j = 0; j < walkers; j++) {
+        const at = ((j + 0.5) * path.length) / walkers,
+          span = Math.min(12, (0.48 * path.length) / walkers)
+        const first = { x: 0, z: 0, yaw: 0 },
+          last = { ...first },
+          middle = { ...first }
+        position(path, at - span, first)
+        position(path, at + span, last)
+        position(path, at, middle)
+        const { f, r } = local(middle.x, middle.z)
+        if (f > -16 && f < 102 && r > -70 && r < 16) continue
+        const style = Math.floor(rand() * 6),
+          startTime = rand() * span * 3.7
+        const speed = (style === 1 || style === 4 ? 1.55 : 0.91) + rand() * 0.3
+        add(middle.x, middle.z, () => {
+          const person = patrol(
+            'foot' + key + '/' + i + '/' + j,
+            first,
+            last,
+            style,
+            speed,
+            startTime,
+            false,
+          )
+          const points = [first]
+          for (let k = 1; k < path.distance.length - 1; k++) {
+            if (path.distance[k] <= at - span || path.distance[k] >= at + span) continue
+            points.push({ x: path.line[2 * k], z: path.line[2 * k + 1], yaw: 0 })
+          }
+          points.push(last)
+          person.motion!.path = pathFor(points, seed % 2 ? 0.28 : -0.28)
+          return [person]
+        })
+      }
+    }
+  }
+  around(x: number, z: number, d: number) {
+    const items: Item[] = []
+    if (d >= 63) return items
+    const r = Math.max(114, Math.min(d * 5 + 40, 210))
+    for (let i = Math.floor((x - r - 17) / cellSize); i <= Math.floor((x + r + 17) / cellSize); i++)
+      for (let j = Math.floor((z - r - 17) / cellSize); j <= Math.floor((z + r + 17) / cellSize); j++) {
+        const id = grid(i, j)
+        for (const tile of this.tiles.values()) {
+          const b = tile.get(id)
+          if (!b) continue
+          if (!b.items) b.items = b.features.flatMap((fn) => fn())
+          for (const item of b.items) {
+            if (item.motion) {
+              const line = item.motion.path.line
+              if (d <= 14 && Math.abs(line[0] - x) < 69 && Math.abs(line[1] - z) < 69) items.push(item)
+            } else if (Math.abs(item.x - x) < r && Math.abs(item.z - z) < r && item.s >= 0.02 * d)
+              items.push(item)
+          }
+        }
+      }
+    return items
+  }
+}

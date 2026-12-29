@@ -1,0 +1,289 @@
+import { aisle, world, hallYaw, theta } from './market'
+import { makeProp, type Item } from './items'
+import { mulberry } from './geo'
+import { pathFor, motor, patrol } from './motion'
+
+export const tables: { u: number; v: number; turn: number; id: string }[] = []
+for (let i = 0; i < 12; i++) {
+  tables.push({
+    u: -3.59 + i * 3.06,
+    v: 2.19 + 0.16 * Math.sin(i * 1.67),
+    turn: 0.25 + i * 0.53,
+    id: 'td' + i,
+  })
+  tables.push({ u: -4.8 + i * 3.11, v: 5.53, turn: i * 0.23, id: 'tw' + i })
+}
+// A place setting has the same coordinates whether it is on the tabletop,
+// taking off, or being restored from the collection at the end of a session.
+export function diners(i: number, t: (typeof tables)[number]) {
+  return Array.from({ length: i % 3 === 1 ? 2 : 1 }, (_, j) => {
+    const which = (i * 3 + j * 2 + 1) % 4
+    let chair = 0,
+      max = -Infinity
+    for (let k = 0; k < 4; k++) {
+      const ang = t.turn + (k * Math.PI) / 2
+      const score = Math.sin(ang) * 0.56 + Math.cos(ang) * (j ? -1 : 1)
+      if (score > max) {
+        chair = k
+        max = score
+      }
+    }
+    const angle = t.turn + (chair * Math.PI) / 2
+    return { j, which, chair, angle }
+  })
+}
+// Opening and exit are one continuous walk. Props follow table edges, tray
+// return, fruit crates and the market's entrance. No street confetti.
+export function opening() {
+  const p: Item[] = []
+  const rand = mulberry(443)
+  const at = (k: number, u: number, v: number, yaw = 0, id = 'h' + p.length, s?: number) => {
+    const { x, z } = aisle(u, v)
+    const thing = makeProp(id, k, x, z, hallYaw + yaw, s)
+    thing.indoor = true
+    p.push(thing)
+    return thing
+  }
+  for (const [k, u, v, yaw = 0] of [
+    [1, 0.78, 0.055, -0.34],
+    [24, 1.38, -0.5],
+    [0, 1.68, 0.22, 0.4],
+    [2, 2.36, 0.51],
+    [3, 2.53, 0.225, 1.8],
+    [27, 3.3, -0.215],
+    [42, 4.05, -0.01],
+    [4, 4.26, 0.27],
+    [2, 0.87, -0.89],
+    [1, 0.53, 0.93, 0.37],
+    [27, 1.022, 1.05],
+    [25, 1.92, -1.22, -0.53],
+    [4, 3.11, 0.9],
+    [3, -0.42, 0.87],
+    [0, -1.36, -0.11],
+    [2, -1.91, -0.11],
+    [24, -2.66, 0.04],
+    [25, 5.18, 0.19, -0.2],
+    [23, 5.73, -0.1],
+    [27, 6.38, -0.36],
+    [22, 7.2, 0.25, 0.64],
+    [37, 7.78, 0.13],
+    [5, 8.36, -0.385],
+    [6, 9.19, -0.14],
+    [29, 10.15, 0.13, -0.52],
+    [28, 10.82, -0.34, 0.18],
+    [37, 11.9, 0.1],
+    [8, 12.83, 0.36, 0.55],
+    [30, 14.08, -0.22, 0.65],
+    [30, 14.92, -0.21, -0.36],
+    [29, 16.14, 0.45],
+    [36, 17.25, 0.63],
+    [30, 17.73, -0.435],
+    [29, 18.9, -0.55],
+    [28, 19.38, 0.246, -0.2],
+    [8, 20.75, 0.793],
+    [30, 21.3, -0.81],
+    [8, 22.6, 0.72],
+    [29, 23.218, 0.23],
+    [11, 24.99, -0.94, -0.4],
+    [11, 25.81, 1.08, 0.3],
+    [31, 27.32, -1.68, 0.1],
+    [30, 27.55, -0.76],
+    [31, 29.18, -1.12, -0.15],
+    [11, 30.05, 1.23, 0.46],
+    [30, 31.35, 1.2],
+    [32, 32.13, -1.3],
+    [11, 33.16, 1.49],
+    [29, 36.4, -1.1],
+    [1, 41.4, 0.22],
+    [11, 45.83, 1.44],
+    [30, 46.82, 0.93],
+  ])
+    at(k, u, v, yaw)
+  for (const t of tables) {
+    at(12, t.u, t.v, 0, t.id, 1.074)
+    for (let j = 0; j < 4; j++) {
+      const ang = t.turn + (j * Math.PI) / 2
+      at(36, t.u + Math.cos(ang) * 0.77, t.v + Math.sin(ang) * 0.77, Math.PI - ang, t.id + 's' + j)
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const u = i * 4.05 - 4.48
+    for (const side of [-1, 1]) {
+      const n = i % 3 === 1 ? 3 : 2
+      for (let j = 0; j < n; j++)
+        at(
+          [1, 24, 27, 37, 3, 4, 2][(j + i * 2) % 7],
+          u + j * 0.31,
+          side < 0 ? -2.77 + rand() * 0.26 : 3.47 + rand() * 0.15,
+          rand() * 2,
+        )
+    }
+    at([11, 29, 8, 31, 30][i % 5], u + 1.4, -2.68, 0.4)
+  }
+  // Stall patrons, a returning tray, and two directions of through traffic.
+  const walk = (
+    style: number,
+    u: number,
+    v: number,
+    end: number,
+    w: number,
+    speed: number,
+    offset: number,
+  ) => {
+    const a = aisle(u, v),
+      b = aisle(end, w)
+    p.push(patrol('patron' + p.length, a, b, style, speed, offset, true))
+  }
+  walk(0, -5, -1.56, 32, -1.55, 1.05, 7.83)
+  walk(5, 32, -0.92, -5, -0.91, 1.24, 24.7)
+  walk(3, 32, 0.848, -5, 0.78, 0.98, 26.86)
+  walk(0, 32, 3.88, -5, 3.86, 0.92, 26.32)
+  walk(3, -4, -1.64, 31, -1.68, 0.951, 20.36)
+  walk(5, -3, 0.88, 27, 0.924, 1.11, 12)
+  walk(5, 3.83, 4.12, 3.83, -2.12, 0.81, 1.6)
+  walk(0, 16.26, -2.67, 16.27, 4.1, 0.85, 1.34)
+  walk(3, 26.28, -2.17, 26.28, 4.25, 0.94, 3.34)
+  walk(5, 33, 3.65, 32, -2.28, 1.1, 2.1)
+  const put = (k: number, f: number, r: number, yaw = 0) => {
+    const c = world(f, r)
+    const it = makeProp('sp' + p.length, k, c.x, c.z, theta + yaw)
+    p.push(it)
+    return it
+  }
+  // The kerb cut near stalls 9–11 is for two parallel parking spaces.
+  for (const [f, r] of [
+    [2.4, 2.6],
+    [29.6, 2.2],
+    [54.8, 2.6],
+    [81.8, 2.3],
+  ])
+    put(20, f, r)
+  for (const f of [6.6, 13.8, 27.2, 39.9, 56.4, 68, 75, 87, 95])
+    put(f === 13.8 || f === 56.4 ? 17 : 18, f, 2.08)
+  for (const f of [-7, 5, 17, 29, 41, 60, 72, 84, 96]) put(17, f, 8.72)
+  for (const f of [2, 11, 22, 34, 61, 72, 89, 96]) {
+    put(11, f, -5.1, 0.88)
+    put(30, f + 1, -5.46)
+    put(13, f + 2, -4.02, 0.21)
+    put(8, f - 1, -5.47, 0.64)
+    put(29, f - 1.3, -5.8)
+    if (f !== 96) put(32, f + 3.57, -4.63)
+  }
+  for (const f of [-2, 6, 14, 22, 30, 38, 58, 66, 74, 82, 90]) {
+    put(12, f, 10.1)
+    put(8, f - 0.93, 10.1)
+    put(8, f + 0.93, 10.1)
+    if (f % 3 === 0) put(14, f, 10.1)
+    put(13, f + 2.68, 8.52, 0.24)
+  }
+  for (const [k, f, r, y] of [
+    [21, 46.96, -4.74, 0],
+    [7, 44.06, -4.77, 0],
+    [30, 44.1, -5.45, 0],
+    [30, 44.71, -6.03, 0],
+    [11, 52.98, -5.52, 0],
+    [31, 53.73, -4.73, 0.21],
+    [11, 48.9, -6.71, -0.7],
+    [30, 51.7, -6.79, 0.5],
+    [13, 52.18, -4.36, 1.6],
+    [13, 53, -4.54, 1.55],
+    [32, 55.15, -6.07, 0],
+    [6, 48.7, -6.05, 0],
+    [29, 50.77, -5.63, 0.8],
+    [13, 46.22, 10.6, -1.08],
+    [13, 46.77, 11.6, -1.19],
+    [33, 46.8, 11.91, Math.PI / 2],
+    [13, 54.55, 10.14, 1.13],
+    [13, 53.6, 11.01, 1.29],
+    [33, 53.74, 12.39, Math.PI / 2],
+    [11, 47.18, 9.68, 1.19],
+    [32, 53.23, 8.91, 0.1],
+    [12, 55.49, 10.39, 0],
+    [34, 45.81, 16.8, -Math.PI / 2],
+    [34, 54.2, 16.4, Math.PI / 2],
+  ])
+    put(k, f, r, y)
+  for (const [j, side] of [-5, 24, 59, 80].entries()) {
+    const cat = put(9, side, -4.84)
+    cat.motion = motor(
+      pathFor([world(side, -4.84), world(side + 6.85, -5.28)]),
+      0.45,
+      j * 0.91,
+      0.44 * cat.s,
+      true,
+    )
+  }
+  for (let i = 0; i < 4; i++) {
+    const pet = put(10, 59, 9.55)
+    pet.motion = motor(pathFor([world(78, 9.27), world(45, 9.07)]), 1.19, i * 1.1, 0.39 * pet.s, true)
+  }
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? -5.22 : 9.69
+    const f = i % 2 ? (i > 6 ? 61 : -8) : i > 5 ? 56 : -8
+    const end = f > 0 ? 96 : 39
+    p.push(
+      patrol(
+        'stroll' + i,
+        world(f, side),
+        world(end, side + 0.18),
+        i % 6,
+        i % 3 === 1 ? 1.84 : 1.12,
+        (i * 11.7 + 3.6) % (end - f),
+        false,
+      ),
+    )
+  }
+  for (const [i, t] of tables.entries()) {
+    for (const { j, which, angle } of diners(i, t)) {
+      const dish = (k: number, x: number, z: number, id: string) => {
+        const u = t.u + (0.77 - x) * Math.cos(angle) + z * Math.sin(angle)
+        const v = t.v + (0.77 - x) * Math.sin(angle) - z * Math.cos(angle)
+        const item = at(k, u, v, Math.PI - angle, t.id + 'd' + j + id)
+        item.lift = 0.754
+        item.table = t.id
+      }
+      dish((i % 5 < 2 ? [44, 25, 43, 42] : [23, 25, 22, 26])[which], 0.46, 0, 'm')
+      dish(i % 2 ? 24 : 2, 0.56, 0.182, 'c')
+    }
+  }
+  // A dropped tray and little clusters by seats and queues cover both sides
+  // of the aisle. No growth is awarded without an actual eligible pickup.
+  for (const [i, [u, v, k]] of [
+    [-0.59, -0.71, 2],
+    [-0.72, 0.665, 24],
+    [-0.45, -0.96, 1],
+    [1.98, -1.07, 27],
+    [2.66, 1.08, 4],
+    [3.57, -0.79, 24],
+    [4.64, 1.01, 3],
+    [5.55, -1.24, 2],
+    [6.43, 0.99, 4],
+    [7.46, -0.96, 37],
+    [8.28, 1.09, 27],
+    [9.26, -1.03, 24],
+    [10.63, 1.13, 25],
+    [11.4, -1.04, 2],
+    [12.05, 1.11, 6],
+    [14.94, 0.86, 37],
+    [15.06, -1.21, 3],
+    [16.74, 0.96, 23],
+    [17.17, -1.09, 25],
+    [19.1, 0.83, 27],
+    [19.52, -1.07, 4],
+    [21.2, -0.21, 24],
+    [22.41, -0.92, 42],
+    [24.25, 0.52, 25],
+    [25.88, -0.18, 27],
+    [26.83, 0.78, 44],
+    [27.3, 0.64, 4],
+    [29.4, -0.32, 24],
+    [29.57, -0.61, 3],
+    [30.81, 0.17, 26],
+    [31.97, 0.06, 43],
+    [32.21, 0.28, 2],
+    [33.03, -0.45, 6],
+    [33.44, -0.21, 37],
+  ].entries())
+    at(k, u, v, rand() * 6, 'aisle' + i)
+  return p
+}

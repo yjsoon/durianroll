@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { paintBox } from './skyline'
+import { bands } from './art'
 
 // Portable CPU triangle path for devices that decline WebGL 2. The game and
 // scene graph remain unchanged. Use reciprocal depth for perspective correction.
@@ -6,7 +8,30 @@ const sun = new T.Vector3(-0.84, 1.76, -0.45).normalize()
 const gamma = Uint8Array.from({ length: 1024 }, (_, i) =>
   Math.min(255, Math.round(255 * Math.pow(i / 800, 1 / 2.2))),
 )
-const samples = new WeakMap<T.Texture, { w: number; h: number; bytes: Uint8ClampedArray }>()
+type Level = { w: number; h: number; bytes: Uint8ClampedArray; lower?: Level }
+const samples = new WeakMap<T.Texture, Level>()
+// The web renderer gets mipmaps from Three. Match them here so rows of HDB
+// windows and tiny shophouse roofs don't sparkle as the camera pulls back.
+function mip(tex: Level) {
+  if (tex.lower) return tex.lower
+  const w = tex.w >> 1,
+    h = tex.h >> 1
+  const arr = new Uint32Array(tex.bytes.buffer, tex.bytes.byteOffset, tex.w * tex.h)
+  const out = new Uint32Array(w * h)
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const off = j * tex.w * 2 + i * 2
+      const a = arr[off],
+        b = arr[off + 1],
+        c = arr[off + tex.w],
+        d = arr[off + tex.w + 1]
+      const rb = ((a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff) + 0x20002) >>> 2
+      const g = ((a & 0xff00) + (b & 0xff00) + (c & 0xff00) + (d & 0xff00) + 0x200) >>> 2
+      out[j * w + i] = 0xff000000 | (rb & 0xff00ff) | (g & 0xff00)
+    }
+  }
+  return (tex.lower = { w, h, bytes: new Uint8ClampedArray(out.buffer) })
+}
 function texture(map: T.Texture | undefined) {
   if (!map?.image?.getContext) return
   let t = samples.get(map)
@@ -25,6 +50,8 @@ export class LiteRenderer {
   ctx = this.domElement.getContext('2d', { alpha: false })!
   shadowMap = { enabled: false, type: 0 as number }
   ratio = 1
+  backdrop?: number
+  pane = new Float32Array(48)
   w = 0
   h = 0
   image!: ImageData
@@ -44,7 +71,7 @@ export class LiteRenderer {
   fogStart = 100
   fogEnd = 350
   setPixelRatio(r: number) {
-    this.ratio = Math.min(r, Math.sqrt(600000 / (innerWidth * innerHeight)))
+    this.ratio = Math.min(r, Math.sqrt(440000 / (innerWidth * innerHeight)))
     if (this.w) this.setSize(innerWidth, innerHeight)
   }
   getPixelRatio() {
@@ -75,9 +102,14 @@ export class LiteRenderer {
     this.depth.fill(0)
     const pitch = Math.asin(camera.matrixWorld.elements[9])
     for (let y = 0; y < h; y++) {
-      const a = Math.max(0, Math.min(1, (y / h) * 2 + pitch))
+      const elevation = Math.atan2(1 - y / (h * 0.5), camera.projectionMatrix.elements[5]) - pitch
+      const f = Math.max(0, Math.min(1, 1 - elevation * 2.5))
+      const a = f * f * (3 - 2 * f)
       this.buf.fill(
-        scene.background ? 0xffd2be39 : 0xffff0000 | ((182 + 62 * a) << 8) | (56 + 161 * a),
+        this.backdrop ??
+          (scene.background
+            ? 0xffd2be39
+            : 0xff000000 | ((255 - 9 * a) << 16) | ((183 + 55 * a) << 8) | (57 + 136 * a)),
         y * w,
         y * w + w,
       )
@@ -110,7 +142,9 @@ export class LiteRenderer {
         if (e[3] * p.x + e[7] * p.y + e[11] * p.z + e[15] > this.sphere.radius * this.h * 0.58) continue
         this.tint.copy(material.color)
         if (m.instanceColor) m.getColorAt(i, this.tint)
-        this.mesh(geo, this.model, material)
+        const panel = geo.attributes.panel
+        if (panel) paintBox(geo, panel.getX(i), panel.getY(i), panel.getZ(i), panel.getW(i), this.pane)
+        this.mesh(geo, this.model, material, panel ? this.pane : undefined)
       }
     } else {
       this.sphere.copy(geo.boundingSphere!).applyMatrix4(m.matrixWorld)
@@ -119,13 +153,13 @@ export class LiteRenderer {
       this.mesh(geo, m.matrixWorld, material)
     }
   }
-  mesh(g: T.BufferGeometry, m: T.Matrix4, material: T.MeshLambertMaterial) {
+  mesh(g: T.BufferGeometry, m: T.Matrix4, material: T.MeshLambertMaterial, pane?: Float32Array) {
     const a = g.attributes,
       idx = g.index?.array,
       P = a.position.array,
       N = a.normal.array,
       C = a.color?.array,
-      UV = a.uv?.array
+      UV = pane ?? a.uv?.array
     const e = this.screen.multiplyMatrices(this.view, m).elements
     const n = this.norm.getNormalMatrix(m).elements
     if (this.projected.length < P.length) this.projected = new Float32Array(P.length)
@@ -141,7 +175,8 @@ export class LiteRenderer {
       out[i + 2] = e[3] * x + e[7] * y + e[11] * z + e[15]
     }
     const tex = texture(material.map || undefined),
-      lit = !!material.isMeshLambertMaterial,
+      toon = !!(material as unknown as T.MeshToonMaterial).isMeshToonMaterial,
+      lit = !!material.isMeshLambertMaterial || toon,
       cf = a.color?.normalized ? 1 / 255 : 1
     const len = idx ? idx.length : P.length / 3
     const near = this.near
@@ -177,7 +212,15 @@ export class LiteRenderer {
         x3 = w * (1 + cx * D),
         y3 = h * (1 - cy * D)
       const face = (x1 - x3) * (y2 - y3) - (x2 - x3) * (y1 - y3)
-      if (Math.abs(face) < 0.18) continue
+      if (
+        Math.abs(face) < 0.18 ||
+        (az >= near &&
+          bz >= near &&
+          cz >= near &&
+          face > 0 &&
+          (material.side === T.FrontSide || g.userData.closed))
+      )
+        continue
       const nx = N[j],
         ny = N[j + 1],
         nz = N[j + 2]
@@ -185,12 +228,20 @@ export class LiteRenderer {
         v = n[1] * nx + n[4] * ny + n[7] * nz,
         b = n[2] * nx + n[5] * ny + n[8] * nz
       const dot = (sun.x * u + sun.y * v + sun.z * b) / Math.sqrt(u * u + v * v + b * b)
-      const intensity = lit
-        ? 0.575 + 0.66 * Math.max(0, dot * (az < near || bz < near || cz < near ? 1 : face > 0 ? -1 : 1))
-        : 1
-      const mix = material.fog
-        ? Math.max(0, Math.min(1, ((az + bz + cz) * 0.333 - this.fogStart) / (this.fogEnd - this.fogStart)))
-        : 0
+      const cosine = dot * (az < near || bz < near || cz < near ? 1 : face > 0 ? -1 : 1)
+      const direct = toon
+        ? bands[Math.max(0, Math.min(15, Math.floor((cosine + 1) * 8)))] / 255
+        : Math.max(0, cosine)
+      const intensity = lit ? 0.575 + 0.66 * direct : 1
+      const ground = !!g.userData.ground && material.fog
+      const mist =
+        material.fog && !ground
+          ? Math.max(
+              0,
+              Math.min(1, ((az + bz + cz) * 0.333 - this.fogStart) / (this.fogEnd - this.fogStart)),
+            )
+          : 0
+      const mix = tex ? 0 : mist
       const fac = intensity * 800
       const r = gamma[Math.min(1023, ((C ? C[j] * cf : 1) * fac * this.tint.r) | 0)] * (1 - mix) + mix * 193
       const green =
@@ -201,26 +252,53 @@ export class LiteRenderer {
       if (az < near || bz < near || cz < near) {
         // Clip in homogeneous space before projecting triangles crossing the eye.
         const points: number[][] = []
+        const clippedUV: number[] = []
         let p = l
         for (const q of [j, k, l]) {
           const a = out[p + 2],
             b = out[q + 2]
           if (a < near !== b < near) {
             const f = (near - a) / (b - a)
+            if (tex && UV) {
+              const ai = (p / 3) * 2,
+                bi = (q / 3) * 2
+              clippedUV.push(UV[ai] + f * (UV[bi] - UV[ai]), UV[ai + 1] + f * (UV[bi + 1] - UV[ai + 1]))
+            }
             points.push([
               w * (1 + (out[p] + f * (out[q] - out[p])) / near),
               h * (1 - (out[p + 1] + f * (out[q + 1] - out[p + 1])) / near),
               1 / near,
             ])
           }
-          if (b >= near) points.push([w * (1 + out[q] / b), h * (1 - out[q + 1] / b), 1 / b])
+          if (b >= near) {
+            if (tex && UV) clippedUV.push(UV[(q / 3) * 2], UV[(q / 3) * 2 + 1])
+            points.push([w * (1 + out[q] / b), h * (1 - out[q + 1] / b), 1 / b])
+          }
           p = q
         }
         for (let a = 2; a < points.length; a++) {
           const [x, y, z] = points[0],
             [x2, y2, z2] = points[a - 1],
             [x3, y3, z3] = points[a]
-          this.tri(x, y, z, x2, y2, z2, x3, y3, z3, color, material.opacity)
+          this.tri(
+            x,
+            y,
+            z,
+            x2,
+            y2,
+            z2,
+            x3,
+            y3,
+            z3,
+            color,
+            material.opacity,
+            tex,
+            clippedUV,
+            0,
+            (a - 1) * 2,
+            a * 2,
+            ground ? -1 : mist,
+          )
         }
       } else
         this.tri(
@@ -240,6 +318,7 @@ export class LiteRenderer {
           (j / 3) * 2,
           (k / 3) * 2,
           (l / 3) * 2,
+          ground ? -1 : mist,
         )
     }
   }
@@ -260,6 +339,7 @@ export class LiteRenderer {
     i = 0,
     j = 0,
     k = 0,
+    mist = 0,
   ) {
     const x0 = Math.max(0, Math.ceil(Math.min(x, s, u))),
       x1 = Math.min(this.w - 1, Math.floor(Math.max(x, s, u)))
@@ -268,36 +348,96 @@ export class LiteRenderer {
     if (x0 > x1 || y0 > y1) return
     const det = (x - u) * (t - v) - (s - u) * (y - v)
     if (!det) return
+    if (tex && uv) {
+      const sampling = Math.abs(
+        ((uv[i] - uv[k]) * (uv[j + 1] - uv[k + 1]) - (uv[j] - uv[k]) * (uv[i + 1] - uv[k + 1])) / det,
+      )
+      // Give signs and dishes a little extra sharpness. Take the closest
+      // vertex into account on triangles severely foreshortened by a road.
+      let area = sampling * tex.w * tex.h * (Math.min(a, b, c) / Math.max(a, b, c)) ** 0.49
+      while (area > 3.2 && tex.w > 16 && tex.h > 16) {
+        tex = mip(tex)
+        area *= 0.25
+      }
+    }
+    const fog = (Math.min(1, Math.max(0, mist)) * 256) | 0
+    const red = ((color & 255) * (256 - fog)) | 0,
+      green = (((color >> 8) & 255) * (256 - fog)) | 0,
+      blue = (((color >> 16) & 255) * (256 - fog)) | 0
     const dx = (t - v) / det,
       ex = (v - y) / det,
       dy = (u - s) / det,
       ey = (x - u) / det
     const pixels = this.buf,
       depth = this.depth
+    const wide = (x1 - x0) * (y1 - y0) > 200
     for (let row = y0; row <= y1; row++) {
       let U = dx * (x0 - u) + dy * (row - v),
         V = ex * (x0 - u) + ey * (row - v)
-      for (let col = x0, off = row * this.w + x0; col <= x1; col++, U += dx, V += ex, off++) {
-        if (U < 0 || V < 0 || U + V > 1) continue
+      let left = x0,
+        right = x1
+      if (wide) {
+        // Intersect the scanline with the three barycentric half-planes.
+        // A thin rail or the edge of a roof can span the full screen while
+        // covering only one or two pixels on each row.
+        let lo = 0,
+          hi = x1 - x0
+        if (dx > 0) lo = Math.max(lo, -U / dx)
+        else if (dx < 0) hi = Math.min(hi, -U / dx)
+        else if (U < 0) continue
+        if (ex > 0) lo = Math.max(lo, -V / ex)
+        else if (ex < 0) hi = Math.min(hi, -V / ex)
+        else if (V < 0) continue
+        const wx = -dx - ex,
+          W = 1 - U - V
+        if (wx > 0) lo = Math.max(lo, -W / wx)
+        else if (wx < 0) hi = Math.min(hi, -W / wx)
+        else if (W < 0) continue
+        if (hi < lo) continue
+        const d = Math.ceil(lo - 1e-8)
+        U += dx * d
+        V += ex * d
+        left += d
+        right = x0 + Math.floor(hi + 1e-8)
+      }
+      for (let col = left, off = row * this.w + left; col <= right; col++, U += dx, V += ex, off++) {
+        if (!wide && (U < 0 || V < 0 || U + V > 1)) continue
         const W = 1 - U - V,
           iz = U * a + V * b + W * c
         if (iz <= depth[off]) continue
-        depth[off] = iz
         if (tex && uv) {
           const A = (U * a * uv[i] + V * b * uv[j] + W * c * uv[k]) / iz,
             B = 1 - (U * a * uv[i + 1] + V * b * uv[j + 1] + W * c * uv[k + 1]) / iz
           const n =
             (Math.floor((A - Math.floor(A)) * tex.w) + Math.floor((B - Math.floor(B)) * tex.h) * tex.w) * 4
           const rgba = tex.bytes
+          if (rgba[n + 3] < 110) continue
           pixels[off] =
             0xff000000 |
-            (((rgba[n + 2] * ((color >> 16) & 255)) >> 8) << 16) |
-            (((rgba[n + 1] * ((color >> 8) & 255)) >> 8) << 8) |
-            ((rgba[n] * (color & 255)) >> 8)
+            (((rgba[n + 2] * blue + fog * 246 * 256) >>> 16) << 16) |
+            (((rgba[n + 1] * green + fog * 238 * 256) >>> 16) << 8) |
+            ((rgba[n] * red + fog * 193 * 256) >>> 16)
         } else if (opacity < 1) {
           const base = pixels[off]
-          pixels[off] = 0xff000000 | (((base & 0xfcfcfc) >>> 2) * 3 + ((color & 0xfcfcfc) >>> 2))
+          const r = 1 - opacity
+          pixels[off] =
+            0xff000000 |
+            ((((base >> 16) & 255) * r + ((color >> 16) & 255) * opacity) << 16) |
+            ((((base >> 8) & 255) * r + ((color >> 8) & 255) * opacity) << 8) |
+            ((base & 255) * r + (color & 255) * opacity)
         } else pixels[off] = color
+        depth[off] = iz
+        if (mist < 0 && iz < 1 / this.fogStart) {
+          const f = Math.min(1, (1 / iz - this.fogStart) / (this.fogEnd - this.fogStart))
+          const fog = f * f * (3 - 2 * f)
+          const base = pixels[off],
+            keep = 1 - fog
+          pixels[off] =
+            0xff000000 |
+            ((((base >> 16) & 255) * keep + 246 * fog) << 16) |
+            ((((base >> 8) & 255) * keep + 238 * fog) << 8) |
+            ((base & 255) * keep + 193 * fog)
+        }
       }
     }
   }

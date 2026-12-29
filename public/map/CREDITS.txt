@@ -15,7 +15,7 @@ https://sites.research.google/gr/open-buildings/temporal/
 https://arxiv.org/abs/2310.11622
 
 Download and inspect the data
-The downloadable files in this directory are gzip-compressed UTF-8 JSON.
+The .bin files in this directory are gzip-compressed UTF-8 JSON.
 The map/build_map.py script transforms the upstream snapshot into these
 files. The ODbL applies to the derived database separately from the code
 licence. Individual government and vegetation layers retain the terms below.
@@ -28,7 +28,9 @@ https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f607
 All coordinates are in metres east and south of 1.285° N, 103.856° E.
 Open overview.bin to get the chunk list, land rings, island names, and
 simplified inland water and park shapes. Mainland and island coastlines are
-merged from clipped source tiles. Each chunk identifier names a sibling
+merged from clipped source tiles. Narrow causeways are split at the ends
+of Coney Island so it can be collected separately. The water layer keeps
+canal-enclosed areas of Punggol dry. Each chunk identifier names a sibling
 file with a .bin extension. Four by four source tiles form a 2,048 m chunk.
 Each b row gives building height, facade class, name, outer footprint and
 the index into sky.bin's sky list of simplified centres and dimensions.
@@ -40,13 +42,86 @@ The l rows contain street lamp positions. The t rows contain x, z and
 estimated tree height. Heights, labels and footprints may be approximate.
 The map is intended for play and is unsuitable for navigation or surveying.
 
+Detailed streets, market and aerial map
+The street bundle under streets/ covers all 193 available 2,048 m chunks.
+It includes 202,763 LTA kerb polylines, 417,196 lane markings, 107,783
+arrows, 120,882 footpaths, 10,040 crossing paths, 44,841 railings and
+49,680 bollard locations. Features can be split at tile boundaries.
+The ordinary chunks also have optional sign and paint rows. These are
+[x,z,bearing,kind], with one full turn equal to 256 bearing units. We
+retained 64,852 primary sign locations and 22,670 painted words and yield
+triangles from the LTA traffic sign and word marking datasets, via Fly
+Around SG. build_signs.py filters misplaced plates, off-road lettering
+and signs inside buildings or carriageways. Rendering uses adapted
+MIT-licensed lettering and original 3D models. See /notices.txt.
+See streets/CREDITS.txt for terms and streets/README.txt for the file format.
+The Tiong Bahru Market exterior and courtyard in market.json are derived
+from OpenStreetMap relation 21297472, rotated into local coordinates.
+https://www.openstreetmap.org/relation/21297472
+The interior, ramp, stall lettering and businesses are artistic interpretations.
+The atlas/ directory contains WebP textures painted from the same upstream
+land, road, building, vegetation and water features. The sky.bin entries
+also include rotated width, depth, angle and a representative facade class.
+All OpenStreetMap-derived changes are available under ODbL 1.0.
+
+Hawker centres, street traffic and buses
+life.bin contains selected National Environment Agency (NEA) Hawker Centres
+names, locations and cooked food stall counts, made available under the
+Singapore Open Data Licence. The game uses the 122 centres listed as
+existing in the downloaded file, including Tiong Bahru Market, 30 Seng Poh
+Road, with 83 cooked food stalls. This is a snapshot.
+https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view
+https://data.gov.sg/open-data-licence
+
+Bus stops and service facts © Land Transport Authority of Singapore.
+Obtained through Chee Aun’s SG Bus Data, with LTA DataMall Terms of Use.
+https://github.com/cheeaun/sgbusdata
+https://data.busrouter.sg/v1/stops.min.json
+https://data.busrouter.sg/v1/services.min.json
+https://datamall.lta.gov.sg/content/datamall/en/term-of-use.html
+The source maintainer also credits SimplyGo / TransitLink for checking
+the casing of stop names. https://www.simplygo.com.sg/
+The directory covers 5,208 stop records and 604 service numbers including
+short workings. The street and transit matching script build_life.py uses
+the stop list and service sequences to match directions on 14,115
+directed road segments. 4,722 stops offer 23,005 stop and service
+combinations covering 603 service numbers. 309 numbers appear in
+ordinary traffic. The stop picker can put any of the 603 numbers on a
+vehicle in the correct direction. Where the source leaves a choice of
+termini at one stop, the game leaves that service in the directory.
+Displays shorten the endpoint stop names. A loop sign shows its terminus.
+The game simulates vehicle positions, types, stops and arrival times along
+nearby OSM roads. It has no live feeds and does not reproduce route shapes.
+Stops, route numbers and destinations can change. The street survey's
+separate bus and shelter layers describe different source records.
+In life.bin the roads list stores directed paths with name, width in metres,
+one-way flag, coordinates and the matched stop records. Stops store world
+metres, stop code, stop name, space-separated passing services and road.
+The calls object indexes each matched stop's services into panels, a list
+of pairs giving the service number and displayed destination. The centres
+list stores world metres, name and cooked food stall counts.
+build_bays.py adds the signed lane offset in metres for each stop to bays.
+4,098 offsets use LTA kerb cross sections and 624 use lane estimates.
+build_stops.py adds views keyed by stop code. Each is [x,z,yaw,footpath]
+in metres and radians. 3,160 are on footpaths. A zero in the last position
+means an open area. There are 1,562 of these. The small durian can also
+land near districts, hawker centres and landmarks. build_arrivals.py
+positions these approaches, with the same dry ground checks.
+build_curbs.py stores the excluded pickup masks as alternating cluster
+indices and integer masks, keyed by street index. These masks keep the
+centres of generated roadside props on dry ground outside the mapped
+asphalt and building footprints. The checks also cover the paths of cats
+and fallback pedestrians on these verges. They do not govern vehicles,
+surveyed fixtures or hand-placed props at the market.
+
 Singapore agency information
 Contains information from the sources below made available under the
 Singapore Open Data Licence. No government agency endorses this project.
 https://data.gov.sg/open-data-licence
 https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
 
-Land Transport Authority, DataMall geospatial data, September 2026.
+Land Transport Authority, DataMall geospatial data, September 2026 and
+November 2026 (traffic signs).
 Fly Around SG projected, clipped and matched street and path geometry.
 Roll Lah! converts the ground-level lamp coordinates to world metres.
 https://datamall.lta.gov.sg/content/datamall/en/static-data.html
@@ -62,8 +137,9 @@ https://zenodo.org/records/15689805
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
 Fly Around SG sampled and adjusted the terrain. Roll Lah! samples it at
 120 m intervals, rounded to metres, for relief at city scale. The result
-is in relief.bin. The last three sky.bin fields are width, depth and yaw
-in degrees from an area-adjusted rectangle along the longest facade.
+is in relief.bin. Fields 6 to 9 in each sky.bin row give the width, depth,
+yaw angle in degrees and facade class for the wide view. The dimensions
+use an area-adjusted rectangle along the longest facade.
 Download the final conversion script from /map/refine.py.
 
 Vegetation

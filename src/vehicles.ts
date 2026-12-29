@@ -50,6 +50,12 @@ const strokes: Record<string, string> = {
   C: '1567',
   D: '56kluvt',
   E: '14567',
+  F: '1456',
+  J: '2357',
+  Q: '123567c',
+  R: '12456c',
+  U: '23567',
+  W: '2356bc',
   G: '13567w',
   H: '23456',
   I: '19a',
@@ -75,6 +81,12 @@ const strokes: Record<string, string> = {
   '7': '123',
   '8': '1234567',
   '9': '123467',
+  '-': '4',
+  '/': 'i',
+  "'": 'x',
+  '.': 'y',
+  '(': '56',
+  ')': '23',
 }
 const segments: Record<string, [number, number, number, number]> = {
   1: [0, 1, 1, 1],
@@ -108,6 +120,8 @@ const segments: Record<string, [number, number, number, number]> = {
   u: [1, 0.84, 1, 0.16],
   v: [1, 0.16, 0.76, 0],
   w: [0.47, 0.5, 1, 0.5],
+  x: [0.46, 1, 0.31, 0.79],
+  y: [0.46, 0, 0.46, 0.086],
 }
 
 class Body extends Art {
@@ -148,7 +162,7 @@ class Body extends Art {
     const step = width / text.length
     for (let i = 0; i < text.length; i++) {
       const left = x - width / 2 + (i + 0.18) * step
-      for (const key of strokes[text[i]] || '') {
+      for (const key of strokes[text[i].toUpperCase()] || '') {
         const [a, b, c, d] = segments[key]
         this.stroke(
           f,
@@ -419,7 +433,7 @@ function car(b: Body, taxi: boolean) {
   }
 }
 
-function doubleDecker(b: Body) {
+function doubleDecker(b: Body, route: string, dest: string) {
   const w = 0.106,
     lime = 0x96ce26,
     shade = 0x65af2b,
@@ -475,7 +489,7 @@ function doubleDecker(b: Body) {
         b.rect(f, chrome, x, 0.025, 0.112, 0.005, 0.003)
       }
       b.rect(f, night, 0.203, 0.202, 0.135, 0.031, 0.0013)
-      b.text(letter, gold, '33 BEDOK', -0.203, 0.202, 0.118, 0.019, 0.0018)
+      b.text(letter, gold, route + ' ' + dest, -0.203, 0.202, 0.118, 0.019, 0.0018)
     }
     b.text(letter, ink, 'SG', -0.07, 0.201, 0.038, 0.022, 0.0013)
     // A small red heart in the livery.
@@ -515,8 +529,14 @@ function doubleDecker(b: Body) {
   }
   reflection(b, nose, 0.014, 0.271, 0.106, 0.089, 0.0018)
   reflection(b, nose, -0.013, 0.131, 0.091, 0.101, 0.0018)
-  b.text(nose, 0xffb424, '33', -0.06, 0.203, 0.049, 0.029, 0.0015)
-  b.text(nose, 0xffb424, 'BEDOK', 0.027, 0.203, 0.1, 0.021, 0.0015)
+  b.text(nose, 0xffb424, route, -0.06, 0.203, 0.049, 0.029, 0.0015)
+  const split = Array.from(dest.matchAll(/[ /]/g), (m) => m.index!).sort(
+    (a, b) => Math.abs(a - dest.length * 0.5) - Math.abs(b - dest.length * 0.5),
+  )[0]
+  if (dest.length > 13 && split) {
+    b.text(nose, 0xffb424, dest.slice(0, split), 0.027, 0.211, 0.102, 0.0127, 0.0015)
+    b.text(nose, 0xffb424, dest.slice(split + 1), 0.027, 0.195, 0.102, 0.0127, 0.0015)
+  } else b.text(nose, 0xffb424, dest, 0.027, 0.203, 0.1, 0.021, 0.0015)
   b.rect(nose, edge, 0, 0.068, 0.179, 0.007, 0.0014)
   b.rect(nose, chrome, 0, 0.062, 0.071, 0.003, 0.0017)
   b.rect(nose, steel, 0, 0.06, 0.014, 0.01, 0.002)
@@ -524,7 +544,7 @@ function doubleDecker(b: Body) {
   b.rect(tail, glass, 0, 0.271, 0.179, 0.085, 0.0012)
   reflection(b, tail, 0.022, 0.268, 0.092, 0.079, 0.0019)
   b.rect(tail, night, 0, 0.267, 0.05, 0.035, 0.0028)
-  b.text(tail, 0xffaf2a, '33', 0, 0.267, 0.041, 0.023, 0.0031)
+  b.text(tail, 0xffaf2a, route, 0, 0.267, 0.041, 0.023, 0.0031)
   b.rect(tail, lime, 0, 0.151, 0.19, 0.12, 0.0013)
   for (let i = 0; i < 8; i++) b.rect(tail, ink, 0, 0.083 + 0.01 * i, 0.138, 0.005, 0.0018)
   plate(b, nose, 'SG6288K', 0.032, 0.046)
@@ -734,11 +754,11 @@ function bicycle(b: Body) {
   b.box(white, 0.453, 0.479, 0, 0.004, 0.021, 0.047)
 }
 
-export function vehicle(k: number): T.BufferGeometry {
+export function vehicle(k: number, route = '33', dest = 'BEDOK'): T.BufferGeometry {
   const b = new Body()
   if (k === 13) bicycle(b)
   else if (k === 15 || k === 16) car(b, k === 15)
-  else if (k === 19) doubleDecker(b)
+  else if (k === 19) doubleDecker(b, route, dest)
   else if (k === 21) deliveryVan(b)
   else throw new RangeError('Unsupported vehicle kind ' + k)
   return b.geo()

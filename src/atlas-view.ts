@@ -1,0 +1,497 @@
+import { clamp } from './geo'
+import { canTake, format, spots, type Game } from './game'
+import type { IslandMap } from './map'
+import { drawPaths } from './radar'
+import { start } from './market'
+
+type Kind = 'district' | 'food' | 'landmark' | 'island' | 'stop'
+export type Destination = {
+  name: string
+  x: number
+  z: number
+  kind: Kind
+  id?: string
+  note?: string
+  landing?: [number, number]
+  code?: string
+  locked?: boolean
+}
+type Point = { x: number; y: number }
+type Rect = Point & { w: number; h: number }
+type Pin = { t: Destination; c: Point }
+const districtOrder = [0, 19, 23, 15, 27, 28, 4, 13, 3, 9, 31, 16, 25, 18, 1, 2, 6, 10, 14, 26, 29]
+const ink = '#163649',
+  paper = '#fffdf0'
+const colors: Record<Kind, string> = {
+  district: ink,
+  food: '#e66731',
+  island: '#ffd732',
+  stop: '#216396',
+  landmark: '#018575',
+}
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const contains = (r: Rect, p: Point) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h
+function destinations(g: Game): Destination[] {
+  if (g.sea)
+    return g.islands
+      .filter((i) => !g.taken.has(i.id))
+      .map(({ x, z, name, id, s }) => {
+        const locked = !canTake(g.d, s)
+        return {
+          name,
+          x,
+          z,
+          id,
+          kind: 'island',
+          locked,
+          note: locked ? 'Collect at ' + format(4 * s) : 'Ready to collect',
+        }
+      })
+  const places: Destination[] = spots.map(([name, x, z]) => ({ x, z, name, kind: 'district' }))
+  const all = new Set(districtOrder)
+  const order = [...districtOrder, ...places.map((_, i) => i).filter((i) => !all.has(i))]
+  const pins = order.map((i) => places[i])
+  for (const l of g.special.slice(3)) {
+    if (g.taken.has(l.id)) continue
+    pins.push({
+      name: l.name,
+      kind: 'landmark',
+      x: l.x,
+      z: l.z,
+      id: l.id,
+      note: 'Collect at ' + format(l.s * 4),
+      landing: [l.x, l.z + Math.max(l.r * 1.3, 20)],
+    })
+  }
+  for (const [x, z, name, count] of g.traffic?.data.centres ?? []) {
+    const home = name === 'Tiong Bahru Market'
+    pins.push({
+      x,
+      z,
+      name,
+      kind: 'food',
+      note: count + ' cooked food stalls',
+      landing: home ? [start.x, start.z] : [x, z],
+    })
+  }
+  return pins
+}
+
+// North stays up at every scale. Work in canvas pixels so the hit area,
+// lettering and scale bar remain aligned on high-density phones.
+export class AtlasView {
+  private context: CanvasRenderingContext2D
+  private cx = -1200
+  private cz = -3960
+  private zoom = 1
+  private anchors: Destination[]
+  private hits: Pin[] = []
+  private captions: { r: Rect; t: Destination }[] = []
+  private chosen?: Destination
+  private touches = new Map<number, Point>()
+  private down?: Point
+  private moved = false
+  private queued = false
+  constructor(
+    private map: IslandMap,
+    private canvas: HTMLCanvasElement,
+    private change: (t: Destination | undefined) => void,
+  ) {
+    this.context = canvas.getContext('2d')!
+    this.anchors = destinations(map.game)
+    canvas.onpointerdown = (e) => {
+      canvas.setPointerCapture(e.pointerId)
+      const p = this.from(e)
+      if (!this.touches.size) {
+        this.down = p
+        this.moved = false
+      } else this.moved = true
+      this.touches.set(e.pointerId, p)
+    }
+    canvas.onpointermove = (e) => {
+      const from = this.touches.get(e.pointerId)
+      if (!from) return
+      const to = this.from(e)
+      this.touches.set(e.pointerId, to)
+      if (!this.moved && this.down && distance(this.down, to) < 10) return
+      this.moved = true
+      const second = Array.from(this.touches.keys()).find((id) => id !== e.pointerId)
+      if (second !== undefined) {
+        const b = this.touches.get(second)!
+        this.scale(distance(to, b) / Math.max(1, distance(from, b)), b)
+      } else this.pan(from.x - to.x, from.y - to.y)
+    }
+    canvas.onpointerup = (e) => {
+      if (this.touches.has(e.pointerId) && !this.moved) this.pick(this.from(e))
+      this.touches.delete(e.pointerId)
+    }
+    canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+      this.touches.delete(e.pointerId)
+    }
+    canvas.onwheel = (e) => {
+      e.preventDefault()
+      this.scale(Math.exp(-e.deltaY * 0.0026), this.from(e))
+    }
+    canvas.onkeydown = (e) => {
+      switch (e.code) {
+        case 'ArrowUp':
+          this.pan(0, -103)
+          break
+        case 'ArrowDown':
+          this.pan(0, 103)
+          break
+        case 'ArrowLeft':
+          this.pan(-103, 0)
+          break
+        case 'ArrowRight':
+          this.pan(103, 0)
+          break
+        case 'Equal':
+          this.scale(2)
+          break
+        case 'Minus':
+          this.scale(0.5)
+          break
+        case 'Home':
+          this.home()
+          break
+        case 'Enter':
+          this.pick(this.middle)
+          break
+        default:
+          return
+      }
+      e.preventDefault()
+    }
+    this.draw()
+  }
+  private get middle() {
+    return { x: this.canvas.width / 2, y: this.canvas.height / 2 }
+  }
+  private get k() {
+    return (this.canvas.width * this.zoom) / 57000
+  }
+  private from(e: MouseEvent) {
+    const r = this.canvas.getBoundingClientRect()
+    return {
+      x: ((e.clientX - r.left) * this.canvas.width) / r.width,
+      y: ((e.clientY - r.top) * this.canvas.height) / r.height,
+    }
+  }
+  private at(x: number, z: number) {
+    return { x: this.middle.x + (x - this.cx) * this.k, y: this.middle.y + (z - this.cz) * this.k }
+  }
+  home() {
+    this.cx = -1200
+    this.cz = -3960
+    this.zoom = 1
+    this.select()
+  }
+  here() {
+    const g = this.map.game
+    this.cx = g.x
+    this.cz = g.z
+    this.zoom = g.sea ? 1.72 : clamp(3800 / g.d, 2, 32)
+    this.select()
+  }
+  showIsland(id: string) {
+    const chosen = this.anchors.find((t) => t.id === id)
+    if (!chosen) return
+    this.cx = chosen.x
+    this.cz = chosen.z
+    this.zoom = clamp(3900 / Math.max(1, this.map.game.islands.find((t) => t.id === id)?.s ?? 1), 1.5, 8)
+    this.select(chosen)
+  }
+  private pan(x: number, y: number) {
+    this.cx += x / this.k
+    this.cz += y / this.k
+    this.invalidate()
+  }
+  scale(factor: number, focus = this.middle) {
+    const before = this.k
+    this.zoom = clamp(this.zoom * factor, 1, 80)
+    if (this.zoom === 1) {
+      this.home()
+      return
+    }
+    this.cx += (focus.x - this.middle.x) * (1 / before - 1 / this.k)
+    this.cz += (focus.y - this.middle.y) * (1 / before - 1 / this.k)
+    this.invalidate()
+  }
+  private invalidate() {
+    this.cx = clamp(this.cx, -29800, 27500)
+    this.cz = clamp(this.cz, -21900, 15000)
+    if (this.queued) return
+    this.queued = true
+    requestAnimationFrame(() => {
+      this.queued = false
+      if (this.canvas.isConnected) this.draw()
+    })
+  }
+  private select(t?: Destination) {
+    this.chosen = t
+    this.change(t)
+    this.invalidate()
+  }
+  private pick(point: Point) {
+    let near: Pin | undefined,
+      range = 34
+    for (const hit of this.hits) {
+      const d = distance(point, hit.c)
+      if (d < range) {
+        near = hit
+        range = d
+      }
+    }
+    if (near && range < 15) {
+      this.select(near.t)
+      return
+    }
+    for (const { r, t } of this.captions)
+      if (contains(r, point)) {
+        this.select(t)
+        return
+      }
+    if (near) {
+      this.select(near.t)
+      return
+    }
+    this.cx += (point.x - this.middle.x) / this.k
+    this.cz += (point.y - this.middle.y) / this.k
+    this.zoom = Math.min(80, this.zoom * 2.4)
+    this.select()
+  }
+  private base() {
+    const p = this.context,
+      { width: w, height: h } = this.canvas,
+      { game: g, data } = this.map,
+      k = this.k
+    const x = this.cx,
+      z = this.cz
+    const path = drawPaths(p, x, z, (w * 0.51) / k)
+    p.fillStyle = '#84dcec'
+    p.fillRect(0, 0, w, h)
+    p.save()
+    p.translate(w * 0.5, h * 0.5)
+    p.scale(k, k)
+    p.translate(-x, -z)
+    p.lineJoin = 'round'
+    p.lineCap = 'round'
+    data.land.forEach((r, i) => {
+      if (g.sea && g.taken.has('i' + i)) return
+      path(r, '#b6eff0', 10 / k)
+      path(r, '#e1edac')
+    })
+    if (!g.sea) {
+      for (const r of data.green) path(r, '#a4d57e')
+      for (const r of data.water) path(r, '#77cfdf')
+      // Ignore minor streets at island scale. At the closest scale
+      // show the footprints and named roads already cached by the game.
+      if (this.zoom > 16) {
+        for (const c of this.map.chunks.values()) {
+          for (const [, , , r, id] of c.b) if (!g.taken.buildings[id]) path(r, '#d4c39c')
+          for (const [width, , line] of c.r) path(line, '#fffae4', Math.max(width, 2 / k))
+        }
+        for (const site of g.special)
+          if (site.points && !g.taken.has(site.id)) path(site.points.flat(), '#e3b491')
+      }
+      for (const [, width, , r] of g.traffic?.data.roads ?? []) {
+        if (width < (this.zoom < 1.6 ? 9.9 : this.zoom < 4 ? 7 : 0)) continue
+        path(r, '#fff9df', Math.max(width, (width > 9 ? 2.7 : 1.64) / k))
+      }
+    }
+    p.restore()
+  }
+  draw() {
+    const p = this.context,
+      w = this.canvas.width,
+      h = this.canvas.height,
+      g = this.map.game
+    this.hits.length = this.captions.length = 0
+    this.base()
+    const pins = this.anchors.slice()
+    if (!g.sea && this.zoom >= 10 && g.traffic) {
+      for (const [x, z, code, name] of g.traffic.stopsAround(this.cx, this.cz, (w * 0.53) / this.k)) {
+        pins.push({ x, z, name, code, note: 'Bus stop ' + code, kind: 'stop' })
+      }
+    }
+    const you = this.at(g.x, g.z)
+    const taken: Rect[] = [
+      { x: you.x - 23, y: you.y - 23, w: 46, h: 46 },
+      { x: 12, y: h - 69, w: 209, h: 61 },
+      { x: w - 74, y: 6, w: 67, h: 88 },
+    ]
+    const disjoint = (r: Rect) =>
+      r.x >= 9 &&
+      r.y >= 7 &&
+      r.x + r.w < w - 9 &&
+      r.y + r.h < h - 7 &&
+      taken.every(
+        (o) => r.x + r.w + 12 < o.x || o.x + o.w + 12 < r.x || r.y + r.h + 8 < o.y || o.y + o.h + 8 < r.y,
+      )
+    p.lineJoin = 'round'
+    for (const t of pins) {
+      const c = this.at(t.x, t.z),
+        { x, y } = c
+      if (x < 0 || x > w || y < 0 || y > h) continue
+      this.hits.push({ t, c })
+      const r = t.locked
+        ? 7
+        : t.kind === 'district'
+          ? 4
+          : t.kind === 'landmark' || t.kind === 'island'
+            ? 11
+            : t.kind === 'food' && this.zoom < 2
+              ? 5.4
+              : 9
+      p.fillStyle = t.locked ? '#5692aa' : colors[t.kind]
+      p.strokeStyle = t.kind === 'island' && !t.locked ? ink : paper
+      p.lineWidth = t.kind === 'district' ? 2 : 3
+      p.beginPath()
+      if (t.kind === 'stop') p.roundRect(x - r, y - r, 2 * r, 2 * r, 4)
+      else if (t.kind === 'landmark' || (t.kind === 'island' && !t.locked)) {
+        p.moveTo(x, y - r - 1)
+        p.lineTo(x + r, y)
+        p.lineTo(x, y + r + 1)
+        p.lineTo(x - r, y)
+        p.closePath()
+      } else p.arc(x, y, r, 0, 2 * Math.PI)
+      p.fill()
+      p.stroke()
+    }
+    p.textAlign = 'center'
+    p.textBaseline = 'middle'
+    const caption = (t: Destination, c: Point) => {
+      const { x, y } = c
+      const name = t.kind === 'food' ? t.name.split(' (')[0] : t.name
+      const size = t.kind === 'district' ? 28 : 24
+      p.font = '700 ' + size + 'px Fredoka, sans-serif'
+      const width = Math.min(w * 0.53, p.measureText(name).width) + 8
+      const height = size + 5
+      const gap = distance(c, you) < 42 ? 34 : 14
+      for (const [u, v] of [
+        [x, y - height * 0.5 - gap],
+        [x, y + height * 0.5 + gap],
+        [x + gap + width * 0.5, y],
+        [x - gap - width * 0.5, y],
+      ]) {
+        const r = { x: u - width * 0.5, y: v - height * 0.5, w: width, h: height }
+        if (!disjoint(r)) continue
+        p.lineWidth = 6
+        p.strokeStyle = paper
+        p.fillStyle = ink
+        p.strokeText(name, u, v, width - 8)
+        p.fillText(name, u, v, width - 8)
+        this.captions.push({ r, t })
+        taken.push(r)
+        break
+      }
+    }
+    if (this.chosen) caption(this.chosen, this.at(this.chosen.x, this.chosen.z))
+    const selected = (t: Destination) => this.chosen?.name === t.name && this.chosen.x === t.x
+    for (const { t, c } of this.hits) {
+      if (selected(t) || t.kind === 'stop') continue
+      if (t.kind === 'district' && ((this.zoom < 2.3 && this.anchors.indexOf(t) >= 13) || this.zoom > 10))
+        continue
+      if (!g.sea && t.kind !== 'district' && this.zoom < (t.kind === 'landmark' ? 2.7 : 4.8)) continue
+      caption(t, c)
+    }
+    // Name the visible through roads on closer views. The longest
+    // segments win. Keep a clear margin around every existing label.
+    if (this.zoom > 9 && !g.sea && g.traffic) {
+      const names = new Map<string, { p: Point; d: number; a: number; priority: number }>()
+      for (const [name, width, , line] of g.traffic.data.roads) {
+        for (let i = 2; i < line.length; i += 2) {
+          const x = (line[i - 2] + line[i]) * 0.5,
+            z = (line[i - 1] + line[i + 1]) * 0.5
+          if (Math.abs(x - this.cx) > (w * 0.5) / this.k || Math.abs(z - this.cz) > (h * 0.5) / this.k)
+            continue
+          const dx = line[i] - line[i - 2],
+            dz = line[i + 1] - line[i - 1],
+            d = Math.hypot(dx, dz)
+          if (d <= (names.get(name)?.d ?? 0)) continue
+          const a = Math.atan2(dz, dx)
+          const priority = Math.hypot(x - this.cx, z - this.cz) / width
+          names.set(name, { p: this.at(x, z), d, a: Math.abs(a) > Math.PI / 2 ? a + Math.PI : a, priority })
+        }
+      }
+      let count = 0
+      const limit = this.zoom > 48 ? 13 : 9
+      p.font = '900 21px Nunito,sans-serif'
+      for (const [name, { p: c, a }] of [...names].sort((a, b) => a[1].priority - b[1].priority)) {
+        const width = p.measureText(name).width + 8
+        if (width > w * 0.4) continue
+        const dx = Math.abs(Math.cos(a)) * width * 0.5 + 10,
+          dy = Math.abs(Math.sin(a)) * width * 0.5 + 10
+        const r = { x: c.x - dx, y: c.y - dy, w: 2 * dx, h: 2 * dy }
+        if (!disjoint(r)) continue
+        taken.push(r)
+        p.save()
+        p.translate(c.x, c.y)
+        p.rotate(a)
+        p.strokeStyle = paper
+        p.lineWidth = 5
+        p.strokeText(name, 0, 0)
+        p.fillStyle = '#415760'
+        p.fillText(name, 0, 0)
+        p.restore()
+        if (++count >= limit) break
+      }
+      if (this.zoom >= 17) {
+        for (const { t, c } of this.hits) if (t.kind === 'stop' && !selected(t)) caption(t, c)
+      }
+    }
+    if (this.chosen) {
+      const c = this.at(this.chosen.x, this.chosen.z)
+      p.beginPath()
+      p.arc(c.x, c.y, 20, 0, 2 * Math.PI)
+      p.strokeStyle = ink
+      p.lineWidth = 6
+      p.stroke()
+      p.strokeStyle = '#ffed6b'
+      p.lineWidth = 3
+      p.stroke()
+    }
+    p.save()
+    p.translate(you.x, you.y)
+    p.rotate(g.yaw)
+    p.beginPath()
+    p.moveTo(0, -24)
+    p.lineTo(17, 19)
+    p.lineTo(0, 10)
+    p.lineTo(-17, 19)
+    p.closePath()
+    p.strokeStyle = paper
+    p.lineWidth = 11
+    p.stroke()
+    p.strokeStyle = ink
+    p.lineWidth = 5
+    p.stroke()
+    p.fillStyle = '#fc5449'
+    p.fill()
+    p.restore()
+    const bar = [10000, 5000, 2000, 1000, 500, 200, 100, 50, 20].find((v) => v * this.k <= 167)!
+    const bw = bar * this.k
+    p.fillStyle = '#163649ec'
+    p.beginPath()
+    p.roundRect(14, h - 63, bw + 32, 49, 14)
+    p.fill()
+    p.fillStyle = paper
+    p.font = '700 23px Fredoka,sans-serif'
+    p.fillText(bar >= 1000 ? bar / 1000 + ' km' : bar + ' m', 30 + bw * 0.5, h - 44)
+    p.fillRect(30, h - 27, bw, 4)
+    p.beginPath()
+    p.arc(w - 45, 46, 31, 0, 2 * Math.PI)
+    p.fillStyle = '#163649dc'
+    p.fill()
+    p.fillStyle = paper
+    p.fillText('N', w - 45, 57)
+    p.beginPath()
+    p.moveTo(w - 45, 23)
+    p.lineTo(w - 34, 43)
+    p.lineTo(w - 45, 39)
+    p.lineTo(w - 56, 43)
+    p.fillStyle = '#ffcf36'
+    p.fill()
+  }
+}

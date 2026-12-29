@@ -1,0 +1,72 @@
+import { specs } from './props'
+import type { Pt } from './geo'
+
+export type Path = { line: number[]; distance: number[]; length: number; offset: number }
+export type Motion = {
+  path: Path
+  offset: number
+  speed: number
+  pace: number
+  walk?: number
+  turn?: boolean
+  closed?: boolean
+  stop?: number
+  halts?: number[]
+  bays?: [number, number, string][]
+  lateral?: number
+  dwell?: number
+  boarding?: number
+  wait: number
+  phase: number
+  fade: number
+  velocity: number
+}
+export type Item = {
+  id: string
+  k: number
+  x: number
+  z: number
+  s: number
+  yaw: number
+  name: string
+  r: number
+  points?: Pt[]
+  idx?: number
+  sign?: number
+  rail?: number
+  indoor?: boolean
+  lift?: number
+  table?: string
+  motion?: Motion
+  route?: string
+  dest?: string
+  stop?: string
+  placard?: [string, string, string]
+}
+export function makeProp(
+  id: string,
+  k: number,
+  x: number,
+  z: number,
+  yaw = 0,
+  s: number = specs[k][1],
+): Item {
+  return {
+    id,
+    k,
+    x,
+    z,
+    s,
+    yaw,
+    name: specs[k][0],
+    r:
+      s *
+      ([17, 18, 20, 14, 35, 38].includes(k)
+        ? 0.094
+        : [39, 40].includes(k)
+          ? 0.064
+          : k === 41
+            ? 0.18
+            : 0.37),
+  }
+}

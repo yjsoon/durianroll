@@ -1,9 +1,23 @@
-import { saves, session, savedObject } from './saves'
-import { Game, format, spots, trials, bounds, type Item } from './game'
-import { specs } from './props'
+import { AtlasView, type Destination } from './atlas-view'
+import { Ambience } from './ambience'
+import { drawPaths, radarPickups, RadarBase } from './radar'
+import { directory, stopView, searchStops } from './bus-stops'
+import { saves } from './saves'
+import { Game, canTake, format, spots, trials, type Item } from './game'
+import { collection, ticket, Turntable } from './collection'
 import { IslandMap } from './map'
-import { heading } from './market'
-import { clamp } from './geo'
+import { heading, aisle, start } from './market'
+import {
+  Ticker,
+  place,
+  nearbyBus,
+  label,
+  pickupTone,
+  caption,
+  objective as getObjective,
+  progress,
+} from './guide'
+import { tables } from './stock'
 import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import '@fontsource/nunito/latin-700.css'
@@ -11,6 +25,8 @@ import './style.css'
 const paths: Record<string, string> = {
   sound: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
   mute: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="m17 10 4 4m0-4-4 4"/>',
+  play: '<path d="M6 4v16l14-8Z" fill="currentColor"/>',
+  replay: '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
   pause:
     '<rect x="5.5" y="4" width="4" height="16" rx="1.5" fill="currentColor" stroke="none"/><rect x="14.5" y="4" width="4" height="16" rx="1.5" fill="currentColor" stroke="none"/>',
   book: '<path d="M4 6q3-2 8 .6Q16 4 21 6v14q-5-2-9 .4Q8 18 3 20V6Zm8 1v13M6 9l3 .5M6 12l3 .5"/>',
@@ -33,35 +49,52 @@ const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div></section>
- <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div></div>
+ <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><div id="service" hidden></div><div id="target" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
+ <div id="replay" hidden><span id="stamp"></span><button id="speed" aria-label="Playback speed">1×</button><button id="islandRun" hidden>Island finale</button><button id="playNow">Play now</button></div>
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="touch">Drag left to roll · Right to look</span></div>
- <div id="toasts" role="status"></div><div id="target" hidden></div>
+ <div id="toasts" role="status"></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
- <div id="splash">${logo}<div class="loading">${fruit}</div><span id="loadtext">Setting up Seng Poh Road…</span></div>
+ <div id="splash">${logo}<div class="loading">${fruit}</div>
+   <span id="loadtext" role="status">Opening Tiong Bahru Food Centre…</span>
+   <p id="firstTip">Start with drinks and tissue packets. Pick up things up to a quarter of your size.</p>
+   <button id="retry" hidden>Try again</button>
+ </div>
+ <dialog id="recover" aria-label="Graphics interrupted"><span role="status">Restoring graphics…</span> <button id="reopen">Reload game</button></dialog>
  <dialog id="menu"></dialog>`
 }
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
 export class Hud {
   paused = false
+  travelling = false
+  watching = false
   panel = ''
   sound = saves.getItem('sgSound') !== 'off'
   ctx?: AudioContext
+  ambient?: Ambience
   lastBeep = 0
-  lastPick = 0
+  ticker = new Ticker()
+  radar = new RadarBase()
+  course?: Destination
+  museum?: Turntable
+  lastModel = 'hero'
+  lastGrowth = 0
   lastMessage = 0
   lastMap = -1
   lastHint = 0
   dialog = el('menu') as HTMLDialogElement
   dist = ''
-  big?: HTMLCanvasElement
   constructor(
     public g: Game,
     public map: IslandMap,
     public restart: (mode?: number) => void,
+    public switchMode: (mode: string) => void,
+    public guide: Record<string, boolean>,
+    public streetSlot: boolean,
+    public arrive: () => void,
   ) {
     for (const id of ['pause', 'challenge', 'book', 'map', 'location'])
       el(id).onclick = () => this.show(id === 'location' ? 'map' : id)
@@ -74,8 +107,10 @@ export class Hud {
     }
     el('sound').onclick = () => {
       this.sound = !this.sound
-      saves.setItem('sgSound', this.sound ? 'on' : 'off')
+      if (!this.watching) saves.setItem('sgSound', this.sound ? 'on' : 'off')
       this.setSound()
+      if (this.sound) this.enable()
+      else this.ambient?.quiet()
       this.beep(700)
     }
     this.setSound()
@@ -84,11 +119,17 @@ export class Hud {
   setSound() {
     el('sound').innerHTML = icon(this.sound ? 'sound' : 'mute')
     el('sound').setAttribute('aria-pressed', String(this.sound))
+    const action = this.sound ? 'Mute sound' : 'Turn sound on'
+    el('sound').title = action
+    el('sound').setAttribute('aria-label', action)
   }
   enable() {
     try {
-      if (this.sound && !this.ctx) this.ctx = new AudioContext()
-      if (this.ctx?.state === 'suspended') void this.ctx.resume()
+      if (this.sound && !this.ctx) {
+        this.ctx = new AudioContext()
+        this.ambient = new Ambience(this.ctx)
+      }
+      if (this.sound && this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {})
     } catch {}
   }
   beep(hz: number) {
@@ -103,7 +144,7 @@ export class Hud {
     o.frequency.setValueAtTime(hz * 0.65, t)
     o.frequency.exponentialRampToValueAtTime(hz, t + 0.064)
     a.gain.setValueAtTime(0.0001, t)
-    a.gain.exponentialRampToValueAtTime(0.065, t + 0.012)
+    a.gain.exponentialRampToValueAtTime(0.092, t + 0.012)
     a.gain.exponentialRampToValueAtTime(0.0001, t + 0.155)
     o.connect(a).connect(c.destination)
     o.start()
@@ -115,66 +156,64 @@ export class Hud {
   }
   picked(t: Item) {
     const g = this.g
-    if (t.k >= 0 && this.lastPick > g.elapsed + 1.6) return
+    this.lastGrowth = g.elapsed
+    if (!this.watching && t.k !== -1) {
+      const code = ticket(t)
+      if (code) this.guide[code] = true
+      this.lastModel = code ?? t.name
+    }
+    if (!this.ticker.add(t, g)) return
     const m = el('pickup')
     m.innerHTML =
-      icon('star') +
-      '<b>' +
-      escapeHTML(t.name) +
-      '</b><span>' +
-      (t.k >= 0
-        ? specs[t.k][2]
-        : t.k === -3
-          ? 'Island hopping!'
-          : t.k === -2
-            ? 'Wah, landmark!'
-            : 'Can fit lah!') +
-      '</span>'
-    this.lastPick = g.elapsed + 1.94
-    this.beep(t.k === -2 ? 1150 : 430 + Math.random() * 225)
+      icon('star') + '<b>' + escapeHTML(label(t)) + '</b><span>' + escapeHTML(caption(t)) + '</span>'
+    this.beep(pickupTone(t, g))
   }
   update(t: number) {
     const g = this.g
-    if (g.result && !this.paused) {
+    if (g.result && !this.paused && !this.watching) {
       this.show('result')
       return
     }
     if (t - this.lastMap < 0.08) return
     this.lastMap = t
+    this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
     const [n, unit] = format(g.d).split(' ')
     el('size').innerHTML = n + ' <small>' + unit + '</small>'
-    const stages = [
-      0.42, 1, 2, 4, 8, 16, 35, 48, 100, 250, 500, 1000, 1600, 4000, 10000, 20000, 40000, 200000,
-    ]
-    const next = stages.findIndex((d) => d > g.d)
-    el('progress').style.width =
-      (next < 1 ? 100 : (100 * (g.d - stages[next - 1])) / (stages[next] - stages[next - 1])) + '%'
+    el('progress').style.width = 100 * progress(g.d) + '%'
     el('count').textContent = g.sea
       ? g.collectedIslands + ' / ' + g.islands.length + ' islands'
       : g.count.toLocaleString() + ' picked up'
-    let dist = Infinity
-    for (const [s, x, z] of spots) {
-      const r = Math.hypot(g.x - x, g.z - z)
-      if (r < dist) {
-        this.dist = s
-        dist = r
+    this.dist = place(g)
+    el('district').textContent = this.dist
+    const service = nearbyBus(g)
+    el('service').hidden = !service
+    if (service) {
+      const text = label(service)
+      if (el('service').dataset.bus !== text) {
+        el('service').innerHTML = '<b>' + escapeHTML(service.route!) + '</b>' + escapeHTML(service.dest!)
+        el('service').dataset.bus = text
       }
     }
-    el('district').textContent = g.sea ? 'Singapore Strait' : this.dist
-    el('tips').hidden = g.elapsed > 3 || g.sea
-    el('pickup').hidden = this.lastPick <= g.elapsed
-    el('toasts').hidden = this.lastMessage <= g.elapsed
+    const closeup = g.showcase > 0
+    el('hud').classList.toggle('closeup', closeup || g.won)
+    el('tips').hidden = g.elapsed > 0.25 || g.sea || g.count > 0
+    el('pickup').hidden = this.ticker.until <= g.elapsed
+    el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
     if (g.trial) {
       el('timer').textContent =
         time(Math.max(0, Math.ceil(g.trial.time - g.elapsed))) + '  ·  Reach ' + format(g.trial.target)
       el('challenge').innerHTML = icon('timer') + 'End trial'
     }
     const target = el('target')
-    const objective = g.sea
-      ? g.islands.find((i) => !g.taken.has(i.id))
-      : g.d >= 1000 && !g.taken.has('LMarina Bay Sands')
-        ? g.special.find((t) => t.id === 'LMarina Bay Sands')
-        : undefined
+    if (this.course) {
+      const goal = this.course
+      if ((goal.id && g.taken.has(goal.id)) || (g.sea && goal.kind !== 'island')) this.course = undefined
+      else if (!goal.id && Math.hypot(goal.x - g.x, goal.z - g.z) < Math.max(12, g.d * 0.22)) {
+        this.notify('Arrived at ' + goal.name)
+        this.course = undefined
+      }
+    }
+    const objective = !this.watching && (this.course ?? getObjective(g, this.lastGrowth))
     target.hidden = !objective
     if (objective) {
       const dx = objective.x - g.x,
@@ -183,76 +222,120 @@ export class Hud {
         '<i style="transform:rotate(' +
         (Math.atan2(dx, -dz) - g.yaw) +
         'rad)">▲</i>' +
-        objective.name +
+        escapeHTML(objective.name) +
         ' · ' +
         format(Math.hypot(dx, dz))
     }
-    this.paint(el('mini') as HTMLCanvasElement, true)
+    if (!this.watching && !closeup && !g.won) this.paintRadar(el('mini') as HTMLCanvasElement)
   }
-  paint(canvas: HTMLCanvasElement, mini: boolean) {
+  paintRadar(canvas: HTMLCanvasElement) {
     const p = canvas.getContext('2d')!,
       g = this.g,
       w = canvas.width,
       h = canvas.height
-    const range = g.sea ? 22000 : Math.max(87, g.d * 7)
-    const k = mini ? w / (2 * range) : w / 57000
-    const cx = mini ? g.x : -1200,
-      cz = mini ? g.z : -3950
+    const inside = g.indoors
+    const range = inside ? Math.max(7, 6 * g.d) : g.sea ? 22000 : Math.max(87, g.d * 7)
+    const k = w / (2 * range)
+    const cx = g.x,
+      cz = g.z
     p.fillStyle = '#6ad2e7'
     p.fillRect(0, 0, w, h)
     p.save()
     p.translate(w / 2, h / 2)
-    if (mini) p.rotate(-g.yaw)
+    p.rotate(-g.yaw)
     p.scale(k, k)
     p.translate(-cx, -cz)
-    function path(a: number[], color: string, width = 0) {
-      p.beginPath()
-      p.moveTo(a[0], a[1])
-      for (let i = 2; i < a.length; i += 2) p.lineTo(a[i], a[i + 1])
-      if (width) {
-        p.strokeStyle = color
-        p.lineWidth = width
-        p.stroke()
-      } else {
-        p.fillStyle = color
-        p.fill()
-      }
-    }
-    this.map.data.land.forEach((a, i) => {
-      if (!g.taken.has('i' + i)) path(a, '#b6df89')
-    })
-    for (const r of this.map.data.water) path(r, '#65c7de')
-    if (mini && range < 1400) {
-      for (const c of this.map.chunks.values()) {
-        for (const [h, f, s, r, i] of c.b)
-          if (
-            Math.abs(r[0] - cx) < range * 1.6 &&
-            Math.abs(r[1] - cz) < range * 1.6 &&
-            !g.taken.has('b' + i)
-          )
-            path(r, '#eed9b3')
-        for (const [b, , r] of c.r)
-          if (Math.abs(r[0] - cx) < range * 1.9 && Math.abs(r[1] - cz) < range * 1.9)
-            path(r, '#fffbea', Math.max(b, 2))
-      }
-      if (!g.taken.has('market')) path([-2678, 15, -2620, -23, -2579, 15, -2655, 73], '#fcaf72')
-    }
-    if (!mini || g.sea) {
-      for (const s of g.sea ? g.islands : g.special) {
-        if (g.taken.has(s.id)) continue
+    const path = drawPaths(p, cx, cz, range)
+    if (inside) {
+      const rect = (u: number, v: number, l: number, b: number, color: string) =>
+        path(
+          [
+            [u, v],
+            [u + l, v],
+            [u + l, v + b],
+            [u, v + b],
+          ].flatMap(([x, y]) => {
+            const a = aisle(x, y)
+            return [a.x, a.z]
+          }),
+          color,
+        )
+      p.fillStyle = '#86c68b'
+      p.fillRect(cx - 2 * range, cz - 2 * range, 4 * range, 4 * range)
+      rect(-7, -5.8, 42, 13.1, '#fff3d2')
+      rect(34, -2.55, 16, 5.1, '#ffcf57')
+      rect(49, -19, 6.5, 38, '#fffbea')
+      for (let i = 0; i < 10; i++) rect(-6.8 + 4.08 * i, -5.65, 3.94, 2.44, i % 2 ? '#df6751' : '#2e9382')
+      for (const table of tables) {
         p.beginPath()
-        p.arc(s.x, s.z, (mini ? 8 : 7) / k, 0, Math.PI * 2)
-        p.fillStyle = g.sea ? '#ffba16' : '#007e76'
+        const a = aisle(table.u, table.v)
+        p.arc(a.x, a.z, 0.84, 0, 2 * Math.PI)
+        p.fillStyle = '#80b8b4'
         p.fill()
-        p.strokeStyle = '#fff'
-        p.lineWidth = 2 / k
+      }
+    } else {
+      this.radar.paint(p, this.map, range)
+      if (g.sea || range >= 1400) {
+        for (const s of g.sea ? g.islands : g.special) {
+          if (g.taken.has(s.id)) continue
+          p.beginPath()
+          const ready = g.sea && canTake(g.d, s.s)
+          p.arc(s.x, s.z, (ready ? 13 : g.sea ? 5.5 : 8) / k, 0, Math.PI * 2)
+          p.fillStyle = g.sea ? (ready ? '#ffba16' : '#4f8097') : '#007e76'
+          p.fill()
+          p.strokeStyle = ready ? '#163649' : '#fff'
+          p.lineWidth = (ready ? 4 : 2) / k
+          p.stroke()
+        }
+      }
+      if (g.traffic && !g.sea) {
+        if (range < 750) {
+          for (const [u, v, id] of g.traffic.stopsAround(cx, cz, range)) {
+            if (Math.abs(u - cx) > range || Math.abs(v - cz) > range || g.taken.has('stop' + id)) continue
+            p.fillStyle = '#3185b7'
+            p.fillRect(u - 6 / k, v - 6 / k, 12 / k, 12 / k)
+          }
+        }
+        if (range < 1200)
+          for (const [u, v] of g.traffic.data.centres) {
+            if (Math.abs(u - cx) > range || Math.abs(v - cz) > range) continue
+            p.beginPath()
+            p.arc(u, v, 8 / k, 0, 2 * Math.PI)
+            p.fillStyle = '#eb7539'
+            p.fill()
+            p.lineWidth = 3 / k
+            p.strokeStyle = '#fff'
+            p.stroke()
+          }
+      }
+    }
+    if (this.course) {
+      const dx = this.course.x - cx,
+        dz = this.course.z - cz
+      const f = Math.min(1, (range * 0.882) / Math.max(1e-6, Math.hypot(dx, dz)))
+      p.beginPath()
+      p.arc(cx + dx * f, cz + dz * f, 11 / k, 0, Math.PI * 2)
+      p.fillStyle = '#ff6454'
+      p.fill()
+      p.strokeStyle = '#163649'
+      p.lineWidth = 4 / k
+      p.stroke()
+    }
+    {
+      p.fillStyle = '#ffcb26'
+      p.strokeStyle = '#914714'
+      p.lineWidth = 3 / k
+      for (const a of radarPickups(g, range)) {
+        p.beginPath()
+        p.arc(a.x, a.z, (inside ? 5.4 : 6) / k, 0, 2 * Math.PI)
+        p.fill()
         p.stroke()
       }
     }
     p.translate(g.x, g.z)
     p.scale(1 / k, 1 / k)
     p.rotate(g.yaw)
-    const r = mini ? 25 : 15
+    const r = 25
     p.beginPath()
     p.moveTo(0, -r)
     p.lineTo(r * 0.75, r * 0.78)
@@ -262,34 +345,200 @@ export class Hud {
     p.fillStyle = '#fc594c'
     p.lineJoin = 'round'
     p.strokeStyle = 'white'
-    p.lineWidth = mini ? 10 : 6
+    p.lineWidth = 10
     p.stroke()
     p.fill()
-    p.lineWidth = mini ? 4 : 2
+    p.lineWidth = 4
     p.strokeStyle = '#153249'
     p.stroke()
     p.restore()
-    if (!mini) {
-      p.font = '900 19px Nunito'
-      p.textAlign = 'center'
-      p.fillStyle = '#164059'
-      for (const i of [0, 3, 4, 13, 19, 23, 27, 28, 29, 15, 9]) {
-        const [n, x, z] = spots[i]
-        p.fillText(n, w / 2 + (x - cx) * k, h / 2 + (z - cz) * k - 15)
-      }
-    }
   }
   close() {
+    if (this.travelling) return
     if (this.g.result && this.panel === 'result') return
+    this.museum = undefined
     this.dialog.close()
+    this.dialog.replaceChildren()
     this.panel = ''
     this.paused = false
+  }
+  async jump(x: number, z: number, yaw = heading, wait = 0, exact = false) {
+    const g = this.g
+    if (this.travelling || g.trial || g.sea || g.showcase > 0) return
+    this.travelling = true
+    const notice = this.dialog.querySelector('p')
+    if (notice) notice.textContent = 'Loading streets…'
+    this.dialog.querySelectorAll('button').forEach((b) => (b.disabled = true))
+    try {
+      const previousTime = g.streetTime
+      g.streetTime += wait
+      let landing
+      try {
+        landing = await this.map.jump(x, z, exact)
+      } catch {
+        g.streetTime = previousTime
+        this.notify('Couldn’t reach that street. Try again in a moment.')
+        return
+      }
+      this.course = undefined
+      g.yaw = landing?.yaw ?? yaw
+      this.arrive()
+      this.lastGrowth = g.elapsed
+      this.lastMessage = 0
+      this.ticker.until = -1
+      this.lastMap = -1
+    } finally {
+      this.travelling = false
+      this.close()
+    }
+  }
+  busList() {
+    const input = el('findStop') as HTMLInputElement
+    const results = el('stops')
+    const g = this.g,
+      traffic = g.traffic!
+    const stops = directory(traffic, g)
+    const show = () => {
+      if (this.travelling) return
+      const found = searchStops(stops, input.value)
+      results.replaceChildren()
+      if (!found.length) {
+        results.textContent = 'No matching stops. Try the stop code or service number.'
+        return
+      }
+      let offset = 0
+      const nextPage = () => {
+        for (const { stop, route, dest } of found.slice(offset, offset + 32)) {
+          const go = (number: string) => {
+            const { x, z, yaw, wait } = stopView(traffic, g, stop, number)
+            void this.jump(x, z, yaw, wait, true)
+          }
+          const card = document.createElement('div')
+          card.className = 'entry' + (stop.active ? '' : ' listing')
+          const row = document.createElement(stop.active ? 'button' : 'div')
+          row.className = 'split food stop'
+          row.innerHTML =
+            '<b>' +
+            escapeHTML(stop.name) +
+            '</b><span>' +
+            stop.code +
+            '</span><small>' +
+            escapeHTML(stop.service.road) +
+            ' · ' +
+            format(stop.distance) +
+            ' away</small>' +
+            (stop.active
+              ? '<small class="arriving">See ' + escapeHTML(route + ' to ' + dest) + ' →</small>'
+              : '<small>Service list only</small>')
+          if (stop.active) row.onclick = () => go(route)
+          card.appendChild(row)
+          const lines = document.createElement('div')
+          lines.className = 'lines'
+          for (const n of stop.routes.split(/\s+/).filter(Boolean)) {
+            const to = stop.active && stop.choices.find((t) => t[0] === n)
+            const chip = document.createElement(to ? 'button' : 'i')
+            chip.textContent = n
+            if (to) {
+              chip.title = 'See ' + n + ' to ' + to[1] + ' at ' + stop.name
+              chip.setAttribute('aria-label', chip.title)
+              chip.className = n === route ? 'current' : ''
+              chip.onclick = () => go(n)
+            }
+            lines.appendChild(chip)
+          }
+          card.appendChild(lines)
+          results.appendChild(card)
+        }
+        offset += 32
+        if (offset < found.length) {
+          const button = document.createElement('button')
+          button.className = 'action'
+          button.textContent = 'More stops · ' + (found.length - offset).toLocaleString('en-SG') + ' left'
+          button.onclick = () => {
+            button.remove()
+            nextPage()
+          }
+          results.appendChild(button)
+        }
+      }
+      nextPage()
+    }
+    input.oninput = show
+    show()
+  }
+  explore() {
+    const g = this.g
+    const card = el('selection')
+    const drawChoice = (place?: Destination) => {
+      if (!place && this.course) {
+        card.hidden = false
+        card.innerHTML =
+          '<b>Tracking ' + escapeHTML(this.course.name) + '</b><button id="unpin">Clear pin</button>'
+        el('unpin').onclick = () => {
+          this.course = undefined
+          drawChoice()
+        }
+        return
+      }
+      card.hidden = !place
+      if (!place) return
+      const { name, x, z, note, kind, landing, code } = place
+      const distance = format(Math.hypot(g.x - x, g.z - z))
+      const cancel = this.course?.name === name && this.course.x === x
+      const go = !g.sea && !g.trial && g.showcase === 0
+      card.innerHTML =
+        '<div><strong>' +
+        escapeHTML(name) +
+        '</strong><small>' +
+        (note ? escapeHTML(note) + ' · ' : '') +
+        distance +
+        ' away</small></div>' +
+        (g.trial || place.locked
+          ? ''
+          : '<button id="track">' + (cancel ? 'Clear pin' : 'Track') + '</button>') +
+        (go
+          ? '<button class="primary" id="goTo">' + (kind === 'stop' ? 'Services' : 'Jump') + '</button>'
+          : '')
+      if (!g.trial && !place.locked)
+        el('track').onclick = () => {
+          this.course = cancel ? undefined : place
+          this.lastMap = -1
+          this.close()
+        }
+      if (go)
+        el('goTo').onclick = () => {
+          if (code) {
+            this.show('transit')
+            const input = el('findStop') as HTMLInputElement
+            input.value = code
+            input.dispatchEvent(new Event('input'))
+          } else if (landing) void this.jump(...landing)
+          else void this.jump(x, z)
+        }
+    }
+    const atlas = new AtlasView(this.map, el('atlas') as HTMLCanvasElement, drawChoice)
+    drawChoice()
+    for (const row of this.dialog.querySelectorAll<HTMLButtonElement>('[data-island]')) {
+      row.onclick = () => {
+        atlas.showIsland(row.dataset.island!)
+        this.dialog.scrollTop = 0
+        el('atlas').focus({ preventScroll: true })
+      }
+    }
+    el('zoomIn').onclick = () => atlas.scale(2)
+    el('zoomOut').onclick = () => atlas.scale(0.5)
+    el('nation').onclick = () => atlas.home()
+    el('locate').onclick = () => atlas.here()
   }
   show(which: string) {
     const g = this.g
     if (which === 'challenge' && g.trial) which = 'end'
+    this.museum = undefined
+    let mount = () => {}
+    this.dialog.classList.toggle('map-open', which === 'map')
     this.panel = which
     this.paused = true
+    this.ambient?.quiet()
     const actions: (() => void)[] = []
     const action = (s: string, fn: () => void, style = '') =>
       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
@@ -300,9 +549,11 @@ export class Hud {
     if (which === 'pause') {
       title = 'Take five, lah'
       body = `<p>Collect things up to a quarter of your diameter. Right now that’s <b>${format(g.d / 4)}</b>.</p>
-   <p>Grow to 1.6 km and collect Marina Bay Sands to unlock island hopping.</p>
-   <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right to look around.</p><div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Look around</span><b>Drag · Q / E</b><span>Boost</span><b>Shift</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b></div>
-   ${action('Resume', resume, 'primary')}${action('Start over', () => this.show('reset'))}${action('Map data & credits', () => this.show('credits'), 'plain')}`
+   <p>${g.sea ? 'Follow the compass to the next island. Singapore comes last.' : g.taken.has('LMarina Bay Sands') ? 'Reach 1.6 km to start island hopping.' : 'At 1.36 km you can pick up Marina Bay Sands. Collect it and reach 1.6 km to unlock island hopping.'}</p>
+   <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right to look around.</p><div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Look around</span><b>Drag · Q / E</b><span>Boost</span><b>Shift</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
+   ${action('Resume', resume, 'primary')}${!g.trial ? action('Watch the MBS run', () => this.switchMode('watch')) : ''}
+   ${!g.trial && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
+   ${g.trial ? action('End trial', () => this.show('end')) : action('Start over', () => this.show('reset'))}${action('Map data & credits', () => this.show('credits'), 'plain')}`
     } else if (which === 'reset' || which === 'end') {
       title = which === 'end' ? 'End this trial?' : 'Start over?'
       body =
@@ -327,7 +578,9 @@ export class Hud {
                 ' · ' +
                 time(m.time) +
                 '</span>' +
-                (saves.getItem('best' + i) ? '<small>Best ' + saves.getItem('best' + i) + 's</small>' : ''),
+                (saves.getItem('best' + i)
+                  ? '<small>Best ' + escapeHTML(saves.getItem('best' + i)!) + 's</small>'
+                  : ''),
               () => this.restart(i),
               'split',
             ),
@@ -354,50 +607,146 @@ export class Hud {
         (g.trial
           ? action('Try again', () => this.restart(trials.indexOf(g.trial!)), 'primary') +
             action('Back to free roll', fresh)
-          : action('Roll again', fresh, 'primary'))
+          : action('Roll again', fresh, 'primary') + action('View collection', () => this.show('book')))
     } else if (which === 'book') {
       title = 'Collection'
-      const history = savedObject('sgGuide') || {}
-      const list = [...specs.map((s) => ({ name: s[0], s: s[1] })), ...g.special, ...g.islands]
-      body =
-        '<p>' +
-        list.filter((s) => history[s.name]).length +
-        ' of ' +
-        list.length +
-        ' discoveries across your rolls. Sizes show when each unlocks.</p><div class="list">' +
-        list
-          .map(
-            (s) =>
-              '<div class="row ' +
-              (history[s.name] ? 'found' : '') +
-              '">' +
-              (history[s.name] ? icon('star') : icon('grow')) +
-              '<b>' +
-              s.name +
-              '</b><span>' +
-              (history[s.name] ? '✓' : format(s.s * 4)) +
-              '</span></div>',
+      const { first, all, tickets, open, found } = collection(g, this.map, this.guide)
+      const card = (item: typeof first) => {
+        const index = open.indexOf(item)
+        const detail = item.key.startsWith('service/')
+          ? '<small>' + escapeHTML(item.key.split('/').slice(2).join('/')) + '</small>'
+          : ''
+        return (
+          '<button class="row found" data-exhibit="' +
+          index +
+          '" aria-pressed="false">' +
+          icon('star') +
+          '<b>' +
+          escapeHTML(item.name) +
+          detail +
+          '</b><span>View</span></button>'
+        )
+      }
+      body = `<section class="displayCase">
+        <div id="exhibit"></div>
+        <div class="turnBtns">
+          <button id="previous" aria-label="Previous model">‹</button>
+          <strong id="displayName" aria-live="polite"></strong>
+          <button id="following" aria-label="Next model">›</button>
+        </div>
+        <b id="displaySize"></b><p id="notes"></p>
+        <small>Drag or use arrow keys to rotate</small>
+        </section>
+        <p><b>${found.length} of ${all.length} collected.</b> The sizes below show when you can pick up each item.</p>
+        <div class="list">${
+          card(first) +
+          tickets.map(card).join('') +
+          found.map(card).join('') +
+          all
+            .filter((a) => !a.known)
+            .map(
+              ({ exhibit, threshold }) =>
+                '<div class="row">' +
+                icon('grow') +
+                '<b>' +
+                escapeHTML(exhibit.name) +
+                '</b><span>' +
+                threshold +
+                '</span></div>',
+            )
+            .join('')
+        }</div>`
+      mount = () => {
+        const table = (this.museum = new Turntable())
+        const prev = el('previous'),
+          next = el('following')
+        const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('[data-exhibit]')
+        el('exhibit').appendChild(table.canvas)
+        let index = 0
+        const select = (i: number) => {
+          index = (i + open.length) % open.length
+          const model = open[index]
+          this.lastModel = model.key
+          table.select(model)
+          el('displayName').textContent = model.name
+          el('displaySize').textContent = model.measure
+          el('notes').textContent = model.description
+          buttons.forEach((b) =>
+            b.setAttribute('aria-pressed', String(Number(b.dataset.exhibit) === index)),
           )
-          .join('') +
-        '</div>'
+          this.dialog.scrollTop = 0
+        }
+        prev.onclick = () => select(index - 1)
+        next.onclick = () => select(index + 1)
+        if (open.length < 2) {
+          prev.hidden = true
+          next.hidden = true
+        }
+        buttons.forEach(
+          (b) =>
+            (b.onclick = () => {
+              select(Number(b.dataset.exhibit))
+              table.canvas.focus({ preventScroll: true })
+            }),
+        )
+        select(
+          Math.max(
+            0,
+            open.findIndex((item) => item.key === this.lastModel),
+          ),
+        )
+      }
     } else if (which === 'map') {
       title = 'Singapore'
-      const disabled = g.trial || g.sea
+      const disabled = g.trial || g.sea || g.showcase > 0
       body =
-        '<canvas id="atlas" width="950" height="640"></canvas><p>' +
+        '<canvas id="atlas" width="950" height="640" tabindex="0" aria-label="Singapore map. Drag or use arrow keys to pan. Use plus and minus to zoom, then press Enter to select a place."></canvas>' +
+        '<div class="mapTools"><button id="nation">' +
+        icon('map') +
+        'Island</button><button id="locate">' +
+        icon('pin') +
+        'Find me</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button></div>' +
+        '<div id="selection" hidden></div>' +
+        (g.sea
+          ? ''
+          : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span></div>') +
+        '<p class="mapHint">' +
         (disabled
           ? g.sea
-            ? 'Gold dots mark the remaining islands.'
-            : 'Fast travel is off during a trial.'
-          : 'Pick a district or landmark to jump there with your durian.') +
+            ? 'Collect the gold diamonds now. Blue dots need a bigger durian. Tap an island to see it on the map.'
+            : g.trial
+              ? 'Fast travel is off during a trial.'
+              : 'Wait for the hotel to land before fast travel.'
+          : 'Tap a place to track it or jump there. Zoom in for bus stops. Gold dots on your small map are pickups.') +
         '</p>'
+      if (g.sea) {
+        body +=
+          '<div class="isleList">' +
+          g.islands
+            .filter((o) => !g.taken.has(o.id))
+            .map((o) => {
+              const ready = canTake(g.d, o.s)
+              return (
+                '<button data-island="' +
+                o.id +
+                '" class="' +
+                (ready ? 'eligible' : '') +
+                '"><b>' +
+                escapeHTML(o.name) +
+                '</b><span>' +
+                (ready ? 'Ready' : format(o.s * 4)) +
+                '</span></button>'
+              )
+            })
+            .join('') +
+          '</div>'
+      }
       if (!disabled) {
-        const jump = async (x: number, z: number) => {
-          this.dialog.querySelector('p')!.textContent = 'Loading streets…'
-          await this.map.jump(x, z)
-          g.yaw = heading
-          resume()
-        }
+        body +=
+          '<div class="destinations places">' +
+          action('Hawker centres', () => this.show('food')) +
+          action('Bus stops', () => this.show('transit')) +
+          '</div>'
         body +=
           '<div class="destinations">' +
           [
@@ -407,14 +756,65 @@ export class Hud {
               .map((l) => [l.name, l.x, l.z + Math.max(l.r * 1.3, 20)] as [string, number, number]),
             ...spots.slice(16),
           ]
-            .map(([s, x, z]) => action(String(s), () => jump(Number(x), Number(z))))
+            .map(([s, x, z]) => action(String(s), () => this.jump(Number(x), Number(z))))
             .join('') +
           '</div>'
+      }
+    } else if (which === 'transit') {
+      title = 'Bus stops'
+      body =
+        '<p>Find a road, stop or service. Tap any green number to watch that bus arrive. Try 33 in Tiong Bahru or 106 at Bayfront. Arrivals are simulated. Grey numbers are for reference.</p>' +
+        action('Back to map', () => this.show('map'), 'primary') +
+        '<input id="findStop" type="search" aria-label="Find a bus stop" placeholder="Try 33, 03509 or Bayfront"><div id="stops"></div>'
+    } else if (which === 'food') {
+      title = 'Hawker centres'
+      const food = (g.traffic?.data.centres || [])
+        .slice()
+        .sort(([x, z], [u, v]) => Math.hypot(x - g.x, z - g.z) - Math.hypot(u - g.x, v - g.z))
+      body =
+        '<p>' +
+        food.length +
+        ' locations from NEA, nearest first. Arrive on a nearby footpath or open space. Tiong Bahru has an upstairs aisle for small durians.</p>' +
+        action('Back to map', () => this.show('map'), 'primary') +
+        '<input id="findFood" type="search" aria-label="Find a hawker centre" placeholder="Try Maxwell or Bedok"><p id="noCentres" hidden>No matching centres.</p>' +
+        food
+          .map(([x, z, name, n]) =>
+            action(
+              '<b>' +
+                escapeHTML(name) +
+                '</b><small>' +
+                format(Math.hypot(x - g.x, z - g.z)) +
+                ' away · ' +
+                n +
+                ' cooked food stalls</small>',
+              async () => {
+                const tiong = name === 'Tiong Bahru Market'
+                await this.jump(tiong ? start.x : x, tiong ? start.z : z)
+              },
+              'split food',
+            ),
+          )
+          .join('')
+      mount = () => {
+        const field = el('findFood') as HTMLInputElement
+        const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('button.food')
+        field.oninput = () => {
+          const terms = field.value.toLowerCase().trim().split(/\s+/)
+          let n = 0
+          buttons.forEach((button, i) => {
+            button.hidden = !terms.every((term) => food[i][2].toLowerCase().includes(term))
+            if (!button.hidden) n++
+          })
+          el('noCentres').hidden = n !== 0
+        }
       }
     } else {
       title = 'Map data & credits'
       body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
-   <p>Contains LTA and HDB information under the Singapore Open Data Licence, Google Open Buildings heights, Meta and WRI canopy data and ESA WorldCover and GEDTM30 terrain.</p>
+   <p>Contains LTA, HDB and <a href="https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view" target="_blank">NEA hawker centre data</a> under the Singapore Open Data Licence. Also uses Google Open Buildings heights, Meta and WRI canopy data, ESA WorldCover and GEDTM30 terrain.</p>
+   <p>Selected stop and service information © Land Transport Authority, via <a href="https://github.com/cheeaun/sgbusdata" target="_blank">Chee Aun’s SG Bus Data</a>. Destination displays use abbreviated terminus names. Vehicle types, arrivals and journeys along local street segments are simulated. Stop name casing checked upstream with SimplyGo / TransitLink. <a href="/map/streets/CREDITS.txt" target="_blank">Island-wide street sources</a>.</p>
+   <p>The upstairs food centre is an original interpretation of Tiong Bahru Market at 30 Seng Poh Road. The playable aisle represents part of its 83 cooked food stalls.</p>
+   <p>Market, traffic, bus and wave sounds were created for the game with OpenAI Sound.</p>
    <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Street movement is level. Elevation appears at city scale.</p><p>At sea the durian’s visible size is capped to keep the islands in view. Each island boosts its diameter for the next pickup.</p>
    <p><a href="/map/CREDITS.txt" target="_blank">Data sources, licences & downloads</a> · <a href="/map/build_map.py" download>Map converter</a> · <a href="/notices.txt" target="_blank">Software & fonts</a></p>${action('Back', () => this.show('pause'))}`
     }
@@ -430,7 +830,9 @@ export class Hud {
       .querySelectorAll<HTMLButtonElement>('[data-a]')
       .forEach((b) => (b.onclick = actions[Number(b.dataset.a)]))
     if (el('close')) el('close').onclick = resume
-    if (which === 'map') this.paint(el('atlas') as HTMLCanvasElement, false)
+    mount()
+    if (which === 'transit') this.busList()
+    if (which === 'map') this.explore()
     if (!this.dialog.open) this.dialog.showModal()
     this.dialog.scrollTop = 0
   }

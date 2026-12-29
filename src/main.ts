@@ -1,32 +1,46 @@
-import { saves, session, savedObject } from './saves'
+import { saves, session, readCollection, readRoll } from './saves'
 import { Game, trials, type Overview, type Sky } from './game'
 import { Hud, setup, el } from './hud'
 import { View } from './view'
 import { load, IslandMap } from './map'
 import { clamp } from './geo'
 import { heading } from './market'
+import type { Network } from './traffic'
+import { Watch } from './watch'
 setup()
 async function launch() {
   const game = new Game()
-  const trial = new URLSearchParams(location.search).get('trial') ?? session.getItem('sgTrial')
+  const params = new URLSearchParams(location.search)
+  const full = params.get('watch') === 'full'
+  const watching = full || params.get('watch') === 'mbs'
+  const trial = watching ? null : (params.get('trial') ?? session.getItem('sgTrial'))
+  // The first street edition saved a position on the old ground plane.
+  // Keep it available as its own slot while new games start upstairs.
+  const streetSlot = params.get('save') === 'street'
+  const slot = streetSlot ? 'sgSave' : 'sgMarketSave'
   if (trial !== null) game.trial = trials[Number(trial)]
-  const guide = savedObject('sgGuide') || {}
-  const view = new View(game)
-  const [data, { sky }] = await Promise.all([
+  const guide: Record<string, boolean> = readCollection()
+  if (watching) el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
+  const dataLoading = Promise.all([
     load<Overview>('overview'),
     load<{ sky: Sky[] }>('sky'),
+    load<Network>('life'),
     document.fonts.ready,
   ])
+  const view = new View(game)
+  const [data, { sky }, network] = await dataLoading
+  el('loadtext').textContent = 'Loading buildings and streets…'
   const map = new IslandMap(view.scene, game, data, sky)
   view.map = map
-  await map.init()
+  await map.init(network)
   const save = () => {
+    if (watching) return
     saves.setItem('sgGuide', JSON.stringify(guide))
     if (game.won) {
-      saves.removeItem('sgSave')
+      saves.removeItem(slot)
       return
     }
-    if (game.trial || !game.moving) return
+    if (game.trial || (!game.moving && game.elapsed === 0)) return
     const { x, z, d, bank, yaw, count, elapsed, landmarks, sea, collectedIslands, taken } = game
     const history = [...taken]
       .filter(
@@ -41,7 +55,7 @@ async function launch() {
       )
       .slice(-160000)
     saves.setItem(
-      'sgSave',
+      slot,
       JSON.stringify({
         x,
         z,
@@ -50,6 +64,8 @@ async function launch() {
         yaw,
         count,
         elapsed,
+        streetTime: game.streetTime,
+        onDeck: game.onDeck,
         landmarks,
         sea,
         collectedIslands,
@@ -57,8 +73,8 @@ async function launch() {
         rotation: view.shell.quaternion.toArray(),
         sticky: view.stickers.map((o) => ({
           item: o.userData.item,
-          p: o.position.toArray(),
-          q: o.quaternion.toArray(),
+          p: (o.userData.finalPos ?? o.position).toArray(),
+          q: (o.userData.finalRot ?? o.quaternion).toArray(),
           d: o.userData.d,
           s: o.userData.original,
         })),
@@ -70,7 +86,9 @@ async function launch() {
     if (changing) return
     changing = true
     if (mode === undefined) {
-      if (!game.trial) saves.removeItem('sgSave')
+      // A reset can follow a discovery before the six-second autosave.
+      saves.setItem('sgGuide', JSON.stringify(guide))
+      if (!game.trial) saves.removeItem(slot)
       session.removeItem('sgTrial')
     } else {
       save()
@@ -81,28 +99,44 @@ async function launch() {
     else url.searchParams.set('trial', String(mode))
     location.replace(url.href)
   }
-  const hud = new Hud(game, map, restart)
+  const switchMode = (mode: string) => {
+    if (changing) return
+    save()
+    changing = true
+    const url = new URL(location.href)
+    if (mode === 'watch') url.searchParams.set('watch', 'mbs')
+    else url.searchParams.delete('watch')
+    if (mode === 'street') url.searchParams.set('save', 'street')
+    if (mode === 'market') url.searchParams.delete('save')
+    location.replace(url.href)
+  }
+  const hud = new Hud(game, map, restart, switchMode, guide, streetSlot, () => view.arrive())
+  const watch = watching ? new Watch(hud, view, () => switchMode('play'), full) : undefined
   game.pickup = (t) => {
-    guide[t.name] = true
+    if (!watching && t.k !== -1) guide[t.name] = true
     view.attach(t)
     hud.picked(t)
     if (t.k === -3) save()
   }
-  const restored = savedObject('sgSave')
-  if (restored && Array.isArray(restored.taken) && Number.isFinite(restored.d) && !game.trial) {
-    const state = restored
-    Object.assign(game, state, { taken: new Set<string>(state.taken), moving: true })
+  const restored = !watching && !game.trial && readRoll(slot, game)
+  if (restored) {
+    const { taken, rotation, sticky, ...state } = restored
+    // Keep the restored diameter and inventory stable until the player
+    // gives the first input. Street and hall animation can still run.
+    Object.assign(game, state, { moving: false })
+    for (const id of taken) game.taken.add(id)
+    hud.lastGrowth = game.elapsed
     view.d = game.visual
     await map.request(Math.floor(game.x / 2048) + '_' + Math.floor(game.z / 2048))
     map.dirty = true
-    if (state.rotation && state.sticky) {
-      view.shell.quaternion.fromArray(state.rotation)
-      for (const saved of state.sticky) {
+    if (rotation && sticky) {
+      view.shell.quaternion.fromArray(rotation).normalize()
+      for (const saved of sticky) {
         view.last = -1
-        view.attach({ ...saved.item, x: game.x, z: game.z })
+        view.attach({ ...saved.item, x: game.x, z: game.z }, true)
         const o = view.stickers.at(-1)!
         o.position.fromArray(saved.p)
-        o.quaternion.fromArray(saved.q)
+        o.quaternion.fromArray(saved.q).normalize()
         o.userData.d = saved.d
         o.userData.original = saved.s
       }
@@ -110,13 +144,16 @@ async function launch() {
       view.particles = []
       view.pop = 0
     } else
-      for (const id of state.taken.slice(-30)) {
+      for (const id of taken.slice(-30)) {
         const it = [...map.startup, ...game.special].find((i) => i.id === id)
         if (it && it.s >= game.visual * 0.03) view.attach(it)
       }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
+  if (!restored && !watch && !game.trial && !streetSlot && saves.getItem('sgSave'))
+    hud.notify('Your earlier street roll is in the pause menu.')
   if (game.trial) hud.notify(game.trial.title + ' · Roll to start!')
+  let lost = false
   const keys = new Set<string>(),
     canvas = view.renderer.domElement
   let touchBoost = false,
@@ -139,6 +176,35 @@ async function launch() {
     clear()
     hud.show('pause')
   }
+  // Three restores the GPU resources. Freeze simulation as well, so a
+  // temporarily reclaimed tab cannot take the player off course or use up
+  // a time trial while the canvas is blank.
+  const reload = () => location.reload()
+  const recover = el('recover') as HTMLDialogElement
+  recover.oncancel = (e) => e.preventDefault()
+  el('reopen').onclick = reload
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    lost = true
+    clear()
+    hud.ambient?.quiet()
+    if (!watch && !hud.paused && game.moving) pause()
+    if (watch && !watch.paused && !watch.driver.done) watch.toggle()
+    if (!changing) save()
+    if (!recover.open) recover.showModal()
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false
+    clear()
+    then = performance.now()
+    if (watch) watch.dirty = true
+    else view.draw(0, t)
+    recover.close()
+  })
+  // setSize clears the drawing buffer even while a dialog is open.
+  addEventListener('resize', () => {
+    if (!lost && hud.paused && !watch) view.draw(0, t)
+  })
   const toggle = (s: string) => {
     if (hud.paused) hud.close()
     else {
@@ -147,7 +213,7 @@ async function launch() {
     }
   }
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (watch || lost || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return
     if (e.code === 'Escape') {
       if (!hud.paused) {
         e.preventDefault()
@@ -164,6 +230,7 @@ async function launch() {
       return
     }
     if (hud.paused) return
+    if (e.target instanceof HTMLButtonElement && e.code === 'Space') return
     hud.enable()
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
     keys.add(e.code)
@@ -177,7 +244,7 @@ async function launch() {
   addEventListener('pointerdown', () => hud.enable())
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
-    if (hud.paused) return
+    if (watch || lost || hud.paused || game.showcase > 0) return
     canvas.setPointerCapture(e.pointerId)
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.55) {
       move = e.pointerId
@@ -226,17 +293,20 @@ async function launch() {
   }
   canvas.onwheel = (e) => {
     e.preventDefault()
+    if (watch || hud.paused) return
     view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.001), 0.66, 2.15)
   }
   addEventListener('blur', clear)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      hud.ambient?.quiet()
       clear()
-      if (!hud.paused && game.moving) pause()
+      if (!watch && !hud.paused && game.moving) pause()
       if (!changing) save()
     }
   })
   addEventListener('pagehide', () => {
+    hud.ambient?.quiet()
     if (!changing) save()
   })
   const key = (...names: string[]) => Number(names.some((n) => keys.has(n)))
@@ -244,9 +314,15 @@ async function launch() {
     t = 0,
     lastSave = 0
   function frame(now: number) {
-    const dt = Math.max(0, Math.min(0.12, (now - then) / 1000))
+    const realFrame = Math.max(0, (now - then) / 1000)
+    const dt = Math.min(0.12, realFrame)
     then = now
-    if (!hud.paused) {
+    if (lost) {
+      requestAnimationFrame(frame)
+      return
+    }
+    if (watch) watch.frame(dt, realFrame)
+    else if (!hud.paused) {
       t += dt
       const a = side + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft')
       const b = forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
@@ -258,24 +334,31 @@ async function launch() {
       for (let i = 0; i < n; i++)
         game.step(dt / n, a, b, touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
       view.roll(game.x - x, game.z - z)
-      view.draw(dt, t)
+      view.draw(dt, t, realFrame)
       hud.update(t)
       if (game.elapsed - lastSave > 6) {
         save()
         lastSave = game.elapsed
       }
-    } else clear()
+    } else {
+      clear()
+      hud.museum?.frame(now)
+    }
     requestAnimationFrame(frame)
   }
   hud.update(0)
   view.draw(0, 0)
   el('splash').hidden = true
   el('hud').hidden = false
+  then = performance.now()
   requestAnimationFrame(frame)
 }
 launch().catch((e) => {
   console.error(e)
+  el('firstTip').hidden = true
+  el('retry').hidden = false
+  el('retry').onclick = () => location.reload()
   el('loadtext').textContent = String(e).includes('WebGL')
     ? 'Enable WebGL 2 in your browser to start rolling.'
-    : 'Couldn’t load Singapore. Refresh to try again.'
+    : 'Couldn’t load Singapore. Check your connection.'
 })
