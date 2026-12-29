@@ -29,10 +29,10 @@ const escapeHTML = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&l
 const btn = (id: string, text: string, k = id) =>
   `<button class="round" id="${id}" aria-label="${text}" title="${text}">${icon(k)}</button>`
 const logo = `<div class="logo" aria-label="Roll Lah!"><span data-text="Roll">Roll</span> <span data-text="Lah!">Lah!</span><i>✦</i><b>✦</b></div>`
-const flower = `<svg viewBox="0 0 72 72" class="flower" aria-hidden="true"><circle cx="36" cy="36" r="32" fill="#09bcaa" stroke="#14364a" stroke-width="3"/><path d="M12 44Q37 62 63 27Q68 56 39 66Q21 66 12 44" fill="#078f91"/><g transform="translate(32,33) rotate(-18)">${[0, 72, 144, 216, 288].map((a) => '<ellipse cx="0" cy="-12" rx="8.7" ry="11" fill="#ff6b60" stroke="#fffbda" stroke-width="3" transform="rotate(' + a + ')"/>').join('')}<circle r="7.6" fill="#ffca34"/></g><circle fill="#ffdf65" cx="57" cy="45" r="4"/><circle fill="#fff" cx="50" cy="15" r="3"/></svg>`
+const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
- <section id="score">${logo}<div class="plate">${flower}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div></section>
+ <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
@@ -41,7 +41,7 @@ export function setup() {
  <div id="toasts" role="status"></div><div id="target" hidden></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
- <div id="splash">${logo}<div class="loading">${flower}</div><span id="loadtext">Setting up Seng Poh Road…</span></div>
+ <div id="splash">${logo}<div class="loading">${fruit}</div><span id="loadtext">Setting up Seng Poh Road…</span></div>
  <dialog id="menu"></dialog>`
 }
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
@@ -389,7 +389,7 @@ export class Hud {
           ? g.sea
             ? 'Gold dots mark the remaining islands.'
             : 'Fast travel is off during a trial.'
-          : 'Pick a district or landmark to jump there with your ball.') +
+          : 'Pick a district or landmark to jump there with your durian.') +
         '</p>'
       if (!disabled) {
         const jump = async (x: number, z: number) => {
@@ -415,7 +415,7 @@ export class Hud {
       title = 'Map data & credits'
       body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
    <p>Contains LTA and HDB information under the Singapore Open Data Licence, Google Open Buildings heights, Meta and WRI canopy data and ESA WorldCover and GEDTM30 terrain.</p>
-   <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Street movement is level. Elevation appears at city scale.</p><p>At sea the ball’s visible size is capped to keep the islands in view. Each island boosts its diameter for the next pickup.</p>
+   <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Street movement is level. Elevation appears at city scale.</p><p>At sea the durian’s visible size is capped to keep the islands in view. Each island boosts its diameter for the next pickup.</p>
    <p><a href="/map/CREDITS.txt" target="_blank">Data sources, licences & downloads</a> · <a href="/map/build_map.py" download>Map converter</a> · <a href="/notices.txt" target="_blank">Software & fonts</a></p>${action('Back', () => this.show('pause'))}`
     }
     this.dialog.innerHTML =

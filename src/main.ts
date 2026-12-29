@@ -54,6 +54,14 @@ async function launch() {
         sea,
         collectedIslands,
         taken: history,
+        rotation: view.shell.quaternion.toArray(),
+        sticky: view.stickers.map((o) => ({
+          item: o.userData.item,
+          p: o.position.toArray(),
+          q: o.quaternion.toArray(),
+          d: o.userData.d,
+          s: o.userData.original,
+        })),
       }),
     )
   }
@@ -87,10 +95,25 @@ async function launch() {
     view.d = game.visual
     await map.request(Math.floor(game.x / 2048) + '_' + Math.floor(game.z / 2048))
     map.dirty = true
-    for (const id of state.taken.slice(-30)) {
-      const it = [...map.startup, ...game.special].find((i) => i.id === id)
-      if (it && it.s >= game.visual * 0.03) view.attach(it)
-    }
+    if (state.rotation && state.sticky) {
+      view.shell.quaternion.fromArray(state.rotation)
+      for (const saved of state.sticky) {
+        view.last = -1
+        view.attach({ ...saved.item, x: game.x, z: game.z })
+        const o = view.stickers.at(-1)!
+        o.position.fromArray(saved.p)
+        o.quaternion.fromArray(saved.q)
+        o.userData.d = saved.d
+        o.userData.original = saved.s
+      }
+      for (const p of view.particles) p.mesh.removeFromParent()
+      view.particles = []
+      view.pop = 0
+    } else
+      for (const id of state.taken.slice(-30)) {
+        const it = [...map.startup, ...game.special].find((i) => i.id === id)
+        if (it && it.s >= game.visual * 0.03) view.attach(it)
+      }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
   if (game.trial) hud.notify(game.trial.title + ' · Roll to start!')

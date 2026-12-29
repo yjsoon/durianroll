@@ -1,3 +1,4 @@
+import { stalls, lantern, balconies, curb } from './streetscape'
 import * as T from 'three'
 import { Art, red, teal, gold, white, cream, ink, gem, pipe, orb, cone, label } from './art'
 import { mulberry } from './geo'
@@ -99,6 +100,7 @@ export function road() {
       )
     }
   }
+  curb(a)
   g.add(a.mesh(false))
   return g
 }
@@ -145,9 +147,9 @@ export function market() {
         0.373,
         0.329,
       )
-    a.cyl(gold, x, 2.71, -7.11, 0.205, 0.896)
-    a.sphere(red, x, 2.68, -7.11, 0.571, 0.726, 0.57)
+    lantern(a, x, 2.68, -6.86)
   }
+  stalls(g, a)
   // Round west pavilion
   const drum = new T.CylinderGeometry(0.5, 0.5, 1, 44)
   for (const [y, c, d, h] of [
@@ -251,6 +253,7 @@ export function flats(index: number) {
       0.12,
       i * 0.314,
     )
+  balconies(a, x)
   label(g, String(index), x - 0.02, 7.91, 13.93, 3.19, 2.49, '#fff3db', '#18504e', -2)
   g.add(a.mesh())
   return g

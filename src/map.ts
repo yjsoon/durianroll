@@ -84,6 +84,9 @@ function architecture(height: number, type: string, id: number, r: number[], x: 
     tint = s === 1 ? skyPalette[id % 4] : palette[id % 7]
   a.add(roof, s === 2 ? 0xd77548 : 0xeee6cf, 0, h, 0)
   roof.dispose()
+  const details = new Art(),
+    hdb = type.startsWith('hdb')
+  const accent = [0x3eaaaa, 0xf1a263, 0xe67b5a, 0x699ec9, 0x7ca95d][id % 5]
   const uvs: number[] = []
   for (let i = 0; i < flat.length; i += 2) {
     const j = (i + 2) % flat.length,
@@ -97,11 +100,70 @@ function architecture(height: number, type: string, id: number, r: number[], x: 
     const angle = Math.atan2(az - bz, bx - ax)
     a.add(wall, tint, (ax + bx) / 2, h / 2, (az + bz) / 2, 1, 1, 1, angle)
     wall.dispose()
+    if (width > 3.9) {
+      const cx = (ax + bx) * 0.5,
+        cz = (az + bz) * 0.5
+      details.box(s === 2 ? 0xbe4d2e : cream, cx, h - 0.052, cz, width + 0.14, 0.233, 0.49, angle)
+      if (hdb) {
+        // Painted stair cores, horizontal bands and recessed ground-floor arcades
+        details.box(0x55646b, cx, 1.454, cz, width, 2.871, 0.11, angle)
+        const count = Math.ceil(width / 5.2)
+        for (let j = 0; j <= count; j++)
+          details.box(
+            cream,
+            ax + ((bx - ax) * j) / count,
+            1.6,
+            az + ((bz - az) * j) / count,
+            0.531,
+            3.2,
+            0.51,
+            angle,
+          )
+        details.box(accent, cx, 3.111, cz, width + 0.24, 0.441, 1.97, angle)
+        details.box(accent, ax, h * 0.5, az, 0.55, h, 0.58, angle)
+        if (width > 12) {
+          for (let k = 3; k < floors; k += 4)
+            details.box(white, cx, (k * h) / floors, cz, width, 0.24, 0.619, angle)
+          const ux = ax + (bx - ax) * 0.28,
+            uz = az + (bz - az) * 0.28
+          details.box(accent, ux, h * 0.5 + 1.48, uz, 1.95, h - 2.41, 0.51, angle)
+          details.box(white, ux, h + 0.41, uz, 2.29, 0.6, 0.805, angle)
+        }
+      } else if (s === 2) {
+        details.box(accent, cx, 2.93, cz, width, 0.293, 2.088, angle)
+        details.box(white, ax, h * 0.5, az, 0.325, h, 0.382, angle)
+        details.box(0x315366, cx, 1.41, cz, width - 0.42, 2.68, 0.154, angle)
+      } else if (h > 14) {
+        details.box(tint, cx, 3.516, cz, width, 0.36, 1.12, angle)
+        if (s === 1 && width > 12)
+          for (let j = 0; j < 5; j++)
+            details.box(
+              0xdde7ed,
+              ax + ((bx - ax) * j) / 5,
+              h * 0.5,
+              az + ((bz - az) * j) / 5,
+              0.24,
+              h,
+              0.29,
+              angle,
+            )
+      }
+    }
     uvs.push(0, floors, n, floors, 0, 0, n, 0)
   }
-  const geo = a.geo(),
-    top = geo.attributes.position.count - uvs.length / 2
-  geo.setAttribute('uv', new T.Float32BufferAttribute([...Array(top * 2).fill(0), ...uvs], 2))
+  const top = a.p.length / 3 - uvs.length / 2
+  if (h > 9 && inPoly(0, 0, ring(flat))) {
+    details.box(cream, 0, h + 0.613, 0, 3.88, 1.3, 3.017)
+    details.box(0xb5c8c5, 0, h + 1.347, 0, 4.112, 0.19, 3.314)
+    if (hdb) details.cyl(0x8fa9b4, 0, h + 2.401, 0, 2.385, 1.974)
+  }
+  const extras = details.geo()
+  a.add(extras, 0xffffff, 0, 0, 0)
+  const geo = a.geo()
+  const coords = new Float32Array(geo.attributes.position.count * 2)
+  coords.set(uvs, top * 2)
+  extras.dispose()
+  geo.setAttribute('uv', new T.BufferAttribute(coords, 2))
   const m = new T.Mesh(geo, facade(s))
   m.castShadow = true
   m.receiveShadow = true
@@ -146,6 +208,27 @@ function terrain(r: number[], y: number, color: number) {
   m.receiveShadow = true
   return m
 }
+function skylineBatch() {
+  // Repeat the same window module at approximate storey height on the
+  // instanced skyline. The roof uses the blank corner of the facade atlas.
+  const box = cube.clone(),
+    uv = box.attributes.uv
+  for (let i = 0; i < uv.count; i++) {
+    const roof = Math.abs(box.attributes.normal.getY(i)) > 0.5
+    uv.setXY(i, roof ? 0 : uv.getX(i) * 5, roof ? 0 : uv.getY(i) * 6)
+  }
+  const material = new T.MeshLambertMaterial({ map: facade(0).map })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+    float facadeLength=abs(normal.x)>0.5?length(instanceMatrix[2].xyz):length(instanceMatrix[0].xyz);
+    vMapUv*=vec2(max(1.,floor(facadeLength/4.+.5))/5.,max(1.,floor(length(instanceMatrix[1].xyz)/3.3+.5))/6.);
+   `,
+    )
+  }
+  return new T.InstancedMesh(box, material, 135000)
+}
 export class IslandMap {
   relief?: Relief
   chunks = new Map<string, Chunk>()
@@ -156,7 +239,7 @@ export class IslandMap {
   specials = new Map<string, T.Group>()
   details = new Map<number, T.Group>()
   sample = new T.Object3D()
-  horizon = new T.InstancedMesh(cube, new T.MeshLambertMaterial(), 135000)
+  horizon = skylineBatch()
   props = new Map<number, T.InstancedMesh>()
   street = road()
   routes?: T.Mesh
@@ -424,7 +507,18 @@ export class IslandMap {
     this.horizon.instanceMatrix.addUpdateRange(index * 16, 16)
     this.horizon.instanceMatrix.needsUpdate = true
   }
+  blobs = new T.InstancedMesh(
+    new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0x253443, transparent: true, opacity: 0.235, depthWrite: false }),
+    1600,
+  )
   updateProps() {
+    const blobs = this.blobs
+    if (!blobs.parent) {
+      blobs.frustumCulled = false
+      this.scene.add(blobs)
+    }
+    blobs.count = 0
     const g = this.game,
       d = g.visual,
       ob = this.sample
@@ -437,7 +531,9 @@ export class IslandMap {
         g.taken.has(s.id)
       )
         continue
-      const coarse = Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) > Math.max(s.s * 18, 9)
+      const coarse =
+        Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
+        Math.max(s.s * ([17, 18].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
       const key = s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {
@@ -450,12 +546,34 @@ export class IslandMap {
         this.props.set(key, m)
       }
       if (m.count >= 2600) continue
-      ob.position.set(s.x, 0.032, s.z)
+      const { r, f } = local(s.x, s.z)
+      const pavement = f > -16 && f < 100 && ((r < -3.53 && r > -7.55) || (r > 8 && r < 11.7))
+      const verge = f > -6 && f < 100 && r > 1.25 && r < 3.25
+      const floor = verge ? 0.224 : pavement ? 0.066 : 0.03
+      ob.position.set(s.x, floor, s.z)
       ob.rotation.set(0, s.yaw, 0)
       ob.scale.setScalar(s.s)
       ob.updateMatrix()
       m.setMatrixAt(m.count++, ob.matrix)
+      if (!coarse && blobs.count < 1600 && d < 95) {
+        const vehicle = [13, 15, 16, 19, 21].includes(s.k),
+          shade = [17, 18].includes(s.k)
+        ob.position.set(
+          s.x + s.s * (shade ? 0.205 : 0.08),
+          floor + 0.002,
+          s.z + s.s * (shade ? 0.105 : 0.041),
+        )
+        ob.scale.set(
+          s.s * (vehicle ? 1.15 : shade ? 0.79 : 1.02),
+          1,
+          s.s * (vehicle ? 0.53 : shade ? 0.621 : 0.77),
+        )
+        ob.updateMatrix()
+        blobs.setMatrixAt(blobs.count++, ob.matrix)
+      }
     }
+    blobs.instanceMatrix.needsUpdate = true
+    blobs.visible = blobs.count > 0
     for (const m of this.props.values()) {
       m.instanceMatrix.needsUpdate = true
       m.visible = !!m.count

@@ -1,6 +1,6 @@
 # Roll Lah! Singapore
 
-An original browser game built with TypeScript, Vite and Three.js. Start on Seng Poh Road outside Tiong Bahru Market with a 60 cm floral ball. A pickup must be no larger than one quarter of its diameter. Roll through street furniture, vehicles, blocks and landmarks, collect Marina Bay Sands and grow to 1.6 km. Then follow the compass to all 21 named offshore islands and finally Singapore. Island bonuses increase the measured diameter while the visible size stays capped for navigation.
+An original browser game built with TypeScript, Vite and Three.js. Start on Seng Poh Road outside Tiong Bahru Market with a 60 cm durian. A pickup must be no larger than one quarter of its diameter. Roll through street furniture, vehicles, blocks and landmarks, collect Marina Bay Sands and grow to 1.6 km. Then follow the compass to all 21 named offshore islands and finally Singapore. Island bonuses increase the measured diameter while the visible size stays capped for navigation.
 
 ## Play
 

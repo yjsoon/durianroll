@@ -1,6 +1,7 @@
+import { durian } from './durian'
 import { LiteRenderer } from './lite'
 import * as T from 'three'
-import { Art, ball, gem, white, cream, gold, red, mat, cube, ink, polygon } from './art'
+import { Art, gem, white, cream, gold, red, mat, cube, ink, polygon } from './art'
 import { Game, ring, type Item } from './game'
 import { IslandMap } from './map'
 import { mulberry, clamp, inPoly, segDist } from './geo'
@@ -54,12 +55,14 @@ export class View {
   scene = new T.Scene()
   sky = clouds()
   sunlight = new T.DirectionalLight(0xfff1d2, 2)
-  shell = ball()
+  shell = durian()
   shadow = new T.Mesh(
     new T.CircleGeometry(0.5, 40),
     new T.MeshBasicMaterial({ transparent: true, color: 0x302942, opacity: 0.32, depthWrite: false }),
   )
   fog = new T.Fog(0xc1eef6, 120, 740)
+  blockFinish?: T.MeshLambertMaterial
+  eyes = this.shell.getObjectByName('blink')!
   stickers: T.Object3D[] = []
   particles: { mesh: T.Mesh; velocity: T.Vector3; life: number }[] = []
   geom = new T.OctahedronGeometry(1)
@@ -196,19 +199,42 @@ export class View {
       mesh = new T.Mesh(polygon(r, 0.14), new T.MeshLambertMaterial({ color: 0x7dc850 }))
     } else if (t.k === -2 && t.id.startsWith('L')) {
       mesh = this.map.specials.get(t.id)!.clone()
+      mesh.visible = true
+      mesh.position.y = 0
       mesh.scale.setScalar(1 / t.s)
-    } else mesh = new T.Mesh(cube, new T.MeshLambertMaterial({ color: t.k === -2 ? 0xffa955 : 0xf1e5c4 }))
+    } else if (t.k === -2) {
+      const town = new T.Group()
+      const replica = this.map.specials.get(t.id)!.clone()
+      replica.position.y = 0
+      replica.visible = true
+      const center = g.special.find((s) => s.id === t.id)!
+      replica.position.x -= center.x
+      replica.position.z -= center.z
+      town.add(replica)
+      town.scale.setScalar(1 / t.s)
+      mesh = town
+    } else {
+      const building = new T.Mesh(
+        this.map.horizon.geometry,
+        (this.blockFinish ??= new T.MeshLambertMaterial({
+          map: (this.map.horizon.material as T.MeshLambertMaterial).map,
+        })),
+      )
+      building.position.y = 0.38
+      mesh = building
+    }
     const obj = new T.Group()
     obj.add(mesh)
     obj.scale.setScalar(t.k === -3 ? 0.34 : Math.min(0.28, s))
     obj.userData.d = g.visual
     obj.userData.original = obj.scale.x
-    if (t.k === -1 || (t.k === -2 && !t.id.startsWith('L'))) mesh.scale.set(0.68, 0.85, 0.64)
+    if (t.k === -1) mesh.scale.set(0.68, 0.85, 0.64)
     axis
       .set(t.x - g.x, 0.24 * g.visual, t.z - g.z)
       .normalize()
       .applyQuaternion(this.shell.quaternion.clone().invert())
-    obj.position.copy(axis).multiplyScalar(0.46)
+    obj.position.copy(axis).multiplyScalar(0.49)
+    obj.userData.item = { k: t.k, name: t.name, id: t.id, s: t.s, r: t.r, idx: t.idx, yaw: t.yaw }
     obj.quaternion.setFromUnitVectors(temp.set(0, 1, 0), axis)
     obj.rotateY(t.yaw)
     this.shell.add(obj)
@@ -234,6 +260,7 @@ export class View {
     this.map.update(t)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))
     this.pop *= Math.exp(-8 * dt)
+    this.eyes.scale.y = clamp(Math.abs(((t + 1.5) % 5.25) - 2.625) * 12, 0.115, 1)
     this.crest +=
       (this.floorHeight() + (this.map.relief?.at(x, z) || 0) - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)

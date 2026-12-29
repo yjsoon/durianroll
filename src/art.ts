@@ -124,81 +124,106 @@ export function label(
   mesh.rotation.y = angle
   parent.add(mesh)
 }
-export function ball() {
-  const g = new T.Group(),
-    a = new Art()
-  const base = new T.SphereGeometry(0.5, 52, 34)
-  a.add(base, 0x05c5b3, 0, 0, 0)
-  const flower = new Art()
-  for (let i = 0; i < 5; i++) {
-    const k = i * Math.PI * 0.4
-    flower.add(orb, white, 0.079 * Math.sin(k), 0.079 * Math.cos(k), 0.476, 0.104, 0.163, 0.079, 0, -k)
-    flower.add(orb, 0xff6865, 0.079 * Math.sin(k), 0.079 * Math.cos(k), 0.489, 0.084, 0.141, 0.071, 0, -k)
-  }
-  flower.sphere(0xffcb2b, 0, 0, 0.524, 0.113, 0.113, 0.066)
-  const f = flower.geo()
-  for (let i = 0; i < 6; i++) {
-    const yaw = (i * Math.PI) / 3
-    a.add(f, 0xffffff, 0, 0, 0, 1, 1, 1, yaw, 0, i % 2 ? 0.21 : -0.21)
-    for (const sign of [-1, 1]) {
-      const l = yaw + 0.52
-      const small = new Art()
-      small.sphere(0xffc53b, 0, 0, 0.49, 0.116, 0.116, 0.062)
-      small.sphere(cream, 0.075, 0.075, 0.49, 0.044)
-      small.sphere(cream, -0.075, -0.075, 0.49, 0.044)
-      a.add(small.geo(), 0xffffff, 0, 0, 0, 1, 1, 1, l, 0, 0.46 * sign)
-      if (i % 2) a.add(f, 0xffffff, 0, 0, 0, 0.74, 0.74, 1, l, 0, 0.98 * sign)
-    }
-  }
-  for (const sign of [-1, 1]) a.add(f, 0xffffff, 0, 0, 0, 1, 1, 1, 0, 0, (Math.PI / 2) * sign)
-  g.add(a.mesh())
-  return g
-}
 export function tree(palm = false) {
   const a = new Art(),
-    r = mulberry(481)
-  a.cyl(0x8e6144, 0, 0.28, 0, 0.047, 0.56)
+    rand = mulberry(844)
+  const V = T.Vector3
+  const branch = (p: T.Vector3, b: T.Vector3, r1: number, r2: number, c: number) => {
+    const d = b.clone().sub(p),
+      m = p.clone().lerp(b, 0.5)
+    const g = new T.CylinderGeometry(r2, r1, d.length(), 7)
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize()))
+    a.add(g, c, m.x, m.y, m.z)
+  }
   if (palm) {
-    for (let j = 0; j < 12; j++) {
-      const k = (j * Math.PI) / 6
-      for (let i = 0; i < 5; i++) {
-        const d = 0.04 + i * 0.062
-        a.box(
-          [0x258554, 0x75bb35, 0x37a253][j % 3],
-          Math.cos(k) * d,
-          0.58 + Math.sin(i * 0.74) * 0.084 - (j % 2) * 0.06,
-          Math.sin(k) * d,
-          0.085,
-          0.024,
-          0.094 - i * 0.013,
-          -k,
-          0.71 - i * 0.37,
+    let last = new V(0, 0, 0)
+    for (let i = 0; i < 16; i++) {
+      const y = (i + 1) * 0.043,
+        u = i * 0.004,
+        v = 0.018 * Math.sin(i * 0.29),
+        next = new V(u, y, v)
+      const r = 0.026 - 0.00068 * i
+      branch(last, next, r * 1.12, r * 0.89, [0x775235, 0x96684a, 0xb58352][i % 3])
+      last = next
+    }
+    const crown = last
+    for (let j = 0; j < 13; j++) {
+      const yaw = j * 2.4,
+        h = 0.1 + 0.018 * j,
+        span = 0.43 - 0.015 * j
+      const fn = (t: number, off = 0, dy = 0) =>
+        new V(
+          crown.x + Math.cos(yaw) * t * span + Math.sin(yaw) * off,
+          crown.y + t * h * 2 - t * t * (0.38 - 0.008 * j) + dy,
+          crown.z + Math.sin(yaw) * t * span - Math.cos(yaw) * off,
         )
+      const c = [0x207849, 0x309242, 0x78b93a, 0x9bcc36][Math.floor(j / 3.5)]
+      for (let i = 0; i < 9; i++) {
+        const t = i / 9,
+          p = fn(t),
+          b = fn(t + 0.125),
+          w = 0.025 + 0.048 * Math.sin(t * Math.PI)
+        for (const sign of [-1, 1]) {
+          const end = fn(t + 0.225, sign * w, -0.04 - rand() * 0.023)
+          const geom = new T.BufferGeometry().setFromPoints([p, b, end])
+          geom.computeVertexNormals()
+          a.add(geom, c, 0, 0, 0)
+        }
       }
     }
-  } else {
-    for (let i = 0; i < 12; i++) {
-      const k = i * 2.4,
-        h = r() * 0.24 + 0.55,
-        b = 0.25 - (h - 0.55) * 0.64
-      const x = Math.cos(k) * b,
-        z = Math.sin(k) * b
-      a.add(pipe, 0x895b44, x * 0.5, 0.44, z * 0.5, 0.025, 0.33, 0.025, -k, -0.73)
+    for (let j = 0; j < 5; j++)
       a.add(
         gem,
-        [0x308f5c, 0x50ad4b, 0x79c945, 0xa0d83e][Math.floor((h - 0.55) / 0.06)],
-        x,
-        h,
-        z,
-        0.34 + r() * 0.15,
-        0.28 + r() * 0.18,
-        0.4,
-        k,
+        0xbb8124,
+        crown.x + 0.038 * Math.cos(j * 2.4),
+        crown.y - 0.028,
+        crown.z + 0.04 * Math.sin(j * 2.4),
+        0.043,
+        0.054,
+        0.04,
       )
+  } else {
+    const base = new V(0.008, 0.285, -0.014),
+      fork = new V(-0.022, 0.42, 0.03)
+    branch(new V(), base, 0.042, 0.024, 0x775144)
+    branch(base, fork, 0.027, 0.014, 0x725042)
+    for (let i = 0; i < 5; i++)
+      branch(
+        new V(0.092 * Math.cos(1.25 * i), 0, 0.092 * Math.sin(1.25 * i)),
+        new V(0, 0.121, 0),
+        0.026,
+        0.02,
+        0x805037,
+      )
+    for (let j = 0; j < 11; j++) {
+      const k = j * 2.4,
+        dx = Math.cos(k),
+        dz = Math.sin(k),
+        y = 0.55 + 0.25 * rand(),
+        r = 0.22 + rand() * 0.155 - (y - 0.55) * 0.48
+      const turn = new V(dx * r * 0.46, 0.407 + rand() * 0.124, dz * r * 0.47),
+        tip = new V(dx * r, y, dz * r)
+      branch(j % 2 ? fork : base, turn, 0.019, 0.013, 0x7b5139)
+      branch(turn, tip, 0.014, 0.004, 0x86563d)
+      branch(turn, new V(tip.x + 0.086, tip.y + 0.046, tip.z - 0.078), 0.011, 0.004, 0x744330)
+      for (let l = 0; l < 5; l++) {
+        const t = 2.4 * l + j,
+          rad = l ? 0.099 : 0,
+          z = tip.z + Math.sin(t) * rad,
+          x = tip.x + Math.cos(t) * rad
+        const vol = 0.145 + rand() * 0.124
+        const tint = [0x236e50, 0x298453, 0x499e3e, 0x69b443, 0x93c935, 0xb5db50][
+          Math.min(5, Math.floor((y - 0.55) * 14 + l * 0.53))
+        ]
+        a.add(gem, tint, x, y + l * 0.017, z, vol * 1.26, vol * 0.87, vol * 1.13, t, 0.27 * Math.sin(j))
+      }
     }
+    a.add(gem, 0x8ac837, 0, 0.806, 0, 0.4, 0.269, 0.387)
+    a.add(gem, 0x9fd345, 0.03, 0.878, 0.087, 0.26, 0.21, 0.295)
   }
   return a.geo()
 }
+
 export function polygon(r: number[], height = 0) {
   const path: T.Vector2[] = []
   for (let i = 0; i < r.length; i += 2) path.push(new T.Vector2(r[i], -r[i + 1]))

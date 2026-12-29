@@ -1,3 +1,7 @@
+import { vehicle } from './vehicles'
+import { snack } from './snacks'
+import { animal } from './animals'
+import { husk } from './durian'
 import * as T from 'three'
 import { Art, white, cream, gold, red, ink, teal, gem, cone, pipe, orb, tree } from './art'
 export const specs = [
@@ -7,7 +11,7 @@ export const specs = [
   ['Curry puff', 0.125, 'Still hot sia!'],
   ['Drink can', 0.13, 'Shiok ah!'],
   ['Dragon fruit', 0.16, 'Pink power!'],
-  ['Durian', 0.27, 'King of fruits!'],
+  ['Durian', 0.27, 'Eh, my cousin!'],
   ['Traffic cone', 0.44, 'Can pass already!'],
   ['Kopitiam stool', 0.46, 'Sit first lah.'],
   ['Community cat', 0.58, 'Meow leh!'],
@@ -40,54 +44,15 @@ export function model(k: number) {
   }
   switch (k) {
     case 0:
-      a.sphere(pink, 0, 0.19, 0, 0.54, 0.4, 0.38)
-      for (let j of [-1, 1]) a.add(cone, gold, j * 0.35, 0.19, 0, 0.44, 0.32, 0.44, 0, (j * Math.PI) / 2)
-      break
     case 1:
-      a.box(0x29bddd, 0, 0.145, 0, 1, 0.29, 0.64)
-      a.box(white, 0, 0.16, 0, 0.64, 0.3, 0.65)
-      a.sphere(pink, 0, 0.304, 0, 0.49, 0.04, 0.34)
-      a.box(white, 0.065, 0.38, 0, 0.31, 0.17, 0.17, 0, 0.3)
-      break
     case 2:
-      a.add(new T.CylinderGeometry(0.35, 0.25, 0.69, 12), 0xb75031, 0, 0.35, 0)
-      a.cyl(cream, 0, 0.37, 0, 0.323 * 2, 0.31)
-      a.cyl(red, 0, 0.395, 0, 0.65, 0.155)
-      a.cyl(white, 0, 0.704, 0, 0.76, 0.09)
-      a.cyl(cream, 0, 0.766, 0, 0.64, 0.06)
-      a.add(pipe, red, 0.09, 0.886, 0, 0.053, 0.28, 0.053, 0, -0.22)
-      break
     case 3:
-      a.sphere(0xffa12c, 0, 0.23, 0, 0.92, 0.46, 0.62)
-      for (let i = -4; i <= 4; i++)
-        a.sphere(0xffcc46, i * 0.102, 0.19, Math.cos(i * 0.31) * 0.24, 0.18, 0.18, 0.18)
-      break
     case 4:
-      a.cyl(red, 0, 0.49, 0, 0.56, 0.93)
-      a.cyl(white, 0, 0.48, 0, 0.575, 0.18)
-      for (let y of [0.04, 0.96]) a.cyl(metal, 0, y, 0, 0.545, 0.08)
-      a.box(ink, 0, 1, 0.1, 0.16, 0.01, 0.12)
-      break
     case 5:
+      cache.set(k, snack(k))
+      return cache.get(k)!
     case 6:
-      a.add(gem, k === 5 ? pink : green, 0, 0.44, 0, 0.83, 0.91, 0.83)
-      for (let i = 0; i < 48; i++) {
-        const y = (i / 48 - 0.5) * 0.8,
-          t = Math.sqrt(0.17 - y * y)
-        a.add(
-          cone,
-          k === 5 ? 0x84cb46 : 0xb3d437,
-          t * Math.cos(i * 2.4),
-          y + 0.45,
-          t * Math.sin(i * 2.4),
-          0.165,
-          0.242,
-          0.165,
-          -i * 2.4,
-          -Math.acos(y / 0.42),
-        )
-      }
-      a.cyl(brown, 0, 0.925, 0, 0.082, 0.19)
+      a.add(husk(false, false), 0xffffff, 0, 0.441, 0, 0.866, 0.866, 0.866, 0.1, 0.39)
       break
     case 7:
       a.box(ink, 0, 0.05, 0, 0.73, 0.1, 0.73)
@@ -99,31 +64,32 @@ export function model(k: number) {
         for (let z of [-0.29, 0.29]) a.box(red, x, 0.46, z, 0.11, 0.92, 0.11, 0, x * 0.28, -z * 0.28)
       a.cyl(red, 0, 0.922, 0, 0.884, 0.156)
       a.cyl(0xff7661, 0, 1, 0, 0.78, 0.015)
-      a.cyl(ink, 0, 1.01, 0, 0.136, 0.012)
+      a.cyl(0x732520, 0, 1.01, 0, 0.136, 0.012)
+      for (const j of [-1, 1]) {
+        a.box(0xcd272d, j * 0.291, 0.72, 0, 0.082, 0.26, 0.62)
+        a.box(0xd33132, 0, 0.72, j * 0.291, 0.62, 0.26, 0.082)
+        for (let i = -1; i <= 1; i++) a.box(0xff7851, i * 0.144, 0.725, j * 0.341, 0.016, 0.135, 0.013)
+        for (const u of [-1, 1]) a.box(0x871e22, j * 0.326, 0.045, u * 0.326, 0.127, 0.07, 0.127)
+      }
       break
     case 9:
-    case 10: {
-      const c = k === 9 ? 0xf39937 : 0x99624b
-      a.sphere(c, 0, 0.293, 0, 0.72, 0.44, 0.39)
-      a.sphere(c, 0.27, 0.51, 0, 0.46, 0.435, 0.46)
-      for (let s of [-1, 1]) {
-        a.sphere(ink, 0.47, 0.54, s * 0.101, 0.062)
-        a.add(k === 9 ? cone : orb, c, 0.27, 0.708, s * 0.137, 0.154, 0.226, 0.145)
-        a.sphere(cream, 0.45, 0.445, s * 0.063, 0.13, 0.122, 0.134)
-        for (let j of [-1, 1]) a.sphere(c, 0.22 * j, 0.114, 0.112 * s, 0.134, 0.228, 0.125)
-      }
-      a.sphere(ink, 0.51, 0.49, 0, 0.068)
-      a.add(orb, c, -0.4, 0.39, 0, 0.107, 0.54, 0.118, 0, k === 9 ? -0.45 : 1.25)
-      break
-    }
+    case 10:
+      cache.set(k, animal(k))
+      return cache.get(k)!
     case 11:
       for (let j of [-1, 1]) {
         wheel(-0.12, 0.113, j * 0.21, 0.22)
         a.cyl(metal, -0.13, 0.54, 0.17 * j, 0.038, 0.893)
       }
       a.box(ink, -0.13, 0.98, 0, 0.072, 0.077, 0.42)
-      a.box(pink, 0, 0.484, 0, 0.41, 0.62, 0.452)
-      for (let i = 0; i < 4; i++) a.box(white, 0, 0.24 + i * 0.15, 0, 0.417, 0.041, 0.46)
+      a.box(0xb43848, 0, 0.484, 0, 0.41, 0.62, 0.452)
+      a.box(0xe9475d, 0, 0.788, 0, 0.454, 0.106, 0.492)
+      a.box(0x9d3346, 0, 0.157, 0, 0.427, 0.057, 0.48)
+      for (let j = -2; j <= 2; j++) {
+        a.box(0xf5a290, j * 0.078, 0.469, 0, 0.016, 0.568, 0.471)
+        a.box(0xf5a290, 0, 0.469, j * 0.091, 0.433, 0.568, 0.016)
+      }
+      for (let i = 0; i < 4; i++) a.box(cream, 0, 0.24 + i * 0.15, 0, 0.421, 0.017, 0.465)
       break
     case 12:
       a.cyl(0xbab6a4, 0, 0.32, 0, 0.19, 0.64)
@@ -132,16 +98,12 @@ export function model(k: number) {
       a.cyl(0x55c5bb, 0, 0.696, 0, 0.945, 0.012)
       break
     case 13:
-      for (let j of [-1, 1]) {
-        a.add(new T.TorusGeometry(0.18, 0.019, 6, 18), ink, j * 0.316, 0.198, 0)
-        a.box(gold, 0.16 * j, 0.246, 0, 0.334, 0.036, 0.046, 0, j * -0.32)
-        a.box(gold, j * 0.227, 0.34, 0, 0.04, 0.376, 0.046, 0, 0.38 * j)
-      }
-      a.box(gold, 0, 0.45, 0, 0.34, 0.044, 0.05)
-      a.box(ink, -0.17, 0.52, 0, 0.178, 0.052, 0.087)
-      a.box(ink, 0.184, 0.554, 0, 0.036, 0.114, 0.33)
-      a.box(gold, 0.332, 0.424, 0, 0.174, 0.121, 0.18)
-      break
+    case 15:
+    case 16:
+    case 19:
+    case 21:
+      cache.set(k, vehicle(k))
+      return cache.get(k)!
     case 14:
       a.cyl(metal, 0, 0.452, 0, 0.034, 0.902)
       for (let i = 0; i < 12; i++)
@@ -164,35 +126,6 @@ export function model(k: number) {
         a.box(cream, j * 0.236, 0.99, 0, 0.1, 0.022, 0.04)
       }
       break
-    default: {
-      const bus = k === 19,
-        van = k === 21,
-        c = bus ? 0x96d42c : van ? cream : k === 15 ? blue : 0xff6859
-      const w = bus ? 0.225 : 0.427,
-        h = bus ? 0.36 : van ? 0.45 : 0.314
-      a.box(c, 0, h * 0.39, 0, 0.986, h * 0.49, w)
-      a.box(c, van ? -0.05 : 0, h * 0.729, 0, bus ? 0.99 : van ? 0.885 : 0.643, h * 0.51, w * 0.922)
-      a.box(ink, van ? 0.268 : 0, h * 0.756, 0, bus ? 1 : van ? 0.266 : 0.653, h * 0.346, w * 0.94)
-      if (bus) {
-        a.box(ink, 0, 0.164, 0, 1, 0.077, 0.237)
-        a.box(0x497f36, 0, 0.099, 0, 1, 0.018, 0.237)
-      }
-      for (let x of [-0.327, 0.327])
-        for (let s of [-1, 1]) {
-          wheel(x, bus ? 0.052 : 0.09, s * w * 0.446, bus ? 0.091 : 0.17)
-          a.box(
-            x > 0 ? 0xffed9d : red,
-            Math.sign(x) * 0.483,
-            bus ? 0.09 : 0.129,
-            s * w * 0.34,
-            0.045,
-            0.04,
-            0.074,
-          )
-        }
-      if (k === 15) a.box(gold, 0, 0.336, 0, 0.092, 0.044, 0.183)
-      a.box(ink, 0.5, h * 0.288, 0, 0.016, 0.056, w * 0.45)
-    }
   }
   const g = a.geo()
   cache.set(k, g)
@@ -223,6 +156,23 @@ export function smallModel(k: number) {
       w,
     )
     a.box(ink, 0, h * 0.79, 0, bus ? 0.99 : 0.65, h * 0.36, w * 0.93)
+  } else if (k === 13) {
+    for (const d of [-1, 1]) {
+      a.add(new T.TorusGeometry(0.18, 0.022, 3, 8), ink, 0.312 * d, 0.205, 0)
+      a.box(gold, 0.172 * d, 0.32, 0, 0.352, 0.036, 0.04, 0, -0.606 * d)
+    }
+    a.box(gold, 0, 0.441, 0, 0.42, 0.053, 0.043)
+    a.box(ink, 0.219, 0.525, 0, 0.037, 0.156, 0.226)
+  } else if (k === 12) {
+    a.cyl(teal, 0, 0.66, 0, 0.998, 0.092)
+    a.box(ink, 0, 0.309, 0, 0.147, 0.623, 0.147)
+  } else if (k === 7) {
+    a.add(cone, 0xff632d, 0, 0.512, 0, 0.65, 0.911, 0.65)
+    a.box(ink, 0, 0.043, 0, 0.718, 0.08, 0.718)
+  } else if (k === 9 || k === 10) {
+    const c = k === 9 ? 0xe98428 : 0x88614b
+    a.add(gem, c, 0, 0.26, 0, 0.81, 0.38, 0.38)
+    a.add(gem, c, 0.275, 0.507, 0, 0.424, 0.422, 0.422)
   } else if (k === 14) {
     a.add(cone, red, 0, 0.83, 0, 1, 0.28, 1)
     a.box(ink, 0, 0.4, 0, 0.05, 0.8, 0.05)
