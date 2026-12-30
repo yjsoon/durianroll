@@ -19,9 +19,14 @@ with Shapely 2.1+ and osmium. The builder uses local road and building
 tiles, the signal and bridge survey, kerb surfaces, the traffic network,
 rail paths and the gantry locations to check placement.
 
-There are 375 more decks from 382 OSM ways. The 71 crossings of expressway
-mainlines in this addition span eight expressways. The MCE and KPE are
-largely underground. The other road matches include 107 named routes.
+The initial path matching produced 375 decks from 382 OSM ways.
+Two gravel paths crossed the same planted deck on the BKE. We replaced
+those records with the outline of Eco-Link@BKE and a separate wildlife
+crossing over Mandai Lake Road. A third planted crossing spans Bidadari
+Park Drive. The resulting 376 decks include 70 expressway crossings
+on eight expressways, bringing the overall count to 531. The MCE and
+KPE run largely underground. See ECOLINKS.txt for source ways, dimensions,
+underpasses, original artwork and the additional build step before this one.
 This is a selection, not a national inventory. Partial paths, junctions,
 stairs and ramps can be omitted. We joined contiguous mapped sections,
 trimmed approaches and avoided overlaps. Of 433 candidate decks, we
@@ -32,7 +37,7 @@ Each record lists a main way ID, centre pair, pickup size, clearance,
 style, width, support pairs, outline pairs, path pairs, source IDs,
 intersected road names and additional length at the two stair landings.
 Pairs are metres east and south from 103.856 E, 1.285 N. Height and
-size are in metres. The centreline comes from the source. Width, the
+size are in metres. Pedestrian centrelines come from the source. Width, the
 outline, columns, clearance, roof treatment and fine detail are largely
 inferred. 105 decks have a landing extended along the end tangent by
 up to six metres to keep columns away from traffic. The road profile
@@ -40,7 +45,7 @@ can raise a deck during loading. Height markings, traffic, the skyline
 and the flat ground are an interpretation for a game. Never use the
 game to determine if a vehicle fits or for route planning.
 
-The size check uses the greatest plan span including approaches, except
+The footpath size check uses the greatest span including approaches, except
 for four named bridges where the published length takes precedence.
 At the Helix, OSM includes the approaches. At Henderson Waves it covers
 only part of the full walking length. At Cavenagh it covers the main

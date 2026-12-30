@@ -1,3 +1,4 @@
+import { underWildlife } from './footbridges'
 import * as T from 'three'
 import { boardsFor, underRail, type Board } from './board-layout'
 import type { MRT } from './mrt-data'
@@ -314,6 +315,7 @@ function deck(
     if (
       !open(mask, 1) &&
       s % 36 === 0 &&
+      !underWildlife(p.x + p.c * post, p.z + p.s * post, 4.45) &&
       !occupied(p.x + p.c * post, p.z + p.s * post, p.y + 9) &&
       !underRail(rails, p.x + p.c * post, p.z + p.s * post, p.y)
     )

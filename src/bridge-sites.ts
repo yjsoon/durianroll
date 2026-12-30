@@ -11,6 +11,7 @@ type Site = {
   aliases: string[]
   angle: number
   caption: string
+  cruise?: [string, string]
 }
 export const crossings = new Map<number, Site>([
   [
@@ -121,6 +122,7 @@ export const crossings = new Map<number, Site>([
     41524384,
     {
       name: 'Bedok Town Park Bridge',
+      cruise: ['PIE', 'Tuas'],
       landing: [7501.1, -5429.6],
       pitch: -0.19,
       angle: 1.04,
@@ -141,6 +143,53 @@ export const crossings = new Map<number, Site>([
         'Sheltered connections tie Jurong East’s malls and transport hubs together. This span crosses Boon Lay Way by Jurong Gateway Road.',
       aliases: ['J-Walk', 'JWalk', 'Jurong East footbridge'],
       caption: 'Dry all the way!',
+    },
+  ],
+  [
+    502258427,
+    {
+      name: 'Eco-Link@BKE',
+      cruise: ['BKE', 'Woodlands'],
+      landing: [-8016.5, -7861.4],
+      pitch: -0.17,
+      angle: 1,
+      story:
+        'Two nature reserves meet on this hourglass-shaped bridge. The Sunda pangolin is one of the animals recorded crossing over the Bukit Timah Expressway.',
+      aliases: [
+        'BKE Eco Link',
+        'Ecolink BKE',
+        'BKE wildlife bridge',
+        'Eco Link',
+        'EcoLink',
+        'Bukit Timah Eco Link',
+      ],
+      caption: 'Pangolin express!',
+    },
+  ],
+  [
+    937011211,
+    {
+      name: 'Mandai Wildlife Bridge',
+      landing: [-8132.2, -13541.9],
+      pitch: -0.17,
+      angle: -0.74,
+      story:
+        'This 140 m crossing carries a strip of forest over Mandai Lake Road. Trees of different heights shelter animals on their way between the two sides.',
+      aliases: ['Mandai Bridge', 'Eco Link Mandai', 'Mandai Ecolink', 'Mandai wildlife crossing'],
+      caption: 'Forest got flyover!',
+    },
+  ],
+  [
+    1023095823,
+    {
+      name: 'Eco-Link @ Bidadari',
+      landing: [1983.3, -6238.6],
+      pitch: -0.16,
+      angle: -0.49,
+      story:
+        'A planted strip crosses Bidadari Park Drive near Woodleigh. Follow the two carriageways underneath the greenery.',
+      aliases: ['Bidadari Eco Link', 'Bidadari Bridge', 'Bidadari Ecolink', 'Bidadari wildlife bridge'],
+      caption: 'Park upstairs, traffic downstairs!',
     },
   ],
 ])

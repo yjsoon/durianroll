@@ -431,5 +431,32 @@ if __name__ == "__main__":
     w = Walks()
     w.apply_file(sys.argv[1], locations=True, idx="flex_mem")
     output = build(w.paths)
+    # Two gravel paths on a single planted bridge were previously
+    # emitted as walkways. Replace those slots, then append the third
+    # crossing. The remaining numerical indices in saves stay stable.
+    green = json.loads((src / "ecolinks.json").read_bytes())["decks"]
+    assert [d["way"] for d in green] == [502258427, 937011211, 1023095823]
+    for deck, old in zip(green, (481532589, 481532592, None)):
+        way = deck["way"]
+        next_piece = [
+            way,
+            deck["centre"],
+            deck["size"],
+            deck["clearance"],
+            "reserve",
+            deck["width"],
+            deck["piers"],
+            deck["points"],
+            deck["axis"],
+            [way],
+            [deck["street"]],
+            [0, 0],
+        ]
+        if old:
+            index = next(i for i, row in enumerate(output) if row[0] == old)
+            output[index] = next_piece
+        else:
+            output.append(next_piece)
+    print(len(output), "decks including", len(green), "planted crossings")
     target = src / "footbridges.json"
     target.write_text(json.dumps(output, separators=(",", ":")) + "\n")

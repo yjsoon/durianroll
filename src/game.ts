@@ -1,3 +1,4 @@
+import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
 import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
 import { deckContacts, deckLimit, planDeck, type VoidDeck } from './void-deck'
@@ -1019,10 +1020,11 @@ export function extras(x: number, z: number, diam: number, chunks: Chunk[]) {
         p.push(sign)
       }
     for (const [u, v, h] of chunk.t || [])
-      if (near(u, v, Math.max(range, 120)) && outskirts(u, v) && !byTrunk(u, v))
+      if (near(u, v, Math.max(range, 120)) && outskirts(u, v) && !byTrunk(u, v) && !underWildlife(u, v, 2.3))
         p.push(makeProp('t' + u + '/' + v, h < 8 ? 17 : 18, u, v, 0, clamp(h, 5, 21)))
     for (const [u, v] of chunk.l || [])
-      if (near(u, v, Math.max(range, 100)) && outskirts(u, v)) p.push(makeProp('l' + u + '/' + v, 20, u, v))
+      if (near(u, v, Math.max(range, 100)) && outskirts(u, v) && !underWildlife(u, v, 2))
+        p.push(makeProp('l' + u + '/' + v, 20, u, v))
   }
   return p
 }

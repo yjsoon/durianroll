@@ -382,6 +382,9 @@ if (mode === 'roads') {
     ['Fort Canning Tunnel', 'Fort Canning Link'],
     ['West Coast Hwy East', 'West Coast Highway Viaduct'],
     ['ERP BKE', 'ERP · BKE'],
+    ['Eco Link', 'Eco-Link@BKE'],
+    ['Mandai bridge', 'Mandai Wildlife Bridge'],
+    ['Bidadari bridge', 'Eco-Link @ Bidadari'],
     ['Bedok arch', 'Bedok Town Park Bridge'],
     ['Orchard Gateway link', 'Orchard Gateway Bridge'],
     ['Helix', 'Helix Bridge'],
@@ -424,7 +427,19 @@ if (mode === 'roads') {
     } else if (q === 'Bedok arch') {
       assert.equal(g.carriage?.road.code, 'PIE')
       assert.equal(g.carriage?.road.to, 'Tuas')
-    } else if (['Orchard Gateway link', 'Helix', 'Henderson Waves', 'J-Walk'].includes(q)) {
+    } else if (q === 'Eco Link') {
+      assert.equal(g.carriage?.road.code, 'BKE')
+      assert.equal(g.carriage?.road.to, 'Woodlands')
+    } else if (
+      [
+        'Mandai bridge',
+        'Bidadari bridge',
+        'Orchard Gateway link',
+        'Helix',
+        'Henderson Waves',
+        'J-Walk',
+      ].includes(q)
+    ) {
       const point = g.footbridges.find((o) => o.name === first)!
       assert(point)
       assert(Math.cos(g.yaw - Math.atan2(point.x - g.x, g.z - point.z)) > 0.98)

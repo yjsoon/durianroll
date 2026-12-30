@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { coveredRoads, stitchRoutes } from './src/covered-roads'
 import { Traffic, type Network } from './src/traffic'
+import { saves, readRoll } from './src/saves'
+import { Game } from './src/game'
 import { advance, position } from './src/motion'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 const source: Network = read('life'),
@@ -69,3 +71,37 @@ console.log(
   stops.length,
   'unchanged stop positions',
 )
+
+// The same deck previously had two generic overpass pickups.
+for (const ids of [[481532589], [481532592], [481532589, 481532592]]) {
+  const old = ids.map((id) => ({
+    k: 61,
+    id: 'overpass/w' + id,
+    idx: id === 481532589 ? 421 : 422,
+    yaw: 0,
+    s: 67.3,
+    name: 'Overhead bridge',
+  }))
+  saves.setItem(
+    'testEco',
+    JSON.stringify({
+      x: 0,
+      z: 0,
+      d: 360,
+      count: ids.length,
+      elapsed: 10,
+      yaw: 0,
+      taken: old.map((it) => it.id),
+      finds: old,
+      sticky: old.map((item) => ({ item, s: 0.91, d: 350, p: [0, 1, 0], q: [0, 0, 0, 1] })),
+    }),
+  )
+  const legacy = readRoll('testEco', new Game())!
+  assert.deepEqual(legacy.taken, ['overpass/w502258427'])
+  assert.equal(legacy.sticky.length, 1)
+  assert.equal(legacy.sticky[0].item.name, 'Eco-Link@BKE')
+  assert.equal(legacy.finds.length, 1)
+  assert.equal(legacy.finds[0].id, legacy.sticky[0].item.id)
+  saves.removeItem('testEco')
+}
+console.log('All three legacy BKE inventories keep the correct planted bridge and souvenir.')

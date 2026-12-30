@@ -1,3 +1,4 @@
+import { keepsake } from './districts'
 import { erp } from './erp'
 import { overhead, overpasses } from './wayfinding'
 import type { Game, Item } from './game'
@@ -100,6 +101,31 @@ export function inventory(g: Game) {
       taken.push(id)
   return { taken, bits }
 }
+// Two path records from older maps represented one planted bridge.
+// An old collection must never silently unlock the new Mandai model.
+const gravel = ['overpass/w481532589', 'overpass/w481532592']
+const planted = 'overpass/w502258427'
+function restoreBke<T>(
+  records: T[],
+  pick: (rec: T) => Item | undefined,
+  replace: (rec: T, item: Item) => T,
+): T[] {
+  let seen = false
+  return records.flatMap((rec) => {
+    const item = pick(rec)
+    if (!item || item.k !== overhead || (!gravel.includes(item.id) && item.id !== planted)) return [rec]
+    if (seen) return []
+    if (item.id === planted) {
+      seen = true
+      return [rec]
+    }
+    if (item.idx !== 421 + gravel.indexOf(item.id)) return []
+    const deck = overpasses.find((o) => o.id === planted)
+    if (!deck) return []
+    seen = true
+    return [replace(rec, keepsake(deck))]
+  })
+}
 export function readRoll(slot: string, g: Game) {
   const s = savedObject(slot)
   if (
@@ -114,7 +140,23 @@ export function readRoll(slot: string, g: Game) {
     s.elapsed < 0
   )
     return
-  const taken = s.taken.filter((id: unknown) => typeof id === 'string') as string[]
+  let taken = s.taken.filter((id: unknown) => typeof id === 'string') as string[]
+  if (taken.some((id) => gravel.includes(id))) {
+    taken = taken.filter((id) => !gravel.includes(id))
+    if (!taken.includes(planted)) taken.push(planted)
+    if (Array.isArray(s.finds))
+      s.finds = restoreBke<Item>(
+        s.finds.slice(0, 2500),
+        (it) => it,
+        (_, it) => it,
+      )
+    if (Array.isArray(s.sticky))
+      s.sticky = restoreBke<Sticker>(
+        s.sticky.slice(-maxCargo),
+        (obj) => obj?.item,
+        (obj, item) => ({ ...obj, item }),
+      )
+  }
   if (typeof s.bits === 'string' && s.bits.length && s.bits.length <= Math.ceil(g.sky.length / 24) * 4) {
     try {
       const bits = atob(s.bits)

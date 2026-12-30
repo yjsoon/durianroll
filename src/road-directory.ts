@@ -320,11 +320,12 @@ export class RoadDirectory {
       if (!site) continue
       const { name, x, z, s } = span
       const [u, v] = site.landing
-      const onPIE =
-        span.design?.style === 'bedok'
-          ? express?.nearest(u, v, 22, (r) => r.code === 'PIE' && r.to === 'Tuas')
-          : undefined
-      const at = onPIE ? expressPin(onPIE.road, onPIE.at) : undefined
+      const via = site.cruise
+      const approach = via
+        ? express?.nearest(u, v, 22, (r) => r.code === via[0] && r.to === via[1] && !r.link)
+        : undefined
+      const at = approach ? expressPin(approach.road, approach.at) : undefined
+      const category = span.design?.style === 'reserve' ? 'Wildlife crossing' : 'Footbridge'
       const aliases = [name, ...site.aliases]
       const entry: Entry = {
         ...at,
@@ -336,9 +337,9 @@ export class RoadDirectory {
         landing: at?.landing ?? site.landing,
         pitch: site.pitch,
         yaw: at?.yaw ?? Math.atan2(x - u, v - z),
-        words: roadWords([...aliases, 'footbridge bridge', ...(span.design?.roads ?? [])].join(' ')),
+        words: roadWords([...aliases, category, 'bridge', ...(span.design?.roads ?? [])].join(' ')),
         source: 'https://www.openstreetmap.org/way/' + span.design!.way,
-        note: 'Footbridge · Collect at ' + Math.ceil(s * 4) + ' m',
+        note: category + ' · Collect at ' + Math.ceil(s * 4) + ' m',
       }
       for (const alias of aliases)
         if (!this.exact.has(roadWords(alias))) this.exact.set(roadWords(alias), entry)
@@ -469,7 +470,13 @@ export class RoadDirectory {
       const exits = this.interchanges.filter((t) => t.name.startsWith(code + ' ') && t !== primary)
       exits.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
       const sameCode = (p: Entry) => p.name.startsWith(code + ' ')
-      return [main, ...this.directions.filter(sameCode), ...exits, ...this.crossings.filter(sameCode)]
+      return [
+        main,
+        ...this.directions.filter(sameCode),
+        ...exits,
+        ...this.crossings.filter(sameCode),
+        ...this.footbridges.filter((t) => t.route !== undefined && this.express?.all[t.route].code === code),
+      ]
     }
     const matches = (p: Entry) =>
       p !== primary &&

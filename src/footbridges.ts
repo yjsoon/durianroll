@@ -2,7 +2,19 @@
 // Conversion, coverage and site references in /map/FOOTBRIDGES.txt.
 import { crossings } from './bridge-sites'
 import source from './footbridges.json'
-import type { Pt } from './geo'
+import { inPoly, segDist, type Pt } from './geo'
+import { decks } from './ecolinks.json'
+/** Keep ground-level lamps and tree crowns clear of the planted roof. */
+export function underWildlife(x: number, z: number, margin = 0) {
+  for (const d of decks) {
+    if (Math.abs(x - d.centre[0]) > 90 + margin || Math.abs(z - d.centre[1]) > 90 + margin) continue
+    const p = d.points as Pt[]
+    if (inPoly(x, z, p)) return true
+    if (margin > 0)
+      for (let i = 0; i < p.length; i++) if (segDist(x, z, p[i], p[(i + 1) % p.length]) < margin) return true
+  }
+  return false
+}
 import type { Item } from './items'
 
 export type SpanStyle =
@@ -17,6 +29,7 @@ export type SpanStyle =
   | 'bedok'
   | 'jwalk'
   | 'rail'
+  | 'reserve'
 type Piece = [
   way: number,
   centre: Pt,
@@ -54,6 +67,7 @@ export const designs: Record<SpanStyle, number> = {
   bedok: 11.6,
   jwalk: 4.2,
   rail: 6.9,
+  reserve: 14.6,
 }
 export function addFootbridges(list: Overpass[], k: number) {
   for (const [

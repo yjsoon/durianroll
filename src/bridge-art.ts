@@ -2,6 +2,7 @@
  * and structural colour are baked into one buffer for the whole span.
  * Keep the walking surface just above the same clearance used by physics.
  * Design references are listed in /map/FOOTBRIDGES.txt. */
+import { greenDeck } from './ecolink-art'
 import type * as T from 'three'
 import { Batch } from './landmarks'
 import { stencil } from './stencil'
@@ -300,6 +301,7 @@ function suspension({ pt, b, half, sweep, deck }: Bridge) {
 export function featuredSpan(o: Overpass): T.BufferGeometry | undefined {
   const style = o.design?.style
   if (!style || style === 'walk' || style === 'shelter') return
+  if (style === 'reserve') return greenDeck(o)
   const m = frame(o)
   if (style === 'orchard') orchard(m)
   if (style === 'helix') helix(m)
