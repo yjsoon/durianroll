@@ -5,7 +5,17 @@
 1. `src/main.ts` reads the chosen mode, initialises the scene, loads the overview, skyline and street network, then restores a saved roll when applicable. It turns keyboard or pointer input into forward and sideways motion. It subdivides each frame before calling `Game.step`.
 2. `src/game.ts` advances the street clock even while a new durian is stationary. The run clock, growth and rolling physics wait for the first movement. The pause menu suspends the simulation. The input driver in `src/drive.ts` uses the same simulation at 60 Hz.
 3. `src/map.ts` requests nearby chunks, manages the terrain, chooses the detail level and removes collected objects. `src/view.ts` rotates the shell by distance travelled divided by radius, animates pickups, then positions the camera. `src/sightline.ts` cuts out foreground fragments that obscure the fruit.
-4. `src/hud.ts` updates the location, size, compass, radar, collection and menus. `film.ts` draws the equivalent overlays for the offline capture tool. Both use the same names, captions and scale rules.
+4. `src/boom.ts` checks the centre and edges of the camera path before placing the lens. `src/flight.ts` animates a notable pickup towards its slot, and `src/cargo.ts` chooses that slot on the rotating fruit. The face looks towards the lens independently of shell rotation.
+5. `src/hud.ts` updates the location, size, compass, radar, collection and menus. `film.ts` draws the equivalent overlays for the offline capture tool. Both use the same names, captions and scale rules.
+
+## Modes and clocks
+
+- `streetTime` drives passers-by, MRT trains, aircraft, taxis, red lights and buses. `elapsed` begins on movement. The four-minute clock is derived from elapsed time. Switching to Free Play preserves elapsed time and changes the movement and growth rates. A timeout offers a continuation.
+- `src/directions.ts` advances a series of street cues near the market. It can rejoin the route after a missed turn. A manually tracked destination supersedes the suggestion. At sea the compass selects an island the durian can already take. Directions never provide input. The `onCourse` UI test uses compass text and pointer events.
+- `src/combo.ts` limits the scoring benefit of collecting identical items repeatedly or swallowing a whole block in a single step. A streak affects points and pickup pitch. The golden kopi checks loose items, eligibility and obstacles before attracting food. It cannot make buildings or offshore islands easier to collect.
+- `src/ghost.ts` saves a trial best as a sequence of poses at 20 Hz plus the finish. It draws a translucent shell and compares progress. There is no second physics body.
+- `src/aviation.ts` runs the airport schedule. Plane Spotting starts at 175 m. The first three jet classes depend on span, height above ground and contact. The hunt continues to the tower and Jewel. `src/jet-wake.ts` isolates the flyby effect from the rest of the street audio.
+- A normal landmark pickup never suspends movement. Only the short `?watch=mbs` replay requests the cinematic close-up. The `?watch=full` input driver rolls straight through to the finale.
 
 ## Metres, size and collisions
 
@@ -22,6 +32,7 @@ An item has a stable string ID, kind `k`, nominal span `s` and search radius `r`
 | Comfort blue taxi | 4.5 m | 18 m |
 | SG Bus | 12 m | 48 m |
 | Passenger jet | 39.5 m | 158 m |
+| Wide-body jet | 66.8 m | 267.2 m |
 | Superjumbo | 79.8 m | 319.2 m |
 | Jewel Changi Airport | 208 m | 832 m |
 | Marina Bay Sands | 340 m | 1.36 km |
@@ -38,11 +49,20 @@ An item has a stable string ID, kind `k`, nominal span `s` and search radius `r`
 - Set up the angle and story in `src/collection.ts`. Check the silhouette at street level, in the turntable, and as a sticker on the rotating durian. Check that the model disappears from the scene and the radar when taken. Include sources and licences in `public/map` and the in-game credits.
 - For a travel destination, append it to `landmarksForTrips` in `src/visits.ts`, add a landing point, and run `npm run arrivals` then `npm run test-travel`. Preserve the existing order because saved snacks refer to arrival IDs.
 
+## Map layers and performance
+
+- The worker fetches the bundled gzip files. The fixed sky index supplies cheap spatial searches across Singapore. The scene requests detailed chunks near the camera, including a separate surveyed road layer. Local corners, shopfronts and heritage additions use the same world coordinates. [The reference ride](reference-ride.md) explains how to test a street link against the source map.
+- `src/wayfinding.ts` and `src/crossings.ts` handle signals and overhead bridges. `src/corners.ts` indexes street furniture. `src/plates.ts` batches name plates and draws their text from a small atlas. `src/shopfronts.ts` places actual names on plausible walls. Check pedestrian access against doorway collisions after changing a building.
+- `src/traffic.ts` creates cars, stops and the bus schedule. `src/lanes.ts` assigns measured through lanes where available, maintains following gaps as cars are collected, and checks crossing paths near the player. `src/motion.ts` turns a distance along a route into a pose. The game consults the body and route for pickup and display. Rerun the lane and bus tests after editing any of these files.
+- `src/mrt-data.ts` advances trains and exposes individual carriages, viaduct sections, stations and gates. `src/central.ts` and `src/map.ts` prepare models before they enter the view. `src/terminals.ts` and `src/aerodrome.ts` separate terminal geometry from the ground layers so the remaining airport keeps working after one terminal is taken.
+- The clearing mask in `src/trail.ts` accumulates 32 m cells as sparse strokes. `src/aerial.ts` groups distant trees and selects a building per 132 m cell. At 5.5 km of **visual** diameter the whole survey fits. The renderer reuses those batches, reducing crown size along the trail and removing taken slots by swapping in the last live instance. This relies on permanent pickups and a trail that only grows. `map-test.ts` compares the result with a fresh build, including colours, rotations and shadows. Changing this into an undoable operation would require invalidating the batches.
+- The post-collection island cutout uses its own material and reuses the original coastline geometry. Keep the landing test, comparison chart and collection tied to measured sizes, independently of the decorative thickness of the cutout.
+
 ## Memory and persistence
 
-At most 86 visible models travel on the fruit. The list favours unique buildings, islands and recent pickups. A full inventory is separate from those visible stickers. A bit set stores taken building indices. Other IDs, including trains, flights and food, remain strings. The terrain records sparse strokes for the aerial view. See `src/saves.ts` for validation and older save migration.
+At most 86 visible models travel on the fruit. The list favours unique buildings, islands and recent pickups. Each aircraft type has its own limit, so three passenger jets can never suppress a first superjumbo. A full inventory is separate from those visible stickers. A bit set stores taken building indices. Other IDs, including trains, flights and food, remain strings. The terrain records sparse strokes for the aerial view. See `src/saves.ts` for validation and older save migration.
 
-The main game uses browser storage on its current origin. Trials, replays and Plane Spotting do not replace it. Collection discoveries made during play can still enter the guide. A browser that denies storage uses an in-memory fallback. Do not use real player data in tests.
+Save version 4 stores the picked-up model, position, orientation, original size and growth reference for each surviving sticker. A restored roll waits for fresh input. The main game uses browser storage on its current origin. Shared locations, trials, replays and Plane Spotting do not replace it. Collection discoveries made during play can still enter the guide. A browser that denies storage uses an in-memory fallback. Do not use real player data in tests.
 
 ## Reproducing a problem
 

@@ -4,6 +4,10 @@ Roll a 60 cm durian through the upstairs food centre at Tiong Bahru Market. Pick
 
 The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km. Collect the hotel and grow to 1.6 km to start island hopping. Pick up 21 named offshore islands and finish with mainland Singapore. Bonuses help you reach each new threshold at sea. Above 1.9 km, the visible model grows logarithmically to leave room for the coastline. The number in the HUD and the island comparison chart still use the actual diameter.
 
+![A spiky yellow-green durian between the tables at Tiong Bahru Market](docs/images/market.webp)
+
+[Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md)
+
 ## Run locally
 
 Use Node.js 24 with npm. The map, models, effects and fonts ship with the repository. No API key, database or map download is required.
@@ -26,19 +30,35 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
-| `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 320 m durian |
+| `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
+| `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
 | `/?watch=full` | Follow a guided roll to the very last island |
 | `/?watch=mbs` | Watch the short version with a close-up of the SkyPark |
 
-
-- Roll with WASD or the arrow keys. Drag or press Q and E to look. Use the wheel or + and − to zoom. R resets the camera. Hold Shift or Space to boost.
+- Roll with WASD or the arrow keys. Drag or press Q and E to look. Use the wheel or + and − to zoom. R returns to the arrival heading. Drag up to see the skyline. The pause menu has a steady camera option. Hold Shift or Space to boost.
 - On a touchscreen, drag the left side to roll and the right side to look around. Drag farther on the left to boost.
 - M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
+- Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
+- Search the map for a street sign, shop, monument or heritage tree. **Share my view** makes a link with coordinates, bearing and diameter up to 1,600 m. A shared view has its own Free Play session. It leaves the main save alone.
 - The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. The hawker directory searches 122 NEA centres by name.
-- C opens your collection. Drag a model or focus it and use arrow keys to rotate it. Bus tickets keep the service and destination you picked up.
+- A second pickup within two seconds starts a streak. Mix in something different after three of a kind. The multiplier goes up to ×12 and affects points only. A golden kopi pulls nearby small food and paper items towards the durian for six seconds.
+- A landmark goes into the finds rail while you keep rolling. C opens your collection. Drag a model or focus it and use arrow keys to rotate it. Bus tickets keep the service and destination you picked up. Try matching a Comfort blue taxi, taxi sign and street name sign for the **Flag down a cab** set.
+- Beat a timed challenge to save a ghost on this device. Race your own best time or hide your ghost in the pause menu.
 - Escape pauses. The menu includes controls, credits, restart, the guided replay and any earlier street save. The main roll, collection and personal bests save in the browser when storage is available. Trials and Plane Spotting leave the main roll intact.
 - Open `/?watch=mbs` to watch the same game steered by an input driver. Continue with **Island finale** or use `/?watch=full` for both stages. The replay starts muted, has speed and pause controls and leaves player saves untouched.
+
+## Places to try
+
+| Shenton Way | Changi Airport |
+| --- | --- |
+| ![The durian on Shenton Way among downtown office towers](docs/images/shenton.webp) | ![Jewel and the airport control tower](docs/images/changi.webp) |
+| [Follow the original street reference](docs/reference-ride.md) | Catch a passenger jet at 158 m, a wide-body at 267.2 m and a superjumbo at 319.2 m. Then head for the control tower and Jewel. |
+| **Marina Bay** | **Singapore Strait** |
+| ![The SkyPark being collected at Marina Bay](docs/images/bay.webp) | ![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp) |
+| A 1.36 km durian can pick up the hotel. Smaller ones can still pass between the towers. | Roll over each marker at the size shown. The gold compass leads to an eligible island. |
+
+These images come from local renders of the game. The replay overlay is compact. The interactive game adds the map, menus, touch controls and turn-by-turn prompts.
 
 ## Build and checks
 
@@ -49,14 +69,19 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm test` | Market pickups, size rules, three timed challenges, moving crowds, service directions, MBS and island completion at several presentation rates |
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
+| `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
+| `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
+| `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signal and bridge placement, overhead clearance, storefronts and traffic separation |
+| `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
 | `npm run badges` | Render transparent thumbnails from the game meshes and update their manifest |
+| `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of seven junction and bus stop viewpoints |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
-| `npm run test-ui` | Keyboard and touch input, a full free roll via simulated pointer events, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
+| `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
 | `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
 | `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |
-| `npm run test-map` | Scene construction, skyline orientations, finite geometry bounds, level-of-detail transitions and minimap invalidation |
+| `npm run test-map` | Scene construction, skyline orientations, finite geometry bounds, level-of-detail transitions and minimap invalidation, incremental aerial layers compared with a full rebuild |
 | `npm run audit-roads` | 206,328 centreline polylines sampled at intervals of at most 1.5 m for a 60 cm ball intersecting building walls |
 | `npm run audit-verges`, `npm run audit-surfaces` | Generated roadside props and local paths checked against road, coast, water and building data. The surface check uses Python dependencies listed below |
 
@@ -68,17 +93,23 @@ Tests substitute disk access, a software renderer or a DOM without page layout w
 
 ## World and limitations
 
-The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 39 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles are simulated. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). Its ten illustrated stalls represent part of the centre. Interiors, businesses, prices, furniture and the exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.
+The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 46 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles run on simulated schedules. The four terminals use mapped footprints. Terminal 5 is shown under construction. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). Its ten illustrated stalls represent part of the centre. Interiors, businesses, prices, furniture and the exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.
 
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Streets stay level. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
 
+On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player.
+
+The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
+
 Consult the [CBD](public/map/CBD.txt), [civic architecture](public/map/CIVIC.txt), [MRT](public/map/MRT.txt), [Changi](public/map/CHANGI.txt) and [road fleet](public/map/TRANSPORT.txt) notes for model references and known simplifications.
 
-Map © OpenStreetMap contributors. The derived OSM database is available under ODbL 1.0. See [sources and licences](public/map/CREDITS.txt), [street survey](public/map/streets/CREDITS.txt), [upstream inventory](public/DATA_LICENSES.md) and [software notices](public/notices.txt). The six original environmental and event clips were made with OpenAI Sound. Pickup effects use Web Audio.
+Map © OpenStreetMap contributors. The derived OSM database is available under ODbL 1.0. See [sources and licences](public/map/CREDITS.txt), [street survey](public/map/streets/CREDITS.txt), [upstream inventory](public/DATA_LICENSES.md) and [software notices](public/notices.txt). The seven original environmental and event clips were made with OpenAI Sound. Pickup effects use Web Audio.
 
 ## Rebuild the optional data pipeline
 
-The repository includes the generated files. To regenerate them, use the linked Fly Around SG snapshot as `BASE`. Use Python 3.10+, Shapely 2.1+ and NumPy. In a separate `TRANSIT` folder, save the [NEA Hawker Centres GeoJSON](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) as `hawker.json`, [stops.min.json](https://data.busrouter.sg/v1/stops.min.json) as `stops.json` and [services.min.json](https://data.busrouter.sg/v1/services.min.json) as `services.json`. The latter two come from [Chee Aun’s SG Bus Data](https://github.com/cheeaun/sgbusdata), © LTA. For rail and aviation, use the pinned network.json in [MRT.txt](public/map/MRT.txt) and the BBBike extract in [CHANGI.txt](public/map/CHANGI.txt). The airport converter also uses the Python package `osmium`. New snapshots can change IDs and service totals. Use an isolated checkout for regeneration.
+The repository includes the generated files. To regenerate them, use the linked Fly Around SG snapshot as `BASE`. Use Python 3.10+ with Shapely 2.1+, NumPy, SciPy, pyproj 3 and osmium. In a separate `TRANSIT` folder, save the [NEA Hawker Centres GeoJSON](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) as `hawker.json`, [stops.min.json](https://data.busrouter.sg/v1/stops.min.json) as `stops.json` and [services.min.json](https://data.busrouter.sg/v1/services.min.json) as `services.json`. The latter two come from [Chee Aun’s SG Bus Data](https://github.com/cheeaun/sgbusdata), © LTA. For rail and aviation, use the pinned network.json in [MRT.txt](public/map/MRT.txt) and the BBBike extract in [CHANGI.txt](public/map/CHANGI.txt). The same .osm.pbf supplies the shopfronts. Save the three GeoJSON files in [NEIGHBOURHOODS.txt](public/map/NEIGHBOURHOODS.txt) as `sub25.geojson`, `trees.geojson` and `mon.geojson` in `TRANSIT`. Extract all five [SingaRide archives](https://singaride.com/map-data/) into a shared `RIDE` directory, preserving the `data/` and `tiles/` folders.
+
+New snapshots can change IDs and service totals. Use an isolated checkout for regeneration.
 
 ```sh
 python public/map/build_map.py "$BASE" public/map
@@ -90,11 +121,19 @@ python public/map/build_signs.py "$BASE"
 node --import tsx atlas.ts "$BASE"
 python public/map/build_life.py "$BASE" "$TRANSIT"
 python public/map/build_bays.py
+python public/map/build_lanes.py
 python public/map/build_canopy.py
 python public/map/mrt.py "$TRANSIT/network.json" src/mrt.json
 python public/map/build_changi.py "$TRANSIT/Singapore.osm.pbf"
+python public/map/build_shopfronts.py "$TRANSIT/Singapore.osm.pbf"
+python public/map/build_wayfinding.py "$RIDE"
 npm run arrivals
+node --import tsx arrivals.ts | python public/map/build_neighbourhoods.py "$TRANSIT/sub25.geojson" "$TRANSIT/trees.geojson" "$TRANSIT/mon.geojson"
+python public/map/build_corners.py "$RIDE"
 npm run curbs
 python public/map/build_stops.py
 npm run audit-surfaces
+npm run badges
 ```
+
+Keep the source credits with the data. The adapted databases, converters and attribution files are included in this repository. The [street data notes](public/map/RIDE.txt) link directly to the downloadable derived files. Verify the generated changes and repeated arrivals against the existing tests before updating the snapshot.
