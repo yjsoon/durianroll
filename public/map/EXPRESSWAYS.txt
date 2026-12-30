@@ -33,10 +33,12 @@ are assigned once to the approach. Three of 211 points lack a number.
 Buses lists the first and last vertex, service number, destination and
 source relation ID for each run of adjacent ways in an OSM bus route.
 Only service numbers also in life.bin and forward or unqualified route
-members are included. The snapshot has 488 runs on the mainlines
-and 483 on connections for 154 services across 239 OSM relations. Some destinations are shortened for the
-display. The game simulates the timing, lane and vehicle assignments.
-Very short segments can be omitted when spawning vehicles.
+members are included. The snapshot has 488 runs on the mainlines,
+483 on connections and 532 on arterial crossings. Together these
+1,503 intervals cover 264 services on 408 OSM relations. A single
+service can occur in several lists. Some destinations are shortened
+for display. The game simulates timing, lanes and vehicle assignments.
+Some sections are too short for a vehicle to spawn.
 
 Connectors are tuples ordered by the source route and vertex, label,
 receiving route and vertex, OSM way IDs, line, spans, exit reference,
@@ -59,6 +61,27 @@ The two full through roads per route use connected endpoints. No new
 road is drawn between two vertices solely because they are nearby.
 A short PIE feeder overlapping the through line near Tuas (way
 1390597685) stays in the base map only.
+
+Elevated contains 143 directed lines along 73 named trunk and primary
+roads. The 63.41 km includes 17 tunnel or underpass lines as well as
+bridges and viaducts. West Coast Highway Viaduct is a descriptive label.
+The other 51 distinct crossing labels come from the road, bridge or
+tunnel names in the extract. Direction is a compass bearing rounded
+to the nearest eighth of a turn.
+
+Each record uses the route format above. Ways lists the structure's
+way IDs. The approach ways in access can run beyond the bridge tags
+so short flyovers have a climb and descent. The pair in crown gives
+the first and last expressway intersections in decimetres along the
+line. Joins contains pairs of vertex index and first OSM way ID of
+a connecting ramp. A shared vertex connects routes. Merely crossing
+in plan leaves them on separate levels. Heights, slopes, widths and
+sign positions are estimates.
+
+Mainlines, connectors and these extra crossings total 504.01 km of
+directed travel. This includes shared slip roads and both directions.
+It measures available paths in the game, not Singapore's road length.
+
 Arteries store names, a tunnel flag and simplified primary or trunk
 polylines in metres for the overview. The Roads list combines the
 ordinary road names in life.bin with surface approaches from this

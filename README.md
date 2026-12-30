@@ -36,6 +36,11 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?road=Benjamin+Sheares+Bridge&cruise=1` | Head towards Marina Bay. Add `+Changi` to the name to face east |
 | `/?road=PIE+Exit+12+Tuas&cruise=1&exit=1` | Take the slip road towards KPE |
 | `/?road=KPE&cruise=1`, `/?road=Chin+Swee+Tunnel&cruise=1` | Start near a tunnel mouth or inside a tunnel |
+| `/?road=West+Coast+Hwy+East&cruise=1` | Cruise along the 5.27 km eastbound West Coast Highway viaduct |
+| `/?road=Merdeka+Bridge&cruise=1`, `/?road=Esplanade+Bridge+South&cruise=1` | Cross the Kallang Basin or head towards the CBD |
+| `/?road=Fort+Canning+Tunnel&cruise=1` | Follow Fort Canning Link under the hill |
+| `/?road=TPE+Exit+11+SLE&cruise=1&exit=1` | Turn onto Seletar Link |
+| `/?road=ERP+ECP&cruise=1` | Roll under an Electronic Road Pricing gantry near the city |
 | `/?postal=521619` | Start at Block 619A, Tampines Street 61. Hold W to roll through the void deck in a separate Free Play session |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
 | `/?watch=shenton` | Visit the café and footbridge on Shenton Way. Take control at any point in 24 seconds |
@@ -46,7 +51,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - Roll with WASD or the arrow keys. Drag or press Q and E to look. Use the wheel or + and − to zoom. R returns to the arrival heading. Drag up to see the skyline. The pause menu has a steady camera option. Hold Shift or Space to boost.
 - On a touchscreen, drag the left side to roll and the right side to look around. Drag farther on the left to boost.
 - M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
-- Tap **Cruise** or press X on an expressway with a durian up to 3.9 m wide. A or D steers, S brakes, X stops and Shift boosts. On touchscreens use the left stick to steer and tap the speed to stop. Opening a `?road=` link starts a separate Free Play outing with a 2 m durian.
+- Tap **Cruise** or press X on an expressway or mapped crossing with a durian up to 3.9 m wide. A or D steers, S brakes, X stops and Shift boosts. On touchscreens use the left stick to steer and tap the speed to stop. Opening a `?road=` link starts a separate Free Play outing with a 2 m durian.
 - Tap an **exit** or press **Z** in Cruise to take the next signed turn. Tap again to cancel before the fork. The durian follows the turn and either joins another carriageway or returns control at the local street. Steer around slower traffic or wait behind it.
 - Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
 - Try **Flats** in the map. Search `Blk 71 Seng Poh Rd`, `174 Lor 1 TPY` or a six-digit postal code. Pick a result for its completion year, number of storeys and pickup size. **Jump** moves your current durian. Opening a postal link starts a separate 85 cm durian and keeps your main save intact.
@@ -85,7 +90,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
-| `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signal and bridge placement, overhead clearance, storefronts and traffic separation |
+| `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
 | `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |
 | `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
@@ -95,8 +100,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
 | `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
-| `npm run test-motorways` | Drive 20 through routes and 210 turns, block and release a lane, verify bus assignments and run all ten suggested starts |
-| `npm run test-motorways -- --traffic` | Repeat the exit audit with moving cars, buses and collisions enabled |
+| `npm run test-motorways` | Drive 20 through routes, 210 turns and 143 additional crossings, check clearances, block and release a lane and verify bus assignments |
+| `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |
 | `npm run test-expressways` | Check all ten alignments in both directions, signed exits, shared endpoints and road destinations |
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
 | `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |
@@ -132,9 +137,17 @@ Choose **Map → Roads** to find the AYE, BKE, CTE, ECP, KJE, KPE, MCE, PIE, SLE
 
 The [road extract](public/map/EXPRESSWAYS.txt) contains 321.88 km summed over both directions, including 40.32 km tagged as bridges and 29.99 km of tunnels. Its 211 junctions include 208 with a signed number. The map also traces 304 named major roads and offers 3,917 surface street names. The number of kilometres measures separate carriageways, so a two-way corridor is counted twice.
 
-The through roads have separate levels for flyovers, surface crossings and tunnels. At their shared endpoints Cruise follows the AYE–MCE–KPE and CTE–SLE corridors in either direction. The overhead signs use mapped exit numbers and destinations. Their positions, artwork, flowers, lights and signal arrows are illustrative. Cruise defaults to the through road. You can take 210 signed turns. The northbound CTE Exit 3 node has no outgoing branch in this extract, so it appears as a sign only. Search covers 42 named bridges, tunnels and flyovers plus the KPE and MCE tunnels. Saved viewpoints remember the carriageway so a link into a tunnel reopens below the surface.
+The through roads have separate levels for flyovers, surface crossings and tunnels. At their shared endpoints Cruise follows the AYE–MCE–KPE and CTE–SLE corridors in either direction. The overhead signs use mapped exit numbers and destinations. Their positions, artwork, flowers, lights and signal arrows are illustrative. Cruise defaults to the through road. You can take 210 signed turns. The northbound CTE Exit 3 node has no outgoing branch in this extract, so it appears as a sign only. Search covers 42 named expressway bridges, tunnels and flyovers plus the KPE and MCE tunnels. Saved viewpoints remember the carriageway so a link into a tunnel reopens below the surface.
 
-Through traffic uses the posted limits where available, with fallbacks of 80 km/h on the mainline and 50 km/h on a ramp. Bus numbers come from 971 directed sections of mapped bus routes matched to 154 services in the local transit snapshot. The schedule, lane choices and ride heights are simulated. To watch the tunnel approach, try `?road=KPE`. For the Benjamin Sheares Bridge, try `?road=ECP`.
+Beyond the expressways, Cruise follows 143 directed bridge, viaduct and underpass sections on 73 main roads. Try West Coast Highway, Bartley Viaduct, Merdeka Bridge, Lower Delta Flyover or Fort Canning Tunnel. Each search result shows the direction and length. These sections cover 63.41 km including approaches. The rest of the surface streets use manual steering.
+
+| West Coast Highway heading east | ECP approaching the city |
+| --- | --- |
+| ![Flower planters on the viaduct above the West Coast Highway junctions](docs/images/coast.webp) | ![The durian approaching a free ERP gantry near the city](docs/images/erp.webp) |
+
+Search **ERP** for 34 places to approach the 60 physical frames from [LTA DataMall](public/map/CREDITS.txt). A small durian can roll under the beam for free. Watch the posts. Come back at the size shown in the directory to collect the whole gantry. The game uses fixed frame positions and has no live pricing.
+
+Through traffic uses the posted limits where available, with fallbacks of 80 km/h on the mainline and 50 km/h on a ramp. Bus numbers come from 1,503 directed sections of mapped bus routes matched to 264 services in the local transit snapshot. The schedule, lane choices and ride heights are simulated. To watch the tunnel approach, try `?road=KPE`. For the Benjamin Sheares Bridge, try `?road=ECP`.
 
 ![Citybound ECP passing the Singapore Flyer on Benjamin Sheares Bridge](docs/images/sheares.webp)
 
@@ -161,6 +174,7 @@ python public/map/streets/build_streets.py "$BASE" public/map/streets
 cp public/map/streets/index.json src/street-files.json
 python public/map/streets/validate.py public/map/streets
 python public/map/build_signs.py "$BASE"
+python public/map/build_erp.py "$BASE"
 node --import tsx atlas.ts "$BASE"
 python public/map/build_life.py "$BASE" "$TRANSIT"
 python public/map/build_bays.py
