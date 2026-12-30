@@ -41,6 +41,8 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?road=Fort+Canning+Tunnel&cruise=1` | Follow Fort Canning Link under the hill |
 | `/?road=TPE+Exit+11+SLE&cruise=1&exit=1` | Turn onto Seletar Link |
 | `/?road=ERP+ECP&cruise=1` | Roll under an Electronic Road Pricing gantry near the city |
+| `/?road=Eco+Link&cruise=1` | Head north on the BKE and drive under the planted bridge between the reserves |
+| `/?road=Mandai+bridge`, `/?road=Bidadari+bridge` | Look up at the other two wildlife crossings. Roll forward to pass underneath |
 | `/?road=Bedok+arch&cruise=1` | Follow the PIE west under the red arch at Bedok Town Park |
 | `/?road=CTE+Exit+6+AYE&cruise=1&exit=1` | Turn off the southbound CTE towards Bukit Timah Road |
 | `/?road=Helix`, `/?road=Henderson+Waves` | Look across Marina Bay or up from Henderson Road |
@@ -88,6 +90,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | **Pan-Island Expressway** | **Marina Bay** |
 | ![A green bus approaching the arch at Bedok Town Park](docs/images/bedok-arch.webp) | ![The Helix Bridge and the three towers of Marina Bay Sands](docs/images/helix.webp) |
 | `?road=Bedok+arch&cruise=1` | `?road=Helix` |
+| **Eco-Link@BKE** | **The forest over the BKE** |
+| ![Durian in the Woodlands lanes approaching the wildlife bridge](docs/images/eco-link.webp) | ![Planted hourglass bridge from above](docs/images/eco-air.webp) |
+| `?road=Eco+Link&cruise=1` | Find all three in the **Wildlife crossings** set. |
 | **Marina Bay** | **Singapore Strait** |
 | ![The SkyPark being collected at Marina Bay](docs/images/bay.webp) | ![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp) |
 | A 1.36 km durian can pick up the hotel. Smaller ones can still pass between the towers. | Roll over each marker at the size shown. The gold compass leads to an eligible island. |
@@ -105,7 +110,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
-| `npm run test-ecolinks` | Drive under Mandai and Bidadari in both directions and check bus stop positions |
+| `npm run test-ecolinks` | Check both directions at Mandai and Bidadari, six stops and saved BKE collections |
+| `npm run test-greenery` | Test 115,947 tree positions against road widths and traffic, check the six forest banks and collect trees |
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
@@ -134,6 +140,8 @@ Tests substitute disk access, a software renderer or a DOM without page layout w
 `npm run capture -- --out /tmp/roll --hud --frames 0,3,15,21,45,78,133,136,139` saves sample frames with the portable renderer. With FFmpeg available, `--video --step 2` records at 30 fps. Add `--full` for the island stage. The capture writes a simplified scoreboard, a raw 48 kHz mono track of pickup effects, timing data for environmental effects and a route and pickup log. Use `--measure --frames none --end 150` for CPU update timings without rasterisation.
 
 To capture a road, try `npm run capture -- --road KPE --hud --step 2 --frames 0,3,7,12 --out /tmp/kpe`. Use `--metres` for a distance from the start of the chosen carriageway. A quoted name such as `--road "PIE Exit 12"` selects the approach to that junction. Add `--take-exit` to follow the turn. Named crossings and directions such as `--road "Benjamin Sheares Bridge"` and `--road "PIE Changi"` also work.
+
+For the BKE underpass try `npm run capture -- --road "Eco Link" --clock 1 --metres 819 --hud --step 2 --frames 0,2,4,5,7,9,11 --out /tmp/bke`. The clock sets the starting time for traffic in seconds. The camera uses the same pitch as the location button in the game.
 
 ## World and limitations
 
@@ -167,7 +175,9 @@ Beyond the expressways, Cruise follows 143 directed bridge, viaduct and underpas
 | --- | --- |
 | ![Flower planters on the viaduct above the West Coast Highway junctions](docs/images/coast.webp) | ![The durian approaching a free ERP gantry near the city](docs/images/erp.webp) |
 
-There are 530 [pedestrian and cycling crossings](public/map/FOOTBRIDGES.txt), including 375 drawn from OpenStreetMap and 155 from the SingaRide survey. The new layer includes 71 decks across eight expressways. Search **Roads** for ten named viewpoints including Alexandra Arch, J-Walk, both Bukit Timah truss bridges and the Orchard Gateway link. Approach at street level and grow to collect them. Clearance, support positions and appearance are estimates.
+The game includes 531 [overhead crossings](public/map/FOOTBRIDGES.txt). The SingaRide survey contributes 155. Another 373 foot and cycle crossings and three wildlife bridges use OpenStreetMap. This second layer includes 70 decks across eight expressways. Search **Roads** for 13 named viewpoints including Alexandra Arch, J-Walk, both Bukit Timah truss bridges and the Orchard Gateway link. Approach at street level and grow to collect them. Clearance, support positions and appearance are estimates.
+
+Try **Eco Link** for a drive beneath the hourglass bridge between Bukit Timah Nature Reserve and the Central Catchment Nature Reserve. Collect that span at 300 m, the Bidadari link at 354.8 m and the Mandai Wildlife Bridge at 560 m. The [wildlife crossing notes](public/map/ECOLINKS.txt) explain the different lengths and the reconnected streets. A [roadside tree layer](public/map/VERGES.txt) adds forest, palms and broadleaf crowns along the ten expressways, Mandai Lake Road and Bidadari Park Drive. Individual tree positions and species are estimates.
 
 Search **ERP** for 34 places to approach the 60 physical frames from [LTA DataMall](public/map/CREDITS.txt). A small durian can roll under the beam for free. Watch the posts. Come back at the size shown in the directory to collect the whole gantry. The game uses fixed frame positions and has no live pricing.
 
@@ -216,12 +226,15 @@ python -B public/map/build_ecolinks.py "$TRANSIT/Singapore.osm.pbf"
 python -B public/map/build_footbridges.py "$TRANSIT/Singapore.osm.pbf"
 npm run arrivals
 node --import tsx arrivals.ts | python public/map/build_neighbourhoods.py "$TRANSIT/sub25.geojson" "$TRANSIT/trees.geojson" "$TRANSIT/mon.geojson"
+python -B public/map/build_verges.py "$BASE"
 python public/map/build_corners.py "$RIDE"
 node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$TRANSIT/Singapore.osm.pbf"
 npm run curbs
 python public/map/build_stops.py
 node --import tsx deck-approach-test.ts --apply
 python -B public/map/build_passages.py "$BASE"
+npm run test-ecolinks
+npm run test-greenery
 npm run test-passages
 npm run test-malls
 npm run audit-roads

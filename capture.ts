@@ -142,6 +142,9 @@ if (roadName) {
   const road = g.express!.all[pin.route]
   const at = Number(option('--metres', String(pin.metres)))
   assert(Number.isFinite(at) && at >= 0 && at < road.length)
+  const clock = Number(option('--clock', '0'))
+  assert(Number.isFinite(clock) && clock >= 0, 'Choose a nonnegative time in seconds')
+  g.streetTime = clock
   const p = road.point(at)
   g.d = view.d = 2
   g.countdown = g.quick = g.cinematic = false
@@ -150,6 +153,7 @@ if (roadName) {
   await map.jump(p.x, p.z, true)
   assert(joinRoad(g, road.id, at))
   view.arrive()
+  if (pin.pitch !== undefined) view.tilt = pin.pitch
   await finishTiles()
   cruiseControl(g)
   if (process.argv.includes('--take-exit')) {
