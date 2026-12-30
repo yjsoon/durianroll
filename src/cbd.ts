@@ -22,6 +22,13 @@ export type CbdTower = {
 }
 // prettier-ignore
 const sites: [number, number, number, number, string, string, string, number][] = [
+  [71393, -762, 671, 64.5, 'Afro Asia Building', 'Afro Asia', '#2e5553', 0x55918a],
+  [71397, -718, 599, 87.6, 'Robinson Point', 'Robinson Point', '#246a67', 0xb3d1c4],
+  [71403, -740, 634, 83.5, 'Robinson Centre', 'Robinson Centre', '#45638c', 0xaab9c5],
+  [71404, -816, 840, 201, 'OUE Downtown', 'OUE Downtown', '#704230', 0xddbb99],
+  [71484, -738, 839, 237, 'V on Shenton & UIC Building', 'V on Shenton', '#356573', 0xdbe8d7],
+  [71488, -657, 710, 108, 'Shenton House', 'Shenton House', '#905229', 0xd3a679],
+  [71394, -688, 633, 187, 'SGX Centre', 'SGX Centre', '#245491', 0x8eb0c0],
   [68359, -1298, 1008, 193, 'Oasia Hotel Downtown', 'Oasia', '#ba3c26', 0xcd4425],
   [68360, -1172, 883, 290, 'Guoco Tower', 'Guoco Tower', '#235891', 0x82b3ce],
   [70764, -537, -47, 162, 'UOB Plaza Two', 'UOB Plaza 2', '#225c84', 0xe2ddcb],
@@ -79,9 +86,9 @@ export const cbd = new Map<number, CbdTower>(
     },
   ]),
 )
-// The other halves of ORP 2, a sliver of UOB Plaza and a narrow strip
-// inside the MBFC podium previously rendered as separate skyscrapers.
-export const cbdSkip = new Set([71374, 71387, 71019, 74496])
+// Merge individual building parts into their parent sites, including the
+// SGX, OUE Downtown and UIC tower pairs on their shared podiums.
+export const cbdSkip = new Set([71374, 71387, 71019, 74496, 71401, 71402, 71479, 71487, 71477, 71478, 71486])
 
 // These small rings remain available when a larger chunk has streamed out.
 // A multi-part site can have a narrower tower on a much lower podium.

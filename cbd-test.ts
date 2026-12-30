@@ -53,7 +53,7 @@ backdrop.fog = new T.Fog(0xcde9f2, 1100, 2800)
 const cam = new T.PerspectiveCamera(34, 320 / 420, 0.05, 16)
 let mat: T.Material | undefined
 render.setSize(320, 420)
-assert.equal(cbd.size, 39)
+assert.equal(cbd.size, 46)
 for (const [i, t] of cbd) {
   const [x, z, , , h] = sky[i]
   const record = data.sites.find((s: { sky: number }) => s.sky === i)
@@ -155,7 +155,7 @@ for (const [i, t] of cbd) {
     backdrop.add(tower)
   }
 }
-assert(counts[0] < 32000 && counts[1] < 10000)
+assert(counts[0] < cbd.size * 890 && counts[1] < cbd.size * 265)
 if (out) {
   const atlas = (mat as T.MeshLambertMaterial).map!.image
   writeFileSync(out + '/atlas.png', (atlas as any).toBuffer('image/png'))
@@ -216,10 +216,11 @@ for (const [index, t] of cbd) {
     assert(tested, t.name + ' wall ' + height)
   }
   const item = game.building(index)
-  Object.assign(game, { x: t.x, z: t.z, d: t.height * 4 - 0.01, vx: 0, vz: 0, roof: 0, bank: 0 })
+  Object.assign(game, { x: t.x, z: t.z, d: item.s * 4 - 0.01, vx: 0, vz: 0, roof: 0, bank: 0 })
   game.step(1 / 60, 0, 1)
   assert(!game.taken.has(item.id), 'Early collection of ' + t.name)
-  game.d = t.height * 4
+  assert.equal(item.s, Math.max(t.height, ...sky[index].slice(5, 7)), t.name)
+  game.d = item.s * 4
   game.step(1 / 60, 0, 1)
   assert(game.taken.has(item.id), 'Could not collect ' + t.name)
   assert.equal(game.finds[0].name, t.name)

@@ -1319,7 +1319,158 @@ function newport(b: Tower) {
   b.word(r, 2.35, 157, 'newport', 31, 5.1, 0.64)
 }
 
+/** The paired SGX towers and their shared, three-storey glass gallery.
+ * Use an original ribbon of warm and cool tiles for the long art wall. */
+function exchange(b: Tower) {
+  const { base, h, plaza } = b
+  b.lobby(base, plaza, 'sgx', 'mall', 2.124)
+  for (const r of [b.ring, wingAt(b)]) {
+    b.block(r, plaza, 172, 'silver', 'silver', 34)
+    b.block(inset(r, 0.82), 172, h - 5, 'black', 'service', 2)
+    b.block(inset(r, 0.67), h - 5, h, 'ice', 'solar', 1)
+    b.word(r, 2.123, 163, 'sgx', 10, 5, 0.55)
+    if (b.far) continue
+    b.stripe(r, 170, 1.95, ice)
+    for (let j = 0; j < r.length; j++) {
+      const { span, dir, along, dx, dz } = longSide(r, j)
+      if (span < 8 || cos(dir - 2.123) < 0.68) continue
+      const n = Math.round(span / 2.8)
+      for (let i = 0; i < n; i++) {
+        const p = along((i + 0.33) / n, 0.18)
+        b.fin(p, p, plaza, 158.3, 0.38 * dz, -0.38 * dx, ice)
+      }
+    }
+  }
+  if (b.far) return
+  const wall = base
+    .map((p, i) => edge(p, base[(i + 1) % base.length]))
+    .sort((a, b) => cos(b.dir - 2.123) - cos(a.dir - 2.123))[0]
+  const { span, dir, along } = wall
+  const mural = [0xe57433, 0xa33738, 0xebbe43, 0x92355a, 0x2c8794, 0x325490, 0x7eb6c1, 0x175c83]
+  for (let i = 0; i < 48; i++) {
+    const point = (j: number, y: number): [number, number, number] => {
+      const [x, z] = along(0.5 + ((j - 24) * 2.5) / span, 0.12)
+      return [x, y, z]
+    }
+    const k = Math.floor(3.5 + 3.4 * sin(i * 0.39))
+    b.triangle(point(i, 7.84), point(i + 1, 10.76), point(i + 1, 7.84), mural[k])
+    b.triangle(point(i, 7.84), point(i, 10.76), point(i + 1, 10.76), mural[(k + 1 + (i % 4)) % 8])
+  }
+  b.box(along(0.5, 0.36), span - 0.75, 1.27, 7.42, 7.76, zinc, white, dir)
+  for (let i = 1; i < 28; i++) {
+    if (Math.abs(i - 14) < 2) continue
+    b.box(along(i / 28, 0.16), 0.53, 0.44, 0, 7.42, ice, ice, dir)
+    if (i % 3) continue
+    b.box(along((i + 0.5) / 28, 0.5), 3.94, 0.91, 0, 0.61, steel, dark, dir)
+    for (const j of [0.31, 0.5, 0.69])
+      b.shrub(along((i + j) / 28, 0.5), 0.61, 1.48, 1.12 + b.random() * 0.49, j === 0.5 ? 0x5f9226 : 0x88b93c)
+  }
+}
+function shentonHouse(b: Tower) {
+  const { ring: r, plaza, base, h } = b
+  b.lobby(base, 6, 'shouse', 'marble', -1.02)
+  b.block(base, 6, plaza, 'granite', 'service', 2)
+  b.block(r, plaza, h - 3, 'concrete', 'silver', 22)
+  b.block(inset(r, 0.68), h - 3, h, 0xe1bc8e, 'service')
+  b.word(r, -1.02, h - 6, 'shouse', 28, 3)
+  if (b.far) return
+  for (const y of [6, 9.75, 13.5]) b.stripe(base, y, 0.53, 0xffdda6)
+  for (let j = 0; j < r.length; j++) {
+    const { span, along, dir } = longSide(r, j)
+    if (span < 9) continue
+    const n = Math.ceil(span / 4.4)
+    for (let k = 0; k < n; k++)
+      b.box(along((k + 0.5) / n, 0.15), 0.63, 0.74, plaza, h - 8, k % 3 ? 0xffdfa9 : 0xd28d59, cream, dir)
+  }
+}
+/** The high residential slab at number 5 shares its podium with UIC.
+ * Project the hexagonal sun shades as folded fins along the two long faces. */
+function fiveShenton(b: Tower) {
+  const { ring: r, base, plaza, h } = b
+  const uic = wingAt(b)
+  b.lobby(base, 7.3, 'vfive', 'mall', -1.02)
+  b.block(base, 7.3, plaza, 'jade', 'planted', 5)
+  b.block(uic, plaza, 120, 'garden', 'solar', 23)
+  b.block(inset(uic, 0.82), 120, 123, 'black', 'service')
+  b.block(r, plaza, 228, 'sail', 'planted', 54)
+  b.block(inset(r, 0.81), 228, h, 'silver', 'solar', 2)
+  b.word(r, -1.015, 222, 'vfive', 16, 3.3)
+  if (b.far) return
+  b.stripe(base, 19, 1.2, cream)
+  for (const y of [75, 132, 193]) {
+    b.stripe(r, y, 2.6, dark)
+    b.stripe(r, y - 0.7, 0.73, ice, 1.053)
+  }
+  const slabs = r.map((p, i) => edge(p, r[(i + 1) % r.length])).sort((a, b) => b.span - a.span)
+  for (const { along, span, dx, dz } of slabs.slice(0, 2)) {
+    const n = Math.round(span / 8)
+    for (let k = 0; k < n; k++) {
+      let from = along(k / n, 0.19)
+      for (let j = 0; j < 26; j++) {
+        const y = plaza + 7.61 * j
+        const to = along((k + ((k + j) % 2 ? 0.63 : 0)) / n, 1.06)
+        b.fin(from, to, y, y + 7.61, dx * 0.49, dz * 0.49, j % 4 === 0 ? cream : white)
+        from = to
+      }
+    }
+  }
+  for (const y of [56, 89, 118]) b.stripe(uic, y, 1.1, ice)
+  const pool = rect([-751, 844], 19, 6, -1.02, 1)
+  b.block(pool, plaza, plaza + 0.4, cream, 0x48cdd7)
+}
+function downtown(b: Tower) {
+  const { base, ring: r, plaza, h } = b
+  const two = wingAt(b)
+  b.lobby(base, 7.4, 'oue', 'mall', 2.12)
+  b.block(base, 7.4, plaza, 'copper', 'planted', 7)
+  b.block(two, plaza, 146, 'granite', 'service', 29)
+  b.block(inset(two, 0.73), 146, 150, bronze, 'solar')
+  b.block(r, plaza, 183, 'granite', 'silver', 37)
+  b.block(inset(r, 0.65), 183, h, 'black', 'service', 4)
+  b.word(r, 2.12, 176, 'oue', 12, 5)
+  for (const y of [80, 123, 166]) b.stripe(r, y, 4, dark, 1.09)
+  if (b.far) return
+  for (const tower of [r, two]) {
+    for (let j = 0; j < tower.length; j++) {
+      const { along, dir, span } = longSide(tower, j)
+      const n = Math.round(span / 7.3)
+      for (let k = 0; k < n; k++)
+        b.box(along((k + 0.25) / n, 0.36), 1.73, 1.08, plaza, tower === r ? 171 : 146, 0xc0997e, cream, dir)
+    }
+  }
+  for (const y of [7, 16, 25, 37]) b.stripe(base, y, 1.48, 0xe0b782)
+}
+function robinson(b: Tower) {
+  const { ring: r, h } = b
+  const corner = b.site.index === 71393
+  const point = b.site.index === 71397
+  const skin = corner ? 'black' : point ? 'jade' : 'blue'
+  const trim = corner ? 0x8eaa92 : point ? 0x79787d : 0xbdc4c5
+  const sign = corner ? 'afro' : 'robin'
+  b.lobby(r, 8, sign, 'mall', -1.02)
+  b.block(r, 8, h - 4, skin, 'silver', corner ? 15 : point ? 20 : 19)
+  b.block(inset(r, corner ? 0.75 : 0.93), h - 4, h, trim, 'solar')
+  b.word(r, -1.02, h - 2, sign, 15, 2.2, 0.36)
+  if (b.far) return
+  for (let j = 0; j < r.length; j++) {
+    const { span, dir, along } = longSide(r, j)
+    if (span < 8) continue
+    const n = Math.ceil(span / (corner ? 4.4 : point ? 8 : 5.6))
+    for (let i = 0; i < n; i++)
+      b.box(along((i + 0.5) / n, 0.18), point ? 1.9 : 0.52, 0.7, 8, h - 4, trim, white, dir)
+  }
+  if (corner) b.garden(inset(r, 1.005), 8, 0.98, 4.6)
+  else for (const y of point ? [28, 47, 66] : [10, h - 6]) b.stripe(r, y, 1.5, trim)
+}
+
 const recipes: Record<number, (b: Tower) => void> = {
+  71393: robinson,
+  71397: robinson,
+  71403: robinson,
+  71404: downtown,
+  71484: fiveShenton,
+  71488: shentonHouse,
+  71394: exchange,
   70764: uob,
   71018: uob,
   70766: ocbc,

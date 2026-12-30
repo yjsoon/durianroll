@@ -1,5 +1,33 @@
 /** Preview yaw in radians, then one feature worth looking for on each model. */
 export const features: Record<number, [number, string]> = {
+  71393: [
+    2.38,
+    'The corner at 63 Robinson Road has a high lobby and a dark glass fa\u00e7ade. Behind it, two matching towers mark the stock exchange.',
+  ],
+  71397: [
+    2.3,
+    'Stand at the junction of McCallum Street and Robinson Road and look up at the green glass of number 39.',
+  ],
+  71403: [
+    2.35,
+    'The office at 61 Robinson Road backs onto the SGX Centre. In the model, silver ribs frame the building\u2019s blue glass.',
+  ],
+  71404: [
+    -0.74,
+    'The old DBS headquarters stands above Downtown Gallery. Look for stacked bands between its concrete piers and a smaller companion across the podium.',
+  ],
+  71484: [
+    2.3,
+    'The new UIC office block stands beside a much taller residential tower. The honeycomb screen shades the homes along 5 Shenton Way.',
+  ],
+  71488: [
+    2.3,
+    'This 1970s building sits on the bay side of Shenton Way. Shops run along the low floors beneath a single office slab.',
+  ],
+  71394: [
+    -0.74,
+    'Unity Towers One and Two share a long glass gallery on Shenton Way. Look for curved fronts and the colourful band between the entrances.',
+  ],
   68359: [
     -0.44,
     'Climbers grow up the red mesh skin of this hotel on Peck Seah Street. Look for the open-air gardens between floors.',

@@ -123,3 +123,27 @@ https://en.wikipedia.org/wiki/Asia_Square
 Additional height and skyline checks
 https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Singapore
 https://commons.wikimedia.org/wiki/File:Skyline_of_Singapore_Central_Business_District_20250903.jpg
+
+Shenton Way and Robinson Road
+
+Building names, street numbers, building parts and podium outlines
+come from the map snapshot and OpenStreetMap. The model keeps each
+complex together as one find. The SGX mural uses an original colour
+pattern. Shenton House and the three Robinson Road offices have
+approximate heights. The game depicts existing and historic buildings
+together, including the 1970s Shenton House.
+
+SGX Centre, twin 187 m towers with a common three-storey base
+https://en.wikipedia.org/wiki/SGX_Centre
+https://www.openstreetmap.org/way/45098518
+
+V on Shenton and the UIC Building, 237 m and 123 m
+https://en.wikipedia.org/wiki/V_on_Shenton
+https://www.openstreetmap.org/way/560229129
+https://www.openstreetmap.org/way/560229133
+
+OUE Downtown, towers of 201 m and 150 m. Expressed concrete piers
+and mechanical bands reference the old DBS Building.
+https://en.wikipedia.org/wiki/OUE_Downtown
+https://www.openstreetmap.org/way/510804030
+https://www.openstreetmap.org/way/510804763

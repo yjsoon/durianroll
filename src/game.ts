@@ -542,7 +542,7 @@ export class Game {
   }
   buildingSize(i: number) {
     const [, , w, b, h, width, depth] = this.sky[i]
-    return cbd.get(i)?.height ?? Math.max(3, h, width || w, depth || b)
+    return Math.max(3, h, width || w, depth || b)
   }
   building(i: number): Item {
     const [x, z, , , height, , , angle] = this.sky[i]

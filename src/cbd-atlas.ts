@@ -39,6 +39,11 @@ const panels = {
 
 type Sign = [string, string, string]
 const signs = {
+  sgx: ['SGX', '#064682', '#fafffe'],
+  shouse: ['SHENTON HOUSE', '#a34a25', '#fffbdd'],
+  vfive: ['V  ON SHENTON', '#134149', '#f0fbec'],
+  robin: ['ROBINSON', '#254762', '#fffefa'],
+  afro: ['AFRO ASIA', '#132e31', '#f2e7c6'],
   uob: ['UOB', '#fdf7ed', '#d32935'],
   ocbc: ['OCBC Bank', '#fff4e2', '#d82128'],
   one: ['ONE RAFFLES PLACE', '#163348', '#fff2cf'],
