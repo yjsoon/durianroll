@@ -202,7 +202,7 @@ export class LiteRenderer {
       toon = !!(material as unknown as T.MeshToonMaterial).isMeshToonMaterial,
       lit = !!material.isMeshLambertMaterial || toon,
       cf = a.color?.normalized ? 1 / 255 : 1
-    const len = idx ? idx.length : P.length / 3
+    const len = Math.min(g.drawRange.count, idx ? idx.length : P.length / 3)
     const near = this.near
     for (let i = 0; i < len; i += 3) {
       const j = (idx ? idx[i] : i) * 3,

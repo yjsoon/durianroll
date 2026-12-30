@@ -48,6 +48,9 @@ for (let n = 0; n <= 380; n++) {
 }
 game.showcase = 0
 game.sea = true
+assert.equal(levels(game).waves, 0)
+game.waterContact = true
+game.waterSpeed = 1
 assert.deepEqual(levels(game), { market: 0, street: 0, waves: 0.143 })
 game.won = true
 for (let n = 0; n <= 280; n++) {
@@ -124,7 +127,7 @@ try {
     engine = new Ambience(ctx as unknown as AudioContext)
   engine.update(player, true)
   await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(new Set(requests).size, 7)
+  assert.equal(new Set(requests).size, 8)
   assert.equal(mix[0].gain.value, 1)
   assert.equal(clips.length, 2)
   assert(clips.every((c) => c.started && c.loop))

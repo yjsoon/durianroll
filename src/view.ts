@@ -200,6 +200,7 @@ export class View {
     this.rise = 0
   }
   arrive() {
+    this.wake?.clear(this.game)
     this.homeYaw = this.game.yaw
     this.centreCamera()
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
@@ -232,6 +233,7 @@ export class View {
     if (t.k === -1) this.map.removeBuilding(t.idx!)
     if (t.k >= 0 && !t.motion) this.map.propsDirty = true
     if (!restoring) {
+      this.wake?.scoop(g, t)
       if (t.k === -4) return
       if (!hero && ((t.k === -1 && this.last > g.elapsed - 0.078) || t.s < g.visual * 0.024)) return
       if (g.sea && t.k !== -3 && t.s < g.visual * 0.013 && t.k !== -8 && !hero && !isSite(t) && !isAir(t))
@@ -356,11 +358,10 @@ export class View {
       this.wake = new Wake(this.map.data)
       this.scene.add(this.wake.root)
     }
-    const wet = this.wake.update(g, this.map.relief?.at(x, z) || 0, t)
-    if (g.carriage) this.wake.root.visible = false
+    const wet = this.wake.update(g, this.map.relief?.at(x, z) || 0)
     this.shadow.visible = !g.won
-    this.shadow.material.opacity = wet ? 0.21 : 0.32
-    this.shell.position.set(x, this.crest + 0.065 + d * 0.537, z)
+    this.shadow.material.opacity = wet ? 0.13 : 0.32
+    this.shell.position.set(x, this.crest + (wet ? 0 : 0.065) + d * (0.537 - this.wake.immersion), z)
     const hit = g.elapsed - g.lastHit
     // A short compression on impact, then a spring back. Apply in world
     // space to the displayed centre so the solid shell keeps its rotation.
@@ -376,7 +377,7 @@ export class View {
         Math.max(0.123, d * 0.0012),
       z,
     )
-    this.shadow.scale.setScalar(d * 1.26)
+    this.shadow.scale.setScalar(d * (wet ? 0.86 : 1.26))
     if (g.carriage) {
       const { road, at, lateral } = g.carriage
       this.shadow.rotation.set(-Math.PI / 2 + pitchAt(road, at, lateral), -road.point(at).yaw, 0, 'YXZ')

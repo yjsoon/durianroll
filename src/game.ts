@@ -226,6 +226,10 @@ export class Game {
     return this.objects
   }
   streetTime = 0
+  waterContact = false
+  waterSpeed = 0
+  lastSplash = -100
+  splashPower = 0
   onDeck = true
   showcase = 0
   constructor() {

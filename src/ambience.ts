@@ -4,16 +4,16 @@ import { clamp, smooth } from './geo'
 
 const beds = ['market', 'street', 'waves'] as const
 type Bed = (typeof beds)[number]
-const effects = ['brake', 'flight', 'pop', 'flyby'] as const
+const effects = ['brake', 'flight', 'pop', 'flyby', 'plunge'] as const
 type Effect = (typeof effects)[number]
 export const audioFiles = [...beds, ...effects] as const
 export function levels(g: Game) {
   const hall = g.indoors ? 1 - smooth(27, 47, hallLocal(g.x, g.z).u) : 0
   const far = smooth(62, 520, g.d)
-  const shore = g.sea ? 1 : smooth(165, 495, g.d) * 0.39
+  const shore = g.waterContact ? 0.56 + 0.44 * g.waterSpeed : 0
   return {
     market: 0.127 * hall,
-    street: g.sea ? 0 : 0.157 * (1 - hall) * (1 - 0.83 * far),
+    street: g.sea || g.waterContact ? 0 : 0.157 * (1 - hall) * (1 - 0.83 * far),
     waves: 0.143 * shore,
   }
 }
@@ -25,7 +25,21 @@ export class Cues {
   private winner = false
   private lastBus = -100
   private lastJet = -100
+  private lastPlunge = -100
+  private splash = -100
   sample(g: Game, now: number, play: (id: Effect, gain: number) => void) {
+    if (this.splash !== g.lastSplash) {
+      this.splash = g.lastSplash
+      if (
+        !g.won &&
+        g.streetTime - g.lastSplash < 0.23 &&
+        g.streetTime >= g.lastSplash &&
+        now - this.lastPlunge > 0.4
+      ) {
+        play('plunge', 0.115 + 0.177 * clamp(g.splashPower, 0, 1))
+        this.lastPlunge = now
+      }
+    }
     if (g.showcase > 0) {
       const t = 6.4 - g.showcase
       if (t >= 1.78 && !this.swoop) {
@@ -92,7 +106,7 @@ export class Ambience {
     const response = await fetch('/sounds/' + id + '.mp3')
     if (!response.ok) return
     const clip = await this.ctx.decodeAudioData(await response.arrayBuffer())
-    if (id === 'brake' || id === 'flight' || id === 'pop' || id === 'flyby') {
+    if (id === 'brake' || id === 'flight' || id === 'pop' || id === 'flyby' || id === 'plunge') {
       this.fx.set(id, clip)
       return
     }

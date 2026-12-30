@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import * as T from 'three'
+import { Game, ring, makeProp, type Overview } from './src/game'
+import { Wake } from './src/wake'
+import { Shore } from './src/water'
+import { inPoly, mulberry } from './src/geo'
+import { Harbour } from './src/harbour'
+import { Cues, levels } from './src/ambience'
+const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
+const overview = read('overview') as Overview
+const wet = new Shore(overview)
+const land = overview.land.map(ring),
+  water = overview.water.map(ring)
+const g = new Game()
+const rnd = mulberry(50377)
+let count = 0
+function compare(x: number, z: number) {
+  const reference =
+    !land.some((r, i) => !g.taken.has('i' + i) && inPoly(x, z, r)) || water.some((r) => inPoly(x, z, r))
+  assert.equal(wet.wet(x, z, g.taken), reference, 'shoreline disagreement ' + x + ' ' + z)
+  count++
+}
+// Test vertices as well as random points. Tiny islands, narrow canals and
+// exact row boundaries used to be easy to miss with a raster water mask.
+for (const r of land.concat(water)) {
+  const p = r[Math.floor(rnd() * r.length)]
+  compare(...p)
+  compare(p[0] + rnd() * 1.25, p[1] + rnd() * 1.25)
+}
+for (let i = 0; i < 2000; i++) {
+  if (i === 1000) g.taken.add('i1').add('i4').add('i12')
+  compare(rnd() * 55000 - 30800, rnd() * 40000 - 26700)
+}
+g.taken.clear()
+console.log(count, 'water samples agree with the unindexed land, waterways and removed islands')
+const wake = new Wake({
+  land: [
+    [-20, -20, 0, -20, 0, 20, -20, 20],
+    [7, -3, 14, -3, 14, 3, 7, 3],
+  ],
+  water: [[-9, -2, -7, -2, -7, 2, -9, 2]],
+})
+Object.assign(g, { x: -8, z: 0, onDeck: false, d: 2, vx: 0, vz: 0 })
+const draw = (dt = 1 / 30) => {
+  g.streetTime += dt
+  g.elapsed += dt
+  return wake.update(g, 0)
+}
+assert(draw())
+assert.equal(wake.drops.count, 0)
+assert(levels(g).waves > 0 && levels(g).street === 0)
+g.passages.add([[8, 'bridge', [-11, 0, -6, 0]]])
+assert(!draw())
+assert.equal(levels(g).waves, 0)
+g.x = 9
+assert(!draw())
+g.taken.add('i1')
+assert(draw())
+g.roof = 2
+assert(!draw())
+g.roof = 0
+g.carriage = {} as any
+assert(!draw())
+assert(!wake.root.visible)
+g.carriage = undefined
+g.x = -0.004
+g.vx = 3
+assert(!draw())
+assert.equal(wake.drops.count, 0)
+g.x = 0.04
+assert(draw())
+const stamp = g.lastSplash
+assert.equal(g.lastSplash, g.streetTime)
+assert(draw())
+assert(wake.drops.count > 9)
+const notes: string[] = []
+const cues = new Cues()
+const audio = () =>
+  cues.sample(g, g.streetTime, (id, gain) => {
+    assert(gain > 0 && gain < 0.3)
+    notes.push(id)
+  })
+audio()
+audio()
+assert.deepEqual(notes, ['plunge'])
+const foam = (wake.root.children[0] as T.Mesh).geometry
+const old = foam.getAttribute('position')
+const indexes = foam.index!.array
+let inside = 0,
+  outside = 0
+const radius = 4.75 / (60 * 0.075)
+for (let i = 0; i < 180; i++) {
+  const a = i * 0.075
+  g.vx = 4.75 * Math.cos(a)
+  g.vz = 4.75 * Math.sin(a)
+  g.x = 2.4 + radius * Math.sin(a)
+  g.z = -radius * Math.cos(a)
+  assert(draw(1 / 60))
+  assert(wake.drops.count <= 156)
+  assert(foam.drawRange.count > 0 && foam.drawRange.count <= indexes.length)
+  assert(old === foam.getAttribute('position'))
+  assert(foam.index!.array === indexes)
+  if (i > 90) {
+    for (let j = 0; j < wake.drops.count; j++) {
+      const e = wake.drops.instanceMatrix.array
+      // Once a particle has left the ball it moves on its own trajectory.
+      // Compare to the entire rolling circle, even a half-turn later.
+      const d = Math.hypot(e[j * 16 + 12] - 2.4, e[j * 16 + 14])
+      if (d > radius) outside++
+      else inside++
+    }
+  }
+  audio()
+}
+console.log('Outside and inside spray', outside, inside)
+assert(outside > inside * 1.8, 'throw spray to the outside of a turn')
+assert.equal(notes.length, 1)
+assert(stamp === g.lastSplash)
+assert(old.array.every(Number.isFinite))
+assert(wake.drops.instanceMatrix.array.every(Number.isFinite))
+const foamCount = foam.drawRange.count
+draw(0)
+assert.equal(foam.drawRange.count, foamCount)
+const dropData = wake.drops.instanceMatrix.array.slice()
+draw(0)
+assert.deepEqual(wake.drops.instanceMatrix.array, dropData)
+const port = new Harbour(read('harbour'))
+const ferry = port.byId.get('hm27')!
+g.d = 196
+g.x = ferry.x
+g.z = ferry.z
+g.vx = g.vz = 0
+wake.clear(g)
+draw()
+assert(g.waterContact)
+wake.scoop(g, makeProp('paper', 2, g.x, g.z))
+assert.equal(g.lastSplash, -100)
+wake.scoop(g, ferry)
+draw(0.067)
+assert(wake.drops.count >= 25)
+audio()
+assert.deepEqual(notes, ['plunge', 'plunge'])
+g.lastImpact = ferry
+g.lastHit = g.elapsed
+g.hitPower = 0.9
+draw()
+audio()
+assert.equal(notes.length, 2, 'suppress a second sound inside cooldown')
+for (let i = 0; i < 60; i++) draw()
+assert.equal(wake.drops.count, 0)
+g.vx = 90
+draw()
+assert(wake.drops.count > 0)
+g.x = -11
+g.z = 7
+g.d = 2
+g.vx = 0
+assert(!draw())
+assert(!wake.root.visible)
+assert(!levels(g).waves)
+g.d = 29000
+g.sea = true
+assert(!draw())
+assert.equal(levels(g).waves, 0, 'size alone does not mean water')
+g.x = 40
+assert(draw())
+g.won = true
+assert(!draw())
+assert(!wake.root.visible)
+assert(!g.waterContact)
+console.log(
+  'Contact, bridge, replay, pooled wake, turn bias, impact, audio gating, teleport and final island passed',
+)
