@@ -40,4 +40,6 @@ The straight swing stayed tethered on 584 of the 720 updates. Releasing and catc
 
 At Tanamera Coffee the source paint axis ran along the kerb. The double yellow zigzag now sits 69 cm closer to the road centre. Turn towards the opposite block to see both zigzags. The turn should leave the cycle and pavement visible even under the awning.
 
+![A shophouse sign for Tanamera Coffee with the double yellow zigzag on the asphalt beside the kerb](images/tanamera.webp)
+
 Run `npm run test-lanes`, `npm run test-location`, `npm run test-streets`, `npm run test-corners`, `npm run test-shops` and `npm run test-angles` for the checks on this game's implementation. The SingaRide application is an external reference. Its game code and audio are not runtime dependencies.
