@@ -226,18 +226,31 @@ export class LiteRenderer {
           (material.side === T.FrontSide || g.userData.closed))
       )
         continue
-      const nx = N ? N[j] : 0,
-        ny = N ? N[j + 1] : 1,
-        nz = N ? N[j + 2] : 0
-      const u = n[0] * nx + n[3] * ny + n[6] * nz,
-        v = n[1] * nx + n[4] * ny + n[7] * nz,
-        b = n[2] * nx + n[5] * ny + n[8] * nz
-      const dot = (sun.x * u + sun.y * v + sun.z * b) / Math.sqrt(u * u + v * v + b * b)
-      const cosine = dot * (az < near || bz < near || cz < near ? 1 : face > 0 ? -1 : 1)
-      const direct = toon
-        ? bands[Math.max(0, Math.min(15, Math.floor((cosine + 1) * 8)))] / 255
-        : Math.max(0, cosine)
-      const intensity = lit ? 0.575 + 0.66 * direct : 1
+      // In a distant street, tiny window frames and branches can all project
+      // between two adjacent pixel centres. Reject those faces before lighting.
+      const clipped = az < near || bz < near || cz < near
+      if (
+        !clipped &&
+        Math.abs(face) < 6 &&
+        (Math.ceil(Math.min(x1, x2, x3)) > Math.max(x1, x2, x3) ||
+          Math.ceil(Math.min(y1, y2, y3)) > Math.max(y1, y2, y3))
+      )
+        continue
+      let intensity = 1
+      if (lit) {
+        const nx = N ? N[j] : 0,
+          ny = N ? N[j + 1] : 1,
+          nz = N ? N[j + 2] : 0
+        const u = n[0] * nx + n[3] * ny + n[6] * nz,
+          v = n[1] * nx + n[4] * ny + n[7] * nz,
+          b = n[2] * nx + n[5] * ny + n[8] * nz
+        const dot = (sun.x * u + sun.y * v + sun.z * b) / Math.sqrt(u * u + v * v + b * b)
+        const cosine = dot * (az < near || bz < near || cz < near ? 1 : face > 0 ? -1 : 1)
+        const direct = toon
+          ? bands[Math.max(0, Math.min(15, Math.floor((cosine + 1) * 8)))] / 255
+          : Math.max(0, cosine)
+        intensity = 0.575 + 0.66 * direct
+      }
       const ground = !!g.userData.ground && material.fog
       const mist =
         material.fog && !ground
@@ -352,13 +365,14 @@ export class LiteRenderer {
     if (x0 > x1 || y0 > y1) return
     const det = (x - u) * (t - v) - (s - u) * (y - v)
     if (!det) return
-    if (tex && uv) {
+    if (tex && uv && tex.w > 16 && tex.h > 16) {
       const sampling = Math.abs(
         ((uv[i] - uv[k]) * (uv[j + 1] - uv[k + 1]) - (uv[j] - uv[k]) * (uv[i + 1] - uv[k + 1])) / det,
       )
       // Give signs and dishes a little extra sharpness. Take the closest
       // vertex into account on triangles severely foreshortened by a road.
-      let area = sampling * tex.w * tex.h * (Math.min(a, b, c) / Math.max(a, b, c)) ** 0.49
+      let area = sampling * tex.w * tex.h
+      if (area > 3.2) area *= (Math.min(a, b, c) / Math.max(a, b, c)) ** 0.49
       while (area > 3.2 && tex.w > 16 && tex.h > 16) {
         tex = mip(tex)
         area *= 0.25

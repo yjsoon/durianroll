@@ -402,7 +402,7 @@ async function launch() {
       requestAnimationFrame(frame)
       return
     }
-    if (watch) watch.frame(dt, realFrame)
+    if (watch) watch.frame(dt, document.hidden ? 0 : realFrame)
     else if (!hud.paused) {
       t += dt
       const a = side + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft')
@@ -415,7 +415,7 @@ async function launch() {
       for (let i = 0; i < n; i++)
         game.step(dt / n, a, b, touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
       view.roll(game.x - x, game.z - z)
-      view.draw(dt, t, realFrame)
+      view.draw(dt, t, document.hidden ? 0 : realFrame)
       hud.update(t)
       if (game.elapsed - lastSave > 6) {
         save()

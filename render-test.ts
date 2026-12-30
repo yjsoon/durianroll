@@ -76,3 +76,25 @@ await map.jump(-1766, 1700)
 await finishTiles()
 map.update(time)
 frame('offshore')
+
+// A slow draw must stay visible until its successor replaces it. The
+// software renderer allocates an empty frame when its pixel ratio changes.
+const atStart = r.getPixelRatio()
+const originalWidth = r.w
+assert.equal(view.fpsFrames, 0)
+function present(dt: number) {
+  view.draw(0.016, (time += 0.016), dt)
+  assert(r.buf[0] !== 0 && r.buf.at(-1)! !== 0, 'resolution change cleared the presented frame')
+}
+present(12)
+present(0)
+assert.equal(view.fpsFrames, 0)
+for (let j = 0; j < 8; j++) present(0.35)
+assert.equal(view.fpsFrames, 0)
+assert.equal(r.w, originalWidth)
+present(0.016)
+assert(r.getPixelRatio() < atStart)
+assert(r.w < originalWidth)
+assert.equal(r.w, Math.round(innerWidth * r.getPixelRatio()))
+assert.equal(r.h, Math.round(innerHeight * r.getPixelRatio()))
+console.log('Slow frames reduced the drawing width from', originalWidth, 'to', r.w, 'without a blank frame')

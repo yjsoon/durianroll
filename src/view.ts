@@ -75,6 +75,7 @@ export class View {
   private simplifyShadows = false
   private slowWindows = 0
   private ratioCap = 1.7
+  private pendingRatio = 0
   map!: IslandMap
   crest = 0
   markers = new Map<string, T.Group>()
@@ -162,6 +163,7 @@ export class View {
   private baseFov = 62
   private boostFov = 0
   resize() {
+    this.pendingRatio = 0
     this.renderer.setPixelRatio(
       Math.min(devicePixelRatio, this.ratioCap, Math.sqrt(2500000 / (innerWidth * innerHeight))),
     )
@@ -540,9 +542,20 @@ export class View {
     this.gleam.update(g, cam, t)
     this.map.cover(cam.position, this.shell.position, d, cut)
     this.map.actors.update(g, cam.position)
+    // Setting the drawing buffer size clears its contents. Commit any change
+    // immediately before the next render so a slow tablet never shows a blank frame.
+    if (this.pendingRatio) {
+      this.renderer.setPixelRatio(this.pendingRatio)
+      this.pendingRatio = 0
+    }
     this.renderer.render(this.scene, cam)
-    if (frameTime <= 0 || frameTime > 0.28) return
-    this.fpsTimer += frameTime
+    this.observeFrame(frameTime, d)
+  }
+  private observeFrame(frameTime: number, d: number) {
+    // A single long stall shouldn't determine quality, but consecutive slow
+    // presentations on a software renderer should still lower resolution.
+    if (!(frameTime > 0) || frameTime > 1.5) return
+    this.fpsTimer += Math.min(0.28, frameTime)
     this.fpsFrames++
     if (this.fpsTimer > 2) {
       const fps = this.fpsFrames / this.fpsTimer
@@ -551,7 +564,7 @@ export class View {
       const minRatio = this.renderer instanceof LiteRenderer ? 0.35 : 0.72
       if (fps < 29 && ratio > minRatio + 0.01) {
         this.ratioCap = Math.max(minRatio, ratio * (fps < 18 ? 0.7 : 0.85))
-        this.renderer.setPixelRatio(this.ratioCap)
+        this.pendingRatio = this.ratioCap
       }
       // Under sustained load retain contact shadows, but drop the dynamic
       // 1536px depth pass. Avoid toggling it on/off as the view changes.

@@ -8,6 +8,12 @@
 4. `src/boom.ts` checks the centre and edges of the camera path before placing the lens. `src/flight.ts` animates a notable pickup towards its slot, and `src/cargo.ts` chooses that slot on the rotating fruit. The face looks towards the lens independently of shell rotation.
 5. `src/hud.ts` updates the location, size, compass, radar, collection and menus. `film.ts` draws the equivalent overlays for the offline capture tool. Both use the same names, captions and scale rules.
 
+## Drawing budget
+
+The default renderer uses WebGL 2. If context creation fails, `src/lite.ts` draws the same Three.js meshes into a 2D canvas. It uses reciprocal depth, clips faces at the near plane, samples smaller textures in the distance and applies the land clearing mask. It has simpler lighting, a gradient sky and no shadow map. This path can be slower on large scenes.
+
+The view measures presented frames over two-second windows. Pauses, hidden tabs and offline renders do not contribute. Individual stalls are capped at 280 ms and gaps above 1.5 s are ignored. Resolution can decrease after a slow window, and two slow windows disable dynamic shadows near the ground. Buffer resizing clears the canvas. Apply the change immediately before drawing the next frame. `npm run test-render` verifies that a sequence of 350 ms frames lowers the drawing resolution and that the previous image remains intact until its replacement.
+
 ## Modes and clocks
 
 - `streetTime` drives passers-by, MRT trains, aircraft, taxis, red lights and buses. `elapsed` begins on movement. The four-minute clock is derived from elapsed time. Switching to Free Play preserves elapsed time and changes the movement and growth rates. A timeout offers a continuation.

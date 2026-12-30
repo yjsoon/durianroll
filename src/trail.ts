@@ -68,7 +68,7 @@ export class Trail {
   paint(material: T.MeshBasicMaterial, cell?: [number, number]) {
     // The software renderer uses the same mask and atlas coordinates.
     material.userData.cleared = (a: number, b: number) => {
-      if (cell && material.map?.image?.width && material.userData.detail) {
+      if (cell && material.userData.detail) {
         a = (cell[0] + a) / 15
         b = (cell[1] + b) / 10
       }
