@@ -18,7 +18,7 @@ for (const road of express.roads) {
   assert.equal(pin?.route, road.id)
   assert(Math.abs(pin!.yaw! - road.point(pin!.metres!).yaw) < 0.01)
 }
-assert.equal(directory.interchanges.length, 211)
+assert.equal(directory.interchanges.length, 210)
 assert.equal(directory.streets.length, 3917)
 assert.equal(directory.elevated.length, 143)
 assert.equal(new Set(express.elevated.map((r) => r.name)).size, 73)
@@ -56,6 +56,8 @@ for (const r of express.roads) {
   }
   for (const e of r.exits) {
     assert(!counts.has(e.node))
+    assert(e.choice, 'unconnected exit sign ' + r.code + ' ' + e.ref)
+    assert.notEqual(e.node, 5726594740)
     counts.add(e.node)
     if (e.ref) numbered++
   }
@@ -74,7 +76,17 @@ for (const r of express.roads) {
     assert.equal(r.next.prev, r)
   }
 }
-assert.equal(numbered, 208)
+assert.equal(numbered, 207)
+const towardsSeletar = express.roads.find((r) => r.code === 'CTE' && r.to === 'Seletar')!
+assert.deepEqual(
+  towardsSeletar.exits.slice(1, 3).map((e) => e.ref),
+  ['2', '7A'],
+)
+assert(
+  express.roads
+    .find((r) => r.code === 'CTE' && r.to === 'AYE')!
+    .exits.some((e) => e.ref === '6' && e.towards.includes('Bukit Timah Road')),
+)
 for (const pin of [
   ...directory.main,
   ...directory.directions,

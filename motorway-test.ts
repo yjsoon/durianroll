@@ -187,7 +187,7 @@ for (const r of express.all) {
   )
   for (const e of r.exits) {
     const target = e.choice
-    if (!target) continue
+    assert(target, r.code + ' ' + e.ref + ' has no turn')
     const a = r.point(e.at),
       b = target.road.point(target.at)
     assert(Math.hypot(a.x - b.x, a.z - b.z) < 0.01)

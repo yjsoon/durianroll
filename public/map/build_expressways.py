@@ -124,6 +124,11 @@ def split(s):
 def exit_at(n):
     j = data.junctions.get(n, {})
     ramps = data.ramps.get(n, [])
+    # Northbound CTE between 2 and 7A. An isolated junction tag on
+    # the through way has neither a branch nor a destination sign.
+    # The actual Bukit Timah Rd turn is southbound Exit 6.
+    if n == 5726594740 and not ramps:
+        return None
     if not j and not ramps:
         return None
     directions = {}
@@ -430,6 +435,8 @@ for rid, r in enumerate(routes):
                     seen.add(links[0][0])
                     label = links[0][1]["name"]
             add(rid, at, label, route, to, ref)
+        else:
+            raise ValueError(f"Unconnected exit {r['code']} {ref} at node {n}")
     # Some expressways merge directly with a continuing expressway
     # partway along it. Don't move the starting point of the receiving one.
     for other in index[r["end"]]:

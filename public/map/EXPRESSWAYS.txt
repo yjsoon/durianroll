@@ -28,7 +28,7 @@ The divider array gives a conservative distance in decimetres to the
 midpoint between opposing alignments. These gaps help place traffic.
 Exits list vertex index, signed exit reference if available, junction
 name, destination strings and the OSM node ID. Four shared branch nodes
-are assigned once to the approach. Three of 211 points lack a number.
+are assigned once to the approach. Three of 210 points lack a number.
 
 Buses lists the first and last vertex, service number, destination and
 source relation ID for each run of adjacent ways in an OSM bus route.
@@ -50,10 +50,14 @@ source road. Through lines continue automatically. Exit lines require
 an explicit turn. Of 217 connectors, 210 are exits, five continue a
 route and two are inbound approaches. Some choices share a tail.
 
-Exit 3 towards Seletar on the CTE has an isolated junction tag
-(node 5726594740) on way 167648617. There is no branching way from
-this node in this snapshot. The game shows its sign and offers no
-turn there. The remaining 210 exits have a path or a direct join.
+All 210 exits have a directed path or direct join. An isolated junction
+tag (node 5726594740 on way 167648617) has no branching way on the CTE
+towards Seletar. It is excluded. The northbound route continues from
+Exit 2 to Exit 7A. The Bukit Timah Road turn is southbound Exit 6.
+Cross-check for the order and direction of these turns
+https://en.wikipedia.org/wiki/Central_Expressway_(Singapore)#Exit_list
+https://www.openstreetmap.org/node/5726594740
+
 A route may have more than one destination on the sign. Each turn
 uses one traced branch, preferring a through connection where possible.
 
