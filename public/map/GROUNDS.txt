@@ -1,0 +1,109 @@
+Durian Roll | Estate paths, parks and car parks
+
+Contains information from the following datasets accessed via data.gov.sg
+on 30 December 2026 and made available under the Singapore Open Data
+Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+Housing & Development Board
+HDB Car Parks Outlines, November 2026
+https://data.gov.sg/datasets/d_7e8ecc485c30c0f22eb323f02b9075f1/view
+Save as carpark-outlines.geojson
+HDB Carpark Information, December 2026
+https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view
+Save as carparks.csv
+
+Urban Redevelopment Authority
+URA Parking Lot, October 2026
+https://data.gov.sg/datasets/d_d959102fa76d58f2de276bfbb7e8f68e/view
+Save as parking-lot.geojson
+
+National Parks Board
+Park Facilities, December 2026
+https://data.gov.sg/datasets/d_14d807e20158338fd578c2913953516e/view
+Save as parks.geojson
+
+National Environment Agency
+Recycling Bins, June 2024
+https://data.gov.sg/datasets/d_4dde14826642f49eefff48b7832b90db/view
+Save as recycling.geojson
+
+No agency endorses this project. These are game illustrations. Consult
+the agencies for accessibility, locations, opening hours and parking.
+
+Map © OpenStreetMap contributors, Open Database Licence 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+From Fly Around SG by garfield-oo7 and contributors, the t and estate
+data in public/island, snapshot c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+See CREDITS.txt and the upstream DATA_LICENSES.md for the base map.
+
+Canopy estimates from High Resolution Canopy Height Maps, Meta and World
+Resources Institute, 2024. Source imagery © 2016 Maxar.
+https://registry.opendata.aws/dataforgood-fb-forests/
+Land cover from ESA WorldCover 10 m 2021 v200, Zanaga et al.
+© ESA WorldCover project 2021. Contains modified Copernicus Sentinel
+data (2021) processed by the WorldCover consortium.
+https://doi.org/10.5281/zenodo.7254221
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+The courtyard trees use Fly Around SG canopy samples near homes, including
+inferred positions. Exclude roads, buildings, water, courts, other trees
+and reserved approaches. Reduce density in crowded patches. The 129,476
+tree silhouettes and heights are estimates. See VERGES.txt for the
+separate expressway layer. HDB.txt, RIDE.txt, streets/CREDITS.txt,
+JUNCTIONS.txt and TRANSPORT.txt describe the house, road and bus stop
+layers used for clearance checks.
+
+Download and rebuild
+
+The derived database is available under ODbL 1.0. Underlying datasets
+retain their individual terms. Fetch the list of 184 keys and replace
+KEY with each key to download the gzip-compressed UTF-8 JSON tiles.
+https://github.com/yjsoon/durianroll/raw/main/src/grounds.json
+https://github.com/yjsoon/durianroll/raw/main/public/map/grounds/KEY.bin
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_grounds.py
+
+Run build_grounds.py after the building, crossing and bus stop passes.
+See README.md for command order. Append --check to compare generated
+bytes without changing the data. Use the same source snapshots and
+geometry library versions for a byte comparison.
+
+Coordinates are decimetres east and south of each 2,048 metre tile
+corner. Angles are signed milliradians around the vertical axis.
+Tile i_j starts at (2048*i,2048*j) metres from 103.856 E, 1.285 N.
+Segments and polygons may extend beyond the tile.
+
+w   Kind, width and point pairs. 86,636 surface paths, 9,089 cycling
+    paths, 8,761 covered paths shown as paving, 13,511 illustrated
+    door aprons, 8,499 bin pads and 7,000 short inferred connections.
+p   Surface type and rings, exterior first, then holes.
+m   Centre, sport or play type, heading, length, width, colour index.
+l   Centre, heading, length, width, paint type.
+g   Position, item type, heading, optional HDB car park code.
+t   Position, tree height in metres, crown radius, canopy class.
+r   Two positions, resident model, phase seed.
+
+What the positions mean
+
+The 5,522 play, exercise and sports areas use open-air outlines and
+sport tags. Dimensions of markings are fitted to the space. There are
+2,003 marked courts and pitches. Closely spaced or uncertain outlines
+can share a surface. A short soccer pitch may use futsal markings and
+some sepak takraw courts use the badminton layout. Facilities such as
+a slide or a fountain use either a mapped feature or a representative
+point from NParks. The compiler moves or omits obstructed objects.
+
+HDB polygons are closed from linework and matched to SVY21 coordinates
+in the car park table. Codes on 2,054 blue signs identify the facilities.
+The sign locations, 102,416 surface bays, bay colours and aisles are
+inferred. Separately, 20,114 bays use the indicative URA lot polygons.
+The 32,256 parked cars are simulated, with empty spaces left for play.
+
+Blue bins use a matching block address where possible. A free patch
+near the entrance or a mapped point supplies the illustrated location.
+Other bins, benches, tables and paths come from the base. The people,
+walking routes, court equipment and loose items are part of the game.

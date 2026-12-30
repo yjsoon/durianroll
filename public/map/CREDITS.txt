@@ -259,3 +259,8 @@ Port and shipping
 See HARBOUR.txt for the Fly Around SG working port data, assumptions,
 licence and decoder. The adapted database is harbour.bin and the
 builder is build_harbour.py.
+
+Estate paths, car parks and park facilities
+See GROUNDS.txt for HDB, NEA, NParks, URA, Fly Around SG, canopy and
+OpenStreetMap sources, licence terms, estimated layouts and downloads.
+The optional tiles are in grounds/ and the builder is build_grounds.py.

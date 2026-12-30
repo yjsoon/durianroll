@@ -42,7 +42,7 @@ Blocks 58 and 71 Seng Poh Road use the original market street models.
 
 Void decks
 
-The 3,232 through routes are a gameplay interpretation. Public data
+The 3,272 through routes are a gameplay interpretation. Public data
 does not establish that any given ground floor is open to the public.
 The layouts, lifts, residents and signs are illustrations.
 
@@ -55,9 +55,11 @@ After generating housing.bin and the street and bus stop layers, run
 
 node --import tsx deck-approach-test.ts --apply
 
-This removes 52 routes blocked by street props from the original
-3,284 candidates while retaining each address in the directory. Run
-npm run audit-decks for a read-only check against the shipped data.
+The pass moved 81 arrivals along their sightlines to clear obstacles.
+It kept 3,272 of 3,284 candidate routes, retaining each address in the
+directory. Build the estate layer next. Run npm run audit-decks to
+check all 10,239 spawns and all routes against the shipped furniture,
+park equipment, trees and traffic stops. See GROUNDS.txt.
 
 Download the derived database and build scripts under ODbL 1.0
 https://github.com/yjsoon/durianroll/raw/main/public/map/housing.bin
