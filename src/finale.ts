@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { gold, white, teal, red, polygon, Art, gem } from './art'
+import { gold, white, teal, red, Art, gem } from './art'
 import { clamp, mulberry, smooth, inPoly } from './geo'
 import { heading } from './market'
 import type { Item } from './game'
@@ -22,29 +22,57 @@ export function souvenir(v: Pick<View, 'map'>, t: Item) {
   const x = (left + right) / 2,
     z = (top + bottom) / 2
   const r = coast.map((q, i) => (q - (i % 2 ? z : x)) / t.s)
-  const group = new T.Group(),
-    geo = polygon(r, 0.068)
-  const { position: p, normal, uv } = geo.attributes
-  const c = new T.Color(),
-    colors: number[] = []
+  const group = new T.Group()
   const texture = t.idx === 0 ? v.map.relief?.overview : null
   const land = texture ? 0xffffff : [0x84c637, 0x5bbe62, 0xa9d440, 0x52b375][(t.idx || 0) % 4]
+  // Reuse the actual triangulated land instead of performing another
+  // 5,000-vertex extrusion in the very frame that wins the game.
+  const ground = v.map.land[t.idx!].geometry
+  const cap = ground.clone()
+  cap.userData = {}
+  const p = cap.attributes.position,
+    uv = cap.attributes.uv
   for (let j = 0; j < p.count; j++) {
-    const y = p.getY(j)
-    const cap = normal.getY(j) > 0.58
-    c.set(cap ? land : y < 0.02 ? 0xb7602c : 0xffdf73)
-    colors.push(c.r, c.g, c.b)
-    if (texture) {
-      if (cap) uv.setXY(j, (x + t.s * p.getX(j) + 28170) / 57600, 1 - (z + t.s * p.getZ(j) + 20940) / 38400)
-      else uv.setXY(j, 0.465, 0.67)
-    }
+    const u = p.getX(j),
+      w = p.getZ(j)
+    if (texture) uv.setXY(j, (u + 28170) / 57600, 1 - (w + 20940) / 38400)
+    p.setXYZ(j, (u - x) / t.s, 0.068, (w - z) / t.s)
   }
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  cap.computeBoundingSphere()
+  cap.computeBoundingBox()
   group.add(
-    new T.Mesh(
-      geo,
-      new T.MeshBasicMaterial({ map: texture ?? null, vertexColors: true, side: T.DoubleSide }),
-    ),
+    new T.Mesh(cap, new T.MeshBasicMaterial({ map: texture ?? null, color: land, side: T.DoubleSide })),
+  )
+  const edge = new T.BufferGeometry()
+  const n = r.length / 2
+  const pos = new Float32Array(n * 6),
+    colours = new Float32Array(n * 6),
+    indices = new Uint16Array(n * 6)
+  const soil = new T.Color(0xb7602c),
+    sand = new T.Color(0xffdf73)
+  for (let i = 0; i < n; i++) {
+    const a = i * 2,
+      b = (a + 2) % (n * 2)
+    const j = i * 6
+    pos[j] = pos[j + 3] = r[a]
+    pos[j + 2] = pos[j + 5] = r[a + 1]
+    pos[j + 4] = 0.068
+    soil.toArray(colours, j)
+    sand.toArray(colours, j + 3)
+    indices[j] = indices[j + 3] = a
+    indices[j + 1] = a + 1
+    indices[j + 2] = indices[j + 4] = b + 1
+    indices[j + 5] = b
+  }
+  edge.setAttribute('position', new T.BufferAttribute(pos, 3))
+  edge.setAttribute('color', new T.BufferAttribute(colours, 3))
+  edge.setIndex(new T.BufferAttribute(indices, 1))
+  edge.computeVertexNormals()
+  const underside = cap.clone()
+  underside.translate(0, -0.068, 0)
+  group.add(
+    new T.Mesh(edge, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })),
+    new T.Mesh(underside, new T.MeshBasicMaterial({ color: soil, side: T.DoubleSide })),
   )
   const points = Array.from({ length: r.length / 2 }, (_, i): [number, number] => [r[i * 2], r[i * 2 + 1]])
   const random = mulberry(572 + (t.idx || 0) * 41),

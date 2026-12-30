@@ -15,6 +15,35 @@ export class Central {
     scene.add(this.root)
     this.root.name = 'Downtown Core'
   }
+  // Construct at most one mesh per warm-up call. Part of the skyline
+  // enters range together when the market canopy opens at the ramp.
+  private shell(index: number, far: boolean) {
+    const id = far ? -index : index
+    let m = this.buildings.get(id)
+    if (!m) {
+      m = cbdModel(index, far)
+      m.visible = false
+      this.buildings.set(id, m)
+      this.root.add(m)
+    }
+    return m
+  }
+  warm(g: Game) {
+    if (g.sea || g.won) return false
+    for (const b of cbd.values()) {
+      if (!g.sky[b.index] || g.taken.buildings[b.index]) continue
+      const x = b.x - g.x,
+        z = b.z - g.z
+      const r2 = x * x + z * z
+      if (r2 > Math.max(2730, g.d * 12) ** 2) continue
+      const far = g.d > 395 || r2 > 1300 * 1300
+      if (!this.buildings.has(far ? -b.index : b.index)) {
+        this.shell(b.index, far)
+        return true
+      }
+    }
+    return false
+  }
   update(g: Game, floor: (x: number, z: number) => number) {
     const { x, z } = g,
       d = g.visual
@@ -27,13 +56,7 @@ export class Central {
       const distance = Math.hypot(x - b.x, z - b.z)
       if (distance > Math.max(2550, d * 10)) continue
       const far = d > 395 || distance > 1190
-      const id = far ? -b.index : b.index
-      let mesh = this.buildings.get(id)
-      if (!mesh) {
-        mesh = cbdModel(b.index, far)
-        this.buildings.set(id, mesh)
-        this.root.add(mesh)
-      }
+      const mesh = this.shell(b.index, far)
       mesh.position.set(b.x, floor(b.x, b.z), b.z)
       mesh.visible = true
       this.visible.set(b.index, mesh)

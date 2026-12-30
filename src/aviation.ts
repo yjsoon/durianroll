@@ -146,6 +146,23 @@ const landing: Knot[] = [
 ]
 // Monotonic cubic interpolation avoids a dip below the pavement or a
 // sideways overshoot when a taxiing aircraft straightens on the runway.
+// Shape-preserving cubic tangents are fixed for each runway. Compute
+// them once instead of searching adjacent knots per aircraft per tick.
+function tangents(k: Knot[]) {
+  return k.map((_, i) => [
+    0,
+    ...[1, 2, 3].map((axis) => {
+      const slope = (j: number) => (k[j + 1][axis] - k[j][axis]) / (k[j + 1][0] - k[j][0])
+      if (!i) return slope(0)
+      if (i === k.length - 1) return slope(i - 1)
+      const a = slope(i - 1),
+        b = slope(i)
+      return a * b > 0 ? (2 * a * b) / (a + b) : 0
+    }),
+  ])
+}
+const departures = tangents(takeoff),
+  arrivals = tangents(landing)
 function curve(k: Knot[], time: number) {
   let i = 0
   while (i + 2 < k.length && time > k[i + 1][0]) i++
@@ -153,12 +170,10 @@ function curve(k: Knot[], time: number) {
     b = k[i + 1],
     dur = b[0] - a[0],
     p = clamp((time - a[0]) / dur, 0, 1)
+  const slopes = k === takeoff ? departures : arrivals
   const sample = (axis: number) => {
-    const slope = (j: number) => (k[j + 1][axis] - k[j][axis]) / (k[j + 1][0] - k[j][0])
-    const mean = (l: number, r: number) => (l * r > 0 ? (2 * l * r) / (l + r) : 0)
-    const s = slope(i),
-      d1 = dur * (i ? mean(slope(i - 1), s) : s),
-      d2 = dur * (i + 2 < k.length ? mean(s, slope(i + 1)) : s)
+    const d1 = dur * slopes[i][axis],
+      d2 = dur * slopes[i + 1][axis]
     return (
       a[axis] +
       p * (d1 + p * (3 * (b[axis] - a[axis]) - 2 * d1 - d2 + p * (d1 + d2 - 2 * (b[axis] - a[axis]))))
@@ -240,10 +255,9 @@ const tugs: Pt[][] = [
     [45, -483],
   ],
 ]
-function along(t: Aircraft, path: Pt[], time: number, offset: number, speed: number) {
+type Shuttle = { a: Aircraft; path: Pt[]; offset: number; speed: number; len: number[]; total: number }
+function along({ a: t, path, offset, speed, len, total: l }: Shuttle, time: number) {
   const train = t.idx === 3,
-    len = path.slice(1).map(([u, v], i) => Math.hypot(u - path[i][0], v - path[i][1]))
-  const l = len.reduce((a, b) => a + b, 0),
     end = l / speed + 5
   const p = (time + offset) % (2 * end)
   let m = clamp((p < end ? p : 2 * end - p) * speed, 0, l)
@@ -267,7 +281,7 @@ export class AirTraffic {
   readonly parked: Aircraft[] = []
   readonly moving: Aircraft[] = []
   private flight: { a: Aircraft; dep: boolean; offset: number; cycle: number }[] = []
-  private shuttle: { a: Aircraft; path: Pt[]; offset: number; speed: number }[] = []
+  private shuttle: Shuttle[] = []
   constructor() {
     for (const s of airport.stands) {
       const n = hash(s.ref)
@@ -294,7 +308,15 @@ export class AirTraffic {
     for (const [i, path] of [...shuttleRoutes, ...tugs].entries()) {
       const train = i < shuttleRoutes.length
       const a = item((train ? 'shuttle/' : 'tug/') + i, train ? 3 : 4)
-      this.shuttle.push({ a, path, offset: i * 8 + 32, speed: train ? 13.6 : 6.2 })
+      const len = path.slice(1).map(([u, v], j) => Math.hypot(u - path[j][0], v - path[j][1]))
+      this.shuttle.push({
+        a,
+        path,
+        len,
+        total: len.reduce((s, v) => s + v, 0),
+        offset: i * 8 + 32,
+        speed: train ? 13.6 : 6.2,
+      })
       this.moving.push(a)
     }
     for (const a of [...this.parked, ...this.moving]) this.byId.set(a.id, a)
@@ -309,9 +331,10 @@ export class AirTraffic {
       a.active = age < (dep ? 330 : 218) && this.open && !taken.has(a.id)
       if (a.active) pattern(a, dep, age)
     }
-    for (const { a, path, offset, speed } of this.shuttle) {
+    for (const track of this.shuttle) {
+      const a = track.a
       a.active = this.open && !taken.has(a.id)
-      if (a.active) along(a, path, time, offset, speed)
+      if (a.active) along(track, time)
     }
   }
   // Schedule one pass at a time, with a lead matching the effect's peak.

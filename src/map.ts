@@ -290,6 +290,9 @@ export class IslandMap {
   // them. Only the usual distance check can actually put one in the scene.
   prepare() {
     if (!this.ready || this.dirty || this.game.sea) return
+    // Split the downtown models over the approach. Leave alternate
+    // frames for road cells, market props and nearby frontage.
+    if (++this.warmFrame % 2 === 0 && this.central.warm(this.game)) return
     if (this.pendingLandmarks.size && this.game.d > 1.6) {
       const { x, z, d } = this.game
       for (const l of this.game.special) {
@@ -305,7 +308,7 @@ export class IslandMap {
       }
     }
     if (this.game.d >= 68) return
-    if (++this.warmFrame % 2 && this.prepared.size < 70) {
+    if (this.warmFrame % 2 && this.prepared.size < 70) {
       const next = this.nearbyFacades[this.nextFacade]
       if (next) {
         this.nextFacade++

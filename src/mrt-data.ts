@@ -272,11 +272,13 @@ function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>) {
     // away from the station the train occupies the other running rail.
     const terminal = t.terminal!
     const nearStart = t.firstEnd
-    const distance = (q: Path) => (nearStart ? q.end - q.pauses[0] : q.pauses[terminal])
     const forward = reverse !== nearStart
     const outbound = forward ? path : t.returnPath,
       inbound = forward ? t.returnPath : path
-    const until = distance(outbound) + 72 + dwell * (path.pauses.length - 0.5)
+    const until =
+      (nearStart ? outbound.end - outbound.pauses[0] : outbound.pauses[terminal]) +
+      72 +
+      dwell * (path.pauses.length - 0.5)
     const clock = ((phase % cycle) + cycle) % cycle
     const leg = clock < until ? clock : clock - cycle
     path = leg >= 0 ? outbound : inbound
