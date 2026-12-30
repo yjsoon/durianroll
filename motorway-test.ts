@@ -128,7 +128,10 @@ console.log('Level portals', mouths, 'peak model grade', peakGrade.toFixed(3))
 
 // Check that buses disappear at the end of the observed section,
 // including short runs which leave an exit before the ramp ends.
-const connectorRuns = express.all.slice(20).flatMap((r) => r.data.buses)
+const bridgeRuns = express.elevated.flatMap((r) => r.data.buses)
+assert.equal(bridgeRuns.length, 504)
+assert.equal(new Set(bridgeRuns.map((b) => b[2])).size, 192)
+const connectorRuns = express.all.filter((r) => r.link).flatMap((r) => r.data.buses)
 assert.equal(connectorRuns.length, 483)
 assert.equal(new Set(connectorRuns.map(([, , service]) => service)).size, 154)
 for (const r of express.all) {
@@ -196,7 +199,7 @@ assert(services.size > 0)
 console.log(
   'All',
   express.all.length,
-  'road and ramp paths in',
+  'mainline, ramp and arterial paths in',
   ticks,
   'steps. Peak queue',
   longest,
@@ -301,4 +304,73 @@ if (process.argv.includes('--traffic')) {
   assert.equal(count, forks)
   assert(numbers.size > 50)
   console.log(count, 'live turns,', steps, 'frames,', crossed.size, 'vehicles and', numbers.size, 'services.')
+}
+if (process.argv.includes('--traffic') || process.argv.includes('--crossings')) {
+  let vehicles = 0,
+    steps = 0,
+    worst = 0
+  const buses = new Set<string>()
+  for (const road of express.elevated) {
+    const label = road.name + ' ' + road.to + ' ' + road.id
+    const game = start(road.id, 0)
+    game.streetTime = road.id * 0.47
+    cruiseControl(game)
+    game.items = game.motorwayTraffic!.around(game)
+    const seen = new Set<string>()
+    let stalled = 0
+    const max = Math.ceil(road.length / 4 + 4) * 30
+    for (let i = 0; i < max && game.cruise; i++) {
+      const before = game.carriage!.at
+      game.step(1 / 30, 0, 0)
+      steps++
+      const pt = game.carriage
+      if (!pt) {
+        assert(road.length - before < 1.1, label + ' dropped at ' + before)
+        break
+      }
+      assert.equal(pt.road.id, road.id, label)
+      assert(Math.abs(pt.lateral) + game.d / 2 <= road.width(pt.at) + 0.62, label)
+      stalled = pt.at - before < 0.005 ? stalled + 1 : 0
+      worst = Math.max(worst, stalled)
+      assert(stalled < 100, label + ' stalled at ' + before)
+      if (i % 5) continue
+      for (const it of game.actors) {
+        const m = it.motion!,
+          p = m.highway!
+        if (p.route !== road || m.fade < 0.25) continue
+        seen.add(it.id)
+        if (it.route) {
+          buses.add(it.route)
+          assert(
+            road.data.buses.some(
+              ([a, b, ref, to]) =>
+                ref === it.route && to === it.dest && p.at >= road.distance[a] && p.at <= road.distance[b],
+            ),
+            it.id + ' off route',
+          )
+        }
+        const half = it.k === 19 ? 1.3 : 1.1
+        assert(Math.abs(m.lateral ?? 0) + half <= road.width(p.at) + 0.03, label + ' lane edge')
+        if (Math.abs((m.lateral ?? 0) - pt.lateral) < 1.6)
+          assert(
+            Math.abs(p.at - pt.at) - it.s * 0.5 - game.d * 0.5 >= -0.25,
+            label + ' rear-end ' + it.id + ' at ' + p.at + ' durian ' + pt.at,
+          )
+      }
+    }
+    assert(!game.cruise && !game.carriage, label + ' incomplete')
+    vehicles += seen.size
+  }
+  console.log(
+    express.elevated.length,
+    'live crossings,',
+    steps,
+    'frames,',
+    vehicles,
+    'vehicles,',
+    buses.size,
+    'bus services. Longest stop',
+    worst,
+    'frames.',
+  )
 }

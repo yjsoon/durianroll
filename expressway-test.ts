@@ -20,6 +20,16 @@ for (const road of express.roads) {
 }
 assert.equal(directory.interchanges.length, 211)
 assert.equal(directory.streets.length, 3917)
+assert.equal(directory.elevated.length, 143)
+assert.equal(new Set(express.elevated.map((r) => r.name)).size, 73)
+assert.equal(new Set(express.elevated.map((r) => r.data.crossing).filter(Boolean)).size, 52)
+for (const p of directory.elevated) {
+  const r = express.all[p.route!]
+  const spot = express.nearest(p.x, p.z, 5, (t) => t === r)
+  assert(spot && spot.road.arterial && Math.abs(spot.at - p.metres!) < 0.03, p.name)
+  assert.equal(r.segment.length, r.data.divider.length)
+  assert(r.data.ways!.includes(r.data.source))
+}
 const trips = express.roads.flatMap((r) => r.data.buses)
 assert.equal(trips.length, 488)
 assert.equal(new Set(trips.map((b) => b[2])).size, 142)
@@ -69,6 +79,7 @@ for (const pin of [
   ...directory.main,
   ...directory.directions,
   ...directory.crossings,
+  ...directory.elevated,
   ...directory.interchanges,
   ...directory.streets,
 ]) {
@@ -89,6 +100,13 @@ for (const [q, name] of [
   ['PIE 12 Tuas', 'Kallang'],
   ['KPE Tunnel', 'KPE Tunnel'],
   ['Airport Blvd', 'Airport Boulevard'],
+  ['Merdeka Bridge', 'Nicoll Highway'],
+  ['Esplanade Bridge South', 'Esplanade Drive (South)'],
+  ['Woodsville Tunnel', 'Woodsville Tunnel'],
+  ['Fort Canning Tunnel', 'Fort Canning Link'],
+  ['West Coast Hwy East', 'West Coast Highway (East)'],
+  ['West Coast Viaduct', 'West Coast Highway'],
+  ['Bartley Viaduct West', 'Bartley Viaduct (West)'],
   ['East Coast Pkwy', 'East Coast Parkway'],
   ['Orchard Rd', 'Orchard Road'],
   ['Bt Timah Rd', 'Bukit Timah Road'],

@@ -1014,7 +1014,7 @@ export class Hud {
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
    <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b></div>
-   <p>Try Map → Roads. On an expressway, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
+   <p>Try Map → Roads. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
    <p>Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>

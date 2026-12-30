@@ -47,6 +47,28 @@ export const roadWords = (t: string) =>
 type Entry = Destination & { words: string }
 export function expressPin(road: Carriageway, at: number): Entry {
   const { x, z, yaw } = road.point(at)
+  if (road.arterial) {
+    const title = road.data.crossing
+    const lead = title && title !== road.name ? title + ' · ' + road.name : road.name
+    const name = lead + ' (' + road.to + ')'
+    const side = road.to + 'bound'
+    const length =
+      road.length >= 1000 ? (road.length / 1000).toFixed(1) + ' km' : Math.round(road.length) + ' m'
+    const tag = road.segment[0].grade < 0 ? 'Tunnel' : road.length > 750 ? 'Viaduct' : 'Bridge'
+    return {
+      name,
+      kind: 'road',
+      x,
+      z,
+      yaw,
+      landing: [x, z],
+      route: road.id,
+      metres: at,
+      source: 'https://www.openstreetmap.org/way/' + road.data.source,
+      words: roadWords(name + ' ' + tag + ' ' + side),
+      note: [side, length, road.span(at).speed + ' km/h'].join(' · '),
+    }
+  }
   const upcoming = road.exits.find((e) => e.at >= at && e.ref)
   const section = road.span(at)
   const note = [
@@ -121,6 +143,7 @@ export class RoadDirectory {
   main: Entry[] = []
   directions: Entry[] = []
   crossings: Entry[] = []
+  elevated: Entry[] = []
   interchanges: Entry[] = []
   streets: Entry[] = []
   private exact = new Map<string, Entry>()
@@ -134,13 +157,28 @@ export class RoadDirectory {
         this.main.push(pin)
         for (const key of [code, start.road.name]) this.exact.set(roadWords(key), pin)
       }
-      for (const road of express.roads) {
-        const register = (pin: Entry, keys: string[]) => {
-          for (const key of keys) {
-            const text = roadWords(key)
-            if (!this.exact.has(text)) this.exact.set(text, pin)
-          }
+      const register = (pin: Entry, keys: string[]) => {
+        for (const key of keys) {
+          const text = roadWords(key)
+          if (!this.exact.has(text)) this.exact.set(text, pin)
         }
+      }
+      // Prefer a complete crossing to a short feeder with the same name.
+      // Keep the surface result for an ordinary street request.
+      for (const road of [...express.elevated].sort((a, b) => b.length - a.length)) {
+        const at = Math.min(210, road.length * 0.24)
+        const pin = expressPin(road, at)
+        const title = road.data.crossing
+        this.elevated.push(pin)
+        const keys = [pin.name, road.name + ' ' + road.to, road.name + ' ' + road.to + 'bound']
+        if (title) keys.push(title, title + ' ' + road.to, title + ' ' + road.to + 'bound')
+        if (road.name === 'West Coast Highway' && road.length > 1000)
+          keys.push('West Coast Viaduct', 'West Coast Viaduct ' + road.to, road.name)
+        if (road.name === 'Nicoll Highway') keys.push(road.name)
+        if (road.name === 'Fort Canning Link') keys.push('Fort Canning Tunnel')
+        register(pin, keys)
+      }
+      for (const road of express.roads) {
         const start = express.start(road.code)
         const p = start.road.point(start.at)
         const at =
@@ -228,7 +266,7 @@ export class RoadDirectory {
   }
   search(q: string) {
     const text = roadWords(q)
-    if (!text) return [...this.main, ...this.streets, ...this.crossings]
+    if (!text) return [...this.main, ...this.streets, ...this.crossings, ...this.elevated]
     const primary = this.exact.get(text)
     const parts = text.split(' ')
     const code = parts[0].toUpperCase()
@@ -247,6 +285,7 @@ export class RoadDirectory {
       ...this.main.filter(matches),
       ...this.directions.filter(matches),
       ...this.crossings.filter(matches),
+      ...this.elevated.filter(matches),
     )
     if (primary?.route !== undefined || /\bexit\b|\b(?:pie|aye|cte|kpe|mce|bke|kje|sle|ecp|tpe)\b/.test(text))
       results.push(...this.interchanges.filter(matches))

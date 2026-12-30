@@ -5,6 +5,11 @@ export type Exit = [vertex: number, ref: string, name: string, towards: string[]
 export type Section = [vertex: number, grade: number, lanes: number, speed: number, name: string]
 export type Motorway = {
   code: string
+  // Additional trunk/primary crossings carry a street name instead of
+  // an expressway code. A compass heading distinguishes their directions.
+  crossing?: string
+  heading?: string
+  ways?: number[]
   source: number
   start: number
   end: number
@@ -47,6 +52,7 @@ export type Junction = {
 export type Link = { from?: RoadJoin; into?: RoadJoin; label: string; ref: string; mode: BranchData[9] }
 export type ExpressData = {
   connectors?: BranchData[]
+  elevated?: Motorway[]
   names: Record<string, string>
   routes: Motorway[]
   arteries: [string, number, number[]][]
@@ -87,6 +93,7 @@ export class Carriageway implements Path {
   length = 0
   offset = 0
   sharedTail = Infinity
+  singleStream = false
   sections: Span[] = []
   segment: Span[] = []
   next?: Carriageway
@@ -119,7 +126,7 @@ export class Carriageway implements Path {
       : ['SLE', 'TPE'].includes(data.code)
         ? dx < 0
         : dx > 0
-    this.to = direction[this.code][positive ? 0 : 1]
+    this.to = data.heading ?? direction[this.code][positive ? 0 : 1]
     for (const [j, [i, grade, n, speed, name]] of data.spans.entries()) {
       const endIndex = data.spans[j + 1]?.[0] ?? this.distance.length - 1
       const section = {
@@ -133,6 +140,7 @@ export class Carriageway implements Path {
       this.sections.push(section)
       for (let k = i; k < endIndex; k++) this.segment.push(section)
     }
+    if (this.arterial) this.singleStream = this.segment.some((_, i) => this.half(i) < 4.3)
     this.exits = data.exits.map(([i, ref, name, towards, node]) => ({
       at: this.distance[i],
       ref,
@@ -140,6 +148,9 @@ export class Carriageway implements Path {
       towards,
       node,
     }))
+  }
+  get arterial() {
+    return this.data.heading !== undefined
   }
   index(at: number) {
     return Math.min(this.distance.length - 2, lower(this.distance, at))
@@ -150,7 +161,8 @@ export class Carriageway implements Path {
   half(i: number) {
     const half = this.segment[i].lanes * 1.7 + 0.38
     if (this.link) return Math.max(2.53, half)
-    return Math.min(half, this.data.divider[i] * 0.1 - 0.25)
+    const limit = this.data.divider[i] * 0.1 - 0.25
+    return this.arterial ? Math.max(2.37, Math.min(half, limit - 0.35)) : Math.min(half, limit)
   }
   private widthAtVertex(i: number) {
     return Math.min(this.half(Math.max(0, i - 1)), this.half(Math.min(this.segment.length - 1, i)))
@@ -233,6 +245,7 @@ function fork(main: Carriageway, at: number, other: Carriageway, offset: number,
 
 export class Expressways {
   roads: Carriageway[]
+  elevated: Carriageway[] = []
   all: Carriageway[]
   private cells = new Map<number, Piece[]>()
   paints: { line: number[]; road: Carriageway; tunnel: boolean; width: number }[] = []
@@ -247,6 +260,12 @@ export class Expressways {
     }
     this.all = roads.slice()
     for (const branch of data.connectors ?? []) this.connect(branch)
+    // Retain previous road and ramp IDs for saved games and shared links.
+    for (const extra of data.elevated ?? []) {
+      const road = new Carriageway(this.all.length, extra, extra.code)
+      this.elevated.push(road)
+      this.all.push(road)
+    }
     for (const road of roads) {
       for (const j of road.exits) if (j.choice) fork(road, j.at, j.choice.road, j.choice.at, 1)
       for (const a of road.approaches) {

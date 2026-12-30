@@ -288,6 +288,7 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
     const s = i * 600
     if (
       r.link ||
+      r.arterial ||
       s < 30 ||
       Math.abs(portalDistance(r, s)) < 45 ||
       openEdges(r, s) ||
@@ -298,6 +299,7 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
   }
   for (let i = Math.ceil((start - 44) / 425); i * 425 + 44 < end; i++) {
     const s = i * 425 + 44
+    if (r.arterial && (s > r.length - 61 || level(r, s) < 1)) continue
     if (!openEdges(r, s) && Math.abs(portalDistance(r, s)) > 14) speedBoard(root, a, r, s, r.span(s).speed)
   }
   for (let s = Math.ceil(start / 12) * 12; s < end; s += 12) {
@@ -321,7 +323,7 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
         a.box(0xa6a9a0, p.x + off * p.c, h * 0.5 - 0.21, p.z + off * p.s, 1.54, h + 0.44, 1.6, -yaw)
       }
     }
-    if (!open(mask, 1) && p.y < 0.2 && s % 24 === 0) {
+    if (!r.arterial && !open(mask, 1) && p.y < 0.2 && s % 24 === 0) {
       const off = p.w + 1.22
       a.add(
         gem,
@@ -369,7 +371,7 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
       if (!fly && !tunnel) {
         const x = side * (p.w + 0.66),
           z = side * (q.w + 0.66)
-        if (side === 1) {
+        if (!r.arterial && side === 1) {
           curve(a, p, q, 0xb2b9ae, x, x, 0, 0.52, z, z)
           curve(a, p, q, 0xdddcca, x, x + 0.47, 0.52, 0.52, z, z + 0.47)
           curve(a, p, q, 0x647780, x + 0.12, x + 0.12, 0.63, 0.78, z + 0.12, z + 0.12)

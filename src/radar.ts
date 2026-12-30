@@ -77,7 +77,8 @@ export function drawExpressways(
             if (id !== road.id) continue
           } else {
             if (road.id === target || road.id === ramp) continue
-            if (tunnel && (mini || k < 0.6) && road.id % 2 && !road.link) continue
+            if (road.arterial && !mini && k < 0.057) continue
+            if (tunnel && !road.arterial && (mini || k < 0.6) && road.id % 2 && !road.link) continue
             if (road.link && !mini && k < 0.3) continue
           }
           const edge = border ? (mini ? 1.3 : picked ? 3.4 : 2.6) / k : 0
@@ -94,7 +95,7 @@ export function drawExpressways(
               : border
                 ? '#ac7843'
                 : '#ffd45c'
-          const weight = picked ? 7 : road.link ? 1.6 : mini ? 2.65 : 4.8
+          const weight = picked ? 7 : road.link ? 1.6 : mini ? 2.65 : road.arterial ? 3.6 : 4.8
           path(line, color, Math.max(width, weight / k) + edge)
         }
       }

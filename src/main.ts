@@ -186,7 +186,18 @@ async function launch() {
     if (tour) url.search = streetStarts[tour]
     if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
     if (mode !== undefined) {
-      for (const k of ['changi', 'at', 'heading', 'deck', 'd', 'postal', 'road', 'carriage'])
+      for (const k of [
+        'changi',
+        'at',
+        'heading',
+        'deck',
+        'd',
+        'postal',
+        'road',
+        'carriage',
+        'cruise',
+        'exit',
+      ])
         url.searchParams.delete(k)
     }
     if (mode === undefined) url.searchParams.delete('trial')
@@ -199,7 +210,8 @@ async function launch() {
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
-    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'road', 'carriage']) url.searchParams.delete(k)
+    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'road', 'carriage', 'cruise', 'exit'])
+      url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
     if (mode === 'changi') {
       session.removeItem('sgTrial')

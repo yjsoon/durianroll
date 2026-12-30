@@ -80,6 +80,11 @@ export function laneOffset(road: Carriageway, at: number, lane: number) {
   const half = road.width(at)
   // Use a single lane of traffic on each ramp. Centre the car as a two-lane
   // section tapers to a single lane, without a sudden lane change.
+  if (road.arterial) {
+    if (road.singleStream) return -Math.max(0, Math.min(2.1, half - 1.68))
+    const off = Math.min(half - 1.54, Math.max(2.43, half - 1.92))
+    return lane ? off : -off
+  }
   if (road.link?.mode === 'exit') return -clamp((half - 2.53) * 1.45, 0, half - 1.82)
   // Number the active lanes from the road edges. Leave space for the
   // shoulder and for a player following the centre of the carriageway.
@@ -139,7 +144,7 @@ export class ExpressTraffic {
     }
     for (const [road, [start, end]] of ranges) {
       const table = clock(road)
-      const ramp = road.link?.mode === 'exit'
+      const ramp = road.singleStream || road.link?.mode === 'exit'
       if (table.to - table.from < 58) continue
       const first = table.when(Math.max(table.from, start - radius))
       const last = table.when(Math.min(table.to, end + radius))
@@ -157,7 +162,8 @@ export class ExpressTraffic {
           if (live.has(prefix)) continue
           const time = phase + n * step
           const at = table.where(time)
-          if (ramp && g.carriage?.road === road && Math.abs(g.carriage.at - at) < 14) continue
+          if ((ramp || road.arterial) && g.carriage?.road === road && Math.abs(g.carriage.at - at) < 14)
+            continue
           const bus = !lane && slot % 5 === 0
           let choice: Trip | undefined
           if (bus) {

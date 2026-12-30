@@ -359,6 +359,9 @@ if (mode === 'roads') {
     ['PIE Changi', 'PIE · Pan-Island Expressway (Changi)'],
     ['KPE', 'KPE · Kallang'],
     ['MCE', 'MCE · Marina Coastal'],
+    ['Merdeka Bridge', 'Merdeka Bridge · Nicoll Highway'],
+    ['Fort Canning Tunnel', 'Fort Canning Link'],
+    ['West Coast Hwy East', 'West Coast Highway Viaduct'],
     ['Orchard Rd', 'Orchard Road'],
   ]) {
     const input = $('atlasSearch')
@@ -373,7 +376,11 @@ if (mode === 'roads') {
     await jump()
     await step(3)
     if (q === 'Orchard Rd') assert.equal(g.traffic!.nearest(g.x, g.z, 12), 'Orchard Road')
-    else {
+    else if (g.carriage?.road.arterial) {
+      assert.equal(g.tunnel, q === 'Fort Canning Tunnel')
+      assert.equal($('cruise').hidden, false)
+      if (q === 'West Coast Hwy East') assert(g.highwayY > 10 && g.carriage.road.to === 'East')
+    } else {
       assert(g.express!.nearest(g.x, g.z, 10, (road) => road.code === first.slice(0, 3)))
       assert.equal(g.carriage?.road.code, first.slice(0, 3))
     }

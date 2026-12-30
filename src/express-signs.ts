@@ -213,7 +213,8 @@ export function portal(root: T.Group, art: Art, r: Carriageway, at: number, reve
   art.box(0x4a8b47, p.x, y + 8.95, p.z, 2 * w + 0.82, 0.54, 1.03, a)
   for (let j = -Math.floor(w); j < Math.floor(w); j++)
     art.sphere(j % 3 ? 0x5b9c41 : 0x86b440, p.x + j * c, y + 9.17, p.z + j * s, 1.5, 0.75, 1.3)
-  const label = r.span(Math.max(0, at + (reverse ? -1 : 1))).name || r.code + ' Tunnel'
+  const label =
+    r.span(Math.max(0, at + (reverse ? -1 : 1))).name || (r.arterial ? r.name : r.code + ' Tunnel')
   panel(root, Math.min(w * 1.85, 10.5), 1.5, p.x - 0.745 * s, y + 7.57, p.z + 0.745 * c, yaw, (t) => {
     t.fillStyle = '#163e40'
     t.fillRect(0, 0, 1024, 384)

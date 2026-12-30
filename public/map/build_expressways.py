@@ -452,7 +452,155 @@ print(
     sum(not c[5] for c in connectors),
 )
 
-database = dict(names=names, routes=routes, arteries=arteries, connectors=connectors)
+
+# Separate grade crossings on named primary and trunk roads. An OSM
+# underpass or viaduct may share the same name and x/z as the local street.
+# Keep directed chains until a change of road, level type or a branch.
+def arterial_structures():
+    used = {way for c in connectors for way in c[5]}
+    above = {}
+    near_coast = coast.buffer(230)
+    sh.prepare(near_coast)
+    for ways in data.outbound.values():
+        for w, t, path in ways:
+            if w in used or t["highway"] not in ("trunk", "primary") or not grade(t):
+                continue
+            name = t.get("name", "")
+            if (
+                not name
+                or w not in data.directed
+                or re.search(
+                    "checkpoint|CIQ|Laluan Tambak|Malaysia|Causeway|Woodlands Crossing",
+                    name,
+                    re.I,
+                )
+            ):
+                continue
+            _, x, z = path[len(path) // 2]
+            if not sh.contains_xy(near_coast, x / 10, z / 10):
+                continue
+            above[w] = (w, t, path)
+
+    def follow(way, reverse):
+        paths = data.inbound if reverse else data.outbound
+        n = way[2][0 if reverse else -1][0]
+        return [
+            above[w]
+            for w, t, p in paths[n]
+            if w in above
+            and t["name"] == way[1]["name"]
+            and (grade(t) < 0) == (grade(way[1]) < 0)
+        ]
+
+    def next_way(w, reverse):
+        options = follow(w, reverse)
+        if len(options) == 1 and len(follow(options[0], not reverse)) == 1:
+            return options[0]
+
+    def head(path):
+        x, z = path[0][1:]
+        dx, dz = path[-1][1] - x, path[-1][2] - z
+        return math.atan2(dx, -dz)
+
+    groups = []
+    for first in sorted(above.values()):
+        if next_way(first, True):
+            continue
+        parts = []
+        piece = first
+        while piece and piece[0] not in used:
+            parts.append(piece)
+            used.add(piece[0])
+            piece = next_way(piece, False)
+        if not parts:
+            continue
+        city = first[1]["name"]
+        below = grade(first[1]) < 0
+        length = sum(road_length(p) for _, _, p in parts)
+        if length < 90 and not any(
+            t.get("bridge:name") or t.get("tunnel:name") for _, t, _ in parts
+        ):
+            continue
+        if length < 31:
+            continue
+        title = next(
+            (
+                t.get("bridge:name") or t.get("tunnel:name")
+                for _, t, _ in parts
+                if t.get("bridge:name") or t.get("tunnel:name")
+            ),
+            "",
+        )
+        title = title.replace("GIllman", "Gillman")
+        if city == "West Coast Highway" and length > 1000:
+            title = "West Coast Highway Viaduct"
+        if not title and re.search(
+            "Viaduct|Flyover|Bridge|Underpass|Tunnel", city, re.I
+        ):
+            title = city
+        # Arterial crossings have no expressway code or numbered junctions.
+        # Keep their original way ids and posted speeds. Avoid treating a
+        # canal bridge or short pedestrian underpass as a multi-storey flyover.
+        prefix = first[2][0]
+        suffix = parts[-1][2][-1]
+        theta = head([prefix, suffix])
+        compass = [
+            "North",
+            "North-east",
+            "East",
+            "South-east",
+            "South",
+            "South-west",
+            "West",
+            "North-west",
+        ]
+        destination = compass[round(theta * 4 / math.pi) % 8]
+        run = stretch(city, parts)
+        run.update(
+            exits=[], ways=[i for i, _, _ in parts], crossing=title, heading=destination
+        )
+        for span in run["spans"]:
+            span[1] = -1 if below else min(3, max(1, span[1]))
+            span[2] = span[2] or 2
+            span[3] = span[3] or 50
+            span[4] = title
+        groups.append(run)
+    # Protect narrow medians. Only compare parallel through carriageways
+    # of the same crossing. The source geometry is in decimetres.
+    axes = [sh.LineString(list(zip(a["line"][::2], a["line"][1::2]))) for a in groups]
+    for a, axis in zip(groups, axes):
+        peers = [
+            line
+            for b, line in zip(groups, axes)
+            if a is not b
+            and a["code"] == b["code"]
+            and a["heading"] != b["heading"]
+            and a["spans"][0][1] * b["spans"][0][1] > 0
+            and axis.distance(line) < 240
+        ]
+        others = sh.MultiLineString(peers)
+        coords = list(axis.coords)
+        a["divider"] = [
+            (
+                min(255, max(24, round(sh.LineString([p, q]).distance(others) / 2)))
+                if peers
+                else 255
+            )
+            for p, q in zip(coords, coords[1:])
+        ]
+    return groups
+
+
+elevated = arterial_structures()
+print(len(elevated), "arterial crossings")
+
+database = dict(
+    names=names,
+    routes=routes,
+    arteries=arteries,
+    connectors=connectors,
+    elevated=elevated,
+)
 payload = json.dumps(database, ensure_ascii=False, separators=(",", ":")).encode()
 blob = gzip.compress(payload, compresslevel=9, mtime=0)
 (out / "expressways.bin").write_bytes(blob)

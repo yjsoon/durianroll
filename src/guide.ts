@@ -30,7 +30,9 @@ export function cruiseCue(g: Game) {
   return {
     text:
       !road.link && road.length - at > 1000
-        ? 'Towards ' + road.to
+        ? road.arterial
+          ? road.to + 'bound · ' + distance(road.length - at)
+          : 'Towards ' + road.to
         : target + ' · ' + distance(road.length - at),
     canTurn: false,
     armed: false,
@@ -81,6 +83,7 @@ export function place(g: Game) {
     const { road, at } = g.carriage
     if (road.link)
       return road.link.ref ? road.code + ' Exit ' + road.link.ref + ' · ' + road.link.label : road.link.label
+    if (road.arterial) return road.data.crossing || road.name
     const section = road.span(at)
     const label = section.name || (section.grade < 0 ? 'Tunnel' : road.to)
     return road.code + ' · ' + label

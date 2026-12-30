@@ -58,6 +58,20 @@ function tunnelDepth(road: Carriageway, at: number, depth: number) {
   return depth
 }
 export function level(road: Carriageway, at: number) {
+  if (road.arterial) {
+    // Only the graded segment is part of this alignment. Join the local
+    // surface at either end. Short river spans get a low crown and never
+    // rise as steeply as a full-size flyover. Keep portals level.
+    const gap = Math.min(at, road.length - at)
+    const name = road.data.crossing || road.name
+    const tunnel = road.segment[0].grade < 0
+    const bridge = name.endsWith('Bridge')
+    const lift = tunnel ? -9 : bridge ? 4.2 : road.length > 1600 ? 11 : 7
+    const apron = tunnel ? 16 : 2
+    const ramp = Math.min(184, Math.max(1, road.length / 2 - apron))
+    const height = Math.min(Math.abs(lift), ramp * (bridge ? 0.047 : 0.085))
+    return onRamp + Math.sign(lift) * height * smooth(apron, apron + ramp, gap)
+  }
   let y = 0
   let mouth = -Infinity
   for (const s of structures(road)) {
@@ -180,7 +194,11 @@ export function joinRoad(g: Game, id?: number, at?: number) {
     (r, s) =>
       id !== undefined
         ? r.id === id && (at === undefined || Math.abs(at - s) < 22)
-        : r.span(s).grade === 0 && level(r, s) < 0.45,
+        : r.arterial
+          ? Math.min(s, r.length - s) < 4.5 &&
+            Math.abs(level(r, s) - onRamp) < 0.25 &&
+            Math.cos(g.yaw - r.point(s).yaw) > 0.57
+          : r.span(s).grade === 0 && level(r, s) < 0.45,
     id !== undefined,
   )
   if (!found || Math.abs(found.lateral) > found.road.width(found.at) + 0.62) return false
