@@ -1,3 +1,4 @@
+import { nearPart } from './passages'
 import { deckLimit } from './void-deck'
 import { cbd, cbdBase, cbdTower, cbdWings } from './cbd'
 import { type Pt, polygonCuts, inPoly, clamp } from './geo'
@@ -13,6 +14,7 @@ export const streetPitch = -0.15
  * A tall wall calls for a shorter boom. Guard the minimum distance so
  * a rapid turn cannot pull the viewer into the rolling cargo. */
 export class Boom {
+  clearance = Infinity
   private cuts: number[] = []
   private goal = 0
   private lift = 0
@@ -64,6 +66,7 @@ export class Boom {
   measure(g: Game, d: number, radius: number, pitch: number, floor: number, dt: number, portrait: number) {
     this.goal = 1
     this.lift = 0
+    this.clearance = Infinity
     if (!g.sea && !g.indoors && d < 92) {
       const { x, z, yaw } = g
       this.dx = Math.cos(yaw)
@@ -90,7 +93,20 @@ export class Boom {
           for (const wing of cbdWings(i) ?? []) this.test(wing.points, wing.height)
         } else {
           const footprint = g.footprints.get(i)
-          if (footprint && !(g.d <= deckLimit && g.deck(i))) this.test(footprint, height)
+          if (!footprint || (g.d <= deckLimit && g.deck(i))) return
+          const plan = g.openings.get(i)
+          if (!plan || g.d + g.roof > plan.limit + 1e-7) {
+            this.test(footprint, height)
+            return
+          }
+          // A low lintel above an empty driveway should lower the eye
+          // without shortening the whole boom. Piers still need a sweep.
+          if (this.clearance > plan.clearance) {
+            this.cuts.length = 0
+            polygonCuts(this.origin, this.end, footprint, this.cuts)
+            if (this.cuts.length || inPoly(x, z, footprint)) this.clearance = plan.clearance
+          }
+          for (const part of plan.parts) if (nearPart(part, x, z, reach)) this.test(part.wall, plan.clearance)
         }
       })
       for (const t of g.special)

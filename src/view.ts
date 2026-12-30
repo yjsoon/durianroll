@@ -421,11 +421,13 @@ export class View {
       dist = radius * Math.cos(a)
     // Keep the lens below a low ceiling. Preserve framing, especially
     // when the durian reaches its largest diameter under a void deck.
-    if (!route && g.d <= deckLimit && !indoor && this.crest < soffit) {
-      const low = g.underBlock ?? g.deckAt(x - s * dist, z + c * dist, g.d)
-      if (low && y > soffit - 0.36) {
+    if (!route && !indoor) {
+      const low =
+        g.d <= deckLimit && this.crest < soffit && (g.underBlock ?? g.deckAt(x - s * dist, z + c * dist, g.d))
+      const limit = Math.min(low ? soffit : Infinity, this.boom.clearance, g.underLink?.clearance ?? Infinity)
+      if (y > limit - 0.36 && this.crest < limit) {
         dist = Math.max(dist, radius * 0.88)
-        y = soffit - 0.36
+        y = limit - 0.36
         pitch = Math.atan2(y - this.crest - 0.065 - d * 0.559, dist) - aimOffset
       }
     }
@@ -592,6 +594,11 @@ export class View {
       const [u, v, w, l, h] = g.sky[i]
       const footprint = g.footprints.get(i)
       b.visible = true
+      const open = b.userData.passage
+      if (open && g.d + g.roof <= open.limit + 1e-7 && y < open.clearance) {
+        if (cut) this.sightline.use(b)
+        continue
+      }
       if (b.userData.revealDeck) {
         const near =
           g.d <= deckLimit &&

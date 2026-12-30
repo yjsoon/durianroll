@@ -1,3 +1,4 @@
+import { Passages, type PassageRow } from './passages'
 import { placeGantries } from './erp'
 import { GantryView } from './erp-art'
 import { deckArt, serviceBays } from './deck-art'
@@ -555,7 +556,10 @@ export class IslandMap {
       if (near(x, z, (i + 0.5) * 2048, (j + 0.5) * 2048, 3530)) continue
       this.chunks.delete(key)
       this.game.passages.remove(key)
-      for (const b of tile.b) this.game.footprints.delete(b[4])
+      for (const b of tile.b) {
+        this.game.footprints.delete(b[4])
+        this.game.openings.release(b[4])
+      }
       this.skyD = 0
     }
   }
@@ -568,12 +572,17 @@ export class IslandMap {
       .catch(() => {
         /* Keep flat terrain if the height layer is unavailable. */
       })
-    const [life, highways] = await Promise.all([
+    const [life, highways, passages] = await Promise.all([
       network ?? load<Network>('life'),
       load<ExpressData>('expressways').catch(() => undefined),
+      load<PassageRow[]>('passages').catch(() => []),
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
+    this.game.openings = new Passages(
+      passages.filter(([i]) => !cbd.has(i) && !this.game.omitted.has(i)),
+      this.game.sky,
+    )
     void load<CornerLayer>('corners')
       .then((data) => {
         this.game.corners = new Corners(data)
@@ -584,7 +593,10 @@ export class IslandMap {
       })
     this.doors = load<Shop[]>('shops')
       .then((rows) => {
-        this.game.shops = this.shopfronts = new Shopfronts(rows, this.scene)
+        this.game.shops = this.shopfronts = new Shopfronts(
+          rows.filter((row) => this.game.openings.backs(row)),
+          this.scene,
+        )
         this.dirty = true
       })
       .catch(() => {
@@ -628,13 +640,17 @@ export class IslandMap {
   }
   // A postcode's landing point can lie over the chunk boundary from
   // the building's centre. Wait for these few neighbouring footprints
-  // before testing clearance or restoring a roll underneath a flat.
+  // before testing clearance or restoring a roll under a flat or link.
   async prepareAddress(x: number, z: number) {
     await Promise.all([this.doors, this.housingReady])
-    if (!this.housing) return
     const keys = new Set<string>()
     this.game.nearby(x, z, 190, (i) => {
-      if (!this.housing!.byIndex.has(i) || this.game.footprints.has(i) || this.game.taken.buildings[i]) return
+      if (
+        (!this.housing?.byIndex.has(i) && !this.game.openings.has(i)) ||
+        this.game.footprints.has(i) ||
+        this.game.taken.buildings[i]
+      )
+        return
       const [u, v, w, l] = this.game.sky[i]
       if (Math.abs(u - x) > w * 0.5 + 32 || Math.abs(v - z) > l * 0.5 + 32) return
       keys.add(Math.floor(u / 2048) + '_' + Math.floor(v / 2048))
@@ -649,7 +665,7 @@ export class IslandMap {
       bz = landing?.z ?? z
     const key = Math.floor(bx / 2048) + '_' + Math.floor(bz / 2048)
     await this.request(key)
-    if (exact && g.d <= 4) await this.prepareAddress(bx, bz)
+    if (exact && g.d < 10) await this.prepareAddress(bx, bz)
     let best = Infinity
     if (!exact && !home && !landing && g.d < 10)
       for (const [, , p] of this.chunks.get(key)?.r || []) {
@@ -672,6 +688,7 @@ export class IslandMap {
     if (landing) g.yaw = landing.yaw
     g.roof = 0
     g.underBlock = g.deckAt(bx, bz, g.d)
+    g.underLink = undefined
     g.vx = g.vz = 0
     g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))

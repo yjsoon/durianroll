@@ -14,6 +14,7 @@
     "audit-verges": "node --import tsx verge-test.ts",
     "test-motorways": "node --import tsx motorway-test.ts",
     "test-expressways": "node --import tsx expressway-test.ts",
+    "test-passages": "node --import tsx passage-test.ts",
     "test-worker": "node --import tsx worker-test.ts",
     "test-buses": "node --import tsx bus-test.ts",
     "test-audio": "node --import tsx audio-test.ts",

@@ -1,4 +1,5 @@
 import { erp, frames, crossedERP, type Gantry } from './erp'
+import { Passages, passageContacts, type Passage } from './passages'
 import { deckContacts, deckLimit, planDeck, type VoidDeck } from './void-deck'
 import { setFlatHeights, type Housing } from './housing'
 import type { Corners } from './corners'
@@ -154,6 +155,8 @@ export class Game {
   shops?: Shopfronts
   corners?: Corners
   passages = new PassageIndex()
+  openings = new Passages()
+  underLink?: Passage
   pavements = new Pavements()
   bank = 0
   x = start.x
@@ -358,6 +361,22 @@ export class Game {
       if (plan && polygon(x, z, this.footprints.get(i)!, 0).distance <= d * 0.5 + 0.16) active = plan
     })
     return active
+  }
+  // Upper floors only intervene when there isn't room for the entire ball.
+  // Always keep the actual edges of the ground-floor walls and piers solid.
+  private visitPassage(t: Item, d: number) {
+    if (t.idx === undefined || !t.points || cbd.has(t.idx)) return false
+    const plan = this.openings.get(t.idx)
+    if (!plan) return d <= 3.6 && this.passages.has(this.x, this.z, t.points)
+    if (d + this.baseHeight > plan.limit + 1e-7) return false
+    if (polygon(this.x, this.z, t.points, 0).distance <= d * 0.5 + 0.16) {
+      if (!this.underLink || plan.limit < this.underLink.limit) this.underLink = plan
+      // The first wheel or kerb we touched this frame may already have
+      // attempted a step. Don't use that step to climb into the ceiling.
+      this.stepHeight = Math.min(this.stepHeight, Math.max(0, plan.limit - d))
+    }
+    passageContacts(plan, this.x, this.z, d * 0.5, (hit) => this.resolve(t, hit, true))
+    return true
   }
   private visitDeck(t: Item, d: number) {
     if (d > deckLimit || this.baseHeight > 3 || t.idx === undefined || !t.points) return false
@@ -573,7 +592,7 @@ export class Game {
   // Opaque structures deflect the normal component of velocity while
   // leaving tangential steering intact. A hit has a cooldown for feedback,
   // never for collision detection.
-  private resolve(t: Item, hit: Contact) {
+  private resolve(t: Item, hit: Contact, pier = false) {
     const d = this.visual,
       r = d * 0.49,
       { distance, nx, nz, top } = hit
@@ -598,9 +617,13 @@ export class Game {
     const fromSeat = t.k === 12 && this.baseHeight > 0.32 && step <= d * 0.59
     // Don't let a boost climb the furniture through a block's soffit.
     // Allow an already-supported sphere to roll down off a step.
-    const ceiling = d <= deckLimit && (this.underBlock || t.id.startsWith('vd'))
-    const headroom = !ceiling || top + d <= deckLimit || step <= 0
-    const canMount = headroom && (top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32))
+    const ceiling = Math.min(
+      d <= deckLimit && (this.underBlock || t.id.startsWith('vd')) ? deckLimit : Infinity,
+      this.underLink?.limit ?? Infinity,
+    )
+    const headroom = top + d <= ceiling || step <= 0
+    const canMount =
+      !pier && headroom && (top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32))
     if (canMount) {
       // Growing into climbing range halfway through a contact must not
       // teleport the ball to the roof. While climbing, only advance as
@@ -621,7 +644,7 @@ export class Game {
     const force = Math.max(0, -(nx * this.vx + nz * this.vz))
     const speed = Math.max(1.6, Math.pow(d, 0.77) * 2.1)
     const power = force / speed
-    const soft = small && yields(t, d) && (!ceiling || d + pressedHeight(d, top) <= deckLimit)
+    const soft = small && yields(t, d) && d + pressedHeight(d, top) <= ceiling
     if (soft) {
       this.stepHeight = Math.max(this.stepHeight, support(distance, r, pressedHeight(d, top)))
       if (force > 0) {
@@ -680,8 +703,7 @@ export class Game {
       const { u, v } = hallLocal(this.x, this.z)
       if (u > 45.7 && Math.abs(v) < 2.48) return
     }
-    if (t.k === -1 && this.visitDeck(t, d)) return
-    if (t.k === -1 && t.points && this.d <= 3.6 && this.passages.has(this.x, this.z, t.points)) return
+    if (t.k === -1 && (this.visitDeck(t, d) || this.visitPassage(t, d))) return
     const hits = surfaces(t, this.x, this.z, d + this.baseHeight)
     if (canTake(this.d, t.s)) {
       const r = d * (isAir(t) ? 0.5 : 0.545)
@@ -743,8 +765,7 @@ export class Game {
     const t = this.building(i)
     const tower = cbd.get(i)
     const top = block[4]
-    if (!tower && this.visitDeck(t, d)) return
-    if (!tower && t.points && d <= 3.6 && this.passages.has(this.x, this.z, t.points)) return
+    if (!tower && (this.visitDeck(t, d) || this.visitPassage(t, d))) return
     const body =
       t.points && (d <= 58 || tower)
         ? polygon(this.x, this.z, t.points, tower?.podiumHeight || top)
@@ -805,15 +826,12 @@ export class Game {
     if (this.bank <= 0) return
     const rates = this.fast ? [0.102, 0.168, 0.048, 0.48] : [0.068, 0.085, 0.025, 0.25]
     const rate = rates[this.sea ? 3 : inside ? 0 : this.d < 22 ? 1 : 2]
-    const cap = inside
-      ? 3.18
-      : this.tunnel
-        ? 4.5 - this.roof
-        : this.underBlock
-          ? deckLimit - this.roof
-          : this.sea
-            ? finalSize
-            : 1600
+    const cap = Math.min(
+      inside ? 3.18 : this.sea ? finalSize : 1600,
+      this.tunnel ? 4.5 - this.roof : Infinity,
+      this.underBlock ? deckLimit - this.roof : Infinity,
+      this.underLink ? this.underLink.limit - this.roof : Infinity,
+    )
     const step = Math.min(this.bank, this.d * rate * dt, Math.max(0, cap - this.d))
     this.d += step
     this.bank -= step
@@ -883,6 +901,7 @@ export class Game {
     }
     this.trail.stamp(this.x, this.z, d)
     this.underBlock = undefined
+    this.underLink = undefined
     this.baseHeight = this.roof
     this.maxStep = this.baseHeight + dt * d * (this.boosting ? 3.85 : 2.16)
     this.stepHeight = 0

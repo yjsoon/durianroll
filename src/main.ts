@@ -291,6 +291,7 @@ async function launch() {
     if (!game.indoors && game.d <= deckLimit) {
       await map.prepareAddress(game.x, game.z)
       game.underBlock = game.deckAt(game.x, game.z, game.d)
+      game.underLink = undefined
     }
     map.dirty = true
     if (rotation && sticky) {

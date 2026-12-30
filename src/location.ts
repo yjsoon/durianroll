@@ -1,3 +1,4 @@
+import { passageContacts } from './passages'
 import { deckLimit, deckContacts } from './void-deck'
 import { box, surfaces, type Contact } from './contact'
 import { cbd } from './cbd'
@@ -82,7 +83,16 @@ export function clearViewpoint(g: Game) {
           continue
         }
       }
-      if (t.k === -1 && t.points && !cbd.has(t.idx!) && d <= 3.6 && g.passages.has(u, v, t.points)) continue
+      if (t.k === -1 && t.points && t.idx !== undefined && !cbd.has(t.idx)) {
+        const plan = g.openings.get(t.idx)
+        if (plan && d <= plan.limit) {
+          passageContacts(plan, u, v, margin, (hit) => {
+            if (!closest || hit.distance < closest.distance) closest = hit
+          })
+          continue
+        }
+        if (!plan && d <= 3.6 && g.passages.has(u, v, t.points)) continue
+      }
       const hits =
         t.k === -1 && !t.points
           ? [
