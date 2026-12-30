@@ -11,10 +11,12 @@ import { tau } from './motion'
 import { model, smallModel, bus } from './props'
 import { hallFloor, hallLocal, local } from './market'
 import type { Game } from './game'
+import { tileLevel } from './rows'
 import type { Item } from './items'
 import { clamp, crossesBox } from './geo'
 export function floorAt(it: Item) {
   if (it.motion?.highway) return it.motion.highway.y + 0.022
+  if (it.id.startsWith('kueh/')) return tileLevel + 0.001
   if (it.id.startsWith('vd')) return 0.082
   if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
   const { f, r } = local(it.x, it.z)

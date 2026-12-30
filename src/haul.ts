@@ -85,13 +85,15 @@ export function haul(view: View) {
     const home = t.k === -1 ? g.housing?.byIndex.get(t.idx!) : undefined
     const description = home
       ? home[2] + ' · ' + home[4] + ' storeys' + (home[5] ? ' · ' + home[5] : '')
-      : t.route && t.dest
-        ? 'To ' + t.dest
-        : t.k === -3
-          ? 'Singapore islands'
-          : t.id === 'LMarina Bay Sands'
-            ? 'The SkyPark crowns the pile.'
-            : 'Collected on this roll'
+      : t.k === -1 && t.address
+        ? t.address
+        : t.route && t.dest
+          ? 'To ' + t.dest
+          : t.k === -3
+            ? 'Singapore islands'
+            : t.id === 'LMarina Bay Sands'
+              ? 'The SkyPark crowns the pile.'
+              : 'Collected on this roll'
     list.push({
       key: t.id,
       name: shortName(t),

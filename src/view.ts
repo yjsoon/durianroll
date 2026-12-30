@@ -1,5 +1,6 @@
 import { pocketLandmark } from './landmarks'
 import { Pile } from './cargo-draw'
+import { pocketRow } from './pocket-row'
 import { pocketBlock } from './pocket-block'
 import { Skipping } from './flick-art'
 import { Grounding } from './grounding'
@@ -322,7 +323,10 @@ export class View {
     } else if (t.k === -1 && isSite(t)) mesh = cbdSticker(t.idx!)
     else if (t.k === -1) {
       const block = g.sky[t.idx!]
-      const flat = pocketBlock(block, t.idx!, g.housing?.byIndex.get(t.idx!), t.s)
+      const house = g.rows?.byIndex.get(t.idx!)
+      const flat = house
+        ? pocketRow(block, house, t.s)
+        : pocketBlock(block, t.idx!, g.housing?.byIndex.get(t.idx!), t.s)
       if (flat) {
         mesh = flat
         estate = true
@@ -519,9 +523,12 @@ export class View {
     let inTube = depth > 26
     if (route)
       pitch -= pitchAt(route.road, route.at, route.lateral) * Math.cos(route.road.point(route.at).yaw - yaw)
-    const { radius, lift: rise } = route
+    const { radius, lift: autoRise } = route
       ? { radius: desired, lift: 0 }
       : this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)
+    // Tiny gaps between the piers would otherwise send the lens up
+    // and down with every bay, obscuring what is on the pavement.
+    const rise = g.underLink?.source.startsWith('five/') ? Math.min(autoRise, 0.135) : autoRise
     this.rise = dt
       ? this.rise + (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 10 : 4.5)))
       : rise

@@ -1,3 +1,4 @@
+import { finish } from './row-palette'
 import { area, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import type { Game } from './game'
@@ -18,8 +19,10 @@ export type RowHouse = {
   roof: number
   elevations: Elevation[]
   arcade: boolean
+  order?: number
 }
 export const walkingLimit = 1.6
+export const tileLevel = 0.066
 export const lintel = 3.38
 
 export function streetWall(points: Pt[], k: number, face = area(points) < 0 ? 1 : -1) {
@@ -33,9 +36,11 @@ export function streetWall(points: Pt[], k: number, face = area(points) < 0 ? 1 
   return { x, z, w, c, s, yaw: Math.atan2(s, c) }
 }
 export class RowHouses {
+  readonly tint: Uint8Array
   readonly byIndex = new Map<number, RowHouse>()
   readonly lower: PassageRow[] = []
   constructor([names, rows, heights]: Streetscape, g: Game) {
+    this.tint = new Uint8Array(g.sky.length)
     for (const [i, dm] of heights) if (g.sky[i] && !g.omitted.has(i)) g.sky[i][4] = dm / 10
     for (const [id, district, street, flags, roof, elevations, floor] of rows) {
       if (g.omitted.has(id) || !g.sky[id]) continue
@@ -52,6 +57,12 @@ export class RowHouses {
       this.byIndex.set(id, entry)
       if (floor) this.lower.push([id, Math.round(lintel * 100), 'arcade', 'five/' + id, floor])
     }
+    const terraces = [...this.byIndex.values()].filter((r) => r.street === 'Koon Seng Road' && r.match)
+    terraces.sort((a, b) => g.sky[a.id][0] - g.sky[b.id][0])
+    const index = [0, 0]
+    for (const r of terraces) r.order = index[+(g.sky[r.id][1] < -2790)]++
+    // One byte per building keeps map lookups off the skyline hot path.
+    for (const r of this.byIndex.values()) this.tint[r.id] = finish(r).scheme + 1
   }
 
   // A tiny trail on the shaded pavement. The centre of this corridor

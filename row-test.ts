@@ -1,4 +1,10 @@
 /** Test the route between the posts and every recessed wall on the map. */
+import * as T from 'three'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
+import { tileReader } from './src/relief'
+import { pocketRow } from './src/pocket-row'
+import { rowBuilding } from './src/row-art'
+import { finish } from './src/row-palette'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -10,6 +16,35 @@ import { firstKueh, pastries } from './src/kueh'
 import { model, smallModel, specs } from './src/props'
 import { sets } from './src/sets'
 
+// Exercise the same shared atlas and buffers that reach the two renderers.
+Object.assign(globalThis, { document: { createElement: () => createCanvas(1, 1) } })
+const image = await loadImage('public/map/atlas/rows.webp')
+assert.equal(image.width, 2048)
+assert.equal(image.height, 2048)
+tileReader.read = async () => image as unknown as CanvasImageSource
+let shader: T.Material | undefined
+let triangles = 0
+function inspect(root: T.Group, detail: boolean) {
+  assert.equal(root.children.length, 1)
+  const mesh = root.children[0] as T.Mesh<T.BufferGeometry, T.Material>
+  const geo = mesh.geometry
+  const count = geo.attributes.position.count
+  assert(count > 0)
+  assert(Number.isFinite(root.scale.x))
+  for (const a of Object.values(geo.attributes)) {
+    assert.equal(a.count, count)
+    for (let i = 0; i < a.array.length; i++) assert(Number.isFinite(a.array[i]))
+  }
+  if (detail) {
+    if (!shader) shader = mesh.material
+    assert.equal(mesh.material, shader)
+    assert(geo.attributes.uv)
+    for (const f of geo.attributes.uv.array) assert(f >= 0 && f <= 1)
+    for (const j of geo.index!.array) assert(j < count)
+    triangles += geo.index!.count / 3
+  }
+  geo.dispose()
+}
 const read = (k: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + k + '.bin')).toString())
 const g = new Game()
 const overview = read('overview')
@@ -51,6 +86,10 @@ for (const [i, h] of rows.byIndex) {
   if (h.match) listed++
   if (h.street === 'Koon Seng Road') privateLanes++
   const p = g.opening(i)
+  const [x0, z0, , , height] = g.sky[i]
+  assert.equal(rows.tint[i], 1 + finish(h).scheme)
+  inspect(pocketRow(g.sky[i], h, g.buildingSize(i)), false)
+  inspect(rowBuilding(h, height, outline.flat(), x0, z0, p), true)
   assert.equal(!!p, h.arcade)
   if (!p) continue
   assert(h.trading && h.street && h.street !== 'Koon Seng Road' && !stores.has(i))
@@ -140,3 +179,6 @@ for (const [j, [name]] of pastries.entries()) {
     assert(b.min.y >= -0.003 && b.max.y < 1 && b.max.x < 0.506 && b.min.x > -0.506, name)
   }
 }
+
+assert(triangles < rows.byIndex.size * 800)
+console.log('Mean street model triangles', Math.round(triangles / rows.byIndex.size))

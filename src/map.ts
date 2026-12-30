@@ -1,4 +1,6 @@
-import { RowHouses, type Streetscape } from './rows'
+import { schemes } from './row-palette'
+import { rowBuilding } from './row-art'
+import { RowHouses, type RowHouse, type Streetscape } from './rows'
 import { CableView } from './cable-view'
 import { cableArea } from './ropeway'
 import { obscuresStop } from './platform'
@@ -88,6 +90,7 @@ const near = (x: number, z: number, x1: number, z1: number, r: number) =>
 const palette = [0xf0e2c9, 0xfff3db, 0xe6e7de, 0xd6dcd5, 0xeac9af, 0xf7eee0, 0xd2e6e8]
 const whiteTone = new T.Color(0xffffff)
 const distantWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.57))
+const pastel = schemes.map(([tone]) => new T.Color(tone).lerp(whiteTone, 0.38))
 const whiteWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.94))
 const skyPalette = [0x6695af, 0x7ab0c3, 0x99b6c6, 0x789bb8]
 const layers = new Map<number, T.MeshLambertMaterial>()
@@ -134,9 +137,11 @@ function architecture(
   home?: Flat,
   open?: VoidDeck,
   passage?: Passage,
+  house?: RowHouse,
 ) {
   const mall = malls.get(id)
   if (mall) return mallFacade(mall, passage)
+  if (house) return rowBuilding(house, height, r, x, z, passage)
   const g = new T.Group(),
     a = new Art(),
     old = walkUp(x, z, height, type),
@@ -396,6 +401,7 @@ export class IslandMap {
             this.housing?.byIndex.get(id),
             this.game.deck(id),
             this.game.openings.get(id),
+            this.game.rows?.byIndex.get(id),
           ),
         )
         return
@@ -1080,6 +1086,7 @@ export class IslandMap {
               this.housing?.byIndex.get(id),
               this.game.deck(id),
               this.game.openings.get(id),
+              this.game.rows?.byIndex.get(id),
             )
           this.prepared.delete(id)
           this.scene.add(b)
@@ -1130,9 +1137,10 @@ export class IslandMap {
       matrices[j + 14] = v
       matrices[j + 15] = 1
       this.slots[i] = count
-      const [style, rows, cols, side] = dimensions(g.sky[i])
+      const tint = g.rows?.tint[i] || 0
+      const [style, rows, cols, side] = dimensions(g.sky[i], tint ? 15 : undefined)
       panel.setXYZW(count, style, rows, cols, side)
-      m.setColorAt(count++, (style === 7 ? whiteWall : distantWall)[i % 7])
+      m.setColorAt(count++, tint ? pastel[tint - 1] : (style === 7 ? whiteWall : distantWall)[i % 7])
     })
     m.count = count
     panel.clearUpdateRanges()

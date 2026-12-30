@@ -99,6 +99,20 @@ function facadeAtlas() {
             rect('#babad0', 0, 14, 28, 3)
             if (i % 5 === 0) rect(accent, 0, 0, 13, 20)
           }
+        } else if (k === 15 && j > 0) {
+          const paint = ['#275d5a', '#8d4836', '#4f6990', '#317769'][i % 4]
+          rect('#fffbf0', 0, 0, 28, 2)
+          rect('#f7af65', 0, 2, 28, 1)
+          for (let m = 0; m < 3; m++) {
+            const a = 2 + m * 8
+            rect('#fffbf0', a - 1, 5, 9, 12)
+            rect(paint, a, 5, 7, 10)
+            rect(paint, a + 1, 4, 5, 2)
+            rect('#35697b', a + 2, 7, 3, 8)
+            rect('#ffffff77', a + 2, 8, 3, 3)
+          }
+          rect('#fffbf0', 0, 16, 28, 2)
+          rect(paint, 0, 18, 28, 2)
         } else if (landed || k === 15) {
           if (!j && k === 15) {
             rect(accent, 0, 0, 28, 6)
@@ -177,9 +191,9 @@ function facadeAtlas() {
   return sheet
 }
 
-export function dimensions(a: Sky) {
-  const [, , , , height, w, d, , style = 0] = a
-  const loft = style >= 8 && style <= 10 ? 3.86 : 3.21
+export function dimensions(a: Sky, style = a[8] ?? 0) {
+  const [, , , , height, w, d] = a
+  const loft = style === 15 ? 4.22 : style >= 8 && style <= 10 ? 3.86 : 3.21
   return [
     style,
     clamp(Math.round(height / loft), 1, ny),

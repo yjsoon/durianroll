@@ -156,7 +156,7 @@ try {
       }
     }
   }
-  for (const k of ['island', ...atlas]) assert(statSync('dist/map/atlas/' + k + '.webp').size > 250)
+  for (const k of ['island', 'rows', ...atlas]) assert(statSync('dist/map/atlas/' + k + '.webp').size > 250)
   const files = readdirSync('dist/sounds')
   assert.deepEqual(files.filter((f) => f.endsWith('.mp3')).sort(), audioFiles.map((id) => id + '.mp3').sort())
   for (const id of audioFiles) assert(statSync('dist/sounds/' + id + '.mp3').size > 200)
