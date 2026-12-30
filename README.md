@@ -33,6 +33,8 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?play=hoops` | Shoot a basket at Tiong Bahru. A 98 cm durian can take the ball |
 | `/?play=football` | Play at Toa Payoh. Keep the shot under the bar and collect the ball at 88 cm |
 | `/?play=slide` | Climb the steps behind Tiong Bahru Market and ride the slide |
+| `/?cable=faber` | Roll on the wire from Faber Peak through HarbourFront Tower Two to Sentosa. Ring 39 bells on the way |
+| `/?cable=sentosa` | Switch wires over the hills between Sensoryscape and Siloso Point. Try for all 21 bells |
 | `/?port=1` | Start a 196 m durian off Pasir Panjang. Collect a fast ferry, a stack of containers, a quay crane and a feeder ship in any order |
 | `/?watch=ferry` | Chase a fast ferry with a 9 m durian. Take over the controls at any point during the 24-second ride |
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
@@ -77,6 +79,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - Choose **Void decks** on the map to find a shortcut under a block. Jump there at 2.5 m or smaller and head for the tissue packets, drinks and snacks by the lift. Extra growth waits until you clear the opposite wall or roll back out. Try `/?postal=570308` in Bishan.
 - Search the map for a street sign, shop, monument or heritage tree. **Share my view** makes a link with coordinates, bearing and diameter up to 1,600 m. A shared view has its own Free Play session. It leaves the main save alone.
 - The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. Send a particular departure with the share button or try `?bus=86&stop=54247`. The link starts a 1.15 m Free Play outing and keeps your main save. With just a bus number, the game selects a stop. The hawker directory searches 122 NEA centres by name.
+- Choose **Cable car** from Pause or Time trials. Tap either side of the screen or press ← and → to change wires. Gold goes left, jade goes right. You roll on your own once you start. Hold ↑ to go faster, ↓ to brake or Space to boost. Try to beat your best bell count on each line. The bells join your collection and your regular roll stays saved.
 - **After school** in the pause menu starts a separate, untimed outing. Roll straight ahead to shoot. Collect the ringed drinks and snacks until the ball fits. Score once for **500 points** and roll up your match ball for **500 more**. On the slide, roll straight up the steps and release at the top. Use **Back to my roll** to return to your saved game.
 - Out exploring, you can kick loose basketballs and footballs before you are big enough to collect them. Line up behind the ball. Glancing contacts make angled shots, and the posts, rim, backboard and nearby buildings can send the ball back. The first score per ball is worth **500 points**.
 - A red stool sticks out into the first aisle. Let it catch your side, collect drinks until you reach **1.84 m**, then follow the green arrow back. The same stool is worth **250 extra points** for 12 seconds after it becomes collectible. This works on other nearby obstacles too. If you want to keep going, hold forward to climb a low obstacle or boost to get over it sooner.
@@ -97,6 +100,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | **Blk 18, Tiong Bahru** | **UIC Building, Shenton Way** |
 | ![A Lush Green service 33 beside Blk 18, pole 10141 and shelter B03](docs/images/blk18.webp) | ![An electric service 107 pulling up at UIC Building](docs/images/uic.webp) |
 | `?bus=33&stop=10141` | `?bus=107&stop=03129` |
+| **Over Keppel Harbour** | **Sentosa Line** |
+| ![Crossing the harbour with a fast ferry directly below](docs/images/faber.webp) | ![Gondolas among the trees on the way to Siloso](docs/images/siloso.webp) |
+| `?cable=faber` | `?cable=sentosa` |
 | **Tampines Street 61** | **Inside the void deck** |
 | ![A durian facing the number plate at Block 619A](docs/images/tampines.webp) | ![A resident and a cat passing between the lift and the letterboxes](docs/images/void-deck.webp) |
 | Look for the block number and the postal code above the opening. | Hold Shift and W to reach the far side. Look back with Q or E. |
@@ -131,6 +137,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | --- | --- |
 | `npm test` | Market pickups, size rules, three timed challenges, moving crowds, service directions, MBS and island completion at several presentation rates |
 | `npm run test-ramp -- 10000` | Seeded approaches in both modes at mixed frame rates with reversals, boosts, charges and double pickup attempts. Replay a run with `npm run test-ramp -- 1 1942 --trace`. |
+| `npm run test-cable` | Check 20,972 positions against the ridge and surrounding buildings, collect the cabins and complete both lines at five update rates |
 | `npm run test-delivery` | 200 street exits, crate impact, fruit in flight, size checks and restoration mid-bounce |
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
@@ -234,6 +241,8 @@ Look for the green man counting down or the striped amber beacons at a zebra cro
 ![Sennett Ave street name and a fruit van](docs/images/sennett.webp)
 
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
+
+The [Singapore Cable Car](public/map/CABLE.txt) runs above the normal game too. A 21.6 m durian can take a low cabin, including the hanger. You must physically reach the capsule. There are six stations, eleven intermediate supports and 126 circulating cabins, including round SkyOrbs. Removing a station or pylon disconnects its adjacent spans. Locations follow the OpenStreetMap lines. Support heights, speeds, cable sag, cabin mixes and schedules are approximate.
 
 The [harbour](public/map/HARBOUR.txt) has 916 vessels, including 30 that move, 506 cranes, 250 buoys and 5,406 lifts of containers. The layout comes from the working port layer in Fly Around SG. Positions, routes and speeds illustrate a busy port. They do not track live traffic. Water responds to speed, steering, ship impacts and pickups. You can still cross the strait freely.
 
