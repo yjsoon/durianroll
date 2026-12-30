@@ -59,35 +59,50 @@ export function drawExpressways(
   k: number,
   target?: number,
   mini = false,
+  ramp?: number,
 ) {
   p.save()
   p.lineJoin = 'round'
-  p.lineCap = 'round'
-  const route = express.all[target ?? -1]
-  for (const underground of [true, false]) {
-    p.lineCap = underground ? 'butt' : 'round'
-    p.setLineDash(underground ? [12 / k, 9 / k] : [])
-    for (const border of [true, false]) {
-      for (const { line, road, tunnel, width } of express.paints) {
-        if (underground !== tunnel || (tunnel && (mini || k < 0.6) && road.id % 2)) continue
-        if (road.link && !mini && k < 0.3) continue
-        const picked = road.code === route?.code
-        const edge = border ? (mini ? 1.3 : 2.6) / k : 0
-        const color = picked
-          ? border
-            ? '#fffef3'
-            : '#058062'
-          : tunnel
+  // Leave both directions visible. Draw the chosen carriageway over
+  // crossings, then its off-ramp, even when the latter goes underground.
+  const paint = (id?: number) => {
+    const picked = id !== undefined
+    for (const underground of [true, false]) {
+      p.lineCap = underground ? 'butt' : 'round'
+      p.setLineDash(underground ? [12 / k, 9 / k] : [])
+      for (const border of [true, false]) {
+        for (const { line, road, tunnel, width } of express.paints) {
+          if (underground !== tunnel) continue
+          if (picked) {
+            if (id !== road.id) continue
+          } else {
+            if (road.id === target || road.id === ramp) continue
+            if (tunnel && (mini || k < 0.6) && road.id % 2 && !road.link) continue
+            if (road.link && !mini && k < 0.3) continue
+          }
+          const edge = border ? (mini ? 1.3 : picked ? 3.4 : 2.6) / k : 0
+          const color = picked
             ? border
-              ? '#fffde9'
-              : '#5a7894'
-            : border
-              ? '#ac7843'
-              : '#ffd45c'
-        path(line, color, Math.max(width, (road.link ? 1.6 : mini ? 2.65 : picked ? 7 : 4.8) / k) + edge)
+              ? '#fffef3'
+              : id === ramp
+                ? '#da4b33'
+                : '#058062'
+            : tunnel
+              ? border
+                ? '#fffde9'
+                : '#5a7894'
+              : border
+                ? '#ac7843'
+                : '#ffd45c'
+          const weight = picked ? 7 : road.link ? 1.6 : mini ? 2.65 : 4.8
+          path(line, color, Math.max(width, weight / k) + edge)
+        }
       }
     }
   }
+  paint()
+  if (target !== undefined) paint(target)
+  if (ramp !== undefined && ramp !== target) paint(ramp)
   p.restore()
 }
 

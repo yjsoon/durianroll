@@ -55,7 +55,9 @@ async function launch() {
   else if (route) {
     el('loadtext').textContent = 'Finding your road…'
     el('firstTip').textContent =
-      'On an expressway, tap Cruise or press X to follow traffic. Tap an exit or press Z to take it.'
+      params.get('cruise') === '1'
+        ? 'Tap Cruise or press X to take over. Tap an exit or press Z to turn.'
+        : 'On an expressway, tap Cruise or press X to follow traffic. Tap an exit or press Z to take it.'
   }
   const dataLoading = Promise.all([
     load<Overview>('overview'),
@@ -102,6 +104,10 @@ async function launch() {
       if (expressId === undefined || !joinRoad(game, expressId, road?.metres)) clearViewpoint(game)
       map.dirty = true
       view.arrive()
+      if (road && game.carriage && !game.countdown && params.get('cruise') === '1') {
+        cruiseControl(game)
+        if (params.get('exit') === '1') takeExit(game)
+      }
     } else {
       game.outing = false
       game.countdown = !game.trial && (!preference || preference === 'countdown')

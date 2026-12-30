@@ -10,6 +10,14 @@ const chunks = new Set(read('overview').chunks)
 const total = (q: number[]) => q.reduce((a, b) => a + b, 0)
 assert.equal(express.roads.length, 20)
 assert.equal(directory.main.length, 10)
+assert.equal(directory.directions.length, 20)
+assert.equal(directory.crossings.length, 87)
+assert.equal(new Set(directory.crossings.map((t) => t.name)).size, 44)
+for (const road of express.roads) {
+  const pin = directory.find(road.code + ' ' + road.to)
+  assert.equal(pin?.route, road.id)
+  assert(Math.abs(pin!.yaw! - road.point(pin!.metres!).yaw) < 0.01)
+}
 assert.equal(directory.interchanges.length, 211)
 assert.equal(directory.streets.length, 3917)
 const trips = express.roads.flatMap((r) => r.data.buses)
@@ -57,7 +65,13 @@ for (const r of express.roads) {
   }
 }
 assert.equal(numbered, 208)
-for (const pin of [...directory.main, ...directory.interchanges, ...directory.streets]) {
+for (const pin of [
+  ...directory.main,
+  ...directory.directions,
+  ...directory.crossings,
+  ...directory.interchanges,
+  ...directory.streets,
+]) {
   const [x, z] = pin.landing!
   assert(chunks.has(Math.floor(x / 2048) + '_' + Math.floor(z / 2048)), pin.name)
   assert(Number.isFinite(pin.yaw))
@@ -67,6 +81,15 @@ for (const [q, name] of [
   ['pan island expwy', 'Pan-Island Expressway'],
   ['CTE 2', 'Havelock Road'],
   ['MCE Exit 1', 'MCE Exit 1'],
+  ['Benjamin Sheares Bridge', 'ECP · Benjamin Sheares Bridge'],
+  ['CTE Chin Swee Tunnel', 'Chin Swee Tunnel'],
+  ['PIE Tuas', '(Tuas)'],
+  ['PIE Changi', '(Changi)'],
+  ['CTE Exit 2 Seletar', 'Merchant Road'],
+  ['PIE 12 Tuas', 'Kallang'],
+  ['KPE Tunnel', 'KPE Tunnel'],
+  ['Airport Blvd', 'Airport Boulevard'],
+  ['East Coast Pkwy', 'East Coast Parkway'],
   ['Orchard Rd', 'Orchard Road'],
   ['Bt Timah Rd', 'Bukit Timah Road'],
   ['West Coast Hwy', 'West Coast Highway'],

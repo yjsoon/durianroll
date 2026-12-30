@@ -30,6 +30,7 @@ export type Destination = {
   z: number
   kind: Kind
   route?: number
+  ramp?: number
   metres?: number
   id?: string
   note?: string
@@ -384,7 +385,9 @@ export class AtlasView {
     this.zoom =
       t.kind === 'road'
         ? t.route !== undefined
-          ? 15
+          ? t.ramp !== undefined
+            ? 24
+            : 15
           : 43
         : t.kind === 'district'
           ? 8
@@ -457,6 +460,8 @@ export class AtlasView {
         this.cx + (point.x - this.middle.x) / this.k,
         this.cz + (point.y - this.middle.y) / this.k,
         Math.min(180, 10 + 11 / this.k),
+        undefined,
+        this.k >= 0.3,
       )
       if (spot) {
         this.select(expressPin(spot.road, spot.at))
@@ -512,7 +517,7 @@ export class AtlasView {
         if (this.zoom >= 1.9 || this.roadFocus)
           for (const [, tunnel, line] of g.express.data.arteries)
             if (!tunnel) path(line, '#fff7cd', Math.max(6, 3.1 / k))
-        drawExpressways(p, path, g.express, k, special?.route)
+        drawExpressways(p, path, g.express, k, special?.route, false, special?.ramp)
       }
       if (special && special.route === undefined) {
         for (const [name, width, , r] of g.traffic?.data.roads ?? [])

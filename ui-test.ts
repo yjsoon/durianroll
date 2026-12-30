@@ -16,7 +16,7 @@ import { relaxed as turns } from './src/drive'
 import { heading } from './src/market'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-if (['roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(process.argv[2]))
+if (['cruise', 'roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(process.argv[2]))
   Object.assign(globalThis, { Path2D })
 const mode = process.argv[2]
 if (!mode) {
@@ -26,6 +26,7 @@ if (!mode) {
     'shared',
     'postal',
     'roads',
+    'cruise',
     'wrongPostal',
     'countdown',
     'airport',
@@ -73,6 +74,7 @@ if (
     'shenton',
     'deck',
     'roads',
+    'cruise',
     'restore',
     'trial',
     'shared',
@@ -160,25 +162,27 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'roads'
-    ? '?road=PIE'
-    : mode === 'deck' || mode === 'shenton'
-      ? '?watch=' + mode
-      : mode === 'postal'
-        ? '?postal=521619'
-        : mode === 'wrongPostal'
-          ? '?postal=000000'
-          : mode === 'shared'
-            ? '?at=1.27850,103.84966&heading=30&d=2'
-            : mode === 'airport'
-              ? '?changi=1'
-              : mode === 'replay'
-                ? '?watch=mbs'
-                : mode === 'trial'
-                  ? '?trial=0'
-                  : mode === 'freeRoll'
-                    ? '?pace=free'
-                    : ''
+  mode === 'cruise'
+    ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
+    : mode === 'roads'
+      ? '?road=PIE'
+      : mode === 'deck' || mode === 'shenton'
+        ? '?watch=' + mode
+        : mode === 'postal'
+          ? '?postal=521619'
+          : mode === 'wrongPostal'
+            ? '?postal=000000'
+            : mode === 'shared'
+              ? '?at=1.27850,103.84966&heading=30&d=2'
+              : mode === 'airport'
+                ? '?changi=1'
+                : mode === 'replay'
+                  ? '?watch=mbs'
+                  : mode === 'trial'
+                    ? '?trial=0'
+                    : mode === 'freeRoll'
+                      ? '?pace=free'
+                      : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -283,6 +287,22 @@ const jump = async () => {
   assert(!$('menu').open, 'jump did not resume')
 }
 await step(3)
+if (mode === 'cruise') {
+  const g = game!
+  assert(g.outing && !g.quick && !g.countdown && !g.indoors && g.cruise)
+  assert.equal(g.carriage?.road.code, 'PIE')
+  assert.equal(g.turnOff?.name, 'KPE')
+  await step(5)
+  assert.equal($('slip').getAttribute('aria-pressed'), 'true')
+  assert($('slip').textContent.includes('12'))
+  await step(420)
+  assert(g.cruise && !g.turnOff)
+  assert.equal(g.carriage?.road.link?.label, 'KPE')
+  key('keydown', 'KeyX')
+  await step(2)
+  assert(!g.cruise)
+  assert.equal(data.get('sgMarketSave'), existing)
+}
 if (mode === 'roads') {
   const g = game!
   assert(g.outing && !g.quick && !g.countdown && !g.indoors)
@@ -334,6 +354,9 @@ if (mode === 'roads') {
   for (const [q, first] of [
     ['pan island expwy', 'PIE · Pan-Island'],
     ['CTE Exit 2', 'CTE Exit 2 · Havelock Road'],
+    ['Benjamin Sheares Bridge', 'ECP · Benjamin Sheares Bridge'],
+    ['Chin Swee Tunnel', 'CTE · Chin Swee Tunnel'],
+    ['PIE Changi', 'PIE · Pan-Island Expressway (Changi)'],
     ['KPE', 'KPE · Kallang'],
     ['MCE', 'MCE · Marina Coastal'],
     ['Orchard Rd', 'Orchard Road'],
@@ -344,7 +367,7 @@ if (mode === 'roads') {
     const match = $('placeMatches').querySelector('button')
     assert(match?.textContent.includes(first), q + ' -> ' + match?.textContent)
     match.click()
-    await snapshot(first.split(' ')[0])
+    await snapshot(q.includes(' ') ? q.replaceAll(' ', '_') : first.split(' ')[0])
     assert($('selection').textContent.includes(first))
     $('goTo').click()
     await jump()
@@ -354,6 +377,9 @@ if (mode === 'roads') {
       assert(g.express!.nearest(g.x, g.z, 10, (road) => road.code === first.slice(0, 3)))
       assert.equal(g.carriage?.road.code, first.slice(0, 3))
     }
+    if (q === 'Benjamin Sheares Bridge') assert(g.highwayY > 18)
+    if (q === 'Chin Swee Tunnel') assert(g.tunnel && g.highwayY < -10)
+    if (q === 'PIE Changi') assert.equal(g.carriage?.road.to, 'Changi')
     if (q === 'KPE') {
       $('cruise').click()
       await step(490)

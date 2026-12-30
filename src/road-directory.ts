@@ -9,6 +9,11 @@ const short: Record<string, string> = {
   av: 'avenue',
   blk: 'block',
   pkwy: 'parkway',
+  blvd: 'boulevard',
+  bvd: 'boulevard',
+  boul: 'boulevard',
+  br: 'bridge',
+  flyovr: 'flyover',
   dr: 'drive',
   hwy: 'highway',
   ctrl: 'central',
@@ -53,7 +58,7 @@ export function expressPin(road: Carriageway, at: number): Entry {
     .filter(Boolean)
     .join(' · ')
   return {
-    name: road.code + ' · ' + road.name,
+    name: road.code + (road.link?.ref ? ' Exit ' + road.link.ref : '') + ' · ' + road.name,
     kind: 'road',
     x,
     z,
@@ -73,20 +78,49 @@ export function exitPin(road: Carriageway, exit: Carriageway['exits'][number]): 
   const pin =
     exit.at === 0 && road.prev ? expressPin(road.prev, road.prev.length - 230) : expressPin(road, at)
   const { x, z } = road.point(exit.at)
-  const name = road.code + (exit.ref ? ' Exit ' + exit.ref : '') + (exit.name ? ' · ' + exit.name : '')
-  const destinations = exit.towards.join(' · ')
+  const label = exit.name || exit.choice?.name
+  const name = road.code + (exit.ref ? ' Exit ' + exit.ref : '') + (label ? ' · ' + label : '')
+  const destinations = [...new Set([exit.choice?.name, ...exit.towards])]
+    .filter((t) => t && t !== label && t !== road.to)
+    .join(' · ')
   return {
     ...pin,
     name,
     x,
     z,
-    note: 'Towards ' + road.to + (destinations ? ' · ' + destinations : ''),
+    ramp: exit.choice?.road.id,
+    note:
+      'Towards ' +
+      road.to +
+      (destinations ? ' · ' + destinations : '') +
+      (!exit.choice ? ' · Sign only' : ''),
     source: 'https://www.openstreetmap.org/node/' + exit.node,
     words: roadWords(name + ' ' + road.name + ' ' + destinations + ' ' + road.to),
   }
 }
+// A bridge often spans several OSM ways when its lane count or speed
+// changes. Choose the middle of the longest continuous run in each direction.
+function namedCrossings(road: Carriageway) {
+  const runs: { start: number; end: number; name: string }[] = []
+  for (const section of road.sections) {
+    const name =
+      section.name || (section.grade < 0 && ['KPE', 'MCE'].includes(road.code) ? road.code + ' Tunnel' : '')
+    if (!name) continue
+    const last = runs[runs.length - 1]
+    if (last && last.name === name && last.end === section.start) last.end = section.end
+    else runs.push({ name, start: section.start, end: section.end })
+  }
+  const best = new Map<string, (typeof runs)[number]>()
+  for (const run of runs) {
+    const prior = best.get(run.name)
+    if (!prior || run.end - run.start > prior.end - prior.start) best.set(run.name, run)
+  }
+  return best.values()
+}
 export class RoadDirectory {
   main: Entry[] = []
+  directions: Entry[] = []
+  crossings: Entry[] = []
   interchanges: Entry[] = []
   streets: Entry[] = []
   private exact = new Map<string, Entry>()
@@ -101,12 +135,44 @@ export class RoadDirectory {
         for (const key of [code, start.road.name]) this.exact.set(roadWords(key), pin)
       }
       for (const road of express.roads) {
+        const register = (pin: Entry, keys: string[]) => {
+          for (const key of keys) {
+            const text = roadWords(key)
+            if (!this.exact.has(text)) this.exact.set(text, pin)
+          }
+        }
+        const start = express.start(road.code)
+        const p = start.road.point(start.at)
+        const at =
+          start.road === road
+            ? start.at
+            : (express.nearest(p.x, p.z, 480, (r) => r === road)?.at ?? road.length / 2)
+        const base = expressPin(road, at)
+        const facing = {
+          ...base,
+          name: base.name + ' (' + road.to + ')',
+          words: roadWords(base.name + ' ' + road.to),
+        }
+        this.directions.push(facing)
+        register(facing, [
+          road.code + ' ' + road.to,
+          road.name + ' ' + road.to,
+          road.code + ' towards ' + road.to,
+          facing.name,
+        ])
+        for (const run of namedCrossings(road)) {
+          const pin = expressPin(road, (run.start + run.end) / 2)
+          const name = run.name.startsWith(road.code + ' ') ? run.name : road.code + ' · ' + run.name
+          const crossing = { ...pin, name, words: roadWords(name + ' ' + road.to + ' ' + road.name) }
+          this.crossings.push(crossing)
+          register(crossing, [run.name, name, run.name + ' ' + road.to, name + ' ' + road.to])
+        }
         for (const exit of road.exits) {
           const pin = exitPin(road, exit)
           this.interchanges.push(pin)
           if (!exit.ref) continue
           for (const key of [road.code + ' ' + exit.ref, road.code + ' Exit ' + exit.ref]) {
-            if (!this.exact.has(roadWords(key))) this.exact.set(roadWords(key), pin)
+            register(pin, [key, key + ' ' + road.to])
           }
         }
       }
@@ -162,7 +228,7 @@ export class RoadDirectory {
   }
   search(q: string) {
     const text = roadWords(q)
-    if (!text) return [...this.main, ...this.streets]
+    if (!text) return [...this.main, ...this.streets, ...this.crossings]
     const primary = this.exact.get(text)
     const parts = text.split(' ')
     const code = parts[0].toUpperCase()
@@ -170,13 +236,18 @@ export class RoadDirectory {
     if (main && parts.length === 1) {
       const exits = this.interchanges.filter((t) => t.name.startsWith(code + ' ') && t !== primary)
       exits.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
-      return [main, ...exits]
+      const sameCode = (p: Entry) => p.name.startsWith(code + ' ')
+      return [main, ...this.directions.filter(sameCode), ...exits, ...this.crossings.filter(sameCode)]
     }
     const matches = (p: Entry) =>
       p !== primary &&
       parts.every((w) => (/^[0-9]/.test(w) ? p.words.split(' ').includes(w) : p.words.includes(w)))
     const results: Entry[] = primary ? [primary] : []
-    results.push(...this.main.filter(matches))
+    results.push(
+      ...this.main.filter(matches),
+      ...this.directions.filter(matches),
+      ...this.crossings.filter(matches),
+    )
     if (primary?.route !== undefined || /\bexit\b|\b(?:pie|aye|cte|kpe|mce|bke|kje|sle|ecp|tpe)\b/.test(text))
       results.push(...this.interchanges.filter(matches))
     results.push(...this.streets.filter(matches))
