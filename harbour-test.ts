@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { Harbour, ship, crane, stack, type PortItem, harbourTypes } from './src/harbour'
 import { HarbourView } from './src/harbour-view'
 import { portGeometry, portModel } from './src/ships'
+import { initialSize, trimCargo } from './src/cargo'
 import { Game } from './src/game'
 import { surfaces } from './src/contact'
 import { cargoManifest, portStart, PortRun } from './src/port-run'
@@ -168,6 +169,19 @@ const versions = () =>
 const before = versions()
 assert.deepEqual(original, draw())
 assert.deepEqual(before, versions(), 'standing still should not upload the harbour twice')
+// Keep several colourful lifts. A large yard used to leave at most one
+// stack on the durian, hiding a long sequence of actual pickups.
+const lifts = all.filter((t) => t.k === stack)
+const rind: T.Group[] = []
+for (const it of lifts.slice(0, 9)) {
+  assert.equal(trimCargo(rind, it, 2), -1)
+  const group = new T.Group()
+  group.userData = { item: keepsake(it), at: 2 }
+  rind.push(group)
+}
+assert.equal(trimCargo(rind, lifts[10], 3), -2)
+assert.equal(trimCargo(rind, lifts[10], 9), 0)
+assert(initialSize(any(8), 196) >= 0.4)
 assert(all.some((t) => t.id === 'hs782'))
 g.taken.add('hs782')
 g.streetTime += 55

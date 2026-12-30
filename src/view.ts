@@ -14,7 +14,7 @@ import { civicByName, isSite, keepsake } from './districts'
 import { malls } from './malls'
 import { mallModel } from './mall-art'
 import { cbdSticker } from './cbd'
-import { isPort, ship } from './harbour'
+import { isPort } from './harbour'
 import { portModel } from './ships'
 import { isAir } from './aviation'
 import { airModel } from './jets'
@@ -224,7 +224,7 @@ export class View {
   attach(t: Item, restoring = false) {
     const g = this.game,
       hero =
-        (t.k === ship && g.lastFind === g.elapsed && g.finds[0]?.id === t.id) ||
+        (isPort(t) && g.lastFind === g.elapsed && g.finds[0]?.id === t.id) ||
         t.k === goldenKopi ||
         isSite(t) ||
         isMrt(t) ||
@@ -321,7 +321,7 @@ export class View {
             (t.k === -8
               ? g.elapsed - this.lastCarriage > 4
               : (isSite(t) ||
-                  t.k === ship ||
+                  (isPort(t) && hero) ||
                   t.k === 19 ||
                   t.k === -6 ||
                   t.k === -7 ||

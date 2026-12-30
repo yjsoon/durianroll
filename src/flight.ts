@@ -56,7 +56,7 @@ export function makeFlight(
 ): Flight {
   const hero = t.id === 'LMarina Bay Sands'
   const island = t.k === -3,
-    carriage = t.k === -8 || t.k === -9
+    carriage = t.k === -8 || t.k === -9 || t.k === -12 || t.k === 19
   const triage = highlight || hero || island
   const side = hero ? -1 : island ? 1 : carriage ? 1 : hash(t.id) & 4 ? 1 : -1
   return {

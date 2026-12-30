@@ -25,7 +25,8 @@ export function rarity(t: Item) {
 export function initialSize(t: Item, d: number) {
   if (t.id === 'LMarina Bay Sands') return 0.365
   if (t.k === -3) return 0.318
-  if (t.k === -12) return 0.335
+  if (t.k === -12) return 0.431
+  if (t.k === -15) return clamp((t.s / d) * 1.65, 0.199, 0.323)
   if (t.k === -13) return 0.258
   if (t.k === -9) return 0.477
   if (t.k === -8 || t.k === -10) return 0.365
@@ -51,17 +52,19 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
   }
   const incoming = family(t)
   const cap =
-    incoming === 'block'
-      ? 17
-      : incoming === 'CBD'
-        ? 12
-        : t.k === -5
-          ? 4
-          : t.k === 17 || t.k === 18
-            ? 5
-            : t.k === -7
-              ? 4
-              : 3
+    t.k === -15
+      ? 9
+      : incoming === 'block'
+        ? 17
+        : incoming === 'CBD'
+          ? 12
+          : t.k === -5
+            ? 4
+            : t.k === 17 || t.k === 18
+              ? 5
+              : t.k === -7
+                ? 4
+                : 3
   let doubles = 0,
     first = -1
   for (let i = 0; i < list.length; i++) {
@@ -71,7 +74,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
       if (first < 0) first = i
     }
   }
-  if (doubles >= (t.k === -12 || t.k === -15 ? 1 : cap)) {
+  if (doubles >= (t.k === -12 ? 1 : cap)) {
     const data = list[first].userData
     if ((time - data.at < 4 || (favorite.has(t.k) && time - data.at < 11)) && !isSite(t)) return -2
     return first
@@ -166,11 +169,22 @@ export function landing(
     }
   }
   obj.userData.direction = obj.position.clone()
-  obj.position.multiplyScalar(t.k === -3 ? 0.627 : t.k === -9 ? 0.597 : t.k === -1 ? 0.515 : 0.531)
+  const long = t.k === -12 || t.k === -8 || t.k === -7 || t.k === 19
+  obj.position.multiplyScalar(
+    t.k === -3 ? 0.627 : t.k === -9 ? 0.597 : long ? 0.563 : t.k === -15 ? 0.55 : t.k === -1 ? 0.515 : 0.531,
+  )
   obj.quaternion.setFromUnitVectors(up, obj.userData.direction)
   obj.rotateY(t.yaw + rand() * 0.7)
   const lift =
-    t.k === -3 || t.k === -9 ? 0.55 : t.k === -8 || t.k === -7 ? 0.38 : t.k === 19 || t.k === 15 ? 0.2 : 0.081
+    t.k === -3 || t.k === -9
+      ? 0.55
+      : t.k === -12 || t.k === -15
+        ? 0.24
+        : t.k === -8 || t.k === -7
+          ? 0.38
+          : t.k === 19 || t.k === 15
+            ? 0.2
+            : 0.081
   obj.rotateX((rand() - 0.5) * lift * 2)
   obj.rotateZ((rand() > 0.5 ? 1 : -1) * lift * (0.35 + rand() * 0.65))
 }
@@ -211,21 +225,23 @@ export function positionCargo(
         ? 0.271
         : it.id === 'LMarina Bay Sands'
           ? 0.396
-          : it.k === -9
-            ? 0.395
-            : it.k === -8
-              ? 0.286
-              : it.k === -2
-                ? 0.192
-                : it.k === 19
-                  ? 0.222
-                  : it.k === -1
-                    ? isSite(it)
-                      ? 0.211
-                      : 0.148
-                    : favorite.has(it.k)
-                      ? 0.168
-                      : 0.129
+          : it.k === -12
+            ? 0.294
+            : it.k === -9
+              ? 0.395
+              : it.k === -8
+                ? 0.286
+                : it.k === -2
+                  ? 0.192
+                  : it.k === 19
+                    ? 0.222
+                    : it.k === -1
+                      ? isSite(it)
+                        ? 0.211
+                        : 0.148
+                      : favorite.has(it.k)
+                        ? 0.168
+                        : 0.129
     const shrink = Math.min(1, a.d / d) ** 0.159
     const size = Math.max(base, a.original * shrink)
     o.scale.setScalar(size * amount * ground)
