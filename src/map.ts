@@ -824,6 +824,7 @@ export class IslandMap {
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)
+    g.underLink = g.arcadeAt(g.x, g.z, g.d)
     return landing
   }
   update(t: number) {

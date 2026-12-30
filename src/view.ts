@@ -528,7 +528,8 @@ export class View {
       : this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)
     // Tiny gaps between the piers would otherwise send the lens up
     // and down with every bay, obscuring what is on the pavement.
-    const rise = g.underLink?.source.startsWith('five/') ? Math.min(autoRise, 0.135) : autoRise
+    const arcade = g.underLink ?? (!g.moving ? g.arcadeAt(g.x, g.z, g.d) : undefined)
+    const rise = arcade?.source.startsWith('five/') ? Math.min(autoRise, 0.085) : autoRise
     this.rise = dt
       ? this.rise + (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 10 : 4.5)))
       : rise
@@ -557,7 +558,7 @@ export class View {
     if (!route && !indoor) {
       const low =
         g.d <= deckLimit && this.crest < soffit && (g.underBlock ?? g.deckAt(x - s * dist, z + c * dist, g.d))
-      const limit = Math.min(low ? soffit : Infinity, this.boom.clearance, g.underLink?.clearance ?? Infinity)
+      const limit = Math.min(low ? soffit : Infinity, this.boom.clearance, arcade?.clearance ?? Infinity)
       if (y > limit - 0.36 && this.crest < limit) {
         dist = Math.max(dist, radius * 0.88)
         y = limit - 0.36

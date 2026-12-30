@@ -1,4 +1,4 @@
-import type { RowHouses } from './rows'
+import { walkingLimit, type RowHouses } from './rows'
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
@@ -455,6 +455,22 @@ export class Game {
     const site = cbd.get(i)
     return site ? site.arcade : this.openings.get(i)
   }
+  // Used before the first movement and just before a pickup crosses the
+  // width limit. Street contacts normally run after the loose food.
+  arcadeAt(x: number, z: number, d: number) {
+    if (!this.rows || d > walkingLimit + 1e-7 || this.indoors) return
+    let current: Passage | undefined
+    this.nearby(x, z, 190, (i) => {
+      if (current || this.taken.buildings[i] || !this.rows!.tint[i]) return
+      const [u, v, w, b] = this.sky[i]
+      if (Math.abs(x - u) > w * 0.5 + 2 || Math.abs(z - v) > b * 0.5 + 2) return
+      const path = this.footprints.get(i)
+      const link = path && this.opening(i)
+      if (link?.source.startsWith('five/') && polygon(x, z, path!, 0).distance <= d * 0.5 + 0.16)
+        current = link
+    })
+    return current
+  }
   // Upper floors only intervene when there isn't room for the entire ball.
   // Always keep the actual edges of the ground-floor walls and piers solid.
   private visitPassage(t: Item, d: number) {
@@ -685,8 +701,20 @@ export class Game {
     }
     if (!this.sea) {
       const add = growth(this.d, t.s) * fillFraction(t.k) * (this.fast ? 1 : this.d < 1.65 ? 0.84 : 0.815)
-      if (this.d < 1.65) this.d += add
-      else this.bank = Math.min(this.bank + add, this.d * (this.d < 22 ? 0.63 : 0.26))
+      if (this.d < 1.65) {
+        // Keep instant small pickups without growing through the end of
+        // a row and being ejected through the wall before the next tick.
+        const height = this.d + this.roof
+        if (
+          height <= walkingLimit + 1e-7 &&
+          height + add > walkingLimit &&
+          this.arcadeAt(this.x, this.z, this.d)
+        ) {
+          const used = Math.max(0, walkingLimit - height)
+          this.bank += add - used
+          this.d += used
+        } else this.d += add
+      } else this.bank = Math.min(this.bank + add, this.d * (this.d < 22 ? 0.63 : 0.26))
     }
     if (t.id === 'LMarina Bay Sands') {
       this.lastSands = this.elapsed

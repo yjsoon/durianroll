@@ -140,7 +140,24 @@ for (const [i, h] of rows.byIndex) {
     )
     g.x = t.x
     g.z = t.z
+    // An immediate pickup in the last few millimetres of spare room
+    // happens before the building pass. No launch through the lintel.
+    g.d = walkingLimit - 0.001
+    g.bank = 0
+    g.underLink = undefined
+    assert(g.arcadeAt(g.x, g.z, g.d))
+    g.contact(t)
+    assert.equal(g.d, walkingLimit)
+    assert(g.bank > 0)
+    g.contact(body)
+    assert(g.underLink)
+    g.grow(1 / 60, false)
+    assert.equal(g.d, walkingLimit)
+    g.underLink = undefined
+    g.grow(1 / 60, false)
+    assert(g.d > walkingLimit)
     g.d = 0.6
+    g.taken.delete(t.id)
     g.contact(t)
     assert(g.taken.has(t.id), 'missed ' + t.id)
   }
