@@ -1,0 +1,82 @@
+Durian Roll | Shophouses and five-foot ways
+
+Map © OpenStreetMap contributors, under the Open Database Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The adapted database is available under ODbL 1.0.
+https://github.com/yjsoon/durianroll/raw/main/public/map/rows.bin
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_rows.py
+See CREDITS.txt, PASSAGES.txt, SHOPS.txt and RIDE.txt for the building
+database adapted from Fly Around SG, the source snapshots and licences.
+
+Contains information from the following Urban Redevelopment Authority
+datasets, accessed on 30 December 2026 through data.gov.sg and made
+available under the terms of the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+Master Plan 2025 SDCP Conserved Building layer
+https://data.gov.sg/datasets/d_a328030a7344573a34fd92808cb5713c/view
+Master Plan 2025 SDCP Conservation Area layer
+https://data.gov.sg/datasets/d_71dde3cffb001759a26674bbde7d888b/view
+Master Plan 2025 Land Use Layer
+https://data.gov.sg/datasets/d_a8c3546b26712e35021f3a681d0353ae/view
+
+Contains geographic data from Rajiv Cheriyan's SingaRide
+https://singaride.com/map-data/
+Source heights derived from the Google Open Buildings 2.5D Temporal
+Dataset (CC BY 4.0) and distributed by SingaRide under ODbL 1.0.
+https://sites.research.google/gr/open-buildings/temporal/
+https://creativecommons.org/licenses/by/4.0/
+See RIDE.txt for the complete list of sources and credits.
+
+What the game uses
+
+6,079 of the 7,259 conservation outlines cover more than 59 percent of
+the smaller of the two outlines in at least one pair. 5,372 building
+parts overlap on this test. A house can have several parts. A game
+building can span several historic addresses. We screen on coverage,
+building use, size and overlap with existing custom models before
+applying a style. A district or a style in this game does not establish
+the legal heritage status, date, height, present use or ownership of
+any particular property.
+
+The layer contains 7,176 rows. 7,175 render after the game replaces
+one site. 4,538 of these match conservation outlines. The others were
+already classified as shophouses. 635 satellite-derived estimates
+replace very low inferred heights where the footprint overlap ratio
+(intersection over union) is at least 70 percent, confidence is medium
+or higher and the map has no direct height or storey count. Another
+12 houses on Koon Seng Road have an illustrative two-storey 8.3 m
+profile. The ground outline and stable building key are unchanged.
+
+We tested outward wall normals for neighbours and named streets.
+The lower floor of 2,922 units on 199 streets is recessed in the
+game where the footprint, land use, headroom and existing shops allow.
+Depth, columns, doors and game pickups are invented. Treat these as
+play spaces only. They are not a survey of accessible paths. Ground
+level remains flat and the model omits many fences and private yards.
+
+Rebuild from this snapshot's game map with Python 3.10+, NumPy, pyproj
+and Shapely 2.1+. Download the three GeoJSON files in the order above.
+Extract the SingaRide data with data/map/buildings and data/heights.
+Run python -B public/map/build_rows.py buildings.geojson areas.geojson landuse.geojson ride
+The game reads the result as gzip JSON. It holds a name table, wall
+and passage records and a short list of revised heights in decimetres.
+
+Visual references
+
+URA, The Shophouse, six styles and key elements
+https://www.ura.gov.sg/conservation/conservation-resources/understanding-the-shophouse/
+Singapore Tourism Board, Katong and Joo Chiat
+https://www.visitsingapore.com/neighbourhood/featured-neighbourhood/katong-joo-chiat/
+National Heritage Board, Roots, trail profiles
+https://www.roots.gov.sg/places/places-landing/places/landmarks/balestier-heritage-trail-building-balestier/sim-kwong-ho-shophouses
+https://www.roots.gov.sg/places/places-landing/places/landmarks/orchard-heritage-trail/cuppage-terrace
+https://www.roots.gov.sg/places/places-landing/places/landmarks/geylang-serai-foot-trail/1920s-terrace-shophouses
+https://www.roots.gov.sg/places/places-landing/places/landmarks/geylang-serai-foot-trail/pre-war-double-storey-terrace-houses
+
+We studied how Fly Around SG tests for a street-facing wall. All
+shutters, vents, arches, tile patterns and ornaments are drawn for
+Durian Roll. Neighbourhood colours are an artist's interpretation.
+No photographs or drawings from the references ship with the game.

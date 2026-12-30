@@ -1,3 +1,4 @@
+import type { RowHouses } from './rows'
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
@@ -175,6 +176,7 @@ class Inventory extends Set<string> {
   }
 }
 export class Game {
+  rows?: RowHouses
   shops?: Shopfronts
   corners?: Corners
   passages = new PassageIndex()
@@ -361,6 +363,7 @@ export class Game {
       }),
       this.corners?.around(x, z, d) ?? [],
       this.shops?.goods(this) ?? [],
+      this.rows?.goods(this) ?? [],
       traffic.filter((it) => it.k !== -4 || !it.id.startsWith('edge') || !this.pavements.has(it.x, it.z)),
     )
   }
@@ -899,6 +902,15 @@ export class Game {
   building(i: number): Item {
     const [x, z, , , height, , , angle] = this.sky[i]
     const flat = this.housing?.byIndex.get(i)
+    const house = this.rows?.byIndex.get(i)
+    const fallback = house
+      ? house.trading
+        ? 'Shophouse'
+        : 'Terrace house'
+      : height > 35
+        ? 'Tower block'
+        : 'Building'
+    const name = this.names.get(i)
     return {
       x,
       z,
@@ -913,8 +925,8 @@ export class Game {
       name:
         cbd.get(i)?.name ??
         malls.get(i)?.name ??
-        (flat ? 'Blk ' + flat[1] : this.names.get(i) || (height > 35 ? 'Tower block' : 'Building')),
-      address: flat ? flat[2] + ' · ' + flat[5] : undefined,
+        (flat ? 'Blk ' + flat[1] : name && name !== 'Building' ? name : fallback),
+      address: flat ? flat[2] + ' · ' + flat[5] : house?.street || undefined,
     }
   }
   // Bound the search once, at launch. A loose ball cannot travel more

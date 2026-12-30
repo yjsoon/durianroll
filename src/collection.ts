@@ -37,6 +37,10 @@ export type Exhibit = {
 type Entry = { exhibit: Exhibit; known: boolean; threshold: string }
 
 const stories: Record<number, string> = {
+  93: 'A rainbow of nine steamed layers on a banana leaf. Roll under the five-foot ways along Joo Chiat Road.',
+  94: 'Red tortoise cake with a stamped shell and a soft filling. Look by the pillars on Pagoda Street.',
+  95: 'Coconut on the outside, a burst of palm sugar inside. Look for a little green cluster in the shade of a shophouse.',
+  96: 'Pandan custard over glutinous rice, with a touch of butterfly pea blue. Try the covered pavements along Serangoon Road.',
   32: 'Blue bins stand by the block entrance. The yellow lid and four little wheels come along for the ride.',
   70: 'A drinking fountain by the park path. Fill up before you set off.',
   71: 'A barbecue pit with a row of satay still on the grill. Look by the East Coast Park paths.',
@@ -188,7 +192,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         : k === 62
           ? 'Look for a small green leaf plaque and broad roots. The map lists each Heritage Tree by its NParks name and reference number. The game uses a representative 22 m tree.'
           : (stories[k] ?? caption),
-      [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44].includes(k),
+      [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44, 93, 94, 95, 96].includes(k),
       [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k) ? -0.57 : 0.16,
     )
   }

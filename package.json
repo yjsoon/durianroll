@@ -38,6 +38,7 @@
     "test-grounds": "node --import tsx grounds-test.ts",
     "test-estates": "node --import tsx estate-test.ts",
     "test-housing": "node --import tsx housing-test.ts",
+    "test-rows": "node --import tsx row-test.ts",
     "test-shops": "node --import tsx shopfront-test.ts",
     "test-corners": "node --import tsx corner-test.ts",
     "test-lanes": "node --import tsx lane-test.ts",

@@ -102,6 +102,8 @@ try {
   const greenery = await load<import('./src/groves').Greenery>('greenery')
   assert(Object.keys(greenery).length > 1000)
   assert(Object.values(greenery).every((rows) => rows.length > 0 && rows.length % 5 === 0))
+  const [areaNames, elevations, heights] = await load<import('./src/rows').Streetscape>('rows')
+  assert(areaNames.includes('Joo Chiat Road') && elevations.length > 7100 && heights.length > 600)
   const passages = await load<import('./src/passages').PassageRow[]>('passages')
   assert(passages.length > 5000 && passages.every(([i, h]) => sky.sky[i] && h > 0))
   const highways = await load<import('./src/expressways').ExpressData>('expressways')

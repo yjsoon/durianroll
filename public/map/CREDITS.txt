@@ -266,3 +266,8 @@ Estate paths, car parks and park facilities
 See GROUNDS.txt for HDB, NEA, NParks, URA, Fly Around SG, canopy and
 OpenStreetMap sources, licence terms, estimated layouts and downloads.
 The optional tiles are in grounds/ and the builder is build_grounds.py.
+
+Shophouse fronts and five-foot ways
+See ROWS.txt for URA conservation and land use data, Fly Around SG
+footprints and SingaRide height estimates. The adapted database is
+rows.bin and the converter is build_rows.py.

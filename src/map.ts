@@ -1,3 +1,4 @@
+import { RowHouses, type Streetscape } from './rows'
 import { CableView } from './cable-view'
 import { cableArea } from './ropeway'
 import { obscuresStop } from './platform'
@@ -639,6 +640,7 @@ export class IslandMap {
       import('./cable-scene'),
       load<import('./ridge').Ridge>('ridges'),
       load<HarbourData>('harbour').catch(() => undefined),
+      load<Streetscape>('rows').catch(() => undefined),
     ])
     if (port) {
       this.game.port = new Harbour(port)
@@ -664,11 +666,12 @@ export class IslandMap {
         return corners
       })
       .catch(() => undefined)
-    const [life, highways, passages, port] = await Promise.all([
+    const [life, highways, passages, port, fronts] = await Promise.all([
       network ?? load<Network>('life'),
       load<ExpressData>('expressways').catch(() => undefined),
-      load<PassageRow[]>('passages').catch(() => []),
+      load<PassageRow[]>('passages').catch((): PassageRow[] => []),
       load<HarbourData>('harbour').catch(() => undefined),
+      load<Streetscape>('rows').catch(() => undefined),
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
@@ -676,7 +679,8 @@ export class IslandMap {
       this.game.port = new Harbour(port)
       this.harbour = new HarbourView(this.scene, this.game, port)
     }
-    this.game.loadOpenings(passages)
+    this.game.rows = fronts ? new RowHouses(fronts, this.game) : undefined
+    this.game.loadOpenings(this.game.rows ? passages.concat(this.game.rows.lower) : passages)
     const baseCorners = load<CornerLayer>('corners').catch(() => ({}))
     void baseCorners.then((data) => {
       if (!this.game.corners) {

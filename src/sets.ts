@@ -36,6 +36,7 @@ export const sets = [
     title: 'Down at the park',
     items: ['Drinking fountain', 'Barbecue pit', 'Picnic table', 'Park pavilion'],
   },
+  { title: 'Tea time', items: ['Kueh lapis', 'Ang ku kueh', 'Ondeh ondeh', 'Kueh salat'] },
   { title: 'Fruit basket', items: ['Pomelo', 'Watermelon', 'Pineapple', 'Mandarin orange'] },
   { title: 'One more turn', items: ['Spring rider', 'Playground slide', 'Air walker'] },
 ]

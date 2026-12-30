@@ -1,3 +1,4 @@
+import { walkingLimit } from './rows'
 import { box, type Pt } from './geo'
 import { polygon, type Contact } from './contact'
 import type { Sky } from './game'
@@ -27,7 +28,11 @@ const posted: Record<string, number> = {
 export function decode(row: PassageRow, centre: Sky | Pt): Passage {
   const [, cm, kind, source, foot, edges = []] = row
   const clearance = cm / 100
-  const limit = posted[source] ?? (cm - Math.max(30, Math.round(cm * 0.06))) / 100
+  // Limit growth by usable walking width as well as vertical clearance.
+  // Otherwise a fruit can outgrow both gaps between the columns.
+  const limit = source.startsWith('five/')
+    ? walkingLimit
+    : (posted[source] ?? (cm - Math.max(30, Math.round(cm * 0.06))) / 100)
   const cx = centre[0] * 100,
     cz = centre[1] * 100
   const point = (x: number, z: number): Pt => [(cx + x) / 100, (cz + z) / 100]
