@@ -523,6 +523,7 @@ if (mode === 'trial') {
   await step(350, 60)
   assert.equal(game!.result, 'Steady lah!')
   assert($('menu').open)
+  assert(data.has('ghost1/0') && data.has('best0'))
   action('Back to free roll')
   assert(changed && !changed.includes('trial'))
   assert.equal(data.get('sgMarketSave'), existing)

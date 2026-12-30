@@ -150,17 +150,20 @@ export class View {
     sun.shadow.bias = -0.00028
     this.scene.fog = this.fog
     this.scene.add(sun, sun.target, this.fill, this.sky, this.shell, this.shadow, this.gleam.mesh)
+    if (game.ghost?.shell) this.scene.add(game.ghost.shell)
     this.shadow.rotation.x = -Math.PI / 2
     this.resize()
     window.addEventListener('resize', () => this.resize())
   }
+  private baseFov = 62
+  private boostFov = 0
   resize() {
     this.renderer.setPixelRatio(
       Math.min(devicePixelRatio, this.ratioCap, Math.sqrt(2500000 / (innerWidth * innerHeight))),
     )
     this.renderer.setSize(innerWidth, innerHeight)
     this.camera.aspect = innerWidth / innerHeight
-    this.camera.fov = this.camera.aspect < 0.9 ? clamp(52 / this.camera.aspect, 69, 98) : 62
+    this.camera.fov = this.baseFov = this.camera.aspect < 0.9 ? clamp(52 / this.camera.aspect, 69, 98) : 62
     this.camera.updateProjectionMatrix()
   }
   arrive() {
@@ -328,6 +331,7 @@ export class View {
     const scaleNow = d * (1 + this.pop - shock * 0.075)
     this.shell.scale.setScalar(scaleNow)
     this.shell.position.y -= shock * d * 0.03
+    g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
     this.shadow.position.set(
       x,
       (this.map.relief?.at(x, z) || 0) +
@@ -411,6 +415,14 @@ export class View {
       y - Math.sin(pitch),
       cam.position.z - c * Math.cos(pitch),
     )
+    // Keep the play space stable on a bump. Widen the lens only as
+    // movement actually builds up, easing back when boost is released.
+    const targetFov =
+      g.steady || !g.boosting || g.sea
+        ? 0
+        : Math.min(4, (Math.hypot(g.vx, g.vz) / Math.max(1, d ** 0.77)) * 1.34)
+    this.boostFov = g.steady ? 0 : this.boostFov + (targetFov - this.boostFov) * (1 - Math.exp(-6 * dt))
+    cam.fov = this.baseFov + this.boostFov
     cam.near = Math.max(0.035, d * 0.039)
     cam.far = Math.max(2300, d * 23)
     cam.updateProjectionMatrix()

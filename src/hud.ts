@@ -366,6 +366,8 @@ export class Hud {
     if (g.trial) {
       el('timer').textContent =
         time(Math.max(0, Math.ceil(g.trial.time - g.elapsed))) + '  ·  Reach ' + format(g.trial.target)
+      const split = g.ghost?.gap(g.elapsed)
+      if (split) el('timer').textContent += ' · ' + split
       el('challenge').innerHTML = icon('timer') + 'End trial'
     }
     if (g.spotting)
@@ -773,6 +775,20 @@ export class Hud {
    <p>Chain pickups within two seconds for up to 12× points. Switch things up after three of a kind. Look for a golden kopi in the market.</p>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right to look around.</p><div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Look around</span><b>Drag · Q / E</b><span>Boost</span><b>Shift</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
    ${action('Resume', resume, 'primary')}
+   ${action(g.steady ? 'Enable boost camera' : 'Use steady camera', () => {
+     g.steady = !g.steady
+     saves.setItem('sgSteady', g.steady ? 'on' : 'off')
+     resume()
+     this.notify(g.steady ? 'Steady camera' : 'Boost camera')
+   })}
+   ${
+     g.ghost?.prior
+       ? action(g.ghost.enabled ? 'Hide my ghost' : 'Race my ghost', () => {
+           g.ghost?.toggle()
+           resume()
+         })
+       : ''
+   }
    ${
      g.trial
        ? ''
@@ -812,7 +828,7 @@ export class Hud {
     } else if (which === 'challenge') {
       title = 'Time trials'
       body =
-        '<p>Start at Tiong Bahru Market. Your main roll is saved while you race. Move to start the clock.</p>' +
+        '<p>Start at Tiong Bahru Market. Your main roll is saved while you race. Move to start the clock. Beat a trial to race a translucent copy of your best run. The gap compares when you reached the same size.</p>' +
         trials
           .map((m, i) =>
             action(
@@ -868,17 +884,18 @@ export class Hud {
         })
     } else if (which === 'result') {
       title = g.result
-      if (g.trial && g.d >= g.trial.target) {
-        const key = 'best' + trials.indexOf(g.trial)
-        if (g.elapsed < Number(saves.getItem(key) || 1e5)) saves.setItem(key, g.elapsed.toFixed(1))
-      }
+
       body =
         '<div class="large">' +
         (g.won ? '🏆' : format(g.d)) +
         '</div><p>' +
         (g.won
           ? 'Singapore and all 21 named offshore islands are yours!'
-          : g.trial!.title + ' · ' + g.elapsed.toFixed(1) + ' s') +
+          : g.trial!.title +
+            ' · ' +
+            g.elapsed.toFixed(1) +
+            ' s' +
+            (g.ghost?.record ? ' · Personal best!' : '')) +
         '</p><p>' +
         g.count.toLocaleString() +
         ' pickups · ' +

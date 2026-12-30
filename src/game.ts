@@ -1,3 +1,4 @@
+import type { TrialGhost } from './ghost'
 import { canPull, goldenKopi, kopiDuration, Streak, pullRadius } from './combo'
 import { AirTraffic, isAir } from './aviation'
 import { SetProgress } from './sets'
@@ -228,6 +229,8 @@ export class Game {
   names = new Map<number, string>()
   winTime = 0
   trial?: Goal
+  ghost?: TrialGhost
+  steady = false
   result = ''
   won = false
   sea = false

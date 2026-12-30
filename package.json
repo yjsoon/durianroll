@@ -16,6 +16,7 @@
     "test-buses": "node --import tsx bus-test.ts",
     "test-audio": "node --import tsx audio-test.ts",
     "test-combo": "node --import tsx combo-test.ts",
+    "test-ghost": "node --import tsx ghost-test.ts",
     "test-collection": "node --import tsx collection-test.ts",
     "test-ui": "node --import tsx ui-test.ts",
     "test-travel": "node --import tsx travel-test.ts",

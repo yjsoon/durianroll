@@ -1,3 +1,4 @@
+import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { airportAngle, changi } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
@@ -25,6 +26,10 @@ async function launch() {
   if (trial !== null) game.trial = trials[Number(trial)]
   game.countdown = !watching && !game.spotting && !game.trial && (!preference || preference === 'countdown')
   game.quick = game.countdown || preference === 'quick'
+  const steady = saves.getItem('sgSteady')
+  game.steady =
+    steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
+  if (game.trial) game.ghost = new TrialGhost(game.trial)
   const guide: Record<string, boolean> = readCollection()
   if (watching) el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
   const dataLoading = Promise.all([
