@@ -126,6 +126,17 @@ for (const r of express.all) {
 }
 console.log('Level portals', mouths, 'peak model grade', peakGrade.toFixed(3))
 
+// Check that buses disappear at the end of the observed section,
+// including short runs which leave an exit before the ramp ends.
+const connectorRuns = express.all.slice(20).flatMap((r) => r.data.buses)
+assert.equal(connectorRuns.length, 483)
+assert.equal(new Set(connectorRuns.map(([, , service]) => service)).size, 154)
+for (const r of express.all) {
+  for (const [a, b, service, to, relation] of r.data.buses) {
+    assert(a >= 0 && a < b && b < r.distance.length && service && to && relation > 0)
+  }
+}
+
 // A stationary durian can stop a lane. A tile refresh must not
 // teleport queued cars or swap displays on a bus already in sight.
 const r = roads[0],
@@ -223,3 +234,71 @@ for (const pin of Object.keys(express.data.names)) {
   assert(!g.cruise)
 }
 console.log('Cruised from all 10 starts with live controls, saw', buses, 'bus trips.')
+
+// The inexpensive checks above exercise the whole graph without cars.
+// Opt into a second pass with live traffic and physical contact on each
+// exit. Launch each from the same map pin the player would select.
+if (process.argv.includes('--traffic')) {
+  const crossed = new Set<string>(),
+    numbers = new Set<string>()
+  let count = 0,
+    steps = 0
+  for (const r of express.roads)
+    for (const exit of r.exits) {
+      if (!exit.choice) continue
+      const target = exit.choice.road,
+        pin = exitPin(r, exit)
+      const game = start(pin.route!, pin.metres!)
+      game.streetTime = target.id * 0.47
+      cruiseControl(game)
+      takeExit(game)
+      game.items = game.motorwayTraffic!.around(game)
+      let entered = false,
+        stalled = 0
+      const goal = target.merge?.road ?? target.next
+      const label = r.code + ' ' + exit.ref + ' to ' + exit.choice.name
+      for (let i = 0; i < 12600; i++) {
+        const pt = game.carriage
+        if (!game.cruise || !pt) break
+        if (pt.road === target) {
+          entered = true
+          if (!target.link) break
+        } else if (entered || pt.road.id !== pin.route) break
+        const x = game.x,
+          z = game.z
+        game.step(1 / 30, 0, 0)
+        steps++
+        stalled = Math.hypot(x - game.x, z - game.z) < 0.005 ? stalled + 1 : 0
+        assert(stalled < 100, label + ' stalled at ' + pt.at)
+        if (!entered || i % 4) continue
+        for (const it of game.actors) {
+          const m = it.motion!,
+            p = m.highway!
+          if (p.route !== target || m.fade < 0.25) continue
+          crossed.add(it.id)
+          if (it.route) {
+            numbers.add(it.route)
+            assert(
+              target.data.buses.some(
+                ([a, b, ref, to]) =>
+                  ref === it.route &&
+                  to === it.dest &&
+                  p.at >= target.distance[a] &&
+                  p.at <= target.distance[b],
+              ),
+              it.id + ' off its mapped route',
+            )
+          }
+          const gap = Math.abs(p.at - pt.at) - it.s * 0.5 - game.d * 0.5
+          if (Math.abs((m.lateral ?? 0) - pt.lateral) < 1.6)
+            assert(gap >= -0.25, label + ' rear-end contact ' + it.id)
+        }
+      }
+      assert(entered, label)
+      if (target.link) assert(goal ? game.carriage?.road === goal : !game.cruise, label + ' incomplete')
+      count++
+    }
+  assert.equal(count, forks)
+  assert(numbers.size > 50)
+  console.log(count, 'live turns,', steps, 'frames,', crossed.size, 'vehicles and', numbers.size, 'services.')
+}

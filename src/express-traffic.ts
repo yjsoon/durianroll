@@ -1,4 +1,4 @@
-import { hash, smooth } from './geo'
+import { hash, smooth, clamp } from './geo'
 import { makeProp, type Item } from './items'
 import { level, pitchAt } from './road-level'
 import type { Expressways, Carriageway } from './expressways'
@@ -28,16 +28,30 @@ const timetable = new WeakMap<Carriageway, Schedule>()
 class Schedule {
   times = [0]
   seconds = 0
+  from = 0
+  to: number
   buses: Trip[] = []
   constructor(public road: Carriageway) {
     const { distance, segment, data } = road
+    this.to = road.length
+    if (road.link?.mode === 'exit') {
+      this.to = Math.min(this.to, road.sharedTail)
+      // Let the split open up before inserting an independent stream.
+      for (const f of road.forks) {
+        if (!f.branch) continue
+        const mouth = Math.min(f.length, f.hold + 24)
+        if (f.direction > 0) this.from = Math.min(mouth, road.length * 0.35)
+        else this.to = Math.min(this.to, road.length - mouth)
+      }
+    }
     for (let i = 0; i < segment.length; i++) {
       this.seconds += (3.6 * (distance[i + 1] - distance[i])) / (segment[i].speed || 80)
       this.times.push(this.seconds)
     }
     for (const [a, b, service, to] of data.buses) {
-      if (distance[b] - distance[a] >= 95)
-        this.buses.push({ first: distance[a], last: distance[b], service, to })
+      const first = Math.max(this.from, distance[a]),
+        last = Math.min(this.to, distance[b])
+      if (last - first >= 95) this.buses.push({ first, last, service, to })
     }
   }
   when(at: number) {
@@ -64,6 +78,9 @@ function clock(r: Carriageway) {
 
 export function laneOffset(road: Carriageway, at: number, lane: number) {
   const half = road.width(at)
+  // Use a single lane of traffic on each ramp. Centre the car as a two-lane
+  // section tapers to a single lane, without a sudden lane change.
+  if (road.link?.mode === 'exit') return -clamp((half - 2.53) * 1.45, 0, half - 1.82)
   // Number the active lanes from the road edges. Leave space for the
   // shoulder and for a player following the centre of the carriageway.
   const n = road.span(at).lanes
@@ -90,7 +107,6 @@ export class ExpressTraffic {
       g.z,
       radius,
       ({ road }, at) => {
-        if (road.link?.mode === 'exit') return
         const old = ranges.get(road)
         if (old) {
           old[0] = Math.min(at, old[0])
@@ -123,11 +139,13 @@ export class ExpressTraffic {
     }
     for (const [road, [start, end]] of ranges) {
       const table = clock(road)
-      const first = table.when(Math.max(0, start - radius))
-      const last = table.when(Math.min(road.length, end + radius))
-      for (let lane = 0; lane < 2; lane++) {
-        const rate = lane ? 0.98 : 0.76
-        const count = Math.max(3, Math.floor(table.seconds / (lane ? 3.1 : 3.85)))
+      const ramp = road.link?.mode === 'exit'
+      if (table.to - table.from < 58) continue
+      const first = table.when(Math.max(table.from, start - radius))
+      const last = table.when(Math.min(table.to, end + radius))
+      for (let lane = 0; lane < (ramp ? 1 : 2); lane++) {
+        const rate = ramp ? 0.86 : lane ? 0.98 : 0.76
+        const count = Math.max(ramp ? 1 : 3, Math.floor(table.seconds / (ramp ? 6.4 : lane ? 3.1 : 3.85)))
         const step = table.seconds / count
         const phase = wrap(g.streetTime * rate + road.id * 0.947 + lane * 1.2, table.seconds)
         const min = Math.ceil((first - phase) / step)
@@ -139,6 +157,7 @@ export class ExpressTraffic {
           if (live.has(prefix)) continue
           const time = phase + n * step
           const at = table.where(time)
+          if (ramp && g.carriage?.road === road && Math.abs(g.carriage.at - at) < 14) continue
           const bus = !lane && slot % 5 === 0
           let choice: Trip | undefined
           if (bus) {
@@ -151,7 +170,7 @@ export class ExpressTraffic {
                 break
               }
             }
-            if (!choice) continue
+            if (!choice && !ramp) continue
           }
           const id = choice ? prefix + '/' + choice.service + '/' + choice.first.toFixed(0) : prefix
           if (g.taken.has(id)) continue
@@ -170,8 +189,8 @@ export class ExpressTraffic {
             at,
             y: 0,
             angle: 0,
-            lower: choice?.first ?? 0,
-            upper: choice?.last ?? road.length,
+            lower: choice?.first ?? table.from,
+            upper: choice?.last ?? table.to,
             gap: 0,
             timestamp: g.streetTime,
             target: time,

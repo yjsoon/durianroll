@@ -221,6 +221,31 @@ export function drive(g: Game, side: number, boost: boolean, dt: number) {
   const section = pos.road.span(pos.at)
   const posted = (section.speed || 80) / 3.6
   g.cruiseSpeed = lerp(g.cruiseSpeed, posted * (boost ? 1.24 : 0.92), 1 - Math.exp(-2.35 * dt))
+  // Follow the car ahead around a bend instead of driving through
+  // the tailgate. Steering into a free adjacent lane releases the cap.
+  if (pos.road.link || pos.road.width(pos.at) < 6 || Math.abs(pos.lateral) + g.d / 2 > 1.15) {
+    for (const car of g.actors) {
+      const motion = car.motion!,
+        h = motion.highway
+      if (
+        !h ||
+        h.route !== pos.road ||
+        h.at <= pos.at ||
+        h.at > pos.at + 50 ||
+        motion.fade < 0.28 ||
+        g.taken.has(car.id)
+      )
+        continue
+      if (Math.abs((motion.lateral ?? 0) - pos.lateral) > g.d * 0.5 + (car.k === 19 ? 1.45 : 1.08)) continue
+      const space = h.at - pos.at - car.s * 0.52 - g.d * 0.5
+      const speed = motion.velocity ?? 0
+      const cap = Math.min(
+        Math.max(0, space - 0.4) / dt,
+        Math.max(0, speed + (space - 2.25 - speed * 0.47) * 1.5),
+      )
+      g.cruiseSpeed = Math.min(g.cruiseSpeed, cap)
+    }
+  }
   const travelled = g.cruiseSpeed * dt
   const selected = g.turnOff
   const next = continuation(pos.road, pos.at + travelled, selected)

@@ -37,7 +37,7 @@ class Highways(osmium.SimpleHandler):
         super().__init__()
         self.outbound = defaultdict(list)
         self.inbound = defaultdict(list)
-        self.mainline = set()
+        self.directed = set()
         self.services = defaultdict(list)
         self.numbers = {
             r[0]
@@ -66,10 +66,15 @@ class Highways(osmium.SimpleHandler):
             nodes.reverse()
         self.outbound[nodes[0][0]].append((w.id, t, nodes))
         self.inbound[nodes[-1][0]].append((w.id, t, nodes))
+        if k in {"motorway", "motorway_link"} or t.get("oneway") in {
+            "yes",
+            "1",
+            "true",
+        }:
+            self.directed.add(w.id)
         if k == "motorway_link":
             self.ramps[nodes[0][0]].append(t)
         if k == "motorway" and t.get("ref") in CODES:
-            self.mainline.add(w.id)
             self.roads[t["ref"]].append((w.id, t, nodes))
         if k in {"trunk", "primary"} and t.get("name"):
             x, z = nodes[len(nodes) // 2][1:]
@@ -91,7 +96,7 @@ class Highways(osmium.SimpleHandler):
         to = to.replace("Changi Airport Terminal ", "Changi Airport T")
         to = re.sub(r"^AFTER\s*TAI SENG", "AFT TAI SENG", to.upper())
         for m in r.members:
-            if m.type == "w" and m.ref in self.mainline and m.role != "backward":
+            if m.type == "w" and m.ref in self.directed and m.role != "backward":
                 self.services[m.ref].append((ref, to.upper(), r.id))
 
 
@@ -167,19 +172,25 @@ def chains(ways):
 vertices = {}
 
 
-def stretch(code, ways):
-    vertices[ways[0][0]] = [n for _, _, p in ways for n, _, _ in p[:-1]] + [
-        ways[-1][2][-1][0]
-    ]
-    line, spans, exits = [], [], []
+def bus_sections(ways):
     runs = defaultdict(list)
-    for way, t, p in ways:
-        start = len(line) // 2
+    start = 0
+    for way, _, p in ways:
         for key in sorted(set(data.services[way])):
             if runs[key] and runs[key][-1][1] == start:
                 runs[key][-1][1] += len(p) - 1
             else:
                 runs[key].append([start, start + len(p) - 1])
+        start += len(p) - 1
+    return [[a, b, *key] for key, pieces in sorted(runs.items()) for a, b in pieces]
+
+
+def stretch(code, ways):
+    vertices[ways[0][0]] = [n for _, _, p in ways for n, _, _ in p[:-1]] + [
+        ways[-1][2][-1][0]
+    ]
+    line, spans, exits = [], [], []
+    for way, t, p in ways:
         grade = (
             -1
             if t.get("tunnel") == "yes"
@@ -207,7 +218,7 @@ def stretch(code, ways):
         line=line,
         spans=spans,
         exits=exits,
-        buses=[[a, b, *key] for key, pieces in sorted(runs.items()) for a, b in pieces],
+        buses=bus_sections(ways),
     )
 
 
@@ -335,7 +346,18 @@ def add(rid, j, label, waylist, other=(-1, 0), ref="", mode="exit"):
                 waylist[-1][2][-1][0] == vertices[routes[other[0]]["source"]][other[1]]
             )
     connectors.append(
-        [rid, j, label, *other, [w[0] for w in waylist], line, spans, ref, mode]
+        [
+            rid,
+            j,
+            label,
+            *other,
+            [w[0] for w in waylist],
+            line,
+            spans,
+            ref,
+            mode,
+            bus_sections(waylist),
+        ]
     )
 
 
@@ -425,7 +447,7 @@ for rid, r in enumerate(routes):
                 )
 print(
     "Connectors",
-    Counter(c[-1] for c in connectors),
+    Counter(c[9] for c in connectors),
     "direct",
     sum(not c[5] for c in connectors),
 )

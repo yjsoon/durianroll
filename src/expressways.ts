@@ -25,6 +25,7 @@ export type BranchData = [
   spans: [number, number, number, number][],
   ref: string,
   mode: 'approach' | 'through' | 'exit',
+  buses?: Motorway['buses'],
 ]
 export type RoadJoin = { road: Carriageway; at: number }
 export type Choice = RoadJoin & {
@@ -85,6 +86,7 @@ export class Carriageway implements Path {
   distance = [0]
   length = 0
   offset = 0
+  sharedTail = Infinity
   sections: Span[] = []
   segment: Span[] = []
   next?: Carriageway
@@ -254,8 +256,21 @@ export class Expressways {
       }
       if (road.merge && !road.merge.road.link) fork(road.merge.road, road.merge.at, road, road.length, -1)
     }
+    // A handful of pairs of slip roads finish on identical OSM ways.
+    // Feed the shared tail from one approach so cars cannot overlap.
+    const used = new Set<string>()
     for (const road of this.all) {
       const { line, distance, segment } = road
+      if (road.link?.mode === 'exit') {
+        for (let i = 0; i < segment.length; i++) {
+          const key = line.slice(i * 2, i * 2 + 4).join(',')
+          if (used.has(key)) {
+            road.sharedTail = distance[i]
+            break
+          }
+          used.add(key)
+        }
+      }
       let start = 0
       for (let i = 0; i < segment.length; i++) {
         const x = line[2 * i],
@@ -282,7 +297,7 @@ export class Expressways {
       }
     }
   }
-  private connect([src, i, label, dst, j, ways, line, spans, ref, mode]: BranchData) {
+  private connect([src, i, label, dst, j, ways, line, spans, ref, mode, buses]: BranchData) {
     const main = this.roads[src]
     const at = main.distance[i]
     const junction = main.exits.find((e) => e.at === at)
@@ -300,7 +315,7 @@ export class Expressways {
           line,
           spans: spans.map(([v, grade, lanes, speed]) => [v, grade, lanes, speed || 50, '']),
           exits: [],
-          buses: [],
+          buses: buses ?? [],
           divider: [],
         },
         label,
