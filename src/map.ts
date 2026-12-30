@@ -1,3 +1,5 @@
+import { obscuresStop } from './platform'
+import { shelter } from './shelter'
 import { Woodland } from './woodland'
 import { Groves, type Greenery } from './groves'
 import { lowerFloor, upperTrim } from './passage-art'
@@ -1087,14 +1089,35 @@ export class IslandMap {
                 : 0.36
               : k === 20
                 ? 0.042
-                : k === 35 || k === 21
+                : k === 21
                   ? 0.446
                   : 0.31) * s.s
       // A railing and a bike can carry the durian. Their nominal length
       // isn't their height. Keep supports visible underneath the ball.
       const top =
-        (k === 41 || k === 13 ? 1.05 : ([12, 19, 21, 15, 16, 35].includes(k) ? 0.46 : 1) * s.s) + floorAt(s)
-      const hide = !lean && f > 0 && f < dist + w && h - edge < top && lateral < edge + w
+        (k === 35
+          ? 3.47
+          : k === 41 || k === 13
+            ? 1.05
+            : ([12, 19, 21, 15, 16, 35].includes(k) ? 0.46 : 1) * s.s) + floorAt(s)
+      const hide =
+        !lean &&
+        (k === 35
+          ? f > -s.r &&
+            f < dist + s.r &&
+            lateral < s.r + d * 0.48 &&
+            obscuresStop(
+              s.platform?.[0] ?? 9,
+              s.yaw,
+              -x,
+              -z,
+              target.y - floorAt(s),
+              ax,
+              az,
+              cam.y - target.y,
+              d * 0.48,
+            )
+          : f > 0 && f < dist + w && h - edge < top && lateral < edge + w)
       if (k === 35) {
         const plate = this.stopSigns.signs.get(s.id)
         if (plate) plate.visible = !hide
@@ -1225,22 +1248,30 @@ export class IslandMap {
       const coarse =
         Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
         Math.max(s.s * ([17, 18, 62, 65].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
-      const key = s.sign !== undefined ? 200 + s.sign : s.k + (coarse ? 100 : 0)
+      const pad = s.platform?.[0] ?? 9
+      const key =
+        s.k === 35
+          ? -1000 - pad - (coarse ? 100 : 0)
+          : s.sign !== undefined
+            ? 200 + s.sign
+            : s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {
         m =
           s.sign !== undefined
             ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 320)
             : new T.InstancedMesh(
-                s.k === 63
-                  ? cornerArt(63, coarse)
-                  : s.k === signal || s.k === crossing
-                    ? poleModel(s.k, false)
-                    : coarse
-                      ? smallModel(s.k)
-                      : model(s.k),
+                s.k === 35
+                  ? shelter(pad, coarse)
+                  : s.k === 63
+                    ? cornerArt(63, coarse)
+                    : s.k === signal || s.k === crossing
+                      ? poleModel(s.k, false)
+                      : coarse
+                        ? smallModel(s.k)
+                        : model(s.k),
                 mat,
-                2600,
+                s.k === 35 ? 64 : 2600,
               )
         m.count = 0
         m.castShadow = !coarse

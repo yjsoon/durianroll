@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Art, cream, white, ink, gold } from './art'
 import type { Passage } from './passages'
 import { inPoly, type Pt } from './geo'
+import { bayWalls, coveredBay } from './covered-bays'
 import { DeckView } from './deck-art'
 
 // Segments run clockwise around the floor, with +z facing outside in
@@ -264,6 +265,8 @@ export function lowerFloor(
   footprint: Pt[],
   retail = false,
 ) {
+  const kind = bayWalls(plan.source)
+  if (kind === 'retail') retail = true
   const view = new DeckView(offset)
   g.userData.passage = plan
   const h = plan.clearance
@@ -320,11 +323,32 @@ export function lowerFloor(
         }
         strip(0x304d5e, 0, h - 0.46, w, 0.45, 0.09)
         strip(0xffda93, 0, h - 0.17, w, 0.084, 0.1)
+      } else if (kind === 'terminal' || kind === 'works') {
+        const works = kind === 'works'
+        tiledWall(e, h, works ? 'station' : 'glass', works ? 0xe9ddbd : 0x77959b)
+        // Glazed drop-off hall or painted construction hoarding.
+        const { strip, w } = e
+        strip(works ? 0x427e87 : 0x3b8198, 0, h - 0.71, w, 0.305, 0.095)
+        strip(works ? gold : cream, 0, h - 0.39, w, 0.083, 0.097)
+        if (works) {
+          strip(0x629b92, 0, 0.36, w, 0.158, 0.098)
+          for (let i = 1.55; i + 2.66 < w; i += 5.2) {
+            strip(0x568985, i, 1.415, 2.57, 1.596, 0.058)
+            strip(0x94cdd1, i + 0.063, 1.49, 2.44, 1.444, 0.066)
+            strip(0x71a782, i + 0.063, 1.49, 2.44, 0.356, 0.078)
+            for (let j = 0; j < 6; j++) {
+              const high = 0.47 + 0.144 * ((j + Math.floor(i)) % 4)
+              strip(j % 2 === 0 ? 0xe7dac1 : 0xc0cdb6, i + 0.072 + j * 0.39, 1.642, 0.348, high, 0.088)
+              strip(0x5b8489, i + 0.104 + j * 0.39, 1.816, 0.29, 0.088, 0.092)
+            }
+          }
+        }
       } else tiledWall(e, h, plan.kind, tone)
     }
     if (pier)
       view.record({ x: part.x0 + w / 2, z: part.z0 + l / 2, a: 0, w, d: l, lift: false }, first, a.i.length)
   }
+  if (kind) coveredBay(a, plan, x, z, footprint)
   if (plan.mouths.length) {
     portal(a, g, plan, x, z)
     ceiling(a, plan, footprint, x, z)

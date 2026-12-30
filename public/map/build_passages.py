@@ -13,6 +13,7 @@ import shapely as sh
 from shapely.geometry.polygon import orient
 import numpy as np
 from build_map import CUSTOM
+from stop_geometry import bay_masks, forecourt_masks, clear_height, forecourts
 
 root = Path(__file__).parent
 raw = Path(sys.argv[1]) / "public/island"
@@ -164,11 +165,11 @@ def share_walls(records):
     def rank(r):
         i, _, kind, solids = r
         return (
-            0
-            if i in lobbies or kind in ("glass", "link")
-            else 1
-            if str(i) in shops
-            else 2,
+            (
+                0
+                if i in lobbies or kind in ("glass", "link")
+                else 1 if str(i) in shops else 2
+            ),
             sum(p.area for p in solids),
             i,
         )
@@ -232,6 +233,10 @@ def build():
         v = -math.sin(yaw) * width / 2
         shops[i].append(sh.LineString([(x - u, z - v), (x + u, z + v)]))
     result = []
+    transport = read("life")
+    aprons = forecourt_masks(transport)
+    lanes_at_stops = bay_masks(transport, plans)
+    lifted = []
     records = []
     entrances = []
     for i, ((x, z, b), shape) in enumerate(zip(source(), plans, strict=True)):
@@ -247,6 +252,7 @@ def build():
             not exact
             and i not in lobbies
             and i not in narrow
+            and i not in aprons
             and minimum < 2.2
             and not canopy
             and sum(d for _, d in features) < 0.32
@@ -344,8 +350,32 @@ def build():
                 if not solids:
                     kind = "canopy"
                     solids = posts(shape, mask, shops.get(i, []))
+        if i in aprons:
+            assert h >= 5 and not mouths and i not in lobbies
+            mask = aprons[i]
+            # Keep the station or upper-floor silhouette. Recess the
+            # ground floor beside the bay and the doors only.
+            lower = 3.37 if i in forecourts["05241"] else max(lower, clear_height)
+            kind = (
+                "station" if b["k"] in ("train_station", "transportation") else "arcade"
+            )
+            solids = [
+                piece for p in solids for piece in pieces((p - mask).simplify(0.03))
+            ]
+        if i in lanes_at_stops and kind in ("shelter", "canopy", "raised"):
+            # Individual support posts are inferred, not surveyed.
+            # Prevent inferred posts from standing in the bus doors.
+            lower = max(lower, clear_height)
+            if h < clear_height + 0.24:
+                lifted.append(i)
+            if kind in ("shelter", "canopy"):
+                solids = [p for p in solids if not p.intersects(lanes_at_stops[i])]
         records.append((i, lower, kind, solids, (mouths, b["id"])))
 
+    (root.parent.parent / "src/bus-canopies.json").write_text(
+        json.dumps(sorted(lifted), separators=(",", ":")) + "\n"
+    )
+    print(len(lifted), "canopies with a double-deck clearance allowance")
     trimmed = share_walls(records)
     for i, lower, kind, solids, (mouths, source_id) in records:
         rows = []

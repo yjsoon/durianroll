@@ -77,6 +77,24 @@ for name, width, ow, flat, stations in net["roads"]:
             )
         )
 
+# On these narrow approaches a twelve-metre bus at a full kerb
+# offset would overlap a mapped facade. Pull in less, leaving the
+# adjacent pole and all scheduled distances unchanged.
+clear = {
+    "40231": 7.72,
+    "46349": 0.16,
+    "05259": 2.52,
+    "01229": 2.53,
+    "03151": 5.46,
+    "97071": 0.4,
+    "05241": 0.53,
+    "05431": 1.64,
+    "07241": 2.72,
+    "13101": 1.56,
+    "05189": 0.84,
+    "81069": 3.52,
+}
+
 for i, j, code, x, z, dx, dz, base, pole, width, ow in sorted(points):
     # A marked kerb can cross an input tile boundary.
     local = []
@@ -146,6 +164,10 @@ for i, j, code, x, z, dx, dz, base, pole, width, ow in sorted(points):
         chosen = 7.42
     if code in ("10149", "03501"):
         chosen = base
+    if code in clear:
+        assert ow
+        chosen = min(chosen, clear[code])
+        stats["adjusted"] += 1
     bays[code] = round(-chosen, 3)
     if abs(chosen - base) > 0.25:
         stats["pull in"] += 1

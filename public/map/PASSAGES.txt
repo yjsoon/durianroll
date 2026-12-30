@@ -65,3 +65,25 @@ relative to the centre. Each subsequent pair is a delta from the last
 point. A three-number array gives the minimum x, minimum z and side of
 a square post. Portal segments contain two pairs both relative to the
 centre. See src/passages.ts for the decoder and usable height limits.
+
+Covered bus bays
+
+The builder uses the same bus body centres as the game. Run build_bays.py
+before this step. At selected stops, stop_geometry.py models a covered
+forecourt, an arcade or the edge of a construction site where a mapped
+footprint spans an approach. This includes Nanyang Avenue at Hall 11
+(w589568938), Gek Poh (w589568940), Marina Bay Cruise Centre Car Park
+(w187888615) and a continuous five-foot way along eight shophouses at
+Kreta Ayer Road. We preserve the upper floor outlines. Where the game
+fits a high-deck bus beneath a low canopy, the model allows at least
+4.72 m clear and keeps inferred supports out of the lane. We raise 31
+roofs to fit. These clearances and the painted hoardings are game
+approximations. The upper storeys of the shophouses do not cross the
+traffic lane. Their arcade uses a 3.37 m soffit. The geometry check in
+build_platforms.py compares each stationary bus body to the resulting
+lower plans, including the piers and overhanging roofs.
+
+This build contains 5,209 plans, including 5,168 in use after checking
+the local game layers, and 27,627 lower walls and columns.
+https://github.com/yjsoon/durianroll/blob/main/public/map/stop_geometry.py
+https://github.com/yjsoon/durianroll/blob/main/src/bus-canopies.json

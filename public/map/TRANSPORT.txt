@@ -61,3 +61,50 @@ https://github.com/yjsoon/durianroll/raw/main/src/lanes.json
 https://github.com/yjsoon/durianroll/blob/main/public/map/build_lanes.py
 Each key is a directed road index from life.bin. Each value contains
 a list of paths as metres east and south of 103.856 E, 1.285 N.
+
+Bus stop codes, passenger movements and shelter models
+
+Contains information from LTA Bus Stop (October 2026), Land Transport
+Authority, accessed on 30 December 2026 from data.gov.sg, which is made
+available under the terms of the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view
+https://data.gov.sg/open-data-licence
+LTA has not endorsed this game.
+
+The October dataset locates 5,205 poles. The service list uses a different
+snapshot. For the 4,722 simulated arrivals, build_platforms.py joins by
+stop code and checks that the coordinates agree within four metres.
+3,994 matches supply a B-number, 243 report NIL for the roof, and 384
+have zero or unknown values. We omit roof data for another 91 with
+changed positions and 10 without a matching entry. We retain the
+coordinates and directions of the service list.
+
+We use 4,365 twelve-metre shelters, 10 nine-metre shelters, 8 six-metre
+shelters and 339 stand-alone posts. We choose the size by the free space
+between the road edge, walls and overhead structures. Stops reporting
+NIL use a single post. Where a B-number exists on a very narrow pavement,
+we keep that code with the stop record. We illustrate an arrival at a
+kerb, not the entire interchange. The sidewalk, paint, text layout and
+bus liveries are stylised. The queue and the person getting off the bus
+are simulated. The noticeboard is a drawing, not a timetable.
+
+Reference for modular shelter, seat rail, bollards and pavement cues
+LTA Standard Details of Road Elements, September 2026, drawing
+LTA/SDRE14/11/BUS5, Bus Stop Infrastructure Layout and Elevation
+https://www.lta.gov.sg/content/dam/ltagov/industry_innovations/industry_matters/development_construction_resources/Street_Work_Proposals/Standards_and_Specifications/SDRE/SDRE14-11_BUS_1-9_September_2026.pdf
+https://landtransportguru.net/bus-infrastructure/bus-stops/
+The game uses original geometry and lettering. It does not include the
+drawings or photos. Nothing in the game is suitable for navigation.
+
+life.bin holds the adapted stop data. The pads dictionary maps each stop
+to [length in metres, roof code or empty string, pole along?, pole out?].
+Positive along follows the bus. Positive out is toward the left kerb.
+At a stand-alone stop (length zero) the last two coordinates position
+the pole relative to the planned platform. See PASSAGES.txt for the
+inferred ground floors. Rebuild after matching the routes, fitting the
+bays, and making passages.bin. See README.md for the full order.
+python -B public/map/build_stops.py
+python -B public/map/build_platforms.py /path/to/ltastops.geojson
+Use --check with either command to compare with the current output.
+https://github.com/yjsoon/durianroll/tree/main/public/map
+Derived database under ODbL 1.0. See CREDITS.txt.

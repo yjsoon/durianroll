@@ -48,6 +48,7 @@ export type Item = {
   dest?: string
   stop?: string
   address?: string
+  platform?: import('./platform').Platform
   placard?: [string, string, string]
 }
 export function makeProp(

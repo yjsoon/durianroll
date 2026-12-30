@@ -4,6 +4,7 @@ import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
 import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
 import { deckContacts, deckLimit, planDeck, type VoidDeck } from './void-deck'
+import busCanopies from './bus-canopies.json'
 import { setFlatHeights, type Housing } from './housing'
 import type { Corners } from './corners'
 import { trees, byTrunk } from './heritage'
@@ -542,6 +543,9 @@ export class Game {
     setCbdHeights(sky)
     setMallHeights(sky)
     setFlatHeights(sky)
+    // Use the same height adjustment for the local shell, cargo,
+    // collision and skyline as the underpass clearance in the map.
+    for (const id of busCanopies) if (sky[id]) sky[id][4] = Math.max(sky[id][4], 4.96)
     this.sky = sky
     this.mrt = new MRT(sky)
     this.air = new AirTraffic()

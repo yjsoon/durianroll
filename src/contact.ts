@@ -1,4 +1,13 @@
 import { ionBase, ionCanopy, ionUpper, ionPosts, ionTower } from './orchard'
+import {
+  bollardPositions,
+  canopyTop,
+  ceiling,
+  pillarPositions,
+  poleHeight,
+  postLocation,
+  seat,
+} from './platform'
 import { erp, type Gantry } from './erp'
 // Signed distance, in metres, from the centre of the rolling body to a
 // footprint. Normals always point out of the solid, even on a bad spawn.
@@ -384,7 +393,35 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 20:
     case 39:
       return [circle(dx, dz, reach < l * 0.7 ? 0.065 : t.r, l)]
-    case 35:
+    case 35: {
+      const length = t.platform?.[0] ?? 9
+      if (!length) return reach > 1.1 ? fixed(0.158, 0.823, poleHeight) : [circle(dx, dz, 0.094, poleHeight)]
+      const c = Math.cos(t.yaw),
+        s = Math.sin(t.yaw)
+      const offset = (u: number, v: number, w: number, depth: number, h: number) =>
+        box(x, z, t.x + c * u + s * v, t.z - s * u + c * v, t.yaw, w, depth, h)
+      const pole = (u: number, v: number, r: number, h: number) =>
+        circle(dx - c * u - s * v, dz + s * u - c * v, r, h)
+      const [left, right] = seat(length)
+      const parts = [
+        offset(0, -1.075, length, 0.134, 1.3),
+        offset((left + right) * 0.5, -0.569, right - left, 0.56, 0.675),
+        reach > 1.1
+          ? offset(postLocation(length), 0.955, 0.152, 0.835, poleHeight)
+          : pole(postLocation(length), 0.955, 0.093, poleHeight),
+      ]
+      if (reach > 0.76)
+        parts.push({ ...offset(length * 0.5 - 1.53, -0.924, 2.41, 0.229, 2.81), bottom: 0.76 })
+      if (reach > 1.3) for (const u of pillarPositions(length)) parts.push(pole(u, -1.079, 0.092, ceiling))
+      if (reach > 2.46) {
+        parts.push({ ...offset(0, -1.092, length, 0.076, 2.79), bottom: 2.46 })
+        for (const side of [-1, 1])
+          parts.push({ ...offset(side * length * 0.5, -0.457, 0.12, 1.576, 2.87), bottom: 2.47 })
+      }
+      if (reach > ceiling) parts.push({ ...offset(0, 0, length + 0.24, 2.68, canopyTop), bottom: ceiling })
+      for (const u of bollardPositions(length)) parts.push(pole(u, 1.042, 0.081, 0.98))
+      return parts
+    }
     case 38: {
       // A covered walkway has room underneath, with thin support posts.
       if (reach > 2.55) return fixed(l, 2.54, 3.16)

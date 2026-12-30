@@ -8,6 +8,7 @@ import { crossing, signal, overhead } from './wayfinding'
 import { household, householdModel } from './estate'
 import { signGeometry } from './signs'
 import { hawkerFood } from './kopitiam'
+import { shelter } from './shelter'
 import { busBody } from './bus-body'
 import { vehicle, roadModel } from './vehicles'
 import { moreCars, roadVehicle } from './fleet'
@@ -52,7 +53,7 @@ export const specs = [
   ['Recycling bin', 1.14, 'Blue bin only!'],
   ['Bicycle rack', 2.72, 'Lock up properly!'],
   ['Market stall', 3.25, 'Closing time!'],
-  ['Bus shelter', 9.4, 'Wait here, can?'],
+  ['Bus shelter', 9, 'Wait here, can?'],
   ['Seat', 0.45, 'No need to chope!'],
   ['Takeaway box', 0.21, 'Dabao!'],
   ['Covered walkway', 4.8, 'Rain or shine!'],
@@ -72,6 +73,7 @@ export const specs = [
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
+  if (k === 35) return shelter()
   if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, false, true)
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
@@ -234,61 +236,10 @@ export function model(k: number) {
         for (const j of [-1, 1]) a.add(gem, [gold, green, red][Math.floor(n / 3)], x, 0.362, j * 0.071, 0.102)
       }
       break
-    case 35:
     case 38:
       a.box(teal, 0, 0.338, 0, 1, 0.03, 0.258)
       a.box(cream, 0, 0.353, 0, 1, 0.017, 0.26)
       for (const s of [-1, 1]) a.box(ink, 0.44 * s, 0.163, -0.1, 0.024, 0.33, 0.024)
-      if (k === 35) {
-        a.box(0xdacdb8, 0, 0.002, 0.036, 1.05, 0.012, 0.357)
-        a.box(0xf3d591, 0, 0.009, 0.162, 0.992, 0.004, 0.021)
-        for (let n = 0; n < 12; n++) a.box(0xc5baaa, -0.451 + n * 0.082, 0.009, 0.03, 0.003, 0.002, 0.253)
-        // Open through the top half. Framed steel slats, an eave,
-        // noticeboard, drip edge and separate lights over each bench.
-        a.box(0x245c64, 0, 0.325, -0.099, 0.918, 0.025, 0.022)
-        a.box(0x386875, 0, 0.328, 0.116, 0.986, 0.022, 0.017)
-        a.box(0x66b5aa, 0, 0.354, 0.134, 1, 0.015, 0.012)
-        a.box(0xa4d5c9, 0, 0.072, -0.112, 0.89, 0.116, 0.012)
-        a.box(0x37767c, 0, 0.134, -0.112, 0.89, 0.014, 0.018)
-        for (let i = -3; i <= 3; i++) {
-          a.box(ink, i * 0.111, 0.173, -0.111, 0.006, 0.306, 0.015)
-          a.box(cream, i * 0.111, 0.119, -0.111, 0.107, 0.008, 0.016)
-          if (i % 2) {
-            a.box(0x84bcb4, i * 0.111, 0.289, -0.11, 0.103, 0.05, 0.014)
-            a.box(white, i * 0.111, 0.319, 0.006, 0.147, 0.007, 0.022)
-          }
-        }
-        for (let i = -1; i <= 1; i++) {
-          a.box(0x597681, i * 0.264, 0.316, 0, 0.015, 0.019, 0.248)
-          a.box(0x395969, i * 0.263, 0.055, -0.126, 0.219, 0.022, 0.018)
-        }
-        a.box(0xf8c542, 0.445, 0.009, 0.124, 0.131, 0.002, 0.052)
-        for (let n = 0; n < 11; n++) a.box(0xffef89, 0.389 + n * 0.011, 0.011, 0.124, 0.004, 0.003, 0.046)
-        a.box(ink, 0.03, 0.054, -0.039, 0.654, 0.012, 0.062)
-        a.box(0xc2d2cb, 0.03, 0.064, -0.039, 0.654, 0.009, 0.059)
-        for (let i = -2; i <= 2; i++) {
-          a.box(ink, 0.03 + i * 0.145, 0.025, -0.04, 0.014, 0.051, 0.038)
-          a.box(ink, 0.03 + i * 0.145, 0.077, -0.034, 0.005, 0.037, 0.048)
-        }
-        a.box(ink, -0.417, 0.143, 0.089, 0.011, 0.286, 0.011)
-        a.box(white, -0.417, 0.239, 0.094, 0.099, 0.125, 0.011)
-        a.box(0x2e75a2, -0.417, 0.278, 0.101, 0.094, 0.048, 0.009)
-        a.box(gold, -0.417, 0.204, 0.101, 0.094, 0.041, 0.009)
-        a.box(ink, 0.259, 0.24, -0.109, 0.312, 0.114, 0.022)
-        a.box(0x174f68, 0.259, 0.245, -0.109, 0.295, 0.099, 0.024)
-        // Stop code boards under both ends of the roof. Leave the
-        // front of the platform clear for the passenger to board.
-        for (const sign of [-1, 1]) {
-          a.box(ink, sign * 0.477, 0.277, 0, 0.016, 0.113, 0.269)
-          a.box(0x68b6a2, sign * 0.47, 0.219, 0, 0.018, 0.006, 0.27)
-        }
-        for (const j of [-1, 1]) {
-          a.box(0x798e91, 0.439 * j, 0.155, 0.068, 0.019, 0.311, 0.019)
-          a.box(ink, 0.439 * j, 0.123, -0.018, 0.023, 0.014, 0.172)
-          a.box(0xb7d3c7, 0.439 * j, 0.051, -0.032, 0.011, 0.067, 0.142)
-          a.box(0x356977, 0.439 * j, 0.086, -0.03, 0.016, 0.009, 0.147)
-        }
-      }
       break
     case 36:
       a.cyl(0x4c6262, 0, 0.444, 0, 0.164, 0.888)
@@ -403,6 +354,7 @@ export function bus(route: string, dest: string, open = false) {
 // Distant objects are simplified before instancing to keep a street playable on phones.
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (k === 35) return shelter(9, true)
   if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, true)
   if (k === erp) return erpModel()
   if (k === overhead) return bridgeModel(undefined, true)

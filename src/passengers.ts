@@ -47,7 +47,15 @@ class Queue {
     }
     this.exit.scale.setScalar(1.59)
     this.root.add(this.other, this.line, this.exit)
-    this.root.position.set(item.x, 0, item.z)
+    const u = item.platform?.[2] ?? 0,
+      v = item.platform?.[3] ?? 0
+    const c = Math.cos(item.yaw),
+      s = Math.sin(item.yaw)
+    this.root.position.set(item.x - c * u + s * v, 0, item.z + s * u + c * v)
+    if (!item.platform?.[0] && item.platform) {
+      this.other.visible = false
+      this.friend?.removeFromParent()
+    }
     this.root.rotation.y = item.yaw
   }
   tick(g: Game, parked: Item[]) {
@@ -59,7 +67,12 @@ class Queue {
     this.other.scale.y = 1.63 + 0.012 * Math.sin(2.58 * shift)
     if (this.friend) this.friend.rotation.y = -1.59 + 0.51 * Math.sin(shift * 0.76)
     const m = this.line
-    m.position.set(1.38, 0.14, 0.63)
+    const sheltered = this.item.platform?.[0] !== 0
+    // Walk along the platform first, then curve around the post to
+    // step through the open door. At a pole-only stop, queue kerbside.
+    const startX = sheltered ? 1.59 : 2.24
+    const startZ = sheltered ? 0.132 : Math.max(0.76, -(this.item.platform?.[3] ?? 0) + 0.82)
+    m.position.set(startX, 0.14, startZ)
     m.rotation.y = -2.25 + 0.25 * Math.sin(shift * 1.7)
     m.geometry = waiting.get(5)!
     m.visible = this.left < t
@@ -77,8 +90,8 @@ class Queue {
     depart.scale.setScalar(1.59 * (1 - smooth(0.865, 1, off)))
     for (const bus of parked) {
       if (this.item.placard?.[2] !== bus.route || Math.cos(bus.yaw - this.item.yaw) < 0.9) continue
-      const x = bus.x - this.item.x,
-        z = bus.z - this.item.z
+      const x = bus.x - this.root.position.x,
+        z = bus.z - this.root.position.z
       const behind = x * c - z * s,
         across = x * s + z * c
       if (Math.abs(behind) > 2 || across < 2.5 || across > 7.6) continue
@@ -109,12 +122,15 @@ class Queue {
         break
       }
       const p = clamp((phase - 0.046) / 0.792, 0, 1)
-      const deltaX = tx - 1.38,
-        deltaZ = tz - 0.63
-      m.rotation.y = -Math.atan2(deltaZ, deltaX)
+      const deltaX = tx - startX,
+        deltaZ = tz - startZ
+      const turn = sheltered ? 0.95 : 0.14
+      const curve = turn * p * (1 - p)
+      const tangent = turn * (1 - 2 * p)
+      m.rotation.y = -Math.atan2(deltaZ * (1 - tangent), deltaX * (1 + tangent))
       if (p > 0) {
-        m.position.x += deltaX * p
-        m.position.z += deltaZ * smooth(0, 0.92, p) + 0.094 * smooth(0.9, 1, p)
+        m.position.x += deltaX * (p + curve)
+        m.position.z += deltaZ * (p - curve) + 0.094 * smooth(0.9, 1, p)
         m.position.y -= 0.055 * smooth(0, 0.14, p)
         m.position.y += 0.29 * smooth(0.8, 1, p)
         m.geometry = walking(Math.hypot(deltaX, deltaZ) * p)
@@ -145,7 +161,10 @@ export class Passengers {
           const { x, z } = b.position,
             c = Math.cos(it.yaw),
             s = Math.sin(it.yaw)
-          const visible = Math.hypot(cam.x - it.x - c * x - s * z, cam.z - it.z + s * x - c * z) > 1.31
+          const visible =
+            (b !== q.other || it.platform?.[0] !== 0) &&
+            Math.hypot(cam.x - q.root.position.x - c * x - s * z, cam.z - q.root.position.z + s * x - c * z) >
+              1.31
           b.visible = visible && ((b !== q.line && b !== q.exit) || b.visible)
         }
       }

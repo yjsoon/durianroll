@@ -1,4 +1,5 @@
 import { roadKind, singleDeck } from './fleet'
+import { poleHeight, type Platform } from './platform'
 import { shelterCenter } from './layby'
 import { stitchRoutes } from './covered-roads'
 import { Verge } from './verge'
@@ -13,6 +14,7 @@ export type Service = [string, number, number, number[], Stop[]]
 export type Direction = [route: string, destination: string]
 export type Network = {
   bays?: Record<string, number>
+  pads?: Record<string, Platform>
   calls?: Record<string, number[]>
   panels?: Direction[]
   views?: Record<string, [number, number, number, number]>
@@ -349,7 +351,21 @@ export class Traffic {
       // the shelter on the nearside of the actual vehicle, including
       // where the marker falls in the middle of a divided road.
       const center = shelterCenter(id, u, v, cx, cz, heading)
-      const stop = makeProp('stop' + id, 35, center.x, center.z, heading)
+      const platform = this.data.pads?.[id]
+      const length = platform?.[0] ?? 9
+      const stop = makeProp('stop' + id, 35, center.x, center.z, heading, length || poleHeight)
+      stop.platform = platform
+      if (!length && platform) {
+        const ux = platform[2] ?? 0,
+          out = platform[3] ?? 0
+        const c = Math.cos(heading),
+          s = Math.sin(heading)
+        stop.x += c * ux - s * out
+        stop.z -= s * ux + c * out
+        stop.name = 'Bus stop pole'
+      }
+      // Broad phase must cover the end columns as well as the centre.
+      stop.r = length ? Math.hypot(length * 0.5 + 0.1, 1.38) : 0.405
       stop.stop = id
       stop.placard = [name, routes, this.choice?.code === id ? this.choice.route : service]
       objects.push(stop)

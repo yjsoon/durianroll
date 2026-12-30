@@ -116,9 +116,14 @@ of pairs giving the service number and displayed destination. The centres
 list stores world metres, name and cooked food stall counts.
 build_bays.py adds the signed lane offset in metres for each stop to bays.
 4,098 offsets use LTA kerb cross sections and 624 use lane estimates.
+The fit includes 12 adjustments to keep the bus clear of nearby façades.
+See TRANSPORT.txt for LTA Bus Stop (October 2026), downloaded from
+data.gov.sg on 30 December 2026 under the Singapore Open Data Licence.
+The pads field uses the roof identifiers and estimated shelter sizes.
+Scripts in this directory include build_platforms.py and stop_geometry.py.
 build_stops.py adds views keyed by stop code. Each is [x,z,yaw,footpath]
-in metres and radians. 3,160 are on footpaths. A zero in the last position
-means an open area. There are 1,562 of these. The small durian can also
+in metres and radians. 2,372 are on footpaths. A zero in the last position
+means an open area. There are 2,350 of these. The small durian can also
 land near districts, hawker centres and landmarks. build_arrivals.py
 positions these approaches, with the same dry ground checks.
 build_curbs.py stores the excluded pickup masks as alternating cluster

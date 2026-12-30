@@ -1,3 +1,4 @@
+import { shelter } from './shelter'
 import { KopiPull, Sparks } from './pickup-fx'
 import { goldenKopi } from './combo'
 import { erp } from './erp'
@@ -251,6 +252,7 @@ export class View {
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
     else if (t.k === erp) mesh = new T.Mesh(erpModel(this.game.gantries[t.idx!]), mat)
     else if (t.k === overhead) mesh = new T.Mesh(bridgeModel(t, true), mat)
+    else if (t.k === 35) mesh = new T.Mesh(shelter(t.platform?.[0], true), mat)
     else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
     else if (isPort(t)) mesh = portModel(t.idx!, g.port!.byId.get(t.id))
