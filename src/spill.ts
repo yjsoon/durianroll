@@ -8,6 +8,9 @@ import type { Game } from './game'
 // needs its stable ID, never a copy of the animation or per-fruit state.
 export class Delivery {
   readonly opened = new Set<string>()
+  // Rebuild the static prop rows only when objects are released or settle.
+  // Moving slots update in place between these two events.
+  revision = 0
   sound = () => {}
   private flying: Item[] = []
   get moving() {
@@ -28,6 +31,7 @@ export class Delivery {
   private open(g: Game, crate: Item, settled: boolean) {
     if (this.opened.has(crate.id) || !g.stock.includes(crate)) return
     this.opened.add(crate.id)
+    this.revision++
     crate.openedAt = settled ? -2 : g.elapsed
     if (!settled) this.sound()
     const random = mulberry(hash(crate.id))
@@ -95,6 +99,7 @@ export class Delivery {
         t.yaw = a.yaw
         t.toss = undefined
         this.flying.splice(i, 1)
+        if (!this.flying.length) this.revision++
       }
     }
   }

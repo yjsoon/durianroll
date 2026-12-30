@@ -128,6 +128,20 @@ export class VisibleRows {
     const i = a.order.lastIndexOf(slot, Math.min(m.count - 1, slot))
     if (i >= 0) a.order[i] = -1
   }
+  // Unlike a camera cut or a tilting post, a travelling item can leave
+  // its original bounding sphere entirely. Test the centre in its new pose.
+  move(m: T.InstancedMesh, slot: number, mat: T.Matrix4) {
+    this.set(m, slot, mat)
+    const { center, radius } = m.geometry.boundingSphere!
+    const b = this.storage.get(m)!.bounds,
+      h = slot * 4,
+      a = mat.elements
+    const { x, y, z } = center
+    b[h] = a[0] * x + a[4] * y + a[8] * z + a[12]
+    b[h + 1] = a[1] * x + a[5] * y + a[9] * z + a[13]
+    b[h + 2] = a[2] * x + a[6] * y + a[10] * z + a[14]
+    b[h + 3] = radius * mat.getMaxScaleOnAxis() + 0.12
+  }
   select(cam: T.PerspectiveCamera, shadows: boolean) {
     if (!this.batches.length) return
     cam.updateMatrixWorld()

@@ -138,6 +138,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm test` | Market pickups, size rules, three timed challenges, moving crowds, service directions, MBS and island completion at several presentation rates |
 | `npm run test-ramp -- 10000` | Seeded approaches in both modes at mixed frame rates with reversals, boosts, charges and double pickup attempts. Replay a run with `npm run test-ramp -- 1 1942 --trace`. |
 | `npm run test-cable` | Check 20,972 positions against the ridge and surrounding buildings, collect the cabins and complete both lines at five update rates |
+| `npm run test-counter` | Check both bounces in the rendered fruit positions as the player stands still |
 | `npm run test-delivery` | 200 street exits, crate impact, fruit in flight, size checks and restoration mid-bounce |
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |

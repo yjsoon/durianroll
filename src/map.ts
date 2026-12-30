@@ -466,6 +466,8 @@ export class IslandMap {
   lastD = 0
   propsDirty = false
   private gameRevision = 0
+  private deliveryRevision = 0
+  private movingProps: { item: Item; m: T.InstancedMesh; slot: number }[] = []
   startup: Item[]
   indoor = false
   inAisle = false
@@ -817,6 +819,13 @@ export class IslandMap {
       d = g.visual
     this.prepare()
     this.hall.update(g)
+    if (this.deliveryRevision !== g.delivery.revision) this.propsDirty = true
+    else if (this.movingProps.length) {
+      for (const { item, m, slot } of this.movingProps) {
+        this.placeMoving(item, floorAt(item))
+        this.rows.move(m, slot, this.sample.matrix)
+      }
+    }
     this.highway?.update(g)
     if (this.indoor !== g.indoors) {
       this.indoor = g.indoors
@@ -1316,7 +1325,19 @@ export class IslandMap {
     new T.MeshBasicMaterial({ color: 0x253443, transparent: true, opacity: 0.235, depthWrite: false }),
     1600,
   )
+  private placeMoving(s: Item, floor: number) {
+    const ob = this.sample
+    ob.position.set(s.x, floor + (s.lift || 0), s.z)
+    const thud = s.openedAt === undefined ? 1 : Math.min(1, (this.game.elapsed - s.openedAt) * 2.4)
+    const tip = thud < 1 ? 0.34 * Math.sin(thud * 11) * (1 - thud) : 0
+    if (tip) ob.position.y += 0.255 * Math.abs(tip)
+    ob.rotation.set(s.toss?.spin || 0, s.yaw, tip)
+    ob.scale.setScalar(s.s)
+    ob.updateMatrix()
+  }
   updateProps() {
+    this.movingProps.length = 0
+    this.deliveryRevision = this.game.delivery.revision
     const blobs = this.blobs
     if (!blobs.parent) {
       blobs.frustumCulled = false
@@ -1437,16 +1458,18 @@ export class IslandMap {
       const floor = floorAt(s)
       if ((s.k === 63 || s.k === 76) && d < 24 && near(s.x, s.z, g.x, g.z, 72)) this.plates.show(s, floor)
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
-      ob.position.set(s.x, floor + (s.lift || 0), s.z)
-      const thud = s.openedAt === undefined ? 1 : Math.min(1, (g.elapsed - s.openedAt) * 2.4)
-      const tip = thud < 1 ? 0.34 * Math.sin(thud * 11) * (1 - thud) : 0
-      if (tip) ob.position.y += 0.255 * Math.abs(tip)
-      ob.rotation.set(s.toss?.spin || 0, s.yaw, tip)
-      if (s.rail !== undefined) ob.scale.set(s.rail, 2.6, 2.6)
-      else ob.scale.setScalar(s.s)
-      ob.updateMatrix()
-      if (d < 60 && !m.userData.openFrame && s.s > d * 0.37 && near(s.x, s.z, g.x, g.z, 12 + d * 10 + s.s))
-        this.obstacles.push({ m, item: s, slot: m.count })
+      if (s.toss || (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)) {
+        this.movingProps.push({ item: s, m, slot: m.count })
+        this.placeMoving(s, floor)
+      } else {
+        ob.position.set(s.x, floor + (s.lift || 0), s.z)
+        ob.rotation.set(0, s.yaw, 0)
+        if (s.rail !== undefined) ob.scale.set(s.rail, 2.6, 2.6)
+        else ob.scale.setScalar(s.s)
+        ob.updateMatrix()
+        if (d < 60 && !m.userData.openFrame && s.s > d * 0.37 && near(s.x, s.z, g.x, g.z, 12 + d * 10 + s.s))
+          this.obstacles.push({ m, item: s, slot: m.count })
+      }
       m.setMatrixAt(m.count++, ob.matrix)
       if (s.k === 72 && !coarse) {
         if (!this.roofs) {
@@ -1469,6 +1492,7 @@ export class IslandMap {
         blobs.count < 1600 &&
         d < 95
       ) {
+        ob.rotation.set(0, s.yaw, 0)
         const vehicle = car || [13, 19, 21].includes(s.k),
           shade = [17, 18, 65].includes(s.k)
         ob.position.set(
