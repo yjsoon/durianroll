@@ -141,9 +141,9 @@ nav {
 }
 .logo {
   font:
-    700 54px/0.95 Fredoka,
+    700 43px/1.08 Fredoka,
     sans-serif;
-  letter-spacing: -2.4px;
+  letter-spacing: -1.55px;
   transform: rotate(-5deg) skew(-7deg);
   color: #ffce32;
   white-space: nowrap;
@@ -370,7 +370,9 @@ kbd:last-child {
   text-align: center;
 }
 #splash .logo {
-  font-size: clamp(57px, 9vw, 108px);
+  font-size: clamp(40px, min(14vw, 11vh), 104px);
+  letter-spacing: -0.035em;
+  margin-inline: 0 22px;
 }
 .loading {
   animation: bob 0.85s alternate infinite ease-in-out;
@@ -681,6 +683,9 @@ article {
   .round {
     width: 36px;
     height: 36px;
+  }
+  #score .logo {
+    font-size: 39px;
   }
   #score {
     transform: scale(0.59);
@@ -1356,7 +1361,7 @@ button.row span {
     gap: 10px;
   }
   #splash .logo {
-    font-size: 45px;
+    font-size: min(45px, 13vw);
   }
 }
 

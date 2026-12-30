@@ -1,4 +1,4 @@
-"""Street names and pavement objects for Roll Lah. See RIDE.txt.
+"""Street names and pavement objects for Durian Roll. See RIDE.txt.
 
 python public/map/build_corners.py /path/to/extracted/map
 Uses Shapely 2.1, NumPy and pyproj. Read only the published data fields.

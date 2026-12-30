@@ -1,4 +1,4 @@
-"""Build Roll Lah's expressways, interchange exits and arterial map.
+"""Build Durian Roll's expressways, interchange exits and arterial map.
 
 python public/map/build_expressways.py Singapore.osm.pbf [MAP_DIR]
 Needs osmium and Shapely 2. See EXPRESSWAYS.txt for data attribution.

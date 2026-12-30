@@ -24,7 +24,7 @@ class DiskWorker {
 }
 const option = (flag: string, def: string) =>
   process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag) + 1] : def
-let root = option('--out', '/tmp/roll-lah')
+let root = option('--out', '/tmp/durian-roll')
 mkdirSync(root, { recursive: true })
 const video = process.argv.includes('--video')
 const full = process.argv.includes('--full')

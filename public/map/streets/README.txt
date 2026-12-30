@@ -1,4 +1,4 @@
-Singapore street survey for Roll Lah!
+Singapore street survey for Durian Roll
 
 Files are gzip-compressed UTF-8 JSON. To rebuild with Python 3.10+ and
 Shapely 2.1+, run python build_streets.py /path/to/fly-around-sg streets

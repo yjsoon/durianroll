@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Roll Lah! map assets from fly-around-sg's 2026-12-21 source data.
+"""Build Durian Roll map assets from fly-around-sg's 2026-12-21 source data.
 Run: python build_map.py path/to/fly-around-sg public/map
 Requires Python 3.10+, Shapely 2.1 or later. See CREDITS.txt.
 """

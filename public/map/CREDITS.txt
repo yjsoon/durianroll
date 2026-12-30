@@ -1,4 +1,4 @@
-Roll Lah! Singapore | Map sources, licences and downloads
+Durian Roll | Map sources, licences and downloads
 
 Map © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
@@ -137,12 +137,12 @@ https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
 Land Transport Authority, DataMall geospatial data, September 2026 and
 November 2026 (traffic signs).
 Fly Around SG projected, clipped and matched street and path geometry.
-Roll Lah! converts the ground-level lamp coordinates to world metres.
+Durian Roll converts the ground-level lamp coordinates to world metres.
 https://datamall.lta.gov.sg/content/datamall/en/static-data.html
 Housing & Development Board, HDB Property Information and HDB Existing
 Building, accessed 23 December 2026. Fly Around SG used matched addresses
 and footprints to estimate building heights, block numbers and facades.
-Roll Lah! also accessed both sets on 30 December 2026. The additional
+Durian Roll also accessed both sets on 30 December 2026. The additional
 address matches and height estimates are described in HDB.txt.
 https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view
 https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view
@@ -151,7 +151,7 @@ Terrain
 GEDTM30, Yu-Feng Ho and colleagues, OpenGeoHub, June 2025.
 https://zenodo.org/records/15689805
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
-Fly Around SG sampled and adjusted the terrain. Roll Lah! samples it at
+Fly Around SG sampled and adjusted the terrain. Durian Roll samples it at
 120 m intervals, rounded to metres, for relief at city scale. The result
 is in relief.bin. Fields 6 to 9 in each sky.bin row give the width, depth,
 yaw angle in degrees and facade class for the wide view. The dimensions
@@ -163,7 +163,7 @@ See VERGES.txt for 115,947 additional samples along major roads and the
 wildlife crossings. Processing in build_verges.py, data in greenery.bin.
 The canopy and land-cover data are licensed under Creative Commons
 Attribution 4.0. The base game derived tree locations and heights from the
-canopy and mapped tree locations. Roll Lah! further samples and rounds
+canopy and mapped tree locations. Durian Roll further samples and rounds
 the estimates for a lightweight, stylised view. The trees are indicative.
 https://creativecommons.org/licenses/by/4.0/
 High Resolution Canopy Height Maps, Meta and World Resources Institute,

@@ -117,11 +117,11 @@ export async function filmHud() {
         p.fill()
       }
       p.save()
-      p.translate(17, 41)
+      p.translate(17, 42)
       p.rotate(-0.076)
       p.transform(1, 0, -0.07, 1, 0, 0)
-      font(36)
-      const word = len('Roll') + 5
+      font(30)
+      const word = len('Durian') + 6
       for (const [y, fill] of [
         [3, false],
         [0, false],
@@ -130,16 +130,16 @@ export async function filmHud() {
         p.strokeStyle = navy
         p.lineWidth = 5.9
         for (const [x, s, col] of [
-          [0, 'Roll', gold],
-          [word, 'Lah!', paper],
+          [0, 'Durian', gold],
+          [word, 'Roll', paper],
         ] as const) {
           p.fillStyle = col
           if (fill) p.fillText(s, x, y)
           else p.strokeText(s, x, y)
         }
       }
-      star(word + len('Lah!') + 9, -9, 8)
-      star(word + len('Lah!') + 16, 5, 4.7)
+      star(word + len('Roll') + 9, -9, 8)
+      star(word + len('Roll') + 16, 5, 4.7)
       p.restore()
       const [number, unit] = format(g.d).split(' ')
       font(25)

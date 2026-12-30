@@ -62,7 +62,7 @@ export const el = (id: string) => document.getElementById(id)!
 const escapeHTML = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const btn = (id: string, text: string, k = id) =>
   `<button class="round" id="${id}" aria-label="${text}" title="${text}">${icon(k)}</button>`
-const logo = `<div class="logo" aria-label="Roll Lah!"><span data-text="Roll">Roll</span> <span data-text="Lah!">Lah!</span><i>✦</i><b>✦</b></div>`
+const logo = `<div class="logo" role="img" aria-label="Durian Roll"><span data-text="Durian">Durian</span> <span data-text="Roll">Roll</span><i aria-hidden="true">✦</i><b aria-hidden="true">✦</b></div>`
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
@@ -1543,7 +1543,7 @@ export class Hud {
       }
     } else {
       title = 'Map data & credits'
-      body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
+      body = `<p>Durian Roll uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
    <p>Physical <a href="/map/erp.json" target="_blank">ERP frames</a> use LTA DataMall ERP Gantry, September 2026, under the Singapore Open Data Licence and © OpenStreetMap contributors (ODbL 1.0) via Fly Around SG. Prices are fictional.</p>
    <p>Contains LTA, HDB and <a href="https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view" target="_blank">NEA hawker centre data</a> under the Singapore Open Data Licence. Also uses Google Open Buildings heights, Meta and WRI canopy data, ESA WorldCover and GEDTM30 terrain.</p>
    <p><a href="/map/FOOTBRIDGES.txt" target="_blank">Pedestrian bridges</a> and the three <a href="/map/ECOLINKS.txt" target="_blank">wildlife crossings</a> use mapped paths and outlines. The <a href="/map/VERGES.txt" target="_blank">roadside trees</a> use estimated canopy heights. Planting, supports and signs are illustrative.</p>

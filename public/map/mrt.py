@@ -19,7 +19,7 @@ ROOT = Path(__file__).parent
 SOURCE_SHA256 = "73d675362f9ac7e68246076c1cb604bf2ae10f0ba3889b72689792f40e6798ef"
 # The upper viaduct clears its lower counterpart near Jurong East and
 # along the Tanah Merah branch. Other rail elevations are stylised to
-# match Roll Lah's flat street layer rather than the survey's ground datum.
+# match Durian Roll's flat street layer rather than the survey's ground datum.
 FLYOVERS = {"EW0": (10973.1, -5081.2), "EW1": (-12815.2, -5621.7)}
 
 

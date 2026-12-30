@@ -260,6 +260,11 @@ console.error = (...args: any[]) => {
   oldError(...args)
 }
 await import('./src/main.ts')
+for (const panel of ['hud', 'splash']) {
+  const brand = $(panel).querySelector('.logo')!
+  assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
+  assert.equal(Array.from(brand.querySelectorAll('span'), (s) => s.textContent).join(' '), 'Durian Roll')
+}
 for (let n = 0; n < 250 && !callbacks.length; n++) await wait()
 if (mode === 'network') {
   assert(!callbacks.length)

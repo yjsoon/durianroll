@@ -1,4 +1,4 @@
-Roll Lah! Singapore | Changi Airport
+Durian Roll | Changi Airport
 
 The geometry in src/changi.json is adapted from OpenStreetMap by
 build_changi.py. Map © OpenStreetMap contributors, ODbL 1.0.
