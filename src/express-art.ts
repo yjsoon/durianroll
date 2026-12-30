@@ -1,3 +1,4 @@
+import { aisle } from './market'
 import { underWildlife } from './footbridges'
 import * as T from 'three'
 import { boardsFor, underRail, type Board } from './board-layout'
@@ -399,7 +400,8 @@ function deck(
   }
 }
 
-type Patch = { root: T.Group; road: Carriageway; start: number; end: number }
+type Patch = { root: T.Group; road: Carriageway; start: number; end: number; tube: boolean; built: boolean }
+const marketExit = aisle(50, 0)
 export class ExpressView {
   root = new T.Group()
   private openings = new T.Group()
@@ -451,67 +453,93 @@ export class ExpressView {
       if (mesh.visible) this.openings.visible = true
     }
   }
+  private select(x: number, z: number) {
+    this.x = x
+    this.z = z
+    const selected = this.wanted
+    selected.clear()
+    this.data.around(
+      x,
+      z,
+      414,
+      ({ road }, at, _, dist) => {
+        const reach = Math.sqrt(414 ** 2 - dist ** 2) + 9
+        const start = Math.floor(Math.max(0, at - reach) / slice),
+          end = Math.floor(Math.min(road.length, at + reach) / slice)
+        for (let j = start; j <= end; j++) {
+          const key = road.id + ':' + j
+          if (selected.has(key)) continue
+          const a = slice * j,
+            b = Math.min(road.length, a + slice)
+          if (b - a < 0.01) continue
+          let block = this.patches.get(key)
+          if (!block) {
+            const root = new T.Group()
+            root.renderOrder = 2
+            const tube = portalDistance(road, (a + b) * 0.5) > (b - a) * 0.5 + 2
+            block = { road, start: a, end: b, root, tube, built: false }
+            this.root.add(root)
+          }
+          selected.set(key, block)
+        }
+      },
+      true,
+    )
+    for (const [key, item] of this.patches)
+      if (!selected.has(key)) {
+        item.root.removeFromParent()
+        item.root.traverse((c) => {
+          if (!(c instanceof T.Mesh)) return
+          c.geometry.dispose()
+          if (c.material.map) {
+            c.material.map.dispose()
+            c.material.dispose()
+          }
+        })
+      }
+    this.wanted = this.patches
+    this.patches = selected
+    this.wanted.clear()
+  }
+  private assemble(p: Patch, warm = false) {
+    let boards = this.boards.get(p.road)
+    if (!boards) {
+      boards = boardsFor(p.road, this.data, this.game)
+      this.boards.set(p.road, boards)
+      // Scanning a long main line for exit signs is a job of its own.
+      if (warm) return
+    }
+    deck(p.root, p.road, p.start, p.end, this.data, boards, this.game.mrt)
+    p.built = true
+  }
+  // A player leaving the hawker centre always passes the same ramp.
+  // Prepare a single section at a time with the entire layer hidden.
+  private warmed = false
+  warmExit() {
+    if (this.warmed || !this.game.indoors) return false
+    if (Math.hypot(marketExit.x - this.x, marketExit.z - this.z) > 33) this.select(marketExit.x, marketExit.z)
+    for (const patch of this.patches.values()) {
+      if (patch.built || patch.tube) continue
+      this.assemble(patch, true)
+      return true
+    }
+    this.warmed = true
+    return false
+  }
   update(g: Game) {
     const { x, z, d } = g
     this.root.visible = !g.indoors && !g.sea && d <= 120
     if (!this.root.visible) return
     if (Math.hypot(x - this.x, z - this.z) > 33) {
-      this.x = x
-      this.z = z
-      const selected = this.wanted
-      selected.clear()
-      this.data.around(
-        x,
-        z,
-        414,
-        ({ road }, at, _, dist) => {
-          const reach = Math.sqrt(414 ** 2 - dist ** 2) + 9
-          const start = Math.floor(Math.max(0, at - reach) / slice),
-            end = Math.floor(Math.min(road.length, at + reach) / slice)
-          for (let j = start; j <= end; j++) {
-            const key = road.id + ':' + j
-            if (selected.has(key)) continue
-            const a = slice * j,
-              b = Math.min(road.length, a + slice)
-            if (b - a < 0.01) continue
-            let block = this.patches.get(key)
-            if (!block) {
-              const root = new T.Group()
-              root.renderOrder = 2
-              block = { road, start: a, end: b, root }
-              let boards = this.boards.get(road)
-              if (!boards) {
-                boards = boardsFor(road, this.data, this.game)
-                this.boards.set(road, boards)
-              }
-              deck(root, road, a, b, this.data, boards, this.game.mrt)
-              this.root.add(root)
-            }
-            selected.set(key, block)
-          }
-        },
-        true,
-      )
-      for (const [key, item] of this.patches)
-        if (!selected.has(key)) {
-          item.root.removeFromParent()
-          item.root.traverse((c) => {
-            if (!(c instanceof T.Mesh)) return
-            c.geometry.dispose()
-            if (c.material.map) {
-              c.material.map.dispose()
-              c.material.dispose()
-            }
-          })
-        }
-      this.wanted = this.patches
-      this.patches = selected
+      this.select(x, z)
+      this.warmed = false
     }
     const active = g.carriage
     const trunk = active?.road.link
     const shared = (road: Carriageway, at: number, other: Carriageway) =>
       road.forks.some((f) => f.other === other && Math.abs(at - f.at) < f.length + 310)
-    for (const { root, road, start, end } of this.patches.values()) {
+    for (const patch of this.patches.values()) {
+      const { root, road, start, end, tube } = patch
       // On tightly stacked slip roads only the bore containing
       // the camera is visible. Keep the street behind the portal.
       if (
@@ -535,7 +563,6 @@ export class ExpressView {
           shared(active.road, active.at, road) ||
           (trunk?.from && shared(trunk.from.road, trunk.from.at + active.at, road)) ||
           (trunk?.into && shared(trunk.into.road, trunk.into.at + active.at - active.road.length, road)))
-      const tube = portalDistance(road, (start + end) * 0.5) > (end - start) * 0.5 + 2
       root.visible =
         (!tube ||
           !!connected ||
@@ -543,6 +570,7 @@ export class ExpressView {
             !g.tunnel &&
             portalDistance(road, (start + end) * 0.5) < 235)) &&
         (!g.tunnel || !!connected)
+      if (root.visible && !patch.built) this.assemble(patch)
     }
   }
 }

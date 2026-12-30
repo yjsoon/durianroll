@@ -353,7 +353,9 @@ export class IslandMap {
     if (!this.ready || this.dirty || this.game.sea) return
     // Split the downtown models over the approach. Leave alternate
     // frames for road cells, market props and nearby frontage.
-    if (++this.warmFrame % 2 === 0 && this.central.warm(this.game)) return
+    this.warmFrame++
+    if (this.warmFrame % 4 === 0 && this.game.d > 1 && this.highway?.warmExit()) return
+    if (this.warmFrame % 2 === 0 && this.central.warm(this.game)) return
     if (this.pendingLandmarks.size && this.game.d > 1.6) {
       const { x, z, d } = this.game
       for (const l of this.game.special) {

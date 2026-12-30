@@ -3,6 +3,8 @@ import * as T from 'three'
 import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game.ts'
 import { AerialCity } from './src/aerial'
+import { aisle } from './src/market'
+import { ExpressView } from './src/express-art'
 import { RadarBase } from './src/radar'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -58,6 +60,44 @@ function stats() {
   )
 }
 stats()
+// The road outside the hawker centre can be prepared in small sections.
+// A prepared ramp must contain exactly the geometry of a direct arrival.
+{
+  const view = map.highway!
+  const start = { x: game.x, z: game.z, onDeck: game.onDeck }
+  const signature = (v: ExpressView) => {
+    const out: number[][] = []
+    v.root.traverseVisible((o) => {
+      if (o instanceof T.Mesh)
+        out.push([
+          o.geometry.attributes.position.count,
+          o.geometry.index?.count ?? 0,
+          o.position.x,
+          o.position.z,
+        ])
+    })
+    return out
+  }
+  const exit = aisle(50, 0)
+  let frames = 0
+  while (view.warmExit()) {
+    assert(!view.root.visible)
+    assert(++frames < 160)
+  }
+  assert(frames >= 2)
+  Object.assign(game, exit, { onDeck: false })
+  view.update(game)
+  view.prepareLens(game)
+  const cold = new ExpressView(game.express!, new T.Scene(), game)
+  cold.update(game)
+  cold.prepareLens(game)
+  const geometry = signature(view)
+  assert(geometry.length > 5)
+  assert.deepEqual(geometry, signature(cold))
+  Object.assign(game, start)
+  view.update(game)
+  assert(!view.root.visible)
+}
 for (const d of [1, 4, 8, 22, 45, 128, 310, 700, 1500, 2000]) {
   game.d = d
   if (d >= 2000) game.sea = true
