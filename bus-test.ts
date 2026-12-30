@@ -6,8 +6,11 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { Traffic, type Network } from './src/traffic'
 import { Game } from './src/game'
-import { directory, stopView, searchStops } from './src/bus-stops'
+import { directory, stopView, searchStops, arrivalLink, findArrival } from './src/bus-stops'
 import { advance } from './src/motion'
+import { obscuresStop, postLocation } from './src/platform'
+import { makeProp } from './src/items'
+import { surfaces } from './src/contact'
 import { shelterCenter } from './src/layby'
 const life: Network = JSON.parse(gunzipSync(readFileSync('public/map/life.bin')).toString())
 const g = new Game(),
@@ -67,12 +70,7 @@ for (const [idx, stop] of entries.entries()) {
     blocked.push(stop.code + ' ' + (halted ? 'held' : 'missed') + ' ' + car.motion.wait.toFixed(1))
   city.cached.delete(id)
 }
-console.log(
-  'Continuous yielding checks',
-  blocked.length,
-  'potential lane obstructions',
-  blocked.slice(0, 30),
-)
+console.log('Continuous yielding checks', blocked.length, 'potential lane obstructions', blocked.slice(0, 30))
 console.log(
   entries.length,
   'listings',
@@ -136,3 +134,73 @@ for (const [number, stop, destination] of [
   const original = stopView(city, g, a.stop)
   assert(Number.isFinite(original.wait))
 }
+
+assert(life.pads && Object.keys(life.pads).length === 4722)
+assert.equal(Object.values(life.pads).filter((p) => !!p[1]).length, 3994)
+assert.equal(life.pads['10141'][1], 'B03')
+assert.equal(life.pads['54247'][1], 'B18')
+assert(Object.values(life.pads).some(([len]) => len === 0))
+for (const [code, [length, roof, u, v]] of Object.entries(life.pads)) {
+  assert([0, 6, 9, 12].includes(length) && (!roof || /^B\d{1,3}[A-Z]?$/.test(roof)), code)
+  if (!length) assert(Number.isFinite(u) && Number.isFinite(v))
+}
+for (const [code, no] of [
+  ['03129', '107'],
+  ['54247', '86'],
+  ['03509', '97e'],
+  ['10141', '123M'],
+]) {
+  const route = findArrival(city, g, new URLSearchParams({ stop: code, bus: no.toUpperCase() }))
+  assert(route && route.stop.code === code && route.route === no)
+  const link = new URL(arrivalLink('https://example.org/roll/?trial=1&postal=123456#frag', route))
+  assert(link.pathname === '/roll/' && !link.hash)
+  assert.equal(link.search, '?bus=' + no + '&stop=' + code)
+  assert.equal(findArrival(city, g, link.searchParams)?.dest, route.dest)
+}
+assert(findArrival(city, g, new URLSearchParams('bus=86')))
+for (const request of [
+  'bus=99999&stop=03509',
+  'bus=106&stop=MBS',
+  'bus=33&stop=123456',
+  'bus=!!!',
+  'bus=',
+  'stop=03509',
+  'bus=107&stop=10141',
+]) {
+  assert.equal(findArrival(city, g, new URLSearchParams(request)), undefined)
+}
+console.log('Checked shelter assignments, service links and malformed arrivals')
+
+// The hanging boards, bollards and roof need physical contact at the
+// heights at which a player can see them. The camera can still follow
+// a small durian between the two rows.
+for (const length of [6, 9, 12] as const) {
+  const fixture = makeProp('platform', 35, 7, -6, 0.78, length)
+  fixture.platform = [length, '']
+  const dist = (u: number, v: number, reach: number) => {
+    const c = Math.cos(fixture.yaw),
+      s = Math.sin(fixture.yaw)
+    return Math.min(
+      ...surfaces(fixture, fixture.x + c * u + s * v, fixture.z - s * u + c * v, reach).map(
+        (p) => p.distance,
+      ),
+    )
+  }
+  assert(dist(0.54, 1.042, 0.62) < 0, 'through bollard')
+  assert(dist(postLocation(length), 0.955, 0.39) < 0, 'through post')
+  assert(dist(-0.8, 0.28, 0.61) > 0.31, 'exit blocked')
+  assert(dist(length * 0.5, -0.43, 2.65) < 0, 'suspended plate')
+  assert(dist(0, 0.13, 3.01) < 0, 'through roof')
+  assert(dist(0, 0.13, 0.51) > 0.33, 'low passage')
+  for (const yaw of [0, 0.49, 1.5, 3.8]) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw)
+    const shot = (u: number, v: number, y: number, dx: number, dz: number, dy: number) =>
+      obscuresStop(length, yaw, c * u + s * v, c * v - s * u, y, c * dx + s * dz, c * dz - s * dx, dy, 0.17)
+    assert(!shot(-0.86, 0.21, 0.68, 2.4, 0, 0.86), 'clear bench aisle hidden')
+    assert(shot(-0.86, 0.21, 0.68, 2.4, 0, 3.0), 'looking through roof')
+    assert(!shot(-0.2, 1.82, 0.68, -3.4, 0, 0.85), 'outside kerb hidden')
+    assert(shot(-0.86, 0.21, 0.68, 0, -1.8, 0.29), 'rear screen invisible')
+  }
+}
+console.log('Checked benches, clearances, boards and camera sightlines')

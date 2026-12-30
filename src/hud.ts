@@ -17,7 +17,7 @@ import { stationVisits, downtownItems, landingPlace } from './visits'
 import { AtlasView, type Destination } from './atlas-view'
 import { Ambience } from './ambience'
 import { drawPaths, radarPickups, RadarBase } from './radar'
-import { directory, stopView, searchStops } from './bus-stops'
+import { directory, stopView, searchStops, arrivalLink, type Arrival } from './bus-stops'
 import { saves } from './saves'
 import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item } from './game'
 import { collection, ticket, Turntable } from './collection'
@@ -707,14 +707,17 @@ export class Hud {
       this.close()
     }
   }
+  private busFilter = ''
   busList() {
     const input = el('findStop') as HTMLInputElement
     const results = el('stops')
     const g = this.g,
       traffic = g.traffic!
     const stops = directory(traffic, g)
+    input.value = this.busFilter
     const show = () => {
       if (this.travelling) return
+      this.busFilter = input.value
       const found = searchStops(stops, input.value)
       results.replaceChildren()
       if (!found.length) {
@@ -760,6 +763,14 @@ export class Hud {
               chip.onclick = () => go(n)
             }
             lines.appendChild(chip)
+          }
+          if (stop.active) {
+            const share = document.createElement('button')
+            share.className = 'link-bus'
+            share.setAttribute('aria-label', 'Share the arrival of ' + route + ' at ' + stop.name)
+            share.textContent = 'Share ' + route
+            share.onclick = () => this.show('share', undefined, { stop, route, dest })
+            lines.appendChild(share)
           }
           card.appendChild(lines)
           results.appendChild(card)
@@ -957,7 +968,7 @@ export class Hud {
       results()
     }
   }
-  show(which: string, launch?: Destination) {
+  show(which: string, launch?: Destination, ride?: Arrival) {
     const g = this.g
     if (which === 'challenge' && g.trial) which = 'end'
     this.museum = undefined
@@ -1432,10 +1443,17 @@ export class Hud {
       }
     } else if (which === 'share') {
       const route = launch && roadLink(location.href, launch)
-      title = route ? 'Share this route' : 'Share this spot'
-      const url = route ?? rollLink(location.href, g)
-      const message =
-        route && launch
+      title = ride ? 'Share bus ' + escapeHTML(ride.route) : route ? 'Share this route' : 'Share this spot'
+      const url = ride ? arrivalLink(location.href, ride) : (route ?? rollLink(location.href, g))
+      const message = ride
+        ? '<p><b>' +
+          escapeHTML(ride.stop.name) +
+          ' · ' +
+          ride.stop.code +
+          '</b><br>' +
+          escapeHTML(ride.route + ' to ' + ride.dest) +
+          '</p><p>Start beside the stop as the bus pulls in. This simulated trip begins in Free Play and leaves your saved roll alone.</p>'
+        : route && launch
           ? '<p><b>' +
             escapeHTML(launch.name) +
             '</b><br>' +
@@ -1466,7 +1484,9 @@ export class Hud {
           },
           'primary',
         ) +
-        action('Back to map', () => this.show('map'))
+        (ride
+          ? action('Back to stops', () => this.show('transit'))
+          : action('Back to map', () => this.show('map')))
       mount = () => {
         const input = el('spotLink') as HTMLInputElement
         input.value = url
@@ -1521,7 +1541,7 @@ export class Hud {
     } else if (which === 'transit') {
       title = 'Bus stops'
       body =
-        '<p>Find a road, stop or service. Tap any green number to watch that bus arrive. Try 33 in Tiong Bahru or 106 at Bayfront. Arrivals are simulated. Grey numbers are for reference.</p>' +
+        '<p>Find a road, stop or service. Tap any green number to watch that bus arrive. Try 33 at Blk 18, 106 at Bayfront or an electric 107 at UIC Bldg. Arrivals are simulated. Grey numbers are for reference.</p>' +
         action('Back to map', () => this.show('map'), 'primary') +
         '<input id="findStop" type="search" aria-label="Find a bus stop" placeholder="Try 33, 03509 or Bayfront"><div id="stops"></div>'
     } else if (which === 'food') {
@@ -1577,6 +1597,7 @@ export class Hud {
    <p>Subzones from URA Master Plan 2025, Heritage Trees from NParks and Monuments from the National Heritage Board via data.gov.sg. <a href="/map/NEIGHBOURHOODS.txt" target="_blank">Sources and Singapore Open Data Licence</a>.</p>
    <p>Search residential blocks by address or postal code using HDB Property Information, HDB Existing Building and OpenStreetMap. <a href="/map/HDB.txt" target="_blank">Block records, sources &amp; estimates</a></p>
    <p>Shop names and positions come from © OpenStreetMap contributors. The signs and displays are illustrative. <a href="/map/SHOPS.txt" target="_blank">Shopfront credits and data</a>.</p>
+   <p>Contains <a href="https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view" target="_blank">LTA Bus Stop</a> information accessed on 30 December 2026 via data.gov.sg under the <a href="https://data.gov.sg/open-data-licence" target="_blank">Singapore Open Data Licence</a>. <a href="/map/TRANSPORT.txt" target="_blank">Shelter codes, models and assumptions</a>.</p>
    <p>Selected stop and service information © Land Transport Authority, via <a href="https://github.com/cheeaun/sgbusdata" target="_blank">Chee Aun’s SG Bus Data</a>. Destination displays use abbreviated terminus names. Vehicle types, arrivals and journeys along local street segments are simulated. Stop name casing checked upstream with SimplyGo / TransitLink. <a href="/map/streets/CREDITS.txt" target="_blank">Island-wide street sources</a>.</p>
    <p>The upstairs food centre is an original interpretation of Tiong Bahru Market at 30 Seng Poh Road. The playable aisle represents part of its 83 cooked food stalls.</p>
    <p>The market, street, bus, jet and wave effects were made with OpenAI Sound.</p>

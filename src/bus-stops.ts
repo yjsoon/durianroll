@@ -118,3 +118,29 @@ export function searchStops(stops: BusStop[], input: string) {
   if (byService || /^\d{5}$/.test(q)) found.sort((a, b) => a.rank - b.rank)
   return found
 }
+
+// A share URL describes a scheduled arrival, never a recording of a
+// player's location, size or inventory. Keep lower-case route suffixes.
+export type Arrival = { stop: BusStop; route: string; dest: string }
+export function arrivalLink(page: string, ride: Arrival) {
+  const link = new URL(page)
+  link.search = ''
+  link.hash = ''
+  link.searchParams.set('bus', ride.route)
+  link.searchParams.set('stop', ride.stop.code)
+  return link.href
+}
+export function findArrival(traffic: Traffic, g: Game, params: URLSearchParams): Arrival | undefined {
+  const no = params.get('bus')?.trim().toLowerCase()
+  const code = params.get('stop')
+  if (!no || !/^[0-9a-z]{1,7}$/.test(no) || (code !== null && !/^\d{5}$/.test(code))) return
+  let choice: Arrival | undefined
+  for (const stop of directory(traffic, g)) {
+    if (!stop.active || (code !== null && stop.code !== code)) continue
+    const pair = stop.choices.find(([route]) => route.toLowerCase() === no)
+    if (!pair) continue
+    if (!choice || stop.distance < choice.stop.distance) choice = { stop, route: pair[0], dest: pair[1] }
+    if (code) break
+  }
+  return choice
+}

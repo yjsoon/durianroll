@@ -69,7 +69,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - Try **Flats** in the map. Search `Blk 71 Seng Poh Rd`, `174 Lor 1 TPY` or a six-digit postal code. Pick a result for its completion year, number of storeys and pickup size. **Jump** moves your current durian. Opening a postal link starts a separate 85 cm durian and keeps your main save intact.
 - Choose **Void decks** on the map to find a shortcut under a block. Jump there at 2.5 m or smaller and head for the tissue packets, drinks and snacks by the lift. Extra growth waits until you clear the opposite wall or roll back out. Try `/?postal=570308` in Bishan.
 - Search the map for a street sign, shop, monument or heritage tree. **Share my view** makes a link with coordinates, bearing and diameter up to 1,600 m. A shared view has its own Free Play session. It leaves the main save alone.
-- The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. The hawker directory searches 122 NEA centres by name.
+- The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. Send a particular departure with the share button or try `?bus=86&stop=54247`. The link starts a 1.15 m Free Play outing and keeps your main save. With just a bus number, the game selects a stop. The hawker directory searches 122 NEA centres by name.
 - A second pickup within two seconds starts a streak. Mix in something different after three of a kind. The multiplier goes up to ×12 and affects points only. A golden kopi pulls nearby small food and paper items towards the durian for six seconds.
 - A landmark goes into the finds rail while you keep rolling. C opens your collection. Drag a model or focus it and use arrow keys to rotate it. Bus tickets keep the service and destination you picked up. Try matching a Comfort blue taxi, taxi sign and street name sign for the **Flag down a cab** set.
 - Find the four **Window shopping** buildings on the map under **Malls**. Look for Tang Plaza opposite ION, then head east past Wisma Atria to Ngee Ann City. Cavenagh, Jubilee and Helix bridges complete **River crossings**.
@@ -83,6 +83,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | --- | --- |
 | ![The durian on Shenton Way among downtown office towers](docs/images/shenton.webp) | ![Jewel and the airport control tower](docs/images/changi.webp) |
 | [Follow the original street reference](docs/reference-ride.md) | Catch a passenger jet at 158 m, a wide-body at 267.2 m and a superjumbo at 319.2 m. Then head for the control tower and Jewel. |
+| **Blk 18, Tiong Bahru** | **UIC Building, Shenton Way** |
+| ![A Lush Green service 33 beside Blk 18, pole 10141 and shelter B03](docs/images/blk18.webp) | ![An electric service 107 pulling up at UIC Building](docs/images/uic.webp) |
+| `?bus=33&stop=10141` | `?bus=107&stop=03129` |
 | **Tampines Street 61** | **Inside the void deck** |
 | ![A durian facing the number plate at Block 619A](docs/images/tampines.webp) | ![A resident and a cat passing between the lift and the letterboxes](docs/images/void-deck.webp) |
 | Look for the block number and the postal code above the opening. | Hold Shift and W to reach the far side. Look back with Q or E. |
@@ -195,6 +198,8 @@ Through traffic uses the posted limits where available, with fallbacks of 80 km/
 
 ![Citybound ECP passing the Singapore Flyer on Benjamin Sheares Bridge](docs/images/sheares.webp)
 
+The [bus stop directory](public/map/TRANSPORT.txt) lists 5,208 stops. There are 23,005 animated stop and service choices at 4,722 of them. Look out for the blue stop code, destination LEDs, sliding exit doors and a passenger alighting as another boards. The local fleet includes single-deck, double-deck and electric models. The [LTA pole data](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view) supplied 3,994 B-numbers. We infer the shelter size from the space beside the road. Try `?bus=199&stop=27199` under the works at NTU or `?bus=80&stop=05241` beside the five-foot way on Kreta Ayer Road. Service times, models and passenger movement are simulated.
+
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
@@ -209,7 +214,7 @@ Map © OpenStreetMap contributors. The derived OSM database is available under O
 
 The repository includes the generated files. To regenerate them, use the linked Fly Around SG snapshot as `BASE`. Use Python 3.11+ with Shapely 2.1+, NumPy, SciPy, ContourPy 1.3+, pyproj 3 and osmium. In a separate `TRANSIT` folder, save the [NEA Hawker Centres GeoJSON](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) as `hawker.json`, [stops.min.json](https://data.busrouter.sg/v1/stops.min.json) as `stops.json` and [services.min.json](https://data.busrouter.sg/v1/services.min.json) as `services.json`. The latter two come from [Chee Aun’s SG Bus Data](https://github.com/cheeaun/sgbusdata), © LTA. For rail and aviation, use the pinned network.json in [MRT.txt](public/map/MRT.txt) and the BBBike extract in [CHANGI.txt](public/map/CHANGI.txt). Use the same .osm.pbf for expressways, shopfronts and the additional footbridges. Save the three GeoJSON files in [NEIGHBOURHOODS.txt](public/map/NEIGHBOURHOODS.txt) as `sub25.geojson`, `trees.geojson` and `mon.geojson` in `TRANSIT`. Extract all five [SingaRide archives](https://singaride.com/map-data/) into a shared `RIDE` directory, preserving the `data/` and `tiles/` folders.
 
-For residential blocks add [the HDB downloads](public/map/HDB.txt) to `TRANSIT` as `hdb.csv` and `hdb-buildings.geojson`.
+Save the [LTA Bus Stop GeoJSON](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view) in `TRANSIT` as `ltastops.geojson`. For residential blocks add [the HDB downloads](public/map/HDB.txt) to `TRANSIT` as `hdb.csv` and `hdb-buildings.geojson`.
 
 New snapshots can change IDs and service totals. Use an isolated checkout for regeneration.
 
@@ -243,9 +248,10 @@ python -B public/map/build_verges.py "$BASE"
 python public/map/build_corners.py "$RIDE"
 node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$TRANSIT/Singapore.osm.pbf"
 npm run curbs
-python public/map/build_stops.py
 node --import tsx deck-approach-test.ts --apply
 python -B public/map/build_passages.py "$BASE"
+python -B public/map/build_stops.py
+python -B public/map/build_platforms.py "$TRANSIT/ltastops.geojson"
 npm run test-ecolinks
 npm run test-greenery
 npm run test-passages

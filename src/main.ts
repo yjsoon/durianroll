@@ -15,6 +15,7 @@ import { clamp } from './geo'
 import type { Network } from './traffic'
 import { isSite } from './districts'
 import { streetStarts, type StreetName } from './street-tour'
+import { findArrival, stopView } from './bus-stops'
 import { Watch } from './watch'
 setup()
 async function launch() {
@@ -44,9 +45,10 @@ async function launch() {
     const [x, z] = mall.landing
     here = { x, z, yaw: mall.yaw, d: 2, hall: false }
   }
+  const busRequest = !watching && !game.spotting && !here && !route && !postal && params.has('bus')
   game.outing = !!here
   const trial =
-    watching || game.spotting || here || route || postal
+    watching || game.spotting || here || route || postal || busRequest
       ? null
       : (params.get('trial') ?? session.getItem('sgTrial'))
   // The first street edition saved a position on the old ground plane.
@@ -65,7 +67,10 @@ async function launch() {
   if (tour) el('firstTip').textContent = 'Watch the short route, then take over any time.'
   else if (watching)
     el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
-  else if (route) {
+  else if (busRequest) {
+    el('loadtext').textContent = 'Finding your bus stop…'
+    el('firstTip').textContent = 'Watch the doors, then roll off to explore the neighbourhood.'
+  } else if (route) {
     el('loadtext').textContent = 'Finding your road…'
     el('firstTip').textContent =
       params.get('cruise') === '1'
@@ -104,6 +109,13 @@ async function launch() {
   const home = postal ? map.housing?.byPostal.get(postal) : undefined
   if (home && (!tour || home[11])) {
     here = { x: home[8], z: home[9], yaw: -home[10], d: 0.85, hall: false }
+    game.outing = true
+  }
+  const arrival = busRequest && game.traffic ? findArrival(game.traffic, game, params) : undefined
+  if (arrival && game.traffic) {
+    const { x, z, yaw, wait } = stopView(game.traffic, game, arrival.stop, arrival.route)
+    game.streetTime += wait
+    here = { x, z, yaw, d: 1.15, hall: false }
     game.outing = true
   }
   if (here) {
@@ -205,6 +217,8 @@ async function launch() {
       for (const k of [
         'changi',
         'port',
+        'bus',
+        'stop',
         'at',
         'heading',
         'deck',
@@ -228,7 +242,20 @@ async function launch() {
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
-    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'mall', 'road', 'carriage', 'cruise', 'exit'])
+    for (const k of [
+      'at',
+      'heading',
+      'deck',
+      'd',
+      'postal',
+      'mall',
+      'road',
+      'carriage',
+      'cruise',
+      'exit',
+      'bus',
+      'stop',
+    ])
       url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
     if (mode === 'port') {
@@ -345,6 +372,9 @@ async function launch() {
   if (game.portRun) hud.notify('Catch the ferry, then go for cargo. Follow the gold marker.')
   else if (game.outing && params.get('port') === '1')
     hud.notify('Port data unavailable. Free Play is still open.')
+  else if (arrival && game.outing)
+    hud.notify('Bus ' + arrival.route + ' · ' + arrival.stop.name + ' · ' + arrival.stop.code)
+  else if (busRequest) hud.notify('No matching bus here. Choose Bus stops on the map.')
   else if (game.outing)
     hud.notify(
       road

@@ -37,6 +37,7 @@ if (!mode) {
     'airport',
     'ferry',
     'port',
+    'electric',
     'replay',
     'shenton',
     'bugis',
@@ -91,6 +92,7 @@ if (
     'airport',
     'ferry',
     'port',
+    'electric',
     'postal',
     'wrongPostal',
   ].includes(mode)
@@ -174,31 +176,33 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'port'
-    ? '?port=1'
-    : mode === 'erp'
-      ? '?road=ERP+ECP&cruise=1'
-      : mode === 'cruise'
-        ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
-        : mode === 'roads'
-          ? '?road=PIE'
-          : mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis'
-            ? '?watch=' + mode
-            : mode === 'postal'
-              ? '?postal=521619'
-              : mode === 'wrongPostal'
-                ? '?postal=000000'
-                : mode === 'shared'
-                  ? '?at=1.27850,103.84966&heading=30&d=2'
-                  : mode === 'airport'
-                    ? '?changi=1'
-                    : mode === 'replay'
-                      ? '?watch=mbs'
-                      : mode === 'trial'
-                        ? '?trial=0'
-                        : mode === 'freeRoll'
-                          ? '?pace=free'
-                          : ''
+  mode === 'electric'
+    ? '?bus=107&stop=03129'
+    : mode === 'port'
+      ? '?port=1'
+      : mode === 'erp'
+        ? '?road=ERP+ECP&cruise=1'
+        : mode === 'cruise'
+          ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
+          : mode === 'roads'
+            ? '?road=PIE'
+            : mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis'
+              ? '?watch=' + mode
+              : mode === 'postal'
+                ? '?postal=521619'
+                : mode === 'wrongPostal'
+                  ? '?postal=000000'
+                  : mode === 'shared'
+                    ? '?at=1.27850,103.84966&heading=30&d=2'
+                    : mode === 'airport'
+                      ? '?changi=1'
+                      : mode === 'replay'
+                        ? '?watch=mbs'
+                        : mode === 'trial'
+                          ? '?trial=0'
+                          : mode === 'freeRoll'
+                            ? '?pace=free'
+                            : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -683,6 +687,39 @@ if (mode === 'countdown') {
   assert.equal(count, g.count)
   await step(20, 60)
   assert(g.elapsed > 241 && $('clock').textContent === '4:01')
+}
+if (mode === 'electric') {
+  const g = game!
+  assert(g.outing && !g.countdown && !g.indoors && !g.trial && !g.spotting)
+  assert.equal(g.d, 1.15)
+  const bus = () =>
+    g.actors.find(
+      (t) => t.route === '107' && Math.hypot(t.x - g.x, t.z - g.z) < 30 && t.motion?.boarding !== undefined,
+    )
+  let arrived = false
+  for (let i = 0; i < 150; i++) {
+    await step(1, 50)
+    if (bus()) arrived = true
+  }
+  assert(arrived, '107 did not open its doors')
+  assert(!bus(), '107 did not leave the UIC platform')
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('location').click()
+  action('Bus stops')
+  $('findStop').value = '97e 03509'
+  $('findStop').oninput()
+  const btn = $('stops').querySelector('.link-bus')
+  assert.equal(btn.textContent, 'Share 97e')
+  btn.click()
+  const url = new URL($('spotLink').value)
+  assert.equal(url.search, '?bus=97e&stop=03509')
+  action('Back to stops')
+  assert.equal($('findStop').value, '97e 03509')
+  close()
+  await step(2)
+  $('pause').click()
+  action('Back to my roll')
+  assert(changed && !changed.includes('bus') && !changed.includes('stop='))
 }
 if (mode === 'port') {
   const g = game!
