@@ -45,6 +45,7 @@ export type Item = {
   route?: string
   dest?: string
   stop?: string
+  address?: string
   placard?: [string, string, string]
 }
 export function makeProp(

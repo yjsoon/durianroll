@@ -1,0 +1,48 @@
+Roll Lah! Singapore | Residential blocks
+
+Contains information from HDB Property Information and HDB Existing
+Building accessed on 30 December 2026 via data.gov.sg, made available
+under the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view
+https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view
+
+Map © OpenStreetMap contributors, Open Database Licence 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Singapore extract from BBBike
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+The developer can rebuild this snapshot with build_housing.py. Save the
+two HDB files as hdb.csv and hdb-buildings.geojson, respectively. Use the
+same OSM extract as SHOPS.txt and the game map described in CREDITS.txt.
+The camera placement uses street features from the sources in RIDE.txt
+and streets/CREDITS.txt. See README.md for command order.
+
+Matching and limitations
+
+The build uses a block number, postal code and a normalised street name
+from the public address tags. Where an address tag is missing, a street
+code needs evidence from at least two distinct numbers and agreement on
+the street. We omit ambiguous keys and non-residential buildings. A chosen
+HDB polygon and its game footprint must overlap by more than 54% of the
+area of the larger polygon. Of 10,267 matches, 9,859 used direct address
+matches. Of those 10,267, 10,239 had a suitable view for the directory.
+These addresses cover 604 streets. Searches run locally. No unit numbers
+or personal records are used.
+
+The storey count and year use max_floor_lvl and year_completed. For 112
+matching residential blocks with at least four storeys, the previous
+height fell outside 2.4 to 4.85 m per storey. We estimated these heights
+as three metres per storey plus a 1.5 m roof allowance. As with the game
+buildings, heights and pickup thresholds are approximate. Block plates,
+colours and camera positions are illustrations. Signs do not identify
+actual entrances. Traffic and pedestrians can move through the view.
+Blocks 58 and 71 Seng Poh Road use the original market street models.
+
+Download the derived database and build script under ODbL 1.0
+https://github.com/yjsoon/durianroll/raw/main/public/map/housing.bin
+https://github.com/yjsoon/durianroll/raw/main/src/flat-heights.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_housing.py
+
+No government agency endorses this project.

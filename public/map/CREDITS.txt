@@ -128,6 +128,8 @@ https://datamall.lta.gov.sg/content/datamall/en/static-data.html
 Housing & Development Board, HDB Property Information and HDB Existing
 Building, accessed 23 December 2026. Fly Around SG used matched addresses
 and footprints to estimate building heights, block numbers and facades.
+Roll Lah! also accessed both sets on 30 December 2026. The additional
+address matches and height estimates are described in HDB.txt.
 https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view
 https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view
 

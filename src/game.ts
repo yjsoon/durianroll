@@ -1,3 +1,4 @@
+import { setFlatHeights, type Housing } from './housing'
 import type { Corners } from './corners'
 import { trees, byTrunk } from './heritage'
 import type { Shopfronts } from './shopfronts'
@@ -236,6 +237,7 @@ export class Game {
   sky: Sky[] = []
   footprints = new Map<number, Pt[]>()
   names = new Map<number, string>()
+  housing?: Housing
   winTime = 0
   trial?: Goal
   ghost?: TrialGhost
@@ -321,6 +323,7 @@ export class Game {
   }
   configure(data: Overview, sky: Sky[], special: Item[]) {
     setCbdHeights(sky)
+    setFlatHeights(sky)
     this.sky = sky
     this.mrt = new MRT(sky)
     this.air = new AirTraffic()
@@ -568,6 +571,7 @@ export class Game {
   }
   building(i: number): Item {
     const [x, z, , , height, , , angle] = this.sky[i]
+    const flat = this.housing?.byIndex.get(i)
     return {
       x,
       z,
@@ -579,7 +583,10 @@ export class Game {
       idx: i,
       points: cbdBase(i) ?? this.footprints.get(i),
       yaw: ((angle || 0) * Math.PI) / 180,
-      name: cbd.get(i)?.name ?? (this.names.get(i) || (height > 35 ? 'Tower block' : 'Building')),
+      name:
+        cbd.get(i)?.name ??
+        (flat ? 'Blk ' + flat[1] : this.names.get(i) || (height > 35 ? 'Tower block' : 'Building')),
+      address: flat ? flat[2] + ' · ' + flat[5] : undefined,
     }
   }
   private blockHit = (i: number) => {

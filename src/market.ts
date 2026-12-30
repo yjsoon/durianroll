@@ -43,8 +43,7 @@ export function road() {
     const f = i + 0.5
     const z = -3.59 - Math.min(2.62, Math.max(0, Math.min((f - 34) * 0.255, (65 - f) * 0.255)))
     const w = 7.65 + z
-    if (w > 0.05)
-      a.box([0xd7c8ae, 0xe6d6bc, 0xe3d7bf][(i + 18) % 3], f, 0.038, z - w * 0.5, 0.986, 0.056, w)
+    if (w > 0.05) a.box([0xd7c8ae, 0xe6d6bc, 0xe3d7bf][(i + 18) % 3], f, 0.038, z - w * 0.5, 0.986, 0.056, w)
     if (f < 43 || f > 56) a.box(0xe6d6bd, f, 0.032, 10.1, 0.985, 0.067, 3.84)
   }
   for (let [x, w] of [
@@ -259,6 +258,11 @@ export function flats(index: number) {
       0.12,
       i * 0.314,
     )
+  // The address band occupies the lintel above the existing shop signs.
+  // Keep the centre aligned with the street viewpoint in build_housing.py.
+  const panel = index === 71 ? 18.99 : 81.5
+  a.box(cream, panel, 4.38, 11.504, 6.43, 0.76, 0.19)
+  label(g, index + '  SENG POH ROAD', panel, 4.38, 11.39, 6.32, 0.68, '#155e52', '#fff2cf', Math.PI)
   balconies(a, x)
   serviceSide(a, x, index)
   label(g, String(index), x + 57.09, 8.13, 20.7, 3, 2.21, '#fff3db', '#18504e', Math.PI / 2)
@@ -295,8 +299,7 @@ function serviceSide(a: Art, x: number, index: number) {
         a.box(pane, end + side * 0.028, y, z, 0.215, 1.87, w)
         a.box(cream, end + side * 0.148, y - 0.943, z, 0.265, 0.119, w + 0.148)
         a.box(white, end + side * 0.128, y + 0.51, z, 0.055, 0.091, w)
-        for (const k of [-1, 0, 1])
-          a.box(cream, end + side * 0.134, y, z + k * w * 0.25, 0.053, 1.88, 0.077)
+        for (const k of [-1, 0, 1]) a.box(cream, end + side * 0.134, y, z + k * w * 0.25, 0.053, 1.88, 0.077)
         a.box(rim, end + side * 0.18, y, z + side * w * 0.391, 0.048, 1.811, w * 0.235)
       }
     }

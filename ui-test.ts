@@ -24,6 +24,8 @@ if (!mode) {
     'controls',
     'trial',
     'shared',
+    'postal',
+    'wrongPostal',
     'countdown',
     'airport',
     'replay',
@@ -62,7 +64,8 @@ const existing = JSON.stringify({
   onDeck: true,
   yaw: 2.479,
 })
-if (['replay', 'restore', 'trial', 'shared', 'airport'].includes(mode)) data.set('sgMarketSave', existing)
+if (['replay', 'restore', 'trial', 'shared', 'airport', 'postal', 'wrongPostal'].includes(mode))
+  data.set('sgMarketSave', existing)
 const tiles: string[] = []
 if (mode === 'offshore') {
   const read = tileReader.read
@@ -141,17 +144,21 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'shared'
-    ? '?at=1.27850,103.84966&heading=30&d=2'
-    : mode === 'airport'
-      ? '?changi=1'
-      : mode === 'replay'
-        ? '?watch=mbs'
-        : mode === 'trial'
-          ? '?trial=0'
-          : mode === 'freeRoll'
-            ? '?pace=free'
-            : ''
+  mode === 'postal'
+    ? '?postal=521619'
+    : mode === 'wrongPostal'
+      ? '?postal=000000'
+      : mode === 'shared'
+        ? '?at=1.27850,103.84966&heading=30&d=2'
+        : mode === 'airport'
+          ? '?changi=1'
+          : mode === 'replay'
+            ? '?watch=mbs'
+            : mode === 'trial'
+              ? '?trial=0'
+              : mode === 'freeRoll'
+                ? '?pace=free'
+                : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -256,6 +263,22 @@ const jump = async () => {
   assert(!$('menu').open, 'jump did not resume')
 }
 await step(3)
+if (mode === 'postal') {
+  const g = game!
+  assert(g.outing && !g.countdown && !g.indoors && !g.trial)
+  assert(Math.hypot(g.x - 9228, g.z + 8520.3) < 0.1)
+  assert.equal(g.sky[118780][4], 49.5)
+  assert.equal(g.d, 0.85)
+  assert(Math.cos(g.yaw) < -0.99)
+  $('pause').click()
+  action('Back to my roll')
+  assert(!changed.includes('postal=') && changed.length > 0)
+  assert.equal(data.get('sgMarketSave'), existing)
+}
+if (mode === 'wrongPostal') {
+  assert(!game!.outing)
+  assert.equal(data.get('sgMarketSave'), existing)
+}
 if (mode === 'shared') {
   const g = game!
   assert(g.outing && !g.indoors && !g.countdown && !g.trial)
@@ -276,6 +299,12 @@ if (mode === 'shared') {
   for (const [query, entry, url] of [
     ['shenton way street sign', 'Shenton Way', 'singaride.com/map-data/'],
     ['Tanamera Coffee', 'Tanamera Coffee', 'openstreetmap.org/node/11668402658'],
+    ['160071', 'Blk 71 Seng Poh Road', 'data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f'],
+    [
+      'Blk 619A Tampines St 61',
+      'Blk 619A Tampines Street 61',
+      'data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f',
+    ],
     ['ht-2016-274', 'Mango', 'nparks.gov.sg'],
     ['former telok ayer market', 'Lau Pa Sat', 'roots.gov.sg'],
   ]) {
@@ -287,7 +316,14 @@ if (mode === 'shared') {
     assert(result?.textContent.includes(entry), entry)
     result.click()
     assert($('selection').querySelector('a').href.includes(url))
-    if (query === 'ht-2016-274') {
+    if (query === 'Blk 619A Tampines St 61') {
+      $('goTo').click()
+      await jump()
+      await step(3)
+      assert(Math.hypot(g.x - 9228, g.z + 8520.3) < 0.5)
+      assert.equal(g.sky[118780][4], 49.5)
+      assert.equal(g.elapsed, 0)
+    } else if (query === 'ht-2016-274') {
       $('goTo').click()
       await jump()
       await step(3)

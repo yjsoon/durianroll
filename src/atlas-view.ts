@@ -1,3 +1,4 @@
+import { blockId, flatName, type Flat } from './housing'
 import { cornerId } from './corners'
 import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
@@ -20,6 +21,7 @@ type Kind =
   | 'monument'
   | 'sign'
   | 'shop'
+  | 'block'
 export type Destination = {
   name: string
   x: number
@@ -34,6 +36,31 @@ export type Destination = {
   code?: string
   locked?: boolean
 }
+export function blockDestination(flat: Flat, g: Game): Destination | undefined {
+  const [i, , , postal, levels, year, x, z, bx, bz, outward] = flat
+  const id = blockId(i)
+  const site = id.startsWith('b') ? undefined : g.special.find((t) => t.id === id)
+  if (!site && (g.omitted.has(i) || !g.sky[i])) return
+  const size = site?.s ?? g.buildingSize(i)
+  const collected = g.taken.has(id)
+  return {
+    name: flatName(flat),
+    x,
+    z,
+    id: collected ? undefined : id,
+    kind: 'block',
+    note: [
+      postal,
+      levels + ' storeys',
+      String(year),
+      collected ? 'Collected' : 'Collect at ' + requirement(4 * size),
+    ].join(' · '),
+    landing: [bx, bz],
+    yaw: -outward,
+    source: 'https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view',
+  }
+}
+
 type Point = { x: number; y: number }
 type Rect = Point & { w: number; h: number }
 type Pin = { t: Destination; c: Point }
@@ -51,6 +78,7 @@ const colors: Record<Kind, string> = {
   tree: '#3f842b',
   monument: '#954027',
   shop: '#8754ae',
+  block: '#c34935',
   sign: '#067352',
 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -312,13 +340,28 @@ export class AtlasView {
         })
       }
     }
+    const homes = this.map.housing
+    if (
+      homes &&
+      !g.sea &&
+      (kind === 'block' || (kind === 'all' && query.trim().length >= 2 && !/^\d{1,4}$/.test(query.trim())))
+    ) {
+      for (const flat of homes.matches(query)) {
+        const t = blockDestination(flat, g)
+        if (t) found.push(t)
+      }
+    }
     return found.sort((a, b) => Math.hypot(g.x - a.x, g.z - a.z) - Math.hypot(g.x - b.x, g.z - b.z))
   }
   locate(t: Destination) {
     this.cx = t.x
     this.cz = t.z
     this.zoom =
-      t.kind === 'district' ? 8 : t.kind === 'sign' || t.kind === 'shop' || t.kind === 'tree' ? 60 : 35
+      t.kind === 'district'
+        ? 8
+        : t.kind === 'sign' || t.kind === 'shop' || t.kind === 'block' || t.kind === 'tree'
+          ? 60
+          : 35
     this.select(t)
   }
   showIsland(id: string) {
@@ -438,7 +481,8 @@ export class AtlasView {
     this.hits.length = this.captions.length = 0
     this.base()
     const pins = this.anchors.slice()
-    if (this.chosen?.kind === 'sign' || this.chosen?.kind === 'shop') pins.push(this.chosen)
+    if (this.chosen?.kind === 'sign' || this.chosen?.kind === 'shop' || this.chosen?.kind === 'block')
+      pins.push(this.chosen)
     if (!g.sea && this.zoom >= 10 && g.traffic) {
       for (const [x, z, code, name] of g.traffic.stopsAround(this.cx, this.cz, (w * 0.53) / this.k)) {
         pins.push({ x, z, name, code, note: 'Bus stop ' + code, kind: 'stop' })

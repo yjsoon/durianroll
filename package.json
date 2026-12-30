@@ -19,6 +19,7 @@
     "test-ghost": "node --import tsx ghost-test.ts",
     "test-location": "node --import tsx location-test.ts",
     "test-heritage": "node --import tsx heritage-test.ts",
+    "test-housing": "node --import tsx housing-test.ts",
     "test-shops": "node --import tsx shopfront-test.ts",
     "test-corners": "node --import tsx corner-test.ts",
     "test-lanes": "node --import tsx lane-test.ts",

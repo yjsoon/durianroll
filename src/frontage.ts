@@ -47,13 +47,13 @@ export function frontage(
   width: number,
   angle: number,
   face: number,
+  floors = Math.max(1, Math.round(h / 3.25)),
 ) {
   const c = Math.cos(angle),
     s = Math.sin(angle),
     rng = mulberry(id * 21 + Math.round(x * 15 + z * 9))
   const add = (hex: number, u: number, y: number, q: number, w: number, d: number, b: number) =>
     a.box(hex, x + c * u + face * s * q, y, z - s * u + face * c * q, w, d, b, angle)
-  const floors = Math.max(1, Math.round(h / 3.25))
   const step = h / floors
   if (old) {
     add(0x6d9387, 0, 0.53, 0.12, width + 0.08, 1.031, 0.17)
@@ -96,8 +96,7 @@ export function frontage(
         } else {
           add(0xe2e2d5, u, y, 0.326, 0.918, 0.663, 0.486)
           add(0x798f90, u - 0.154, y, 0.58, 0.445, 0.453, 0.04)
-          for (let k = 0; k < 5; k++)
-            add(cream, u - 0.154, y - 0.168 + 0.086 * k, 0.612, 0.466, 0.032, 0.07)
+          for (let k = 0; k < 5; k++) add(cream, u - 0.154, y - 0.168 + 0.086 * k, 0.612, 0.466, 0.032, 0.07)
         }
       }
     }

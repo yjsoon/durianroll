@@ -32,6 +32,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
 | `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
+| `/?postal=521619` | Face Block 619A, Tampines Street 61 in a separate Free Play session |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
 | `/?watch=full` | Follow a guided roll to the very last island |
 | `/?watch=mbs` | Watch the short version with a close-up of the SkyPark |
@@ -40,6 +41,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - On a touchscreen, drag the left side to roll and the right side to look around. Drag farther on the left to boost.
 - M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
 - Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
+- Try **Flats** in the map. Search `Blk 71 Seng Poh Rd`, `174 Lor 1 TPY` or a six-digit postal code. Pick a result for its completion year, number of storeys and pickup size. **Jump** moves your current durian. Opening a postal link starts a separate 85 cm durian and keeps your main save intact.
 - Search the map for a street sign, shop, monument or heritage tree. **Share my view** makes a link with coordinates, bearing and diameter up to 1,600 m. A shared view has its own Free Play session. It leaves the main save alone.
 - The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. The hawker directory searches 122 NEA centres by name.
 - A second pickup within two seconds starts a streak. Mix in something different after three of a kind. The multiplier goes up to ×12 and affects points only. A golden kopi pulls nearby small food and paper items towards the durian for six seconds.
@@ -72,6 +74,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signal and bridge placement, overhead clearance, storefronts and traffic separation |
+| `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
 | `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
 | `npm run badges` | Render transparent thumbnails from the game meshes and update their manifest |
 | `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of seven junction and bus stop viewpoints |
@@ -97,6 +100,8 @@ The game adapts the MIT geometry and collision work in [Fly Around SG](https://g
 
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Streets stay level. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
 
+The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to game buildings. It uses HDB Existing Building, HDB Property Information and OpenStreetMap addresses. The storey counts inform window rows and 112 height corrections. The illustrated number plates face useful viewing spots, which can differ from the actual entrances.
+
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
@@ -108,6 +113,8 @@ Map © OpenStreetMap contributors. The derived OSM database is available under O
 ## Rebuild the optional data pipeline
 
 The repository includes the generated files. To regenerate them, use the linked Fly Around SG snapshot as `BASE`. Use Python 3.10+ with Shapely 2.1+, NumPy, SciPy, ContourPy 1.3+, pyproj 3 and osmium. In a separate `TRANSIT` folder, save the [NEA Hawker Centres GeoJSON](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) as `hawker.json`, [stops.min.json](https://data.busrouter.sg/v1/stops.min.json) as `stops.json` and [services.min.json](https://data.busrouter.sg/v1/services.min.json) as `services.json`. The latter two come from [Chee Aun’s SG Bus Data](https://github.com/cheeaun/sgbusdata), © LTA. For rail and aviation, use the pinned network.json in [MRT.txt](public/map/MRT.txt) and the BBBike extract in [CHANGI.txt](public/map/CHANGI.txt). The same .osm.pbf supplies the shopfronts. Save the three GeoJSON files in [NEIGHBOURHOODS.txt](public/map/NEIGHBOURHOODS.txt) as `sub25.geojson`, `trees.geojson` and `mon.geojson` in `TRANSIT`. Extract all five [SingaRide archives](https://singaride.com/map-data/) into a shared `RIDE` directory, preserving the `data/` and `tiles/` folders.
+
+For residential blocks add [the HDB downloads](public/map/HDB.txt) to `TRANSIT` as `hdb.csv` and `hdb-buildings.geojson`.
 
 New snapshots can change IDs and service totals. Use an isolated checkout for regeneration.
 
@@ -132,6 +139,7 @@ python public/map/build_footways.py "$RIDE"
 npm run arrivals
 node --import tsx arrivals.ts | python public/map/build_neighbourhoods.py "$TRANSIT/sub25.geojson" "$TRANSIT/trees.geojson" "$TRANSIT/mon.geojson"
 python public/map/build_corners.py "$RIDE"
+node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$TRANSIT/Singapore.osm.pbf"
 npm run curbs
 python public/map/build_stops.py
 npm run audit-surfaces

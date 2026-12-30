@@ -118,8 +118,10 @@ export function caption(t: Item) {
   if (t.k === -5) return 'Exit here, lah!'
   if (t.k === -6) return 'Platform coming along!'
   if (t.k === -1 && isSite(t)) return 'CBD in the bag!'
+  if (t.k === -1 && t.address) return t.address
   if (t.id === 'LMerlion') return 'Shiok, free shower!'
   if (t.id === 'LEsplanade') return 'Family reunion!'
+  if (t.id === '58' || t.id === '71') return 'Seng Poh Road · 1938'
   if (t.id === 'market') return 'Dabao the whole market!'
   if (t.id === 'LSingapore Flyer') return 'One more spin!'
   if (t.id === 'i1') return 'Book out, lor!'

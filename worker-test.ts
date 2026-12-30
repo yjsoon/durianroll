@@ -81,14 +81,16 @@ try {
   assert.equal(bad.status, 'rejected')
   assert.equal(counts.get('brief'), 2)
   assert.equal(counts.get('corrupt'), 3)
-  const [sky, life, relief, shops, forest, corners] = await Promise.all([
+  const [sky, life, relief, shops, forest, corners, flats] = await Promise.all([
     load<{ sky: Sky[] }>('sky'),
     load<Network>('life'),
     load<{ h: number[][] }>('relief'),
     load<Shop[]>('shops'),
     load<Forest>('canopy'),
     load<CornerLayer>('corners'),
+    load<import('./src/housing').Flat[]>('housing'),
   ])
+  assert(flats.length > 10000 && flats.every((r) => sky.sky[r[0]] && /^\d{6}$/.test(r[3])))
   assert(Object.values(corners).flat().length > 10000)
   assert(shops.length >= 5000 && shops.every((s) => sky.sky[s[0]] && s[5]))
   assert(forest.canopy.length + forest.street.length > 10000 && forest.coast)

@@ -1,3 +1,4 @@
+import { Housing, type Flat } from './housing'
 import { cornerArt } from './corner-art'
 import { StreetPlates } from './plates'
 import { Corners, type CornerLayer } from './corners'
@@ -11,6 +12,7 @@ import * as T from 'three'
 import { signGeometry, signMaterial } from './signs'
 import { lettering } from './road-paint'
 import { skylineBatch, dimensions } from './skyline'
+import { addBlockPlate } from './block-plate'
 import { frontage, walkUp, windows, expo } from './frontage'
 import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
@@ -83,6 +85,7 @@ function architecture(
   x: number,
   z: number,
   name: string,
+  home?: Flat,
 ) {
   const g = new T.Group(),
     a = new Art(),
@@ -101,7 +104,7 @@ function architecture(
               : 0
   const [wallTint, roofTint] = ways.finishes[id] ?? []
   const h = Math.max(height, 2),
-    floors = Math.max(1, Math.round(h / 3.25))
+    floors = home?.[4] ?? Math.max(1, Math.round(h / 3.25))
   const flat = r.map((v, i) => v - (i % 2 ? z : x))
   const roof = polygon(flat),
     tint = bay
@@ -143,7 +146,8 @@ function architecture(
       const cx = (ax + bx) * 0.5,
         cz = (az + bz) * 0.5
       details.box(s === 2 ? 0xbe4d2e : cream, cx, h - 0.052, cz, width + 0.14, 0.233, 0.49, angle)
-      if (old || hdb) frontage(details, id, old, h, name, cx, cz, width, angle, face)
+      if (old || hdb)
+        frontage(details, id, old, h, home ? 'Blk ' + home[1] : name, cx, cz, width, angle, face, floors)
       if (bay) {
         expo(details, h, cx, cz, width, angle, face)
       } else if (hdb && !old) {
@@ -210,6 +214,7 @@ function architecture(
   m.receiveShadow = true
   g.add(m)
   g.position.set(x, 0, z)
+  if (home) addBlockPlate(g, home, old)
   return g
 }
 function strip(a: Art, line: number[], w: number, x: number, z: number, bound: number, surveyed: boolean) {
@@ -239,7 +244,13 @@ function strip(a: Art, line: number[], w: number, x: number, z: number, bound: n
 }
 function clear(o: T.Object3D) {
   o.traverse((c) => {
-    if (c instanceof T.Mesh) c.geometry.dispose()
+    if (c instanceof T.Mesh) {
+      c.geometry.dispose()
+      if (c.userData.blockPlate) {
+        c.material.map?.dispose()
+        c.material.dispose()
+      }
+    }
   })
   o.removeFromParent()
 }
@@ -252,6 +263,8 @@ function terrain(r: number[], y: number, color: number) {
 }
 export class IslandMap {
   aerial?: AerialCity
+  housing?: Housing
+  housingReady?: Promise<void>
   central: Central
   airport: Aerodrome
   railway: MRTView
@@ -314,9 +327,12 @@ export class IslandMap {
       const next = this.nearbyFacades[this.nextFacade]
       if (next) {
         this.nextFacade++
-        const [h, f, name, r, id] = next,
+        const [, f, name, r, id] = next,
           [x, z] = this.game.sky[id]
-        this.prepared.set(id, architecture(h, f, id, r, x, z, name))
+        this.prepared.set(
+          id,
+          architecture(this.game.sky[id][4], f, id, r, x, z, name, this.housing?.byIndex.get(id)),
+        )
         return
       }
     }
@@ -531,6 +547,24 @@ export class IslandMap {
       })
       .catch(() => {
         /* Street tiles still have their windows and doors. */
+      })
+    this.housingReady = load<Flat[]>('housing')
+      .then((rows) => {
+        this.housing = this.game.housing = new Housing(rows)
+        // Remove any placeholder facades prepared during a slow download.
+        // The skyline pass will recreate just these with block plates.
+        for (const group of [this.prepared, this.details]) {
+          for (const [id, building] of group)
+            if (this.housing.byIndex.has(id)) {
+              clear(building)
+              group.delete(id)
+            }
+        }
+        this.skyD = 0
+        this.dirty = true
+      })
+      .catch(() => {
+        /* Basic blocks and their collision heights are always available. */
       })
     void load<Forest>('canopy')
       .then((data) => {
@@ -776,7 +810,7 @@ export class IslandMap {
     if (d < 40)
       for (const chunk of chunks)
         for (const entry of chunk.b) {
-          const [h, f, name, r, id] = entry
+          const [, f, name, r, id] = entry
           const [u, v] = g.sky[id]
           if (
             g.omitted.has(id) ||
@@ -790,7 +824,9 @@ export class IslandMap {
             if (!this.prepared.has(id)) this.nearbyFacades.push(entry)
             continue
           }
-          const b = this.prepared.get(id) ?? architecture(h, f, id, r, u, v, name)
+          const b =
+            this.prepared.get(id) ??
+            architecture(g.sky[id][4], f, id, r, u, v, name, this.housing?.byIndex.get(id))
           this.prepared.delete(id)
           this.scene.add(b)
           this.details.set(id, b)

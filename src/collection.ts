@@ -85,8 +85,8 @@ const stories: Record<number, string> = {
 }
 const locations: Record<string, string> = {
   market: 'At 30 Seng Poh Road the food centre sits upstairs, above the wet market.',
-  '71': 'A curved corner and horizontal bands of windows give this three-storey block its distinctive shape.',
-  '58': 'Look across Seng Poh Road for the low-rise flats of Tiong Bahru.',
+  '71': '71 Seng Poh Road was completed in 1938. Follow the bands of windows around its curved corner.',
+  '58': '58 Seng Poh Road dates to 1938. Look behind the shops for drying poles and service balconies.',
   'LMarina Bay Sands': 'Three hotel towers share one long rooftop SkyPark. Now it sits on your durian.',
   'LSingapore Flyer': 'The observation wheel stands 165 metres tall on the Marina Promenade.',
   'LArtScience Museum': 'The white petals surround a central opening beside Marina Bay.',
