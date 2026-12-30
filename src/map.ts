@@ -350,6 +350,7 @@ export class IslandMap {
   stopSigns = new StopSigns()
   plates = new StreetPlates()
   shopfronts?: Shopfronts
+  private doors?: Promise<void>
   lamps: Lamps
   overpasses: Overpasses
   survey: Survey
@@ -517,7 +518,7 @@ export class IslandMap {
       .catch(() => {
         /* The core survey still carries lane paint and road signs. */
       })
-    void load<Shop[]>('shops')
+    this.doors = load<Shop[]>('shops')
       .then((rows) => {
         this.game.shops = this.shopfronts = new Shopfronts(rows, this.scene)
         this.dirty = true
@@ -544,6 +545,7 @@ export class IslandMap {
       bz = landing?.z ?? z
     const key = Math.floor(bx / 2048) + '_' + Math.floor(bz / 2048)
     await this.request(key)
+    if (exact && g.d <= 4) await this.doors
     let best = Infinity
     if (!exact && !home && !landing && g.d < 10)
       for (const [, , p] of this.chunks.get(key)?.r || []) {
@@ -918,6 +920,7 @@ export class IslandMap {
       g = this.game
     this.hall.cover(g, cam)
     this.central.cover(cam, target, d, shader)
+    this.shopfronts?.screen(cam, target, d)
     if (this.railway.root.visible) this.railway.cover(cam, target, d)
     if (d < 60) this.cutProps(cam, target, d)
     if (shader) return

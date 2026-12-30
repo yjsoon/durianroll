@@ -92,6 +92,15 @@ export function clearViewpoint(g: Game) {
         if (!closest || hit.distance < closest.distance) closest = hit
       }
     }
+    g.shops?.contact(
+      g,
+      (_, hit) => {
+        if (!closest || hit.distance < closest.distance) closest = hit
+      },
+      u,
+      v,
+      margin,
+    )
     return closest
   }
   let u = x,

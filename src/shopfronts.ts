@@ -10,6 +10,70 @@ import type { Game } from './game'
 import type { Sightline } from './sightline'
 
 export type Shop = [number, number, number, number, number, string, string, number, number]
+// Keep the pavement in the common mesh. Only the window and its projecting
+// canopy should disappear when the camera backs through a storefront.
+type Screen = {
+  x: number
+  z: number
+  c: number
+  s: number
+  half: number
+  depth: number
+  shade: number
+  from: number
+  to: number
+  hidden: boolean
+}
+
+function inFront(face: Screen, eye: T.Vector3, fruit: T.Vector3, diameter: number) {
+  const dx = eye.x - fruit.x,
+    dz = eye.z - fruit.z,
+    dy = eye.y - fruit.y
+  const { x, z, c, s, half, depth, shade } = face
+  // Clip the segment into the width of this shop in local wall coordinates.
+  const a = (fruit.x - x) * c - (fruit.z - z) * s
+  const b = (fruit.x - x) * s + (fruit.z - z) * c
+  const du = dx * c - dz * s,
+    dv = dx * s + dz * c
+  const pad = Math.min(0.18 * diameter, 0.3)
+  const w = half + pad
+  if (
+    (a > w && a + du > w) ||
+    (a < -w && a + du < -w) ||
+    Math.min(b, b + dv) > shade + pad ||
+    Math.max(b, b + dv) < -0.13 ||
+    Math.min(eye.y, fruit.y) > 3.6 + pad
+  )
+    return false
+  let lo = 0,
+    hi = 1
+  if (Math.abs(du) > 1e-7) {
+    const t0 = (-w - a) / du,
+      t1 = (w - a) / du
+    lo = Math.max(lo, Math.min(t0, t1))
+    hi = Math.min(hi, Math.max(t0, t1))
+  }
+  // Check the glass at ground level, then the awning 2 m overhead. The
+  // camera can look along the shop row from under the awning unhindered.
+  const blocks = (front: number, base: number) => {
+    let l = lo,
+      h = hi
+    if (Math.abs(dv) < 1e-7) {
+      if (b < -0.12 || b > front + pad) return false
+    } else {
+      const t0 = (-0.12 - b) / dv,
+        t1 = (front + pad - b) / dv
+      l = Math.max(l, Math.min(t0, t1))
+      h = Math.min(h, Math.max(t0, t1))
+    }
+    if (l > h) return false
+    const low = fruit.y + dy * l,
+      high = fruit.y + dy * h
+    return Math.max(low, high) >= base - pad && Math.min(low, high) < 3.58 + pad
+  }
+  return blocks(depth, 0) || blocks(shade, 2.24)
+}
+
 const palettes: Record<string, number[]> = {
   coffee: [0x84492a, 0x165949, 0x763025, 0xac3825],
   drinks: [0x364364, 0x942833, 0x26495b, 0xaa6727],
@@ -49,6 +113,8 @@ export class Shopfronts {
   private tiles = new Map<number, number>()
   private material?: T.MeshLambertMaterial
   private current = ''
+  private screens: Screen[] = []
+  private indices?: Uint16Array | Uint32Array
   constructor(
     readonly rows: Shop[],
     scene: T.Scene,
@@ -110,15 +176,15 @@ export class Shopfronts {
     }
     return items
   }
-  contact(g: Game, resolve: (t: Item, h: Contact) => void) {
+  contact(g: Game, resolve: (t: Item, h: Contact) => void, u = g.x, v = g.z, margin = g.d * 0.5) {
     if (g.d > 4 || g.indoors) return
-    for (const [id, x, z, yaw, w, , , , gap] of this.near(g.x, g.z, 7)) {
+    for (const [id, x, z, yaw, w, , , , gap] of this.near(u, v, 7)) {
       if (g.omitted.has(id) || g.taken.buildings[id] || gap < 0.73) continue
       const depth = id === 71394 ? 0.51 : 0.38
-      const hit = box(g.x, g.z, x, z, yaw, w, depth * 2, 3.52)
+      const hit = box(u, v, x, z, yaw, w, depth * 2, 3.52)
       // Treat the shop window as part of the host building. The awning
       // has no supports and leaves the pavement clear underneath.
-      if (hit.distance < g.d * 0.5 && g.sky[id]) resolve(g.building(id), hit)
+      if (hit.distance < margin && g.sky[id]) resolve(g.building(id), hit)
     }
   }
   private create() {
@@ -219,6 +285,7 @@ export class Shopfronts {
     p.restore()
   }
   private build(shops: Shop[]) {
+    this.screens.length = 0
     const a = new Art()
     const uv: number[] = []
     const old = new Set(shops.map((s) => s[7]))
@@ -280,6 +347,7 @@ export class Shopfronts {
             )
           }
       }
+      const from = a.i.length
       const foot = gap < 0.73 ? 0.125 : id === 71394 ? 0.47 : 0.34
       slab(ink, 0, 1.39, foot * 0.47, w, 2.75, foot)
       panel(1.32, 2.6, foot + 0.039, 54, 126)
@@ -328,8 +396,21 @@ export class Shopfronts {
           )
         }
       }
+      this.screens.push({
+        x,
+        z,
+        c,
+        s,
+        half: w * 0.5,
+        depth: foot + 0.09,
+        shade: awning && gap > 2.2 ? 2.1 : 1.72,
+        from,
+        to: a.i.length,
+        hidden: false,
+      })
     }
     const geo = a.geo()
+    this.indices = geo.index!.array.slice() as Uint16Array | Uint32Array
     const coords = new Float32Array(geo.attributes.position.count * 2)
     for (let i = 0; i < coords.length; i += 2) {
       coords[i] = uv[i] ?? 0.956
@@ -344,6 +425,27 @@ export class Shopfronts {
       this.mesh.name = 'Shop windows'
       this.mesh.receiveShadow = true
       this.root.add(this.mesh)
+    }
+  }
+  screen(eye: T.Vector3, fruit: T.Vector3, d: number) {
+    if (!this.mesh || !this.root.visible || !this.indices) return
+    const index = this.mesh.geometry.index!
+    // Some portable renderer sessions never consume WebGL update ranges.
+    // In that case one full upload covers all outstanding edits.
+    if (index.updateRanges.length > 128) {
+      index.clearUpdateRanges()
+      index.addUpdateRange(0, index.count)
+    }
+    for (const face of this.screens) {
+      const hide = inFront(face, eye, fruit, d)
+      if (hide === face.hidden) continue
+      face.hidden = hide
+      // Degenerate triangles skip rasterisation on both renderers.
+      // No new textures, geometry, draw calls or changes to collisions.
+      if (hide) index.array.fill(0, face.from, face.to)
+      else index.array.set(this.indices.subarray(face.from, face.to), face.from)
+      index.addUpdateRange(face.from, face.to - face.from)
+      index.needsUpdate = true
     }
   }
   cover(cut: Sightline) {

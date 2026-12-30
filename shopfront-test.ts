@@ -6,6 +6,7 @@ import * as T from 'three'
 import { Shopfronts, type Shop } from './src/shopfronts'
 import { Game, ring, type Chunk } from './src/game'
 import { polygon } from './src/contact'
+import { clearViewpoint } from './src/location'
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
 const overview = read('overview'),
   g = new Game()
@@ -70,6 +71,46 @@ for (const [x, z] of [
   assert(a.position.array.every(Number.isFinite))
   assert(a.uv.array.every((v) => v >= 0 && v <= 1))
 }
+// Roll right up to the SGX café, then put the lens behind its window.
+// Keep paving, unconnected shopfronts and collection state intact.
+const normal = new T.Vector3(Math.sin(cafe[3]), 0, Math.cos(cafe[3]))
+const door = new T.Vector3(cafe[1], 0.61, cafe[2])
+const fruit = door.clone().addScaledVector(normal, 1.06)
+const eye = fruit.clone().addScaledVector(normal, -1.31)
+eye.y = 2.55
+const single = new Shopfronts(
+  [cafe, [71394, cafe[1] + 7, cafe[2], cafe[3], 6, 'Second shop', 'coffee', 2, 4]],
+  scene,
+)
+Object.assign(g, { x: fruit.x, z: fruit.z, d: 1, shops: single })
+single.update(g, part)
+const index = (single.root.children[0] as T.Mesh).geometry.index!
+const start = index.array.slice()
+single.screen(eye, fruit, 1)
+const masked = index.array.slice()
+assert.notDeepEqual(masked, start)
+const first = masked.findIndex((v, i) => v !== start[i])
+assert(first > 300, 'Shop paving vanished')
+const next = masked.findIndex((v, i) => i > first && v > 0)
+assert(next > first + 140 && next < start.length - 160, 'A neighbouring shop vanished')
+assert.deepEqual(masked.slice(next), start.slice(next))
+single.screen(fruit.clone().addScaledVector(normal, 3), fruit, 1)
+assert.deepEqual(index.array, start, 'The café should return as we look at it')
+const overhead = fruit.clone().addScaledVector(normal, 0.28)
+overhead.y = 3.7
+single.screen(overhead, fruit, 1)
+assert.deepEqual(index.array, masked, 'Look through the stripy awning')
+single.screen(fruit.clone().add(new T.Vector3(1, 0, 1)), fruit, 1)
+assert.deepEqual(index.array, start, 'Rolling below the awning should not hide it')
+const clear = [g.x, g.z]
+clearViewpoint(g)
+assert.deepEqual([g.x, g.z], clear)
+Object.assign(g, { x: door.x + 0.57 * normal.x, z: door.z + 0.57 * normal.z })
+clearViewpoint(g)
+const out = (g.x - door.x) * normal.x + (g.z - door.z) * normal.z
+assert(out > 1.01 && out < 1.8, 'A shared link at the window needs to clear its ledge')
+assert.equal(g.count, 0)
+assert.equal(g.elapsed, 0)
 g.d = 20
 shops.update(g, part)
 assert(!shops.root.visible)
