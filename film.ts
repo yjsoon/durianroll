@@ -18,7 +18,7 @@ import {
   pickupTone,
 } from './src/guide'
 import { filmRail, comparison } from './src/finds'
-import { Cues, levels } from './src/ambience'
+import { Cues, levels, rolling } from './src/ambience'
 const navy = '#153649',
   paper = '#fffbea',
   gold = '#ffcf36',
@@ -38,6 +38,7 @@ export async function filmHud() {
   const sheet = await loadImage(readFileSync('public/finds.webp'))
   const ticker = new Ticker()
   const beds: number[][] = [],
+    roll: number[][] = [],
     sounds: [number, string, number][] = [],
     cues = new Cues()
   const pulses: [number, number][] = []
@@ -76,11 +77,13 @@ export async function filmHud() {
         }
       }
       writeFileSync(file, Buffer.from(track.buffer))
-      writeFileSync(file + '.json', JSON.stringify({ beds, sounds, start }))
+      writeFileSync(file + '.json', JSON.stringify({ beds, sounds, roll, start }))
     },
     draw(p: SKRSContext2D, g: Game, time: number) {
       const { market, street, waves } = levels(g)
       beds.push([time, market, street, waves])
+      const floor = rolling(g)
+      roll.push([time, floor.gain, floor.rate])
       cues.sample(g, time, (id, gain) => sounds.push([time, id, gain]))
       p.save()
       const scale = p.canvas.width / 1024,

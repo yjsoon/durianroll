@@ -775,6 +775,7 @@ export class IslandMap {
     g.scramble.clear()
     g.slide.clear()
     g.play.clear()
+    g.traction.reset()
     g.lastImpact = undefined
     g.lastHit = -10
     g.x = bx

@@ -1,3 +1,4 @@
+import { Grounding } from './grounding'
 import { MatchView } from './match-view'
 import { Ride } from './roll-feel'
 import { shelter } from './shelter'
@@ -60,10 +61,8 @@ export class View {
   shell = durian()
   gleam = new Gleam()
   match = new MatchView()
-  shadow = new T.Mesh(
-    new T.CircleGeometry(0.5, 40),
-    new T.MeshBasicMaterial({ transparent: true, color: 0x302942, opacity: 0.32, depthWrite: false }),
-  )
+  readonly grounding = new Grounding()
+  readonly shadow = this.grounding.shadow
   private strait = new T.Color(0x39bed2)
   fog = new T.Fog(0xb2e1fa, 120, 740)
   expression = new Expression(this.shell)
@@ -185,7 +184,6 @@ export class View {
       this.coffee.mesh,
     )
     if (game.ghost?.shell) this.scene.add(game.ghost.shell)
-    this.shadow.rotation.x = -Math.PI / 2
     this.resize()
     window.addEventListener('resize', () => this.resize())
   }
@@ -376,7 +374,8 @@ export class View {
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))
     this.pop *= Math.exp(-8 * dt)
     if (g.won && !this.victory) this.victory = new Finale(this)
-    const ground = this.floorHeight() + (this.map.relief?.at(x, z) || 0)
+    const terrain = this.map.relief?.at(x, z) || 0
+    const ground = this.floorHeight() + terrain
     if (g.carriage || g.indoors || g.slide.supported || !dt || ground > this.crest) this.crest = ground
     else this.crest += (ground - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)
@@ -384,25 +383,12 @@ export class View {
       this.wake = new Wake(this.map.data)
       this.scene.add(this.wake.root)
     }
-    const wet = this.wake.update(g, this.map.relief?.at(x, z) || 0)
-    this.shadow.visible = !g.won
-    this.shadow.material.opacity = wet ? 0.13 : 0.32
-    this.shell.position.set(x, this.crest + (wet ? 0 : 0.065) + d * (0.537 - this.wake.immersion), z)
+    const wet = this.wake.update(g, terrain)
+    const offset = this.grounding.update(g, d, terrain, wet)
+    this.shell.position.set(x, this.crest + offset + d * ((wet ? 0.537 : 0.511) - this.wake.immersion), z)
     const ride = this.ride.sample(g, this.shell, this.stickers, d, dt, wet)
     this.ride.shape(g, this.shell, d, this.pop, this.camera)
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
-    this.shadow.position.set(
-      x,
-      (this.map.relief?.at(x, z) || 0) +
-        (g.indoors ? hallFloor(hallLocal(x, z).u) : g.highwayY) +
-        Math.max(0.123, d * 0.0012),
-      z,
-    )
-    this.shadow.scale.setScalar(d * (wet ? 0.86 : 1.26))
-    if (g.carriage) {
-      const { road, at, lateral } = g.carriage
-      this.shadow.rotation.set(-Math.PI / 2 + pitchAt(road, at, lateral), -road.point(at).yaw, 0, 'YXZ')
-    } else this.shadow.rotation.set(-Math.PI / 2, 0, 0, 'YXZ')
     this.sparks.update(dt, d)
     this.coffee.update(g, d, ground)
     const cam = this.camera,

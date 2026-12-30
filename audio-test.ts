@@ -2,7 +2,7 @@
  * loop crossfades and resilience to an unavailable sound file. */
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
-import { Ambience, Cues, levels } from './src/ambience'
+import { Ambience, Cues, levels, rolling } from './src/ambience'
 import { Game, makeProp } from './src/game'
 import { AirTraffic } from './src/aviation'
 import { aisle } from './src/market'
@@ -86,6 +86,12 @@ class Node {
       this.gain.value = v
     },
   }
+  playbackRate = {
+    value: 1,
+    setTargetAtTime: (v: number) => {
+      this.playbackRate.value = v
+    },
+  }
   loop = false
   started = false
   start() {
@@ -115,6 +121,20 @@ const ctx = {
     return {}
   },
 }
+const drops = new Cues()
+const jumping = new Game()
+const hits: string[] = []
+const listen = (id: string) => hits.push(id)
+jumping.traction.landing = jumping.elapsed = 1
+drops.sample(jumping, 1, listen)
+drops.sample(jumping, 1.5, listen)
+jumping.hitPower = 0.7
+jumping.lastHit = jumping.elapsed = 1.75
+drops.sample(jumping, 1.75, listen)
+jumping.waterContact = true
+jumping.traction.landing = jumping.elapsed = 2.2
+drops.sample(jumping, 2.2, listen)
+assert.deepEqual(hits, ['landing', 'landing'])
 const original = globalThis.fetch
 try {
   globalThis.fetch = async (url) => {
@@ -127,21 +147,35 @@ try {
     engine = new Ambience(ctx as unknown as AudioContext)
   engine.update(player, true)
   await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(new Set(requests).size, 8)
+  assert.equal(new Set(requests).size, 10)
   assert.equal(mix[0].gain.value, 1)
-  assert.equal(clips.length, 2)
+  assert.equal(clips.length, 3)
   assert(clips.every((c) => c.started && c.loop))
   assert(mix.some((c) => c.gain.value === 0.127))
+  assert(!rolling(player).gain)
+  player.moving = true
+  const loop = clips.find((c) => c.playbackRate.value !== 1)!
+  assert(loop)
+  Object.assign(player.traction, { speed: 2.3, skid: 0.7 })
+  engine.update(player, true)
+  assert(loop.playbackRate.value > 1.6 && rolling(player).gain > 0.05)
+  player.waterContact = true
+  assert.equal(rolling(player).gain, 0)
+  engine.update(player, true)
+  player.waterContact = false
+  Object.assign(player.traction, { speed: 0, skid: 0 })
+  engine.update(player, true)
+  assert(loop.playbackRate.value < 0.6 && !rolling(player).gain)
   engine.quiet()
   assert.equal(mix[0].gain.value, 0)
   player.d = 1360
   player.showcase = 4.45
   engine.update(player, false)
-  assert.equal(clips.length, 2)
-  engine.update(player, true)
-  engine.update(player, true)
   assert.equal(clips.length, 3)
-  assert(!clips[2].loop && clips[2].started)
+  engine.update(player, true)
+  engine.update(player, true)
+  assert.equal(clips.length, 4)
+  assert(!clips[3].loop && clips[3].started)
   player.sea = true
   player.showcase = 0
   engine.update(player, true)

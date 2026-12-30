@@ -3,8 +3,9 @@ import * as T from 'three'
 import { Game, canTake, makeProp, marketSites } from './src/game'
 import { Driver } from './src/drive'
 import { notice, pickupTone } from './src/guide'
-import { hallLocal, aisle, heading, outsideGate } from './src/market'
+import { hallLocal, aisle, heading, hallFloor, outsideGate } from './src/market'
 import { returnBonus } from './src/second-helping'
+import { Grounding } from './src/grounding'
 import { Ride } from './src/roll-feel'
 import { Gleam } from './src/gleam'
 import { surfaces } from './src/contact'
@@ -225,3 +226,59 @@ for (const hz of rates) {
   assert(!a.indoors, 'counter at ' + hz + ' Hz')
 }
 console.log('Checked slow approach, boost, upper reach and stall-side exit at five rates.')
+
+// Camera-independent contact. Test a 30%-diameter drop, coast,
+// reversal, stationary state, ramp hinges and wet transitions.
+for (const hz of rates) {
+  const dt = 1 / hz
+  for (const d of [0.6, 6, 60, 600]) {
+    const g = new Game(),
+      r = g.traction
+    let t = 0
+    const move = (dx = 0, dz = 0, dy = 0, track = false, air = false) =>
+      r.sample((t += dt), dt, d, dx * d * dt, dz * d * dt, dy * d * dt, track, air)
+    for (let i = 0; i < hz; i++) move(1)
+    assert(r.speed > 0.99 && r.skid < 0.005)
+    let corner = 0
+    for (let i = 0; i < hz; i++) {
+      move(0, 1)
+      corner = Math.max(corner, r.lean)
+    }
+    assert(corner > 0.28)
+    let brake = 0
+    for (let i = 0; i < hz; i++) {
+      move(0, -1)
+      brake = Math.max(brake, r.brake)
+    }
+    assert(brake > 0.35)
+    for (let i = 0; i < hz; i++) move()
+    assert(r.speed < 0.001 && r.skid < 0.01)
+    for (let i = 0; i < hz * 0.3; i++) move(1, 0, -1, true)
+    move(1)
+    assert(r.landing < 0)
+    for (let i = 0; i < hz * 0.3; i++) move(1, 0, -1)
+    assert(r.falling > 0.9)
+    for (let i = 0; i < Math.ceil(hz * 0.04); i++) move(1)
+    const last = r.landing
+    assert(last > 0 && r.power > 0.57 && r.compress(last + 0.052) > 0.33)
+    for (let i = 0; i < hz; i++) move()
+    assert(last === r.landing && r.compress(t) === 0)
+    move(0, 0, 0, false, true)
+    assert(r.landing < 0 && !r.speed && !r.falling)
+  }
+}
+console.log('Post-contact speed, turn load, brake, different drop scales, slides and water passed.')
+
+const shade = new Grounding()
+for (const u of [20, 33, 35, 37, 42, 45, 46, 47, 49, 21]) {
+  const g = new Game()
+  Object.assign(g, aisle(u, 0), { d: 4.38 })
+  shade.update(g, g.d, 0, false)
+  const mesh = shade.shadow
+  const p = mesh.geometry.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const reach = u + mesh.scale.x * (Math.sin(heading) * p.getX(i) - Math.cos(heading) * p.getZ(i))
+    assert(Math.abs(hallFloor(reach) - hallFloor(u) - p.getY(i) * mesh.scale.y) < 1e-5, 'slope at ' + u)
+  }
+}
+console.log('Piecewise travelator contact passed at both hinges.')

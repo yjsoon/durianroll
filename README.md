@@ -150,7 +150,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of seven junction and bus stop viewpoints |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
-| `npm run test-audio` | Ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
+| `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
 | `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
 | `npm run test-motorways` | Drive 20 through routes, 210 turns and 143 additional crossings, check clearances, block and release a lane and verify bus assignments |
 | `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |

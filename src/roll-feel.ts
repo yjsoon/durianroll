@@ -65,7 +65,7 @@ export class Ride {
   sample(g: Game, shell: T.Group, objects: T.Object3D[], d: number, dt: number, wet: boolean) {
     let high = 0,
       tilt = 0
-    const roll = Math.hypot(g.vx, g.vz) / d
+    const roll = g.moving ? g.traction.speed : Math.hypot(g.vx, g.vz) / d
     const speed =
       wet || g.sea || g.won || g.showcase > 0 || g.underBlock || g.underLink || g.carriage
         ? 0
@@ -97,10 +97,25 @@ export class Ride {
     const hit = age >= 0 && age < 0.425 && g.hitPower > 0.18 && !!g.lastImpact
     const shock = hit ? Math.sin(22 * age) * Math.exp(-age * 7.8) * Math.min(1.18, g.hitPower) : 0
     shell.scale.setScalar(d * (1 + pop))
-    shell.matrixAutoUpdate = !hit
+    const landing = g.traction.compress(g.elapsed)
+    const load = clamp(landing * 0.235 + g.traction.brake * 0.058 - g.traction.falling * 0.038, -0.084, 0.19)
+    const squash = Math.abs(load) > 0.002 && !g.sea
+    shell.matrixAutoUpdate = !hit && !squash
     shell.position.y += d * (this.load.spring + shock * 0.026)
     // The first column is always parallel to the ACTUAL contact, even
     // when the camera or the fruit turns. Do not scale in spinning axes.
+    if (squash) {
+      // Use world vertical even while the husk rotates. Compensate the
+      // centre height so the contact patch never pops off the floor.
+      shell.position.y -= load * d * 0.47
+      shell.updateMatrix()
+      const side = 1 / Math.sqrt(1 - load)
+      shell.matrix
+        .setPosition(0, 0, 0)
+        .premultiply(shape.makeScale(side, 1 - load, side))
+        .setPosition(shell.position)
+      shell.matrixWorldNeedsUpdate = true
+    }
     if (hit) {
       const { hitX: x, hitZ: z } = g
       const compress = -0.23 * shock,
@@ -125,7 +140,7 @@ export class Ride {
         0,
         1,
       )
-      shell.updateMatrix()
+      if (!squash) shell.updateMatrix()
       shell.matrix.setPosition(0, 0, 0).premultiply(shape).setPosition(shell.position)
       shell.matrixWorldNeedsUpdate = true
       if (this.impact !== g.lastHit) {

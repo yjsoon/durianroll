@@ -4,9 +4,24 @@ import { clamp, smooth } from './geo'
 
 const beds = ['market', 'street', 'waves'] as const
 type Bed = (typeof beds)[number]
-const effects = ['brake', 'flight', 'pop', 'flyby', 'plunge'] as const
+const effects = ['brake', 'flight', 'pop', 'flyby', 'plunge', 'landing'] as const
 type Effect = (typeof effects)[number]
-export const audioFiles = [...beds, ...effects] as const
+export const audioFiles = [...beds, ...effects, 'husk'] as const
+// The rolling bed follows the speed measured after resolving contact,
+// while the pace of each click follows angular velocity.
+export function rolling(g: Game) {
+  const { speed, skid, falling } = g.traction
+  const pace = smooth(0.014, 1.9, speed)
+  const rate = clamp(0.55 + 0.52 * speed + 0.24 * skid, 0.55, 1.98)
+  const air = g.waterContact || g.sea || g.won || !g.moving || g.showcase > 0
+  const gain = air
+    ? 0
+    : (0.026 + 0.028 * pace + 0.028 * skid) *
+      smooth(0.035, 0.34, speed) *
+      (1 - falling * 0.9) *
+      (1 - 0.86 * smooth(50, 600, g.d))
+  return { gain, rate }
+}
 export function levels(g: Game) {
   const hall = g.indoors ? 1 - smooth(27, 47, hallLocal(g.x, g.z).u) : 0
   const far = smooth(62, 520, g.d)
@@ -26,8 +41,21 @@ export class Cues {
   private lastBus = -100
   private lastJet = -100
   private lastPlunge = -100
+  private dropped = -10
+  private lastHit = -10
+  private lastThud = -10
   private splash = -100
   sample(g: Game, now: number, play: (id: Effect, gain: number) => void) {
+    if (this.dropped !== g.traction.landing || this.lastHit !== g.lastHit) {
+      const landed = this.dropped !== g.traction.landing && g.elapsed - g.traction.landing < 0.115
+      const hit = this.lastHit !== g.lastHit && g.elapsed - g.lastHit < 0.115 && g.hitPower > 0.44
+      this.dropped = g.traction.landing
+      this.lastHit = g.lastHit
+      if ((landed || hit) && now - this.lastThud > 0.32 && !g.waterContact && !g.won && !g.sea) {
+        this.lastThud = now
+        play('landing', landed ? 0.035 + 0.159 * g.traction.power : 0.029 + 0.077 * Math.min(1, g.hitPower))
+      }
+    }
     if (this.splash !== g.lastSplash) {
       this.splash = g.lastSplash
       if (
@@ -88,6 +116,9 @@ export class Cues {
 // Decode the short loops once, after a user gesture. An unavailable
 // sound asset must never delay startup or prevent the game from running.
 export class Ambience {
+  private roll?: { gain: AudioParam; pitch: AudioParam }
+  private sound = 0
+  private rate = 1
   private tracks = new Map<Bed, GainNode>()
   private fx = new Map<Effect, AudioBuffer>()
   private master: GainNode
@@ -102,11 +133,18 @@ export class Ambience {
       void this.read(id).catch(() => {})
     }
   }
-  private async read(id: Bed | Effect) {
+  private async read(id: Bed | Effect | 'husk') {
     const response = await fetch('/sounds/' + id + '.mp3')
     if (!response.ok) return
     const clip = await this.ctx.decodeAudioData(await response.arrayBuffer())
-    if (id === 'brake' || id === 'flight' || id === 'pop' || id === 'flyby' || id === 'plunge') {
+    if (
+      id === 'brake' ||
+      id === 'flight' ||
+      id === 'pop' ||
+      id === 'flyby' ||
+      id === 'plunge' ||
+      id === 'landing'
+    ) {
       this.fx.set(id, clip)
       return
     }
@@ -118,6 +156,12 @@ export class Ambience {
     source.loop = true
     source.connect(volume)
     source.start()
+    if (id === 'husk') {
+      this.roll = { gain: volume.gain, pitch: source.playbackRate }
+      source.playbackRate.value = this.rate
+      volume.gain.setTargetAtTime(this.sound, this.ctx.currentTime, 0.054)
+      return
+    }
     this.tracks.set(id, volume)
     volume.gain.setTargetAtTime(this.target[id], this.ctx.currentTime, 0.45)
   }
@@ -149,6 +193,15 @@ export class Ambience {
         this.tracks.get(id)?.gain.setTargetAtTime(next[id], now, 0.44)
         this.target[id] = next[id]
       }
+    }
+    const loop = rolling(g)
+    if (Math.abs(loop.rate - this.rate) > 0.035) {
+      this.roll?.pitch.setTargetAtTime(loop.rate, now, 0.043)
+      this.rate = loop.rate
+    }
+    if (Math.abs(loop.gain - this.sound) > 0.002 || (loop.gain === 0 && this.sound !== 0)) {
+      this.roll?.gain.setTargetAtTime(loop.gain, now, 0.046)
+      this.sound = loop.gain
     }
     this.cues.sample(g, now, (id, gain) => this.once(id, gain))
   }

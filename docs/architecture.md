@@ -27,6 +27,12 @@ The view measures presented frames over two-second windows. Pauses, hidden tabs 
 - A normal landmark pickup never suspends movement. Only the short `?watch=mbs` replay requests the cinematic close-up. The `?watch=full` input driver rolls straight through to the finale.
 - `src/street-tour.ts` defines shorter routes on Shenton Way and Victoria Street and through a Tampines void deck. These use regular collision, steering and pickup rules. The HUD can pause or hand control back without resetting the view. The integration test for Bugis uses `node --import tsx ui-test.ts bugis`.
 
+## Contact and terrain
+
+`src/traction.ts` measures post-collision motion in diameters per second. A short running average separates lateral load, braking and sustained descents. `src/roll-feel.ts` uses that load to squash the rotating shell in world space. It compensates height to keep contact with the floor and leaves the camera steady. A descent of more than 8.4% of a diameter can trigger one landing. The travelator, slide chute and water each have separate support rules.
+
+`src/grounding.ts` projects a soft contact patch onto the grade. At the food-centre exit, each ring vertex follows the actual level or slope below it, even across either hinge. `src/ambience.ts` varies husk gain and playback rate with resolved speed. The loop fades at rest and in water. The short landing sound shares the simulation's landing clock and an audio cooldown with hard bumps. The Sound-generated effects are local MP3 files loaded after a gesture.
+
 ## Metres, size and collisions
 
 The positive x axis points east, positive z south and positive y up. Angles are radians. Ground positions use metres relative to 1.285° N, 103.856° E. The airport layers use a 23° runway frame around Jewel. Use `changi` and `airfield` for both directions of the transform. `Batch.box` takes a base elevation and a map bearing. `Art.box` takes a centre height and a Three.js yaw.

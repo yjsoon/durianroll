@@ -312,7 +312,9 @@ export function mood(g: Game, time: number): Mood {
   if (g.elapsed - g.lastSite < 1.35 || (g.sea && find < 1.3)) return 'star'
   if (find < 0.24) return 'wow'
   if (find < 0.84) return g.findsRevision % 3 === 1 ? 'wink' : 'laugh'
-  if (g.boosting) return 'rush'
+  if (g.traction.falling > 0.47) return 'wow'
+  if (g.traction.power > 0.34 && g.elapsed - g.traction.landing < 0.19) return 'bite'
+  if (g.boosting || g.traction.skid > 0.66) return 'rush'
   if (ate < 0.27) return g.count % 5 === 0 ? 'wow' : 'bite'
   if (g.chain >= 4 && ate < 1) return 'laugh'
   if (!g.moving && time % 10 > 8) return 'sleep'
@@ -360,7 +362,11 @@ export class Expression {
     this.mouth.scale.y =
       next === 'bite' ? 0.55 + 0.63 * smooth(0.24, 0.03, eat) : laugh ? 0.97 + 0.12 * Math.sin(12 * time) : 1
     this.mouth.position.y = -(1 - this.mouth.scale.y) * 0.06
-    this.stem.rotation.z = 0.063 * Math.sin(this.phase * 1.46) * swing + 0.061 * Math.sin(time * 2.37)
+    this.stem.rotation.z =
+      g.traction.lean * 0.31 -
+      0.19 * g.traction.brake +
+      0.063 * Math.sin(this.phase * 1.46) * swing +
+      0.061 * Math.sin(time * 2.37)
     // The soft centre swivels within the rind. The spines and all attached
     // objects keep the full physical rotation of the rolling body.
     pose.copy(camera.quaternion)
@@ -368,7 +374,11 @@ export class Expression {
     euler.set(
       -0.135 + swoop * 0.142 * swing + shake * 0.15,
       side * 0.31 + 0.151 * Math.sin(this.phase * 0.6) + g.hitSide * punch * 0.42,
-      tilt - 0.16 * side + 0.117 * Math.cos(this.phase * 0.84) * swing + shake * 0.22,
+      tilt +
+        g.traction.lean * 0.166 -
+        0.16 * side +
+        0.117 * Math.cos(this.phase * 0.84) * swing +
+        shake * 0.22,
       'YXZ',
     )
     pose.multiply(local.setFromEuler(euler))

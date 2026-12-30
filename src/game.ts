@@ -1,3 +1,4 @@
+import { Traction } from './traction'
 import { Play, isMatchBall } from './kick'
 import type { AfterSchool } from './after-school'
 import { SlideRide } from './slide-ride'
@@ -220,6 +221,7 @@ export class Game {
     }
     return !this.carriage || !separated(this.carriage)
   }
+  readonly traction = new Traction()
   readonly play = new Play()
   afterSchool?: AfterSchool
   actors: Item[] = []
@@ -1109,6 +1111,16 @@ export class Game {
     if (this.stepHeight > this.roof + 0.0001)
       this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
     this.roof = this.slide.supported ? this.stepHeight : Math.max(this.stepHeight, this.roof - d * dt * 1.48)
+    this.traction.sample(
+      this.elapsed,
+      dt,
+      d,
+      this.x - oldX,
+      this.z - oldZ,
+      this.roof - this.baseHeight,
+      this.slide.supported,
+      this.sea || this.waterContact,
+    )
     this.grow(dt, hall)
     if (this.second.target) this.second.update(this)
     this.afterSchool?.update(this)
