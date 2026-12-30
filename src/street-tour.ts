@@ -1,8 +1,10 @@
 import type { Game } from './game'
+import { chaseFerry } from './port-run'
 import { smooth } from './geo'
 
 export const streetStarts = {
   shenton: 'at=1.27850,103.84966&heading=30&d=2',
+  ferry: 'at=1.2616293,103.7944375&heading=163&d=9',
   deck: 'postal=521619',
   bugis: 'at=1.29913299,103.85448147&heading=40.83987&d=2',
 }
@@ -24,13 +26,25 @@ export class StreetTour {
     public route: StreetName,
   ) {
     this.heading = g.yaw
-    this.label = route === 'deck' ? 'Blk 619A' : route === 'bugis' ? 'Bugis' : 'Shenton Way'
+    this.label =
+      route === 'ferry'
+        ? 'Pasir Panjang'
+        : route === 'deck'
+          ? 'Blk 619A'
+          : route === 'bugis'
+            ? 'Bugis'
+            : 'Shenton Way'
     g.quick = g.cinematic = g.countdown = false
     this.controls(0)
   }
 
   private controls(t: number) {
     const { g, heading } = this
+    if (this.route === 'ferry') {
+      const { tilt, side, forward } = chaseFerry(g, t)
+      this.tilt = tilt
+      return [side, forward, true] as const
+    }
     if (this.route === 'bugis') {
       // Victoria Street passes underneath the glass link. Brake after
       // clearing the second face and look across both shopping streets.
@@ -64,7 +78,8 @@ export class StreetTour {
     return [side, Number(t > 1.74 && (t < 4.99 || t > 6.87) && t <= 19.86), t < 4.37 || t > 6.9] as const
   }
   tick(dt: number) {
-    this.g.step(dt, ...this.controls(Math.floor(this.frame / 2) / 30))
+    const [side, forward, boost] = this.controls(Math.floor(this.frame / 2) / 30)
+    this.g.step(dt, side, forward, boost)
     this.duration = ++this.frame / 60
     this.done = this.duration >= (this.route === 'deck' ? 18 : this.route === 'bugis' ? 22 : 24)
   }

@@ -1,3 +1,4 @@
+import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
 import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
@@ -464,6 +465,7 @@ export class Game {
   quick = false
   countdown = false
   spotting = false
+  portRun?: PortRun
   outing = false
   get remaining() {
     return Math.max(0, (this.trial?.time ?? rollLimit) - this.elapsed)
@@ -618,6 +620,14 @@ export class Game {
       )
     }
     this.remember(t)
+    if (
+      this.portRun &&
+      t.k <= -12 &&
+      this.book.get(t.name) === 1 &&
+      this.portRun.count(this) === 4 &&
+      cargoManifest.includes(t.name)
+    )
+      this.message('Manifest complete! Keep going for the ocean carriers.')
     if (t.k === goldenKopi) this.kopiEnd = this.elapsed + kopiDuration
     const notable = isSite(t) || t.k === -3 || t.k === goldenKopi || t.k === erp
     if ((!this.sea && t.s > this.d * 0.03) || notable) {

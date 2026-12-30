@@ -7,6 +7,8 @@ import { roadLink } from './road-directory'
 import { clearViewpoint, rollLink } from './location'
 import { meter } from './combo'
 import { singleDeck } from './fleet'
+import { cargoManifest } from './port-run'
+import { harbourTypes } from './harbour'
 import { sets } from './sets'
 import { isSite, shortName } from './districts'
 import { badgeStyle, badgeTint, badgeTitle, badgeInfo, recent, comparison, distanceLabel } from './finds'
@@ -421,6 +423,11 @@ export class Hud {
     }
     if (g.spotting)
       el('timer').textContent = 'Plane spotting · ' + g.jetCount + '/3' + (g.jetCount === 3 ? ' ✓' : '')
+    if (g.portRun) {
+      const count = g.portRun.count(g)
+      el('timer').textContent =
+        'Port call · ' + count + '/' + cargoManifest.length + (count === cargoManifest.length ? ' ✓' : '')
+    }
     const target = el('target')
     if (this.course) {
       const goal = this.course
@@ -436,6 +443,7 @@ export class Hud {
     else this.directions.read(g)
     const objective =
       !this.watching && !g.cruise && (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
+    if (g.portRun?.focus && (!objective || objective.id !== g.portRun.focus.id)) g.portRun.focus = undefined
     if (g.spotting && g.air) g.air.focus = objective ? objective.id : undefined
     target.hidden = !objective
     const cue = cruiseCue(g)
@@ -610,7 +618,7 @@ export class Hud {
       }
     }
     this.directions.paint(p, g, k)
-    const fix = this.course ?? (g.air?.focus ? g.air.byId.get(g.air.focus) : undefined)
+    const fix = this.course ?? g.portRun?.focus ?? (g.air?.focus ? g.air.byId.get(g.air.focus) : undefined)
     if (fix) {
       const dx = fix.x - cx,
         dz = fix.z - cz
@@ -963,6 +971,14 @@ export class Hud {
       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
     let title = '',
       body = ''
+    const portHunt = () =>
+      !g.port || g.portRun
+        ? ''
+        : action(
+            '<b>Port call</b><span>Pasir Panjang · 4 finds</span>',
+            () => this.switchMode('port'),
+            'split planes',
+          )
     const planeHunt = () =>
       action(
         '<b>Plane spotting</b><span>Changi · 3 jets</span>',
@@ -979,23 +995,28 @@ export class Hud {
           '</b> in ' +
           time(g.trial.time) +
           '. Your main roll is saved.'
-        : g.spotting
-          ? g.jetCount < 3
-            ? 'Catch three kinds of plane. Start with the small jets. Follow the gold marker to your next one.'
-            : 'All three jets! Try the control tower at 324 m or Jewel at 832 m.'
-          : g.sea
-            ? 'Follow the compass to each island. Save the mainland for last.'
-            : g.taken.has('LMarina Bay Sands')
-              ? 'Reach 1.6 km to start island hopping.'
-              : g.indoors
-                ? 'Roll over food in the aisle, then go down the ramp to Seng Poh Road.'
-                : g.d < 16
-                  ? 'Try the footpaths for trolleys, shared bikes and ice cream carts.'
-                  : g.d < 48
-                    ? 'Look for cars and street lamps. Buses fit at 48 m.'
-                    : g.d < 220
-                      ? 'Roll towards Chinatown. Start with the shophouses and trains.'
-                      : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
+        : g.portRun && !g.sea
+          ? g.portRun.count(g) === 4
+            ? 'Manifest complete! Look for an ocean carrier or head for Marina Bay Sands.'
+            : 'Pick up the ferry, a stack, a quay crane and a feeder ship. Collect smaller loads to grow. Still to find · ' +
+              cargoManifest.filter((name) => !g.book.has(name)).join(' · ')
+          : g.spotting
+            ? g.jetCount < 3
+              ? 'Catch three kinds of plane. Start with the small jets. Follow the gold marker to your next one.'
+              : 'All three jets! Try the control tower at 324 m or Jewel at 832 m.'
+            : g.sea
+              ? 'Follow the compass to each island. Save the mainland for last.'
+              : g.taken.has('LMarina Bay Sands')
+                ? 'Reach 1.6 km to start island hopping.'
+                : g.indoors
+                  ? 'Roll over food in the aisle, then go down the ramp to Seng Poh Road.'
+                  : g.d < 16
+                    ? 'Try the footpaths for trolleys, shared bikes and ice cream carts.'
+                    : g.d < 48
+                      ? 'Look for cars and street lamps. Buses fit at 48 m.'
+                      : g.d < 220
+                        ? 'Roll towards Chinatown. Start with the shophouses and trains.'
+                        : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
       const mode = g.trial
         ? ''
         : g.spotting
@@ -1056,6 +1077,8 @@ export class Hud {
      g.trial || g.spotting
        ? ''
        : planeHunt() +
+         portHunt() +
+         (g.port ? action('Follow a ferry · 24s', () => this.switchMode('ferry')) : '') +
          action('Watch the whole roll', () => this.switchMode('full')) +
          action('Watch the MBS run', () => this.switchMode('watch')) +
          action('Shenton Way · 24s', () => this.switchMode('shenton')) +
@@ -1106,7 +1129,8 @@ export class Hud {
           : '<p>Want to catch all three jets? Start at ' +
             hunt.diameter +
             ' m on the Changi apron. No time limit.</p>' +
-            planeHunt())
+            planeHunt() +
+            portHunt())
     } else if (which === 'result' && g.timedOut) {
       title = 'Time’s up!'
       body =
@@ -1236,7 +1260,7 @@ export class Hud {
         <p>Choose a set to see what’s missing. Finds carry over between rolls.</p>
         <div>${setList}</div></details>
         <input id="findExhibit" type="search" aria-label="Search collection" placeholder="Search the collection">
-        <div id="bookFilters"><button data-section="all" aria-pressed="true">All</button><button data-section="found">Found</button><button data-section="sites">Landmarks</button><button data-section="rail">MRT</button><button data-section="sea">Islands</button></div><p id="noneHere" hidden>No matching finds.</p>
+        <div id="bookFilters"><button data-section="all" aria-pressed="true">All</button><button data-section="found">Found</button><button data-section="sites">Landmarks</button><button data-section="rail">MRT</button><button data-section="sea">Islands</button>${g.port ? '<button data-section="port">Port</button>' : ''}</div><p id="noneHere" hidden>No matching finds.</p>
         <div id="entries" class="list">${
           card(first) +
           tickets.map(card).join('') +
@@ -1278,6 +1302,7 @@ export class Hud {
               section === 'all' ||
               (section === 'found' && i < open.length) ||
               (section === 'sites' && siteNames.has(item.name)) ||
+              (section === 'port' && harbourTypes.some((t) => t.name === item.name)) ||
               (section === 'rail' && railNames.has(item.name)) ||
               (section === 'sea' && islandNames.has(item.name))
             node.hidden = !show || !words.every((w) => (item.name + ' ' + item.key).toLowerCase().includes(w))

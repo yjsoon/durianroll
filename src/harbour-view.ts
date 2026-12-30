@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Beacon } from './beacon'
 import { Wharves } from './strait'
 import type { HarbourData } from './harbour'
 import { mat } from './art'
@@ -135,6 +136,7 @@ export class HarbourView {
   private wharves: Wharves
   private silhouettes?: Pool
   private foam?: Pool
+  private marker = new Beacon()
   private capacity: number[] = []
   private cameraAt = new T.Vector3()
   private cameraFacing = new T.Quaternion()
@@ -179,6 +181,11 @@ export class HarbourView {
     this.root.visible = !g.indoors && !g.won && !g.tunnel
     if (!this.root.visible) return
     port.update(g.streetTime)
+    this.marker.hide()
+    const fix = g.portRun?.focus
+    if (fix && !g.sea && g.eligible(fix))
+      this.marker.point(this.root, g, fix.x, fix.z, fix.height + (fix.k === ship ? 0 : relief(fix.x, fix.z)))
+
     if (!cut) cam.updateMatrixWorld()
     this.frustum.setFromProjectionMatrix(
       this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),

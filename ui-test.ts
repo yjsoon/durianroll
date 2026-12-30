@@ -35,6 +35,8 @@ if (!mode) {
     'wrongPostal',
     'countdown',
     'airport',
+    'ferry',
+    'port',
     'replay',
     'shenton',
     'bugis',
@@ -87,6 +89,8 @@ if (
     'trial',
     'shared',
     'airport',
+    'ferry',
+    'port',
     'postal',
     'wrongPostal',
   ].includes(mode)
@@ -170,29 +174,31 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'erp'
-    ? '?road=ERP+ECP&cruise=1'
-    : mode === 'cruise'
-      ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
-      : mode === 'roads'
-        ? '?road=PIE'
-        : mode === 'deck' || mode === 'shenton' || mode === 'bugis'
-          ? '?watch=' + mode
-          : mode === 'postal'
-            ? '?postal=521619'
-            : mode === 'wrongPostal'
-              ? '?postal=000000'
-              : mode === 'shared'
-                ? '?at=1.27850,103.84966&heading=30&d=2'
-                : mode === 'airport'
-                  ? '?changi=1'
-                  : mode === 'replay'
-                    ? '?watch=mbs'
-                    : mode === 'trial'
-                      ? '?trial=0'
-                      : mode === 'freeRoll'
-                        ? '?pace=free'
-                        : ''
+  mode === 'port'
+    ? '?port=1'
+    : mode === 'erp'
+      ? '?road=ERP+ECP&cruise=1'
+      : mode === 'cruise'
+        ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
+        : mode === 'roads'
+          ? '?road=PIE'
+          : mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis'
+            ? '?watch=' + mode
+            : mode === 'postal'
+              ? '?postal=521619'
+              : mode === 'wrongPostal'
+                ? '?postal=000000'
+                : mode === 'shared'
+                  ? '?at=1.27850,103.84966&heading=30&d=2'
+                  : mode === 'airport'
+                    ? '?changi=1'
+                    : mode === 'replay'
+                      ? '?watch=mbs'
+                      : mode === 'trial'
+                        ? '?trial=0'
+                        : mode === 'freeRoll'
+                          ? '?pace=free'
+                          : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -678,6 +684,22 @@ if (mode === 'countdown') {
   await step(20, 60)
   assert(g.elapsed > 241 && $('clock').textContent === '4:01')
 }
+if (mode === 'port') {
+  const g = game!
+  assert(g.outing && g.portRun && g.port && !g.countdown && !g.indoors)
+  assert.equal(g.d, 196)
+  assert.equal(g.portRun.focus?.name, 'Fast ferry')
+  assert($('target').textContent.includes('Fast ferry'))
+  assert($('timer').textContent.includes('Port call'))
+  key('keydown', 'KeyW')
+  await step(92, 50)
+  key('keyup', 'KeyW')
+  assert(g.book.has('Fast ferry'), 'can catch the nearest ferry by rolling ahead')
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('pause').click()
+  action('Back to my roll')
+  assert(changed && !changed.includes('port'))
+}
 if (mode === 'airport') {
   const g = game!
   assert(g.spotting && !g.indoors && !g.trial && !g.countdown)
@@ -975,7 +997,7 @@ if (mode === 'freeRoll' || mode === 'onCourse') {
   for (const name of ['Marina Bay Sands', 'Kopi peng', 'Pulau Ubin', 'Singapore']) assert(guide[name], name)
   assert(!data.has('sgMarketSave'), 'winning should close the finished save')
 }
-if (mode === 'shenton' || mode === 'deck' || mode === 'bugis') {
+if (mode === 'ferry' || mode === 'shenton' || mode === 'deck' || mode === 'bugis') {
   const g = game!
   assert(g.outing && !g.quick && !g.countdown && !g.indoors)
   assert(!$('replay').hidden && $('location').hasAttribute('disabled'))
@@ -986,6 +1008,13 @@ if (mode === 'shenton' || mode === 'deck' || mode === 'bugis') {
   assert($('stamp').textContent.includes('Paused'))
   if (mode === 'deck') {
     assert.equal(g.underBlock?.home[3], '521619')
+  } else if (mode === 'ferry') {
+    const t = g.port!.byId.get('hm27')!
+    assert(Math.hypot(g.x - t.x, g.z - t.z) < 60)
+    $('pause').click()
+    await step(380)
+    assert.equal($('stamp').textContent, 'Your turn!')
+    assert(g.z > 2800 && Math.hypot(g.x - t.x, g.z - t.z) < 60)
   } else if (mode === 'bugis') {
     assert(g.x > -160 && g.z < -1575, 'under the Bugis link')
     $('pause').click()

@@ -9,7 +9,11 @@ import { HarbourView } from './src/harbour-view'
 import { portGeometry, portModel } from './src/ships'
 import { Game } from './src/game'
 import { surfaces } from './src/contact'
-import { keepsake } from './src/districts'
+import { cargoManifest, portStart, PortRun } from './src/port-run'
+import { objective } from './src/guide'
+import { streetStarts, StreetTour } from './src/street-tour'
+import { readLocation } from './src/location'
+import { cityItems, keepsake } from './src/districts'
 import { inventory, readRoll, saves } from './src/saves'
 import { mulberry } from './src/geo'
 
@@ -178,3 +182,46 @@ console.log(
   p.byId.size,
   'items, 22 models, 30 moving hulls, 140 contact sweeps, save and renderer',
 )
+
+function outing() {
+  const game = new Game()
+  game.configure(read('overview'), read('sky').sky, cityItems())
+  game.port = new Harbour(read('harbour'))
+  Object.assign(game, { ...portStart, onDeck: false, outing: true, items: [] })
+  return game
+}
+for (const hz of [20, 30, 60]) {
+  const game = outing()
+  const run = (game.portRun = new PortRun())
+  game.streetTime = hz === 60 ? 0 : hz * 1.47
+  game.port!.update(game.streetTime)
+  let mark
+  for (let i = 0; i < hz * 200 && run.count(game) < cargoManifest.length; i++) {
+    if (i % Math.round(hz / 10) === 0) mark = objective(game, -10)
+    assert(mark, 'there should be a reachable mark')
+    assert(
+      run.focus && run.focus.id === mark.id && game.d >= run.focus.s * 4,
+      'indicate a collectible ship or cargo',
+    )
+    const a = Math.atan2(mark.x - game.x, game.z - mark.z) - game.yaw
+    game.yaw += Math.max(-4 / hz, Math.min(4 / hz, Math.atan2(Math.sin(a), Math.cos(a))))
+    game.step(1 / hz, 0, 1)
+  }
+  console.log(hz, 'Hz, port call', run.count(game), 'in', game.elapsed.toFixed(1), 's')
+  assert.equal(run.count(game), cargoManifest.length)
+  assert(!run.objective(game))
+  assert(!run.focus)
+}
+{
+  const game = outing()
+  Object.assign(game, readLocation(new URLSearchParams(streetStarts.ferry)))
+  const tour = new StreetTour(game, 'ferry')
+  const ferry = game.port!.byId.get('hm27')!
+  for (let i = 0; i < 60 * 23; i++) {
+    tour.tick(1 / 60)
+    const dist = Math.hypot(game.x - ferry.x, game.z - ferry.z)
+    assert(dist > 22 && dist < 49, 'stay alongside, distance ' + dist)
+    assert(!game.taken.has(ferry.id))
+  }
+  console.log('Held alongside the fast ferry at sea')
+}

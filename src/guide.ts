@@ -80,6 +80,7 @@ export function place(g: Game) {
     const main = g.islands.at(-1)
     if (!main || !inPoly(g.x, g.z, main.points)) return g.z < -8200 ? 'Straits of Johor' : 'Singapore Strait'
   }
+  if (!g.sea && g.port && g.x > -8550 && g.x < -6490 && g.z > 1630 && g.z < 3490) return 'Pasir Panjang'
   if (g.indoors) return 'Tiong Bahru'
   if (g.carriage && g.d <= 6.3) {
     const { road, at } = g.carriage
@@ -245,6 +246,10 @@ export class Ticker {
 export type GoalPoint = { name: string; x: number; z: number; id?: string }
 export function objective(g: Game, last: number): GoalPoint | undefined {
   if (g.sea) return g.targetIsland
+  if (g.portRun) {
+    const it = g.portRun.objective(g)
+    if (it) return it
+  }
   if (g.spotting && g.air) {
     const control = g.special.find((t) => t.name === 'Changi Control Tower')
     const jewel = g.special.find((t) => t.name === 'Jewel Changi Airport')

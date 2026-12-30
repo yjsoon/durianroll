@@ -5,6 +5,7 @@ import { findMall } from './malls'
 import { clearViewpoint, readLocation } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
+import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
 import { Hud, setup, el } from './hud'
@@ -21,13 +22,17 @@ async function launch() {
   const requested = new URLSearchParams(location.search)
   const film = requested.get('watch')
   let tour: StreetName | undefined =
-    film === 'shenton' || film === 'deck' || film === 'bugis' ? film : undefined
+    film === 'shenton' || film === 'deck' || film === 'bugis' || film === 'ferry' ? film : undefined
   const params = tour ? new URLSearchParams(streetStarts[tour]) : requested
   const preference = params.get('pace') ?? saves.getItem('sgPace')
   const full = params.get('watch') === 'full'
   let watching = !!tour || full || params.get('watch') === 'mbs'
   game.spotting = !watching && params.get('changi') === '1'
   let here = (watching && !tour) || game.spotting ? undefined : readLocation(params)
+  if (!watching && !game.spotting && params.get('port') === '1') {
+    game.portRun = new PortRun()
+    here = portStart
+  }
   const route = !watching && !game.spotting && !here ? params.get('road')?.trim() : undefined
   const postal =
     (!watching || tour) && !route && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
@@ -79,6 +84,7 @@ async function launch() {
   const map = new IslandMap(view.scene, game, data, sky)
   view.map = map
   await map.init(network)
+  if (!game.port) game.portRun = undefined
   if (game.spotting) {
     game.d = view.d = planeHunt.diameter
     game.quick = false
@@ -198,6 +204,7 @@ async function launch() {
     if (mode !== undefined) {
       for (const k of [
         'changi',
+        'port',
         'at',
         'heading',
         'deck',
@@ -224,12 +231,17 @@ async function launch() {
     for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'mall', 'road', 'carriage', 'cruise', 'exit'])
       url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
+    if (mode === 'port') {
+      session.removeItem('sgTrial')
+      url.searchParams.delete('trial')
+      url.searchParams.set('port', '1')
+    } else url.searchParams.delete('port')
     if (mode === 'changi') {
       session.removeItem('sgTrial')
       url.searchParams.delete('trial')
       url.searchParams.set('changi', '1')
     } else url.searchParams.delete('changi')
-    if (mode === 'full' || mode === 'deck' || mode === 'shenton' || mode === 'bugis')
+    if (mode === 'full' || mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis')
       url.searchParams.set('watch', mode)
     else if (mode === 'watch') url.searchParams.set('watch', 'mbs')
     else url.searchParams.delete('watch')
@@ -330,7 +342,10 @@ async function launch() {
       }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
-  if (game.outing)
+  if (game.portRun) hud.notify('Catch the ferry, then go for cargo. Follow the gold marker.')
+  else if (game.outing && params.get('port') === '1')
+    hud.notify('Port data unavailable. Free Play is still open.')
+  else if (game.outing)
     hud.notify(
       road
         ? road.name

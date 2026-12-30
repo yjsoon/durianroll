@@ -1,3 +1,4 @@
+import { Beacon } from './beacon'
 import * as T from 'three'
 import { airportAngle, changi } from './changi'
 import airport from './changi.json'
@@ -277,44 +278,14 @@ export class Aerodrome {
     depthWrite: false,
   })
   private visible = new Map<string, Actor>()
-  private beacon?: T.Group
+  private marker = new Beacon()
   // A small bobbing arrow and halo anchor the radar fix to a real wing.
   // Both are depth tested, so a building can still occlude them.
   private pointTo(g: Game, floor: (x: number, z: number) => number) {
-    if (this.beacon) this.beacon.visible = false
+    this.marker.hide()
     const a = g.air?.focus ? g.air.byId.get(g.air.focus) : undefined
     if (!g.spotting || !a?.active || !g.eligible(a) || g.sea) return
-    if (!this.beacon) {
-      const group = (this.beacon = new T.Group())
-      this.root.add(group)
-      const gold = new T.MeshBasicMaterial({ color: 0xffd02c, fog: false })
-      const line = new T.MeshBasicMaterial({ color: 0x493048, fog: false })
-      const shaft = new T.Mesh(new T.CylinderGeometry(0.24, 0.24, 0.72, 9), gold)
-      shaft.position.y = 1.06
-      group.add(shaft)
-      const tip = new T.Mesh(new T.ConeGeometry(0.63, 0.89, 9), gold)
-      tip.rotation.x = Math.PI
-      tip.position.y = 0.53
-      group.add(tip)
-      const rim = new T.Mesh(new T.ConeGeometry(0.67, 0.96, 9), line)
-      rim.rotation.x = Math.PI
-      rim.position.y = 0.415
-      group.add(rim)
-      rim.material.side = T.BackSide
-      const ring = new T.Mesh(new T.TorusGeometry(1.5, 0.089, 6, 30), gold)
-      ring.rotation.x = Math.PI * 0.5
-      ring.position.y = -0.34
-      group.add(ring)
-    }
-    this.beacon.visible = true
-    const range = Math.hypot(g.x - a.x, g.z - a.z)
-    const s = g.visual * 0.15 + range * 0.017
-    this.beacon.position.set(
-      a.x,
-      floor(a.x, a.z) + a.lift + a.s * 0.27 + s * (0.47 + (g.steady ? 0 : 0.14 * Math.sin(5 * g.streetTime))),
-      a.z,
-    )
-    this.beacon.scale.setScalar(s)
+    this.marker.point(this.root, g, a.x, a.z, floor(a.x, a.z) + a.lift + a.s * 0.27)
   }
   constructor(scene: T.Scene) {
     const [x, z] = changi(0, 0)
