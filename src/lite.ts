@@ -160,8 +160,10 @@ export class LiteRenderer {
     const a = g.attributes,
       idx = g.index?.array,
       P = a.position.array,
-      N = a.normal.array,
+      // Unlit geometry such as a wing trail has no surface normals.
+      N = a.normal?.array,
       C = a.color?.array,
+      rgba = a.color?.itemSize === 4,
       UV = pane ?? a.uv?.array
     const e = this.screen.multiplyMatrices(this.view, m).elements
     const n = this.norm.getNormalMatrix(m).elements
@@ -224,9 +226,9 @@ export class LiteRenderer {
           (material.side === T.FrontSide || g.userData.closed))
       )
         continue
-      const nx = N[j],
-        ny = N[j + 1],
-        nz = N[j + 2]
+      const nx = N ? N[j] : 0,
+        ny = N ? N[j + 1] : 1,
+        nz = N ? N[j + 2] : 0
       const u = n[0] * nx + n[3] * ny + n[6] * nz,
         v = n[1] * nx + n[4] * ny + n[7] * nz,
         b = n[2] * nx + n[5] * ny + n[8] * nz
@@ -243,11 +245,13 @@ export class LiteRenderer {
           : 0
       const mix = tex ? 0 : mist
       const fac = intensity * 800
-      const r = gamma[Math.min(1023, ((C ? C[j] * cf : 1) * fac * this.tint.r) | 0)] * (1 - mix) + mix * 193
+      const ci = rgba ? (j / 3) * 4 : j
+      const alpha = rgba ? material.opacity * C![ci + 3] * cf : material.opacity
+      const r = gamma[Math.min(1023, ((C ? C[ci] * cf : 1) * fac * this.tint.r) | 0)] * (1 - mix) + mix * 193
       const green =
-        gamma[Math.min(1023, ((C ? C[j + 1] * cf : 1) * fac * this.tint.g) | 0)] * (1 - mix) + mix * 238
+        gamma[Math.min(1023, ((C ? C[ci + 1] * cf : 1) * fac * this.tint.g) | 0)] * (1 - mix) + mix * 238
       const blue =
-        gamma[Math.min(1023, ((C ? C[j + 2] * cf : 1) * fac * this.tint.b) | 0)] * (1 - mix) + mix * 246
+        gamma[Math.min(1023, ((C ? C[ci + 2] * cf : 1) * fac * this.tint.b) | 0)] * (1 - mix) + mix * 246
       const color = 0xff000000 | (blue << 16) | (green << 8) | r
       if (az < near || bz < near || cz < near) {
         // Clip in homogeneous space before projecting triangles crossing the eye.
@@ -291,7 +295,7 @@ export class LiteRenderer {
             y3,
             z3,
             color,
-            material.opacity,
+            alpha,
             tex,
             clippedUV,
             0,
@@ -312,7 +316,7 @@ export class LiteRenderer {
           y3,
           D,
           color,
-          material.opacity,
+          alpha,
           tex,
           UV,
           (j / 3) * 2,

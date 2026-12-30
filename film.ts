@@ -209,10 +209,11 @@ export async function filmHud() {
       const combo = meter(g)
       if (g.sea && g.nextIsland) {
         p.save()
-        p.translate(17, 158)
+        p.translate(17, 184)
         comparison(p as unknown as CanvasRenderingContext2D, g, g.nextIsland)
         p.restore()
-      } else if (!g.won) {
+      }
+      if (!g.won) {
         const sec = g.fast ? Math.max(0, Math.ceil(240 - g.elapsed)) : Math.floor(g.elapsed)
         const pace =
           (g.fast ? 'Countdown  ' : 'Free Play  ') +
@@ -225,7 +226,7 @@ export async function filmHud() {
         p.fillText(pace, 31, 164)
       }
       if (combo) {
-        const top = g.sea ? 244 : 182
+        const top = g.sea ? 270 : 182
         font(15)
         const w = Math.max(137, len(combo.label) + 20)
         box(20, top, w, 35, 16, navy)
@@ -238,7 +239,7 @@ export async function filmHud() {
       if (win && !g.won) {
         p.save()
         p.globalAlpha = Math.min(1, win.age * 7, (2.5 - win.age) * 5)
-        p.translate(21 - 18 * (1 - p.globalAlpha), (g.sea ? 264 : 203) + (combo ? 43 : 0))
+        p.translate(21 - 18 * (1 - p.globalAlpha), (g.sea ? 290 : 203) + (combo ? 43 : 0))
         font(17)
         const n = len(win.title)
         box(-2, -18, n + 82, 36, 18, navy)

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { Ambience, Cues, levels } from './src/ambience'
 import { Game, makeProp } from './src/game'
+import { AirTraffic } from './src/aviation'
 import { aisle } from './src/market'
 import { motor, pathFor } from './src/motion'
 const game = new Game()
@@ -54,6 +55,27 @@ for (let n = 0; n <= 280; n++) {
   cues.sample(game, 25 + game.winTime, record)
 }
 assert.deepEqual(calls, ['brake', 'brake', 'flight', 'pop', 'pop'])
+// The closest outgoing jet passes the city near t=160 s. Its sound
+// must play once and only once, allowing time for the rising approach.
+const aircraft = new AirTraffic()
+const watcher = new Game()
+Object.assign(watcher, { air: aircraft, x: -245, z: 730, d: 2, onDeck: false })
+const passes = new Cues()
+const samples: number[] = []
+for (let f = 0; f < 8 * 60; f++) {
+  const t = 154 + f / 60
+  aircraft.update(t, watcher.taken)
+  passes.sample(watcher, t, (id, gain) => {
+    assert.equal(id, 'flyby')
+    assert(gain > 0 && gain < 0.22)
+    samples.push(t)
+  })
+}
+assert.equal(samples.length, 1)
+assert(Math.abs(samples[0] + 3 - 160) < 0.3)
+watcher.taken.add('air/depart/0')
+aircraft.update(157, watcher.taken)
+assert.equal(aircraft.flyby(watcher.x, watcher.z, watcher.d, watcher.taken), 0)
 class Node {
   gain = {
     value: 0,
@@ -102,7 +124,7 @@ try {
     engine = new Ambience(ctx as unknown as AudioContext)
   engine.update(player, true)
   await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(new Set(requests).size, 6)
+  assert.equal(new Set(requests).size, 7)
   assert.equal(mix[0].gain.value, 1)
   assert.equal(clips.length, 2)
   assert(clips.every((c) => c.started && c.loop))
@@ -127,4 +149,6 @@ try {
 } finally {
   globalThis.fetch = original
 }
-console.log('Sound levels, braking, MBS reveal, win, mute, resuming playback and missing wave loop passed.')
+console.log(
+  'Sound levels, aircraft Doppler timing, braking, MBS reveal, win, mute, resuming playback and missing wave loop passed.',
+)

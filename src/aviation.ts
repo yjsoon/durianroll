@@ -59,6 +59,8 @@ export type Aircraft = Item & {
   roll: number
   pitch: number
   livery: number
+  speed: number
+  age: number
   parked: boolean
   gear: boolean
   active: boolean
@@ -77,6 +79,8 @@ const item = (id: string, idx: number, livery = 0): Aircraft => ({
   lift: 0,
   pitch: 0,
   roll: 0,
+  speed: 0,
+  age: 0,
   parked: false,
   gear: true,
   active: true,
@@ -162,11 +166,20 @@ function curve(k: Knot[], time: number) {
   }
   return { x: sample(1), z: sample(2), h: sample(3) }
 }
+// Evaluate the same curved track behind the jet even after a camera
+// jump. A short painted wake makes distant aircraft visible over town.
+export function previousPosition(a: Aircraft, seconds: number) {
+  const p = curve(a.id.startsWith('air/depart/') ? takeoff : landing, Math.max(0, a.age - seconds))
+  const [x, z] = changi(p.x, p.z)
+  return { x, z, h: p.h }
+}
 const pattern = (a: Aircraft, depart: boolean, age: number) => {
   const k = depart ? takeoff : landing
   const p = curve(k, age),
     q = curve(k, age + 0.15)
   place(a, p.x, p.z, Math.atan2(p.z - q.z, q.x - p.x), p.h)
+  a.age = age
+  a.speed = Math.hypot(q.x - p.x, q.z - p.z) / 0.15
   a.gear = p.h < 75
   a.pitch = depart
     ? 0.124 * smooth(53, 58, age) * (1 - 0.81 * smooth(80, 131, age))
@@ -300,6 +313,24 @@ export class AirTraffic {
       a.active = this.open && !taken.has(a.id)
       if (a.active) along(a, path, time, offset, speed)
     }
+  }
+  // Schedule one pass at a time, with a lead matching the effect's peak.
+  // The path is tangent-linear for this short prediction. Ground traffic
+  // and jets already flying away are silent.
+  flyby(x: number, z: number, diameter: number, taken: Taken) {
+    let strongest = 0
+    for (const a of this.moving) {
+      if (!a.active || a.k !== -9 || a.lift < 10 || a.speed < 60 || taken.has(a.id)) continue
+      const dx = x - a.x,
+        dz = z - a.z,
+        c = Math.cos(a.yaw),
+        s = Math.sin(a.yaw)
+      const until = (dx * c - dz * s) / a.speed
+      if (until < 1.8 || until > 3.16) continue
+      const distance = Math.hypot(dx * s + dz * c, Math.max(0, a.lift - diameter * 0.42))
+      if (distance < 1700) strongest = Math.max(strongest, 0.22 * (1 - smooth(85, 1760, distance)))
+    }
+    return strongest
   }
   near(x: number, z: number, r: number, f: (a: Aircraft) => void) {
     for (const a of this.moving) if (a.active && Math.abs(x - a.x) < r && Math.abs(z - a.z) < r) f(a)

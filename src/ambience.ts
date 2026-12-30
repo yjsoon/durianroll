@@ -4,7 +4,7 @@ import { clamp, smooth } from './geo'
 
 const beds = ['market', 'street', 'waves'] as const
 type Bed = (typeof beds)[number]
-type Effect = 'brake' | 'flight' | 'pop'
+type Effect = 'brake' | 'flight' | 'pop' | 'flyby'
 export function levels(g: Game) {
   const hall = g.indoors ? 1 - smooth(27, 47, hallLocal(g.x, g.z).u) : 0
   const far = smooth(62, 520, g.d)
@@ -22,6 +22,7 @@ export class Cues {
   private landed = false
   private winner = false
   private lastBus = -100
+  private lastJet = -100
   sample(g: Game, now: number, play: (id: Effect, gain: number) => void) {
     if (g.showcase > 0) {
       const t = 6.4 - g.showcase
@@ -49,6 +50,13 @@ export class Cues {
       if (g.winTime < 2.1) play('pop', 0.19)
       this.winner = true
     }
+    if (g.air && !g.indoors && !g.won && !g.sea && now - this.lastJet > 12) {
+      const gain = g.air.flyby(g.x, g.z, g.visual, g.taken)
+      if (gain > 0.015) {
+        play('flyby', gain)
+        this.lastJet = now
+      }
+    }
     if (g.indoors || g.d > 43 || now - this.lastBus < 2.5) return
     for (const it of g.actors) {
       const halt = it.motion?.boarding
@@ -74,7 +82,7 @@ export class Ambience {
     const master = (this.master = ctx.createGain())
     master.gain.value = 0
     master.connect(ctx.destination)
-    for (const id of [...beds, 'brake', 'flight', 'pop'] as const) {
+    for (const id of [...beds, 'brake', 'flight', 'pop', 'flyby'] as const) {
       void this.read(id).catch(() => {})
     }
   }
@@ -82,7 +90,7 @@ export class Ambience {
     const response = await fetch('/sounds/' + id + '.mp3')
     if (!response.ok) return
     const clip = await this.ctx.decodeAudioData(await response.arrayBuffer())
-    if (id === 'brake' || id === 'flight' || id === 'pop') {
+    if (id === 'brake' || id === 'flight' || id === 'pop' || id === 'flyby') {
       this.fx.set(id, clip)
       return
     }

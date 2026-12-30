@@ -407,7 +407,9 @@ export class View {
     this.boostFov = g.steady ? 0 : this.boostFov + (targetFov - this.boostFov) * (1 - Math.exp(-6 * dt))
     cam.fov = this.baseFov + this.boostFov
     cam.near = Math.max(0.035, d * 0.039)
-    cam.far = Math.max(2300, d * 23)
+    // Distant jets project into the skyline several kilometres before
+    // they fly overhead. Buildings retain their normal fog distance.
+    cam.far = Math.max(g.indoors ? 2300 : 11100, d * 23)
     cam.updateProjectionMatrix()
     this.fog.near = Math.max(155, Math.min(1030, d * 12), d * 5)
     this.fog.far = Math.max(1080, Math.min(2250, d * 23 + 810), d * 13.5)

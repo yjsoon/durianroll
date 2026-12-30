@@ -2,6 +2,8 @@ import * as T from 'three'
 import { airportAngle, changi } from './changi'
 import airport from './changi.json'
 import { shuttleRoutes, type Aircraft } from './aviation'
+import { JetWake } from './jet-wake'
+import { smooth } from './geo'
 import { airGeo } from './jets'
 import { Batch } from './landmarks'
 import { mat } from './art'
@@ -257,7 +259,7 @@ function shadowShape() {
 const bodyMat = mat.clone(),
   flightMat = mat.clone() as T.MeshToonMaterial
 flightMat.fog = false
-type Actor = { body: T.Mesh; shadow?: T.Mesh }
+type Actor = { body: T.Mesh; shadow?: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>; trail?: JetWake }
 export class Aerodrome {
   root = new T.Group()
   private land = new T.Group()
@@ -369,14 +371,15 @@ export class Aerodrome {
     for (const entry of this.visible.values()) {
       entry.body.visible = false
       if (entry.shadow) entry.shadow.visible = false
+      if (entry.trail) entry.trail.mesh.visible = false
     }
     this.pointTo(g, floor)
     if (d > 4600) return
-    g.air?.near(g.x, g.z, Math.max(2850, d * 8), (t: Aircraft) => {
+    g.air?.near(g.x, g.z, Math.max(8400, d * 8), (t: Aircraft) => {
       if (!t.active || g.taken.has(t.id)) return
       const range = Math.hypot(t.x - g.x, t.z - g.z)
       const flying = t.lift > 68
-      if (range > Math.max(flying ? 2600 : t.idx === 4 ? 530 : 2100, d * 5) || t.s < d * 0.013) return
+      if (range > Math.max(flying ? 8200 : t.idx === 4 ? 530 : 2100, d * 5) || t.s < d * 0.013) return
       const detail = range < Math.max(180, t.s * 10.3) && d < 280
       const geom = airGeo(t.idx, t.livery, t.gear, !detail)
       let entry = this.visible.get(t.id)
@@ -385,7 +388,7 @@ export class Aerodrome {
         entry.body.name = t.name + ' · ' + t.id
         this.root.add(entry.body)
         if (t.idx < 3) {
-          entry.shadow = new T.Mesh(this.shadow, this.shade)
+          entry.shadow = new T.Mesh(this.shadow, t.parked ? this.shade : this.shade.clone())
           entry.shadow.scale.setScalar(t.s)
           this.root.add(entry.shadow)
         }
@@ -396,13 +399,25 @@ export class Aerodrome {
       body.geometry = geom
       body.material = flying ? flightMat : bodyMat
       const h = floor(t.x, t.z)
-      body.position.set(t.x, h + t.lift + 0.112, t.z)
+      // Once climbing, keep aircraft level relative to the runways.
+      // Terrain below should not lift the flight path.
+      body.position.set(t.x, h * (1 - smooth(1, 79, t.lift)) + t.lift + 0.112, t.z)
+      if (flying && t.k === -9 && t.lift > 180 && d < 1450) {
+        if (!entry.trail) {
+          entry.trail = new JetWake()
+          this.root.add(entry.trail.mesh)
+        }
+        entry.trail.update(t, range, d)
+      }
       body.rotation.set(t.roll, t.yaw, t.pitch, 'YXZ')
       body.castShadow = detail && t.lift < 20
       body.receiveShadow = detail
-      if (shadow && t.lift < 690) {
+      if (shadow && t.lift < 760) {
         shadow.visible = true
-        shadow.position.set(t.x - 0.28 * t.lift, h + 0.12, t.z + 0.155 * t.lift)
+        const x = t.x - 0.28 * t.lift,
+          z = t.z + 0.155 * t.lift
+        if (!t.parked) shadow.material.opacity = 0.212 * (1 - smooth(35, 760, t.lift))
+        shadow.position.set(x, floor(x, z) + 0.12, z)
         shadow.rotation.y = t.yaw
       }
     })
