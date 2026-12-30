@@ -1924,3 +1924,27 @@ button.geocard {
     padding: 4px 7px;
   }
 }
+
+#cruise {
+  font:
+    700 15px Fredoka,
+    sans-serif;
+  background: #ffda52;
+  border: 2px solid var(--navy);
+  color: var(--navy);
+  padding: 6px 14px;
+  white-space: nowrap;
+  border-radius: 40px;
+  pointer-events: auto;
+  box-shadow: 0 2px var(--navy);
+}
+#cruise[aria-pressed='true'] {
+  background: #006b52;
+  color: white;
+}
+@media (max-width: 650px) {
+  #cruise {
+    font-size: 13px;
+    padding: 5px 9px;
+  }
+}

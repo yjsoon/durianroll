@@ -1,6 +1,7 @@
 import { Directions } from './directions'
 import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
+import { cruiseControl, joinRoad } from './road-level'
 import { clearViewpoint, rollLink } from './location'
 import { meter } from './combo'
 import { singleDeck } from './fleet'
@@ -62,7 +63,7 @@ const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
- <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><div id="service" hidden></div><div id="target" hidden></div></div>
+ <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><button id="cruise" hidden></button><div id="service" hidden></div><div id="target" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
  <div id="impact" hidden></div>
@@ -135,6 +136,13 @@ export class Hud {
     this.setSound()
     this.setPace()
     el('pace').onclick = () => this.togglePace()
+    el('cruise').onclick = () => {
+      if (this.paused || this.watching) return
+      this.enable()
+      cruiseControl(g)
+      el('cruise').blur()
+      this.lastMap = -1
+    }
     g.bump = (t, power) => {
       if (power > 0.32) this.beep(knockTone(power))
     }
@@ -356,6 +364,15 @@ export class Hud {
     const area = neighbourhood(g.x, g.z)
     el('district').title = area?.title ?? this.dist
     el('location').setAttribute('aria-label', 'Map · ' + this.dist + (area ? ' · ' + area.title : ''))
+    const cruise = el('cruise')
+    cruise.hidden = !g.carriage || g.d > 3.9 || !!g.trial || g.spotting || this.watching
+    if (!cruise.hidden) {
+      cruise.setAttribute('aria-pressed', String(g.cruise))
+      cruise.textContent = g.cruise
+        ? 'Stop cruise · ' + Math.round(g.cruiseSpeed * 3.6) + ' km/h'
+        : 'Cruise · X'
+      cruise.title = 'Follow this carriageway. Steer left and right. Press X to toggle or S to brake.'
+    }
     const service = nearbyBus(g)
     el('service').hidden = !service
     if (service) {
@@ -399,12 +416,26 @@ export class Hud {
       }
     }
     this.displayComparison()
-    if (this.course || !this.showRoute || this.watching) this.directions.reset(g.sea && !this.course)
+    if (this.course || !this.showRoute || this.watching || g.cruise)
+      this.directions.reset(g.sea && !this.course)
     else this.directions.read(g)
     const objective =
-      !this.watching && (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
+      !this.watching && !g.cruise && (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
     if (g.spotting && g.air) g.air.focus = objective ? objective.id : undefined
     target.hidden = !objective
+    if (g.cruise && g.carriage) {
+      const { road, at } = g.carriage
+      const next = road.exits.find((e) => e.at > at && e.ref)
+      target.hidden = false
+      target.textContent = next
+        ? 'Exit ' +
+          next.ref +
+          ' · ' +
+          (next.towards[0] || next.name || road.to) +
+          ' · ' +
+          format(Math.round(next.at - at))
+        : 'Towards ' + road.to
+    }
     if (objective) {
       const dx = objective.x - g.x,
         dz = objective.z - g.z
@@ -623,7 +654,7 @@ export class Hud {
       this.directions.reset()
       g.yaw = landing?.yaw ?? yaw
       if (approach) {
-        clearViewpoint(g)
+        if (approach.route === undefined || !joinRoad(g, approach.route, approach.metres)) clearViewpoint(g)
         this.notify(approach.name)
       }
       this.arrive()
@@ -729,14 +760,19 @@ export class Hud {
       const { name, x, z, note, kind, landing, code } = place
       const distance = format(Math.hypot(g.x - x, g.z - z))
       const cancel = this.course?.name === name && this.course.x === x
-      const go = !g.sea && !g.trial && g.showcase === 0
+      const highway = place.route !== undefined ? g.express?.roads[place.route] : undefined
+      const limit = highway && highway.span(place.metres ?? 0).grade < 0 ? 4.5 : 6.3
+      const large = highway && g.d > limit
+      const go = !large && !g.sea && !g.trial && g.showcase === 0
       card.innerHTML =
         '<div><strong>' +
         escapeHTML(name) +
         '</strong><small>' +
         (note ? escapeHTML(note) + ' · ' : '') +
         distance +
-        ' away</small>' +
+        ' away' +
+        (large ? ' · Jump at ' + limit + ' m or smaller' : '') +
+        '</small>' +
         (place.source
           ? '<a target="_blank" rel="noopener noreferrer" href="' +
             escapeHTML(place.source) +
@@ -952,7 +988,8 @@ export class Hud {
    <p class="status">${g.sets.count}/${sets.length} sets · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
-   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
+   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b></div>
+   <p>Try Map → Roads. On an expressway, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap again to stop.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
    <p>Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
@@ -1447,7 +1484,7 @@ export class Hud {
       title = 'Map data & credits'
       body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
    <p>Contains LTA, HDB and <a href="https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view" target="_blank">NEA hawker centre data</a> under the Singapore Open Data Licence. Also uses Google Open Buildings heights, Meta and WRI canopy data, ESA WorldCover and GEDTM30 terrain.</p>
-   <p>Expressways, exits and major roads use OpenStreetMap via BBBike. Solid gold traces surface roads and bridges. Dashes follow tunnels. <a href="/map/EXPRESSWAYS.txt" target="_blank">Road data and licence</a>.</p>
+   <p>Expressways, exits, bus segments and major roads use OpenStreetMap via BBBike. Solid gold traces surface roads and bridges. Dashes follow tunnels. <a href="/map/EXPRESSWAYS.txt" target="_blank">Road data and licence</a>.</p>
    <p>Street names, taxi points, trees, paving, road markings, signals, pedestrian bridges and building details use the <a href="https://singaride.com/map-data/" target="_blank">SingaRide map</a> by Rajiv Cheriyan, including LTA and Overture Maps contributors. Signal cycles are simulated. <a href="/map/RIDE.txt" target="_blank">Credits and adapted data under ODbL 1.0</a>.</p>
    <p>Subzones from URA Master Plan 2025, Heritage Trees from NParks and Monuments from the National Heritage Board via data.gov.sg. <a href="/map/NEIGHBOURHOODS.txt" target="_blank">Sources and Singapore Open Data Licence</a>.</p>
    <p>Search residential blocks by address or postal code using HDB Property Information, HDB Existing Building and OpenStreetMap. <a href="/map/HDB.txt" target="_blank">Block records, sources &amp; estimates</a></p>
@@ -1455,7 +1492,7 @@ export class Hud {
    <p>Selected stop and service information © Land Transport Authority, via <a href="https://github.com/cheeaun/sgbusdata" target="_blank">Chee Aun’s SG Bus Data</a>. Destination displays use abbreviated terminus names. Vehicle types, arrivals and journeys along local street segments are simulated. Stop name casing checked upstream with SimplyGo / TransitLink. <a href="/map/streets/CREDITS.txt" target="_blank">Island-wide street sources</a>.</p>
    <p>The upstairs food centre is an original interpretation of Tiong Bahru Market at 30 Seng Poh Road. The playable aisle represents part of its 83 cooked food stalls.</p>
    <p>The market, street, bus, jet and wave effects were made with OpenAI Sound.</p>
-   <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Street movement is level. Elevation appears at city scale.</p><p>At sea the camera compresses the durian above 1.9 km. The comparison circle shows the island and durian at the same scale. The gold line marks one quarter of your diameter. Islands use their longest mapped span. Each one adds growth based on its area.</p>
+   <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Local streets use a level surface. Expressway grades and tunnel depths are estimates. Terrain appears at city scale.</p><p>At sea the camera compresses the durian above 1.9 km. The comparison circle shows the island and durian at the same scale. The gold line marks one quarter of your diameter. Islands use their longest mapped span. Each one adds growth based on its area.</p>
    <p>Changi gates, terminals and taxiways come from OpenStreetMap. CAAS air traffic totals and LTA vehicle data via data.gov.sg inform simulated traffic. <a href="/map/CHANGI.txt" target="_blank">Airport sources</a> · <a href="/map/TRANSPORT.txt" target="_blank">Street fleet</a>.</p>
    <p>Surface MRT data from <a href="https://github.com/satviksinha/sg-mrt" target="_blank">Singapore’s MRT in 3D</a>, LTA and OpenStreetMap contributors (ODbL 1.0). Train schedules and station details are simulated. <a href="/map/MRT.txt" target="_blank">Rail sources and licences</a>.</p>
    <p>See the <a href="/map/CBD.txt" target="_blank">downtown building notes</a>, <a href="/map/CIVIC.txt" target="_blank">landmark sources</a> and <a href="/map/build_canopy.py" download>tree map converter</a>. Tower signs are stylised. Some towers use proposed designs.</p>

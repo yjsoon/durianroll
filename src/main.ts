@@ -1,3 +1,4 @@
+import { cruiseControl, joinRoad } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
 import { clearViewpoint, readLocation } from './location'
@@ -51,6 +52,11 @@ async function launch() {
   if (tour) el('firstTip').textContent = 'Watch the short route, then take over any time.'
   else if (watching)
     el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
+  else if (route) {
+    el('loadtext').textContent = 'Finding your road…'
+    el('firstTip').textContent =
+      'On an expressway, tap Cruise or press X to follow traffic. Steer left or right and tap again to stop.'
+  }
   const dataLoading = Promise.all([
     load<Overview>('overview'),
     load<{ sky: Sky[] }>('sky'),
@@ -92,7 +98,8 @@ async function launch() {
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true)
       game.onDeck = here.hall
-      clearViewpoint(game)
+      const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)
+      if (expressId === undefined || !joinRoad(game, expressId, road?.metres)) clearViewpoint(game)
       map.dirty = true
       view.arrive()
     } else {
@@ -139,6 +146,7 @@ async function launch() {
         elapsed,
         streetTime: game.streetTime,
         onDeck: game.onDeck,
+        carriage: game.carriage?.road.id,
         landmarks,
         sea,
         collectedIslands,
@@ -172,7 +180,8 @@ async function launch() {
     if (tour) url.search = streetStarts[tour]
     if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
     if (mode !== undefined) {
-      for (const k of ['changi', 'at', 'heading', 'deck', 'd', 'postal', 'road']) url.searchParams.delete(k)
+      for (const k of ['changi', 'at', 'heading', 'deck', 'd', 'postal', 'road', 'carriage'])
+        url.searchParams.delete(k)
     }
     if (mode === undefined) url.searchParams.delete('trial')
     else url.searchParams.set('trial', String(mode))
@@ -184,7 +193,7 @@ async function launch() {
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
-    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'road']) url.searchParams.delete(k)
+    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'road', 'carriage']) url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
     if (mode === 'changi') {
       session.removeItem('sgTrial')
@@ -241,10 +250,11 @@ async function launch() {
   }
   const restored = !watching && !game.spotting && !game.outing && !game.trial && readRoll(slot, game)
   if (restored) {
-    const { taken, rotation, sticky, trail, finds, ...state } = restored
+    const { taken, rotation, sticky, trail, finds, carriage, ...state } = restored
     // Keep the restored diameter and inventory stable until the player
     // gives the first input. Street and hall animation can still run.
     Object.assign(game, state, { moving: false })
+    if (carriage !== undefined) joinRoad(game, carriage)
     if (params.has('pace')) {
       game.countdown = preference === 'countdown' && game.elapsed < rollLimit
       game.quick = game.countdown || preference === 'quick'
@@ -387,6 +397,10 @@ async function launch() {
       return
     }
     if (hud.paused) return
+    if (!e.repeat && e.code === 'KeyX') {
+      if (!watch) cruiseControl(game)
+      return
+    }
     if (!e.repeat && e.code === 'KeyF') {
       hud.togglePace()
       return

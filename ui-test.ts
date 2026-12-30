@@ -288,6 +288,23 @@ if (mode === 'roads') {
   assert(g.outing && !g.quick && !g.countdown && !g.indoors)
   assert.equal(g.d, 2)
   assert.equal(g.express!.nearest(g.x, g.z)?.road.code, 'PIE')
+  assert.equal(g.carriage?.road.code, 'PIE')
+  await step(2)
+  assert(!$('cruise').hidden)
+  const firstAt = g.carriage!.at
+  key('keydown', 'KeyX')
+  await step(40)
+  assert(g.cruise && g.carriage!.at > firstAt + 13)
+  assert($('cruise').textContent.includes('km/h'))
+  assert($('target').textContent.includes('Exit 12'))
+  key('keydown', 'KeyA')
+  await step(9)
+  key('keyup', 'KeyA')
+  assert(g.carriage!.lateral < -0.25)
+  key('keydown', 'KeyS')
+  await step(2)
+  key('keyup', 'KeyS')
+  assert(!g.cruise)
   const snapshot = async (id: string) => {
     await step(2)
     if (process.env.ATLAS_DIR) {
@@ -304,6 +321,7 @@ if (mode === 'roads') {
   for (const [q, first] of [
     ['pan island expwy', 'PIE · Pan-Island'],
     ['CTE Exit 2', 'CTE Exit 2 · Havelock Road'],
+    ['KPE', 'KPE · Kallang'],
     ['MCE', 'MCE · Marina Coastal'],
     ['Orchard Rd', 'Orchard Road'],
   ]) {
@@ -319,7 +337,24 @@ if (mode === 'roads') {
     await jump()
     await step(3)
     if (q === 'Orchard Rd') assert.equal(g.traffic!.nearest(g.x, g.z, 12), 'Orchard Road')
-    else assert(g.express!.nearest(g.x, g.z, 10, (road) => road.code === first.slice(0, 3)))
+    else {
+      assert(g.express!.nearest(g.x, g.z, 10, (road) => road.code === first.slice(0, 3)))
+      assert.equal(g.carriage?.road.code, first.slice(0, 3))
+    }
+    if (q === 'KPE') {
+      $('cruise').click()
+      await step(490)
+      assert(g.cruise && g.tunnel && g.highwayY < -1)
+      assert($('district').textContent.includes('KPE'))
+      key('keydown', 'KeyM')
+      action('Share my view')
+      assert($('spotLink').value.includes('&carriage=' + g.carriage!.road.id))
+      close()
+      $('cruise').click()
+      await step(2)
+      assert(!g.cruise && g.tunnel)
+    }
+    if (q === 'Orchard Rd') assert($('cruise').hidden)
     key('keydown', 'KeyM')
   }
   close()

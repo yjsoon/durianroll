@@ -47,7 +47,8 @@ export function rollLink(url: string, g: Game) {
     degrees(g.yaw).toFixed(2) +
     '&d=' +
     Number(Math.min(g.d, 1600).toFixed(3)) +
-    (g.indoors ? '&deck=2' : '')
+    (g.indoors ? '&deck=2' : '') +
+    (g.carriage ? '&carriage=' + g.carriage.road.id : '')
   path.hash = ''
   return path.href
 }

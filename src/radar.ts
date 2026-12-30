@@ -102,6 +102,7 @@ export function radarPickups(g: Game, range: number) {
     if (it.s < g.d * 0.033 || (it.lift && it.lift > g.d + 0.042) || (it.table && g.taken.has(it.table)))
       continue
     if (it.motion && it.motion.fade < 0.52) continue
+    if (!g.reachable(it)) continue
     const ds = (it.x - g.x) ** 2 + (it.z - g.z) ** 2
     if (ds > (range * 0.96) ** 2) continue
     ranked.push({ item: it, score: ds / (1 + (it.s / g.d) * 6) ** 2 })
