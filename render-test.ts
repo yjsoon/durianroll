@@ -1,6 +1,11 @@
 import { finishTiles } from './tiles-test'
 import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game'
+import { Vector3 } from 'three'
+import { vehicleBlocksView } from './src/actors'
+import { vehicleDimensions } from './src/fleet'
+import { makeProp } from './src/items'
+import { surfaces } from './src/contact'
 import { LiteRenderer } from './src/lite'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -141,3 +146,37 @@ view.arrive()
 frame('along-aisle-return')
 assert.deepEqual(panel.array, visibleIndex)
 console.log('Lift cutaway hid and restored', changed, 'of', panel.count, 'indices')
+
+// A car that should disappear when it blocks the view at street level
+// becomes a visible support as the durian climbs onto the car roof.
+// Keep the lens and the collision height in sync for both kinds of bus.
+const eye = new Vector3()
+let samples = 0
+for (const k of [15, 16, 21, 54, 55, 56, 57, 19, 19]) {
+  const vehicle = makeProp('camera' + k, k, -705.59, 718.73)
+  if (k === 19) vehicle.route = samples === 7 * 24 ? '33' : '106'
+  const [width, h] = vehicleDimensions(k, vehicle.route)
+  const { x, z } = vehicle
+  assert.equal(surfaces(vehicle, x, z, 6)[0].top, h)
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 12) * Math.PI
+    const d = 2
+    const s = Math.sin(a),
+      c = Math.cos(a)
+    vehicle.yaw = a
+    const y = h + 1.9
+    // Looking through the side, along the bonnet, then from its roof.
+    const px = x + s * (width / 2 + 1.2),
+      pz = z + c * (width / 2 + 1.2)
+    eye.set(px - 5 * s, 1.6, pz - 5 * c)
+    assert(vehicleBlocksView(vehicle, px, pz, d, 0, eye))
+    assert(!vehicleBlocksView(vehicle, px, pz, d, h, eye.setY(y)))
+    eye.set(x + 6 * c, 1.18, z - 6 * s)
+    assert(vehicleBlocksView(vehicle, x, z, d, 0, eye))
+    assert(!vehicleBlocksView(vehicle, x, z, d, h, eye.setY(y)))
+    eye.set(px + s * 5, 1.4, pz + c * 5)
+    assert(!vehicleBlocksView(vehicle, px, pz, d, 0, eye))
+    samples++
+  }
+}
+console.log(samples, 'vehicle headings checked on the ground and on the roof')

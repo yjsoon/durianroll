@@ -1,38 +1,7 @@
 import { Art, cream, gold, ink, red, white } from './art'
 import { soffit, type VoidDeck, type Pier } from './void-deck'
 import type { BufferGeometry } from 'three'
-
-// Clip a horizontal segment against a slightly expanded oriented box,
-// including the case where the lens itself is inside a column.
-export function blocksEye(p: Pier, x: number, z: number, cx: number, cz: number, margin: number) {
-  const c = Math.cos(p.a),
-    s = Math.sin(p.a)
-  const ox = (x - p.x) * c - (z - p.z) * s,
-    oz = (x - p.x) * s + (z - p.z) * c
-  const dx = (cx - x) * c - (cz - z) * s,
-    dz = (cx - x) * s + (cz - z) * c
-  const rx = p.w * 0.5 + margin,
-    rz = p.d * 0.5 + margin
-  let low = 0,
-    high = 1
-  if (Math.abs(dx) < 1e-8) {
-    if (Math.abs(ox) > rx) return false
-  } else {
-    const first = (-rx - ox) / dx,
-      last = (rx - ox) / dx
-    low = Math.max(low, Math.min(first, last))
-    high = Math.min(high, Math.max(first, last))
-  }
-  if (Math.abs(dz) < 1e-8) {
-    if (Math.abs(oz) > rz) return false
-  } else {
-    const first = (-rz - oz) / dz,
-      last = (rz - oz) / dz
-    low = Math.max(low, Math.min(first, last))
-    high = Math.min(high, Math.max(first, last))
-  }
-  return low <= high
-}
+import { crossesBox } from './geo'
 
 type Section = { pier: Pier; first: number; last: number; saved?: Uint16Array | Uint32Array }
 export class DeckView {
@@ -52,7 +21,7 @@ export class DeckView {
     let changed = false
     for (const part of this.sections) {
       const { pier, first, last, saved } = part
-      const cut = d > 0 && blocksEye(pier, x, z, cx, cz, margin)
+      const cut = d > 0 && crossesBox(x, z, cx, cz, pier.x, pier.z, pier.a, pier.w, pier.d, margin)
       if (cut && !saved) {
         part.saved = array.slice(first, last)
         array.fill(array[first], first, last)

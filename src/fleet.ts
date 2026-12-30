@@ -114,6 +114,13 @@ export const paints: Record<number, [number, number, number][]> = {
 }
 export const bodyVariant = (k: number, id: string) =>
   passengerCar(k) ? hash(id + 'trim') % paints[k].length : 0
+// Width and roof height in metres. Camera clearance and collision
+// must agree when a boosted durian rolls over a car or a bus.
+export function vehicleDimensions(k: number, route?: string) {
+  if (k === 19) return [2.54, route && singleDeck(route) ? 3.24 : 4.38]
+  if (k === 21) return [2.05, 2.28]
+  return carDimensions(k)
+}
 export function carDimensions(k: number) {
   if (k === 15) return [1.84, 1.65]
   if (k === 16) return [1.7, 1.46]

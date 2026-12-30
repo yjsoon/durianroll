@@ -99,7 +99,24 @@ assert.deepEqual(index.array, start, 'The café should return as we look at it')
 const overhead = fruit.clone().addScaledVector(normal, 0.28)
 overhead.y = 3.7
 single.screen(overhead, fruit, 1)
-assert.deepEqual(index.array, masked, 'Look through the stripy awning')
+const shade = index.array.slice()
+const shadeStart = shade.findIndex((v, i) => v !== start[i])
+assert(shadeStart > first + 100 && shadeStart < next, 'Keep the window when the awning crosses the camera')
+assert.deepEqual(shade.slice(next), start.slice(next))
+const awningOnly = door.clone().addScaledVector(normal, 1.98)
+awningOnly.y = 3.4
+const under = door.clone().addScaledVector(normal, 1.9)
+single.screen(awningOnly, under, 1)
+const cloth = index.array.slice()
+assert(
+  cloth.findIndex((v, i) => v !== start[i]) > shadeStart,
+  'Leave the name sign when only the cloth blocks the lens',
+)
+assert.deepEqual(cloth.slice(next), start.slice(next))
+single.screen(eye, fruit, 1)
+assert.deepEqual(index.array, masked, 'The shop must still clear if the lens enters the wall')
+single.screen(overhead, fruit, 1)
+assert.deepEqual(index.array, shade, 'The shop returns while the awning stays hidden')
 single.screen(fruit.clone().add(new T.Vector3(1, 0, 1)), fruit, 1)
 assert.deepEqual(index.array, start, 'Rolling below the awning should not hide it')
 const clear = [g.x, g.z]

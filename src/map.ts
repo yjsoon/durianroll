@@ -980,7 +980,10 @@ export class IslandMap {
                 : k === 35 || k === 21
                   ? 0.446
                   : 0.31) * s.s
-      const top = ([12, 19, 21, 15, 16, 35].includes(k) ? 0.46 : 1) * s.s + floorAt(s)
+      // A railing and a bike can carry the durian. Their nominal length
+      // isn't their height. Keep supports visible underneath the ball.
+      const top =
+        (k === 41 || k === 13 ? 1.05 : ([12, 19, 21, 15, 16, 35].includes(k) ? 0.46 : 1) * s.s) + floorAt(s)
       const hide = !lean && f > 0 && f < dist + w && h - edge < top && lateral < edge + w
       if (k === 35) {
         const plate = this.stopSigns.signs.get(s.id)

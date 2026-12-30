@@ -164,3 +164,47 @@ export function polygonCuts(a: Pt, c: Pt, poly: Pt[], ts: number[]) {
     if (t > 0 && t < 1 && u >= 0 && u <= 1) ts.push(t)
   }
 }
+
+// Clip a horizontal segment against a slightly expanded oriented box,
+// including the case where the lens itself is inside a column. The
+// upper limit clips the segment at a roof or another vertical boundary.
+export function crossesBox(
+  x: number,
+  z: number,
+  cx: number,
+  cz: number,
+  bx: number,
+  bz: number,
+  angle: number,
+  width: number,
+  depth: number,
+  margin: number,
+  high = 1,
+) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle)
+  const ox = (x - bx) * c - (z - bz) * s,
+    oz = (x - bx) * s + (z - bz) * c
+  const dx = (cx - x) * c - (cz - z) * s,
+    dz = (cx - x) * s + (cz - z) * c
+  const rx = width * 0.5 + margin,
+    rz = depth * 0.5 + margin
+  let low = 0
+  if (Math.abs(dx) < 1e-8) {
+    if (Math.abs(ox) > rx) return false
+  } else {
+    const first = (-rx - ox) / dx,
+      last = (rx - ox) / dx
+    low = Math.max(low, Math.min(first, last))
+    high = Math.min(high, Math.max(first, last))
+  }
+  if (Math.abs(dz) < 1e-8) {
+    if (Math.abs(oz) > rz) return false
+  } else {
+    const first = (-rz - oz) / dz,
+      last = (rz - oz) / dz
+    low = Math.max(low, Math.min(first, last))
+    high = Math.min(high, Math.max(first, last))
+  }
+  return low <= high
+}

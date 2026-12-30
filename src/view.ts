@@ -566,7 +566,7 @@ export class View {
     }
     this.gleam.update(g, cam, t)
     this.map.cover(cam.position, this.shell.position, d, cut)
-    this.map.actors.update(g, cam.position)
+    this.map.actors.update(g, cam.position, this.crest)
     // Setting the drawing buffer size clears its contents. Commit any change
     // immediately before the next render so a slow tablet never shows a blank frame.
     if (this.pendingRatio) {

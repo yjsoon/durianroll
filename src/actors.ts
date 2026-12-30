@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bodyVariant, singleDeck, roadVehicle } from './fleet'
+import { bodyVariant, singleDeck, roadVehicle, vehicleDimensions } from './fleet'
 import { roadModel } from './vehicles'
 import { Passengers } from './passengers'
 import { walker } from './people'
@@ -10,7 +10,7 @@ import { model, smallModel, bus } from './props'
 import { hallFloor, hallLocal, local } from './market'
 import type { Game } from './game'
 import type { Item } from './items'
-import { clamp } from './geo'
+import { clamp, crossesBox } from './geo'
 export function floorAt(it: Item) {
   if (it.id.startsWith('vd')) return 0.082
   if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
@@ -20,6 +20,29 @@ export function floorAt(it: Item) {
     if ((r > 8.2 && r < 13) || (r < -3.58 && (f < 35 || f > 65 || r < -6.04))) return 0.094
   }
   return it.k === -4 ? 0.086 : 0.039
+}
+// Only the part of a sightline below the roof can intersect the car.
+// A ground-level origin makes a vehicle disappear just as the player
+// climbs onto it. Use the lower part of the *visible* durian instead.
+export function vehicleBlocksView(it: Item, x: number, z: number, d: number, floor: number, cam: T.Vector3) {
+  const [width, height] = vehicleDimensions(it.k, it.route)
+  const top = height + floorAt(it) + 0.045
+  const start = floor + 0.065 + d * 0.225
+  if (start > top && cam.y > top) return false
+  const limit = cam.y > top ? (top - start) / (cam.y - start) : 1
+  return crossesBox(
+    x,
+    z,
+    cam.x,
+    cam.z,
+    it.x,
+    it.z,
+    it.yaw,
+    it.s * 1.02,
+    width,
+    Math.min(0.72, d * 0.235) + 0.038,
+    limit,
+  )
 }
 // Geometry is baked once per pose. The simulation retains the same item
 // across map refreshes and picking, including the yaw on a bend.
@@ -40,7 +63,7 @@ export class Actors {
     this.shades.count = 0
     this.root.add(this.shades, this.passengers.root)
   }
-  update(g: Game, cam: T.Vector3) {
+  update(g: Game, cam: T.Vector3, floor = g.roof) {
     this.passengers.update(g, cam)
     for (const o of this.active) {
       o.visible = false
@@ -71,25 +94,7 @@ export class Actors {
       if (behind > len + (car ? it.s : 2)) continue
       if (person && Math.hypot(rx - dx, rz - dz) < 1.58) continue
       if (car) {
-        // A centred test misses the nose / tail or the side of a bus that
-        // actually envelops the camera. Project its oriented bounds onto
-        // the line of sight, including its full width and roof height.
-        const c = Math.cos(it.yaw),
-          s = Math.sin(it.yaw)
-        const along = Math.abs(c * cx - s * cz),
-          across = Math.abs(c * cz + s * cx)
-        const rad = it.s * (it.k === 19 ? 0.111 : 0.223),
-          half = it.s * 0.513
-        const reach = along * half + across * rad,
-          side = across * half + along * rad
-        const span = clamp((behind - reach) / len, 0, 1)
-        if (
-          behind + reach > 0 &&
-          behind - reach < len + 0.13 &&
-          offset < side + g.d * 0.38 * (1 - span) + 0.035 &&
-          g.d * 0.14 * (1 - span) + span * cam.y < it.s * 0.38 + 0.12
-        )
-          continue
+        if (vehicleBlocksView(it, g.x, g.z, g.d, floor, cam)) continue
       } else if (
         behind > 0 &&
         behind < len + 0.46 &&

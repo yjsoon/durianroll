@@ -42,4 +42,6 @@ At Tanamera Coffee the source paint axis ran along the kerb. The double yellow z
 
 ![A shophouse sign for Tanamera Coffee with the double yellow zigzag on the asphalt beside the kerb](images/tanamera.webp)
 
+**Keep the supporting object visible.** The camera tests the sightline against oriented vehicle bodies, bicycle frames and short railings. A taxi can obscure the durian from one side while remaining visible under it when you ride over the roof. For cafés the canopy, lettering and shopfront clear independently. Check both directions on Shenton Way, including the turn from the coffee shop to the footbridge.
+
 Run `npm run test-lanes`, `npm run test-location`, `npm run test-streets`, `npm run test-corners`, `npm run test-shops` and `npm run test-angles` for the checks on this game's implementation. The SingaRide application is an external reference. Its game code and audio are not runtime dependencies.

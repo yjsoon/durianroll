@@ -2,7 +2,7 @@
 // footprint. Normals always point out of the solid, even on a bad spawn.
 import { crossing, signal, overhead, overpasses } from './wayfinding'
 import { isAir, types } from './aviation'
-import { carDimensions, singleDeck } from './fleet'
+import { vehicleDimensions } from './fleet'
 import { area, clamp, inPoly, type Pt } from './geo'
 import type { Item } from './items'
 import { duxton, sandsFeet, sandsLobby, supertrees } from './landmarks'
@@ -243,14 +243,12 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 54:
     case 55:
     case 56:
-    case 57: {
-      const [width, height] = carDimensions(t.k)
-      return fixed(l * 0.97, width, height)
-    }
+    case 57:
     case 21:
-      return fixed(l * 0.97, 2.05, 2.28)
-    case 19:
-      return fixed(l * 0.98, 2.54, t.route && singleDeck(t.route) ? 3.24 : 4.38)
+    case 19: {
+      const [width, height] = vehicleDimensions(t.k, t.route)
+      return fixed(l * (t.k === 19 ? 0.98 : 0.97), width, height)
+    }
     case 13:
       return fixed(l * 0.92, 0.37, 1.05)
     case 11:

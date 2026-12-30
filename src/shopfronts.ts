@@ -22,7 +22,9 @@ type Screen = {
   shade: number
   from: number
   to: number
-  hidden: boolean
+  fascia: number
+  canopy: number
+  hidden: number
 }
 
 function inFront(face: Screen, eye: T.Vector3, fruit: T.Vector3, diameter: number) {
@@ -44,7 +46,7 @@ function inFront(face: Screen, eye: T.Vector3, fruit: T.Vector3, diameter: numbe
     Math.max(b, b + dv) < -0.13 ||
     Math.min(eye.y, fruit.y) > 3.6 + pad
   )
-    return false
+    return 0
   let lo = 0,
     hi = 1
   if (Math.abs(du) > 1e-7) {
@@ -71,7 +73,11 @@ function inFront(face: Screen, eye: T.Vector3, fruit: T.Vector3, diameter: numbe
       high = fruit.y + dy * h
     return Math.max(low, high) >= base - pad && Math.min(low, high) < 3.58 + pad
   }
-  return blocks(depth, 0) || blocks(shade, 2.24)
+  // A canopy crossing the lens should never make the shop underneath
+  // vanish. Skip both sections only when looking through the wall.
+  if (blocks(depth, 0)) return 3
+  if (blocks(1.45, 2.54)) return 2
+  return blocks(shade, 2.24) ? 1 : 0
 }
 
 const palettes: Record<string, number[]> = {
@@ -351,18 +357,7 @@ export class Shopfronts {
       const foot = gap < 0.73 ? 0.125 : id === 71394 ? 0.47 : 0.34
       slab(ink, 0, 1.39, foot * 0.47, w, 2.75, foot)
       panel(1.32, 2.6, foot + 0.039, 54, 126)
-      slab(color, 0, 2.99, 0.69, w, 0.89, 1.42)
-      panel(3, 0.77, 1.412, 1, 48)
       const awning = ['bakery', 'sweets', 'coffee', 'tea', 'drinks', 'produce', 'food'].includes(style)
-      if (awning && gap > 2.2) {
-        for (let k = 0; k < 13; k++) {
-          const x = ((k - 6) * w) / 13
-          const tint = k % 2 ? paper : color
-          a.add(wall, tint, u(x, 1.688), 2.611, v(x, 1.688), w / 13 + 0.003, 0.817, 1, yaw, 0, -1.24)
-          slab(tint, x, 2.398, 2.06, w / 13 + 0.003, 0.19, 0.061)
-        }
-      } else slab(0xeff3e0, 0, 2.507, 0.85, w, 0.1, 1.72)
-      slab(0x88b1b2, 0, 3.465, 0.7, w, 0.11, 1.49)
       for (const sign of [-1, 1]) {
         const e = sign * (w * 0.5 - 0.069)
         slab(paper, e, 1.292, foot + 0.032, 0.136, 2.58, 0.137)
@@ -396,6 +391,19 @@ export class Shopfronts {
           )
         }
       }
+      const fascia = a.i.length
+      slab(color, 0, 2.99, 0.69, w, 0.89, 1.42)
+      panel(3, 0.77, 1.412, 1, 48)
+      slab(0x88b1b2, 0, 3.465, 0.7, w, 0.11, 1.49)
+      const canopy = a.i.length
+      if (awning && gap > 2.2) {
+        for (let k = 0; k < 13; k++) {
+          const x = ((k - 6) * w) / 13
+          const tint = k % 2 ? paper : color
+          a.add(wall, tint, u(x, 1.688), 2.611, v(x, 1.688), w / 13 + 0.003, 0.817, 1, yaw, 0, -1.24)
+          slab(tint, x, 2.398, 2.06, w / 13 + 0.003, 0.19, 0.061)
+        }
+      } else slab(0xeff3e0, 0, 2.507, 0.85, w, 0.1, 1.72)
       this.screens.push({
         x,
         z,
@@ -405,8 +413,10 @@ export class Shopfronts {
         depth: foot + 0.09,
         shade: awning && gap > 2.2 ? 2.1 : 1.72,
         from,
+        fascia,
+        canopy,
         to: a.i.length,
-        hidden: false,
+        hidden: 0,
       })
     }
     const geo = a.geo()
@@ -439,12 +449,16 @@ export class Shopfronts {
     for (const face of this.screens) {
       const hide = inFront(face, eye, fruit, d)
       if (hide === face.hidden) continue
-      face.hidden = hide
       // Degenerate triangles skip rasterisation on both renderers.
       // No new textures, geometry, draw calls or changes to collisions.
-      if (hide) index.array.fill(0, face.from, face.to)
-      else index.array.set(this.indices.subarray(face.from, face.to), face.from)
-      index.addUpdateRange(face.from, face.to - face.from)
+      const edge = (state: number) =>
+        state === 3 ? face.from : state === 2 ? face.fascia : state === 1 ? face.canopy : face.to
+      const from = edge(Math.max(hide, face.hidden))
+      const until = edge(hide)
+      if (from < until) index.array.set(this.indices.subarray(from, until), from)
+      if (until < face.to) index.array.fill(0, until, face.to)
+      index.addUpdateRange(from, face.to - from)
+      face.hidden = hide
       index.needsUpdate = true
     }
   }
