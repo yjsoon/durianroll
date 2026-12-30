@@ -29,6 +29,8 @@ if (!mode) {
     'countdown',
     'airport',
     'replay',
+    'shenton',
+    'deck',
     'restore',
     'reset',
     'offshore',
@@ -64,7 +66,11 @@ const existing = JSON.stringify({
   onDeck: true,
   yaw: 2.479,
 })
-if (['replay', 'restore', 'trial', 'shared', 'airport', 'postal', 'wrongPostal'].includes(mode))
+if (
+  ['replay', 'shenton', 'deck', 'restore', 'trial', 'shared', 'airport', 'postal', 'wrongPostal'].includes(
+    mode,
+  )
+)
   data.set('sgMarketSave', existing)
 const tiles: string[] = []
 if (mode === 'offshore') {
@@ -144,21 +150,23 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'postal'
-    ? '?postal=521619'
-    : mode === 'wrongPostal'
-      ? '?postal=000000'
-      : mode === 'shared'
-        ? '?at=1.27850,103.84966&heading=30&d=2'
-        : mode === 'airport'
-          ? '?changi=1'
-          : mode === 'replay'
-            ? '?watch=mbs'
-            : mode === 'trial'
-              ? '?trial=0'
-              : mode === 'freeRoll'
-                ? '?pace=free'
-                : ''
+  mode === 'deck' || mode === 'shenton'
+    ? '?watch=' + mode
+    : mode === 'postal'
+      ? '?postal=521619'
+      : mode === 'wrongPostal'
+        ? '?postal=000000'
+        : mode === 'shared'
+          ? '?at=1.27850,103.84966&heading=30&d=2'
+          : mode === 'airport'
+            ? '?changi=1'
+            : mode === 'replay'
+              ? '?watch=mbs'
+              : mode === 'trial'
+                ? '?trial=0'
+                : mode === 'freeRoll'
+                  ? '?pace=free'
+                  : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -708,6 +716,45 @@ if (mode === 'freeRoll' || mode === 'onCourse') {
   const guide = JSON.parse(data.get('sgGuide')!)
   for (const name of ['Marina Bay Sands', 'Kopi peng', 'Pulau Ubin', 'Singapore']) assert(guide[name], name)
   assert(!data.has('sgMarketSave'), 'winning should close the finished save')
+}
+if (mode === 'shenton' || mode === 'deck') {
+  const g = game!
+  assert(g.outing && !g.quick && !g.countdown && !g.indoors)
+  assert(!$('replay').hidden && $('location').hasAttribute('disabled'))
+  assert.equal($('playNow').textContent, 'Take over')
+  $('speed').click()
+  await step(94)
+  $('pause').click()
+  assert($('stamp').textContent.includes('Paused'))
+  if (mode === 'deck') {
+    assert.equal(g.underBlock?.home[3], '521619')
+  } else {
+    assert(g.count >= 3)
+    $('pause').click()
+    await step(330)
+    assert.equal($('stamp').textContent, 'Your turn!')
+    assert($('islandRun').hidden)
+    assert(g.z > 762 && g.x < -739, [g.x, g.z].join(' '))
+  }
+  const { x, z, d, yaw, count } = g
+  assert(!data.has('sgGuide'))
+  $('playNow').click()
+  assert.equal(changed, '')
+  assert.deepEqual([g.x, g.z, g.d, g.yaw, g.count], [x, z, d, yaw, count])
+  assert($('replay').hidden && !$('pace').hidden && !$('location').hasAttribute('disabled'))
+  assert.equal($('pause').getAttribute('aria-label'), 'Pause')
+  for (const c of $('findList').children) assert(!c.disabled)
+  key('keydown', 'KeyW')
+  key('keydown', 'ShiftLeft')
+  await step(235)
+  assert(Math.hypot(g.x - x, g.z - z) > 7, mode + ' unable to resume')
+  if (mode === 'deck') assert(!g.underBlock && g.z > -8490)
+  key('keyup', 'KeyW')
+  key('keyup', 'ShiftLeft')
+  $('pause').click()
+  action('Back to my roll')
+  assert(!changed.includes('watch') && changed.length > 0)
+  assert.equal(data.get('sgMarketSave'), existing)
 }
 if (mode === 'replay') {
   assert(!$('replay').hidden)

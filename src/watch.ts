@@ -1,3 +1,4 @@
+import { StreetTour, type StreetName } from './street-tour'
 import { Driver } from './drive'
 import { el, icon, type Hud } from './hud'
 import type { View } from './view'
@@ -5,7 +6,7 @@ import type { View } from './view'
 // The watch mode replays control inputs and draws the normal game. It has
 // neither a save slot nor a separate set of models, placements or pickups.
 export class Watch {
-  driver: Driver
+  driver: Driver | StreetTour
   speed = 1
   paused = false
   debt = 0
@@ -15,14 +16,20 @@ export class Watch {
     public view: View,
     leave: () => void,
     full = false,
+    tour?: StreetName,
   ) {
     hud.watching = true
     // Auto-playing replays have no audio permission. The first tap on
     // the sound icon must turn audio on and leave the free roll alone.
     hud.sound = false
     hud.setSound()
-    this.driver = new Driver(hud.g, full)
+    this.driver = tour ? new StreetTour(hud.g, tour) : new Driver(hud.g, full)
+    if (this.driver instanceof StreetTour) {
+      this.view.tilt = this.driver.tilt
+      el('playNow').textContent = 'Take over'
+    }
     el('islandRun').onclick = () => {
+      if (!(this.driver instanceof Driver)) return
       this.driver.onward()
       this.debt = 0
       this.dirty = true
@@ -44,6 +51,7 @@ export class Watch {
     })
     window.addEventListener('keydown', (e) => {
       if (
+        hud.watching &&
         !e.repeat &&
         (e.code === 'Escape' || (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)))
       ) {
@@ -52,8 +60,23 @@ export class Watch {
       }
     })
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && !this.paused && !this.driver.done) this.toggle()
+      if (hud.watching && document.hidden && !this.paused && !this.driver.done) this.toggle()
     })
+  }
+  release() {
+    this.hud.watching = false
+    el('hud').classList.remove('watching')
+    el('replay').hidden = true
+    el('location').removeAttribute('disabled')
+    const pause = el('pause')
+    pause.title = 'Pause'
+    pause.setAttribute('aria-label', 'Pause')
+    pause.innerHTML = icon('pause')
+    pause.onclick = () => this.hud.show('pause')
+    this.hud.lastMap = -1
+    this.hud.setPace()
+    for (const card of el('findList').children) (card as HTMLButtonElement).disabled = false
+    el('playNow').blur()
   }
   toggle() {
     if (this.driver.done) {
@@ -70,12 +93,15 @@ export class Watch {
     el('pause').setAttribute('aria-label', state)
     el('pause').title = state
     el('pause').innerHTML = icon(state.toLowerCase())
-    const where = this.hud.g.sea ? 'Islands' : 'MBS run'
-    el('islandRun').hidden = !(done && !this.driver.full)
+    const tour = this.driver instanceof StreetTour ? this.driver.label : ''
+    const where = tour || (this.hud.g.sea ? 'Islands' : 'MBS run')
+    el('islandRun').hidden = !(done && this.driver instanceof Driver && !this.driver.full)
     el('stamp').textContent = done
-      ? this.driver.full
-        ? 'Win liao lor!'
-        : 'Got MBS!'
+      ? this.driver instanceof StreetTour
+        ? 'Your turn!'
+        : this.driver.full
+          ? 'Win liao lor!'
+          : 'Got MBS!'
       : (this.paused ? 'Paused' : where) +
         '  ·  ' +
         Math.floor(duration / 60) +
@@ -96,6 +122,7 @@ export class Watch {
       view.roll(g.x - x, g.z - z)
       this.debt -= 1 / 60
     }
+    if (driver instanceof StreetTour) view.tilt = driver.tilt
     view.draw(driver.duration - start, driver.duration, this.paused ? 0 : frameTime)
     hud.update(driver.duration)
     if (driver.done || Math.floor(start) !== Math.floor(driver.duration)) this.update()

@@ -6,6 +6,8 @@
 
 [Start a local build](../README.md#run-locally) and append `?at=1.27850,103.84966&heading=30&d=2` to the root URL. It matches the reference point at 1.27850° N, 103.84966° E and a bearing of 30° clockwise from north. Try these checks in Roll Lah!
 
+For a guided pass, use `?watch=shenton`. Both this route and `?watch=deck` in Tampines run the ordinary game at 60 physics steps per second. Select **Take over** during playback or at the end. The durian stops at that position in Free Play, with its cargo, bearing and size intact. Choose **Back to my roll** in the pause menu to leave your outing. Playback alone never writes discoveries to the field guide.
+
 1. Turn around to see the pedestrian bridge. Look up to see which towers rise above their podiums. Press R to return to the direction you arrived from.
 2. Approach a wall obliquely. You should keep the movement parallel to it. The camera moves closer when a building comes between the lens and the durian.
 3. Find a small pickup on the pavement. Open the map and search for a named street or shop to try another block.

@@ -34,6 +34,8 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
 | `/?postal=521619` | Start at Block 619A, Tampines Street 61. Hold W to roll through the void deck in a separate Free Play session |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
+| `/?watch=shenton` | Visit the café and footbridge on Shenton Way. Take control at any point in 24 seconds |
+| `/?watch=deck` | Roll through Block 619A. Take over during the 18-second route or after the turn back |
 | `/?watch=full` | Follow a guided roll to the very last island |
 | `/?watch=mbs` | Watch the short version with a close-up of the SkyPark |
 

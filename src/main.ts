@@ -11,18 +11,22 @@ import { load, IslandMap } from './map'
 import { clamp } from './geo'
 import type { Network } from './traffic'
 import { isSite } from './districts'
+import { streetStarts, type StreetName } from './street-tour'
 import { Watch } from './watch'
 setup()
 async function launch() {
   const game = new Game()
-  const params = new URLSearchParams(location.search)
+  const requested = new URLSearchParams(location.search)
+  const film = requested.get('watch')
+  let tour: StreetName | undefined = film === 'shenton' || film === 'deck' ? film : undefined
+  const params = tour ? new URLSearchParams(streetStarts[tour]) : requested
   const preference = params.get('pace') ?? saves.getItem('sgPace')
   const full = params.get('watch') === 'full'
-  const watching = full || params.get('watch') === 'mbs'
+  let watching = !!tour || full || params.get('watch') === 'mbs'
   game.spotting = !watching && params.get('changi') === '1'
-  let here = watching || game.spotting ? undefined : readLocation(params)
+  let here = (watching && !tour) || game.spotting ? undefined : readLocation(params)
   const postal =
-    !watching && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
+    (!watching || tour) && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
       ? params.get('postal')
       : null
   game.outing = !!here
@@ -41,7 +45,9 @@ async function launch() {
     steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
   if (game.trial) game.ghost = new TrialGhost(game.trial)
   const guide: Record<string, boolean> = readCollection()
-  if (watching) el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
+  if (tour) el('firstTip').textContent = 'Watch the short route, then take over any time.'
+  else if (watching)
+    el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
   const dataLoading = Promise.all([
     load<Overview>('overview'),
     load<{ sky: Sky[] }>('sky'),
@@ -65,7 +71,7 @@ async function launch() {
   // starts don't wait for it, and an unknown code leaves the usual save active.
   if (postal) await map.housingReady
   const home = postal ? map.housing?.byPostal.get(postal) : undefined
-  if (home) {
+  if (home && (!tour || home[11])) {
     here = { x: home[8], z: home[9], yaw: -home[10], d: 0.85, hall: false }
     game.outing = true
   }
@@ -85,6 +91,13 @@ async function launch() {
       game.countdown = !game.trial && (!preference || preference === 'countdown')
       game.quick = game.countdown || preference === 'quick'
     }
+  }
+  if (tour && (!game.outing || (tour === 'deck' && !home?.[11]))) {
+    tour = undefined
+    watching = false
+    game.outing = false
+    game.countdown = !preference || preference === 'countdown'
+    game.quick = game.countdown || preference === 'quick'
   }
   const save = () => {
     if (watching) return
@@ -147,6 +160,7 @@ async function launch() {
     }
     const url = new URL(location.href)
     url.searchParams.delete('pace')
+    if (tour) url.search = streetStarts[tour]
     if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
     if (mode !== undefined) {
       for (const k of ['changi', 'at', 'heading', 'deck', 'd', 'postal']) url.searchParams.delete(k)
@@ -168,7 +182,7 @@ async function launch() {
       url.searchParams.delete('trial')
       url.searchParams.set('changi', '1')
     } else url.searchParams.delete('changi')
-    if (mode === 'full') url.searchParams.set('watch', 'full')
+    if (mode === 'full' || mode === 'deck' || mode === 'shenton') url.searchParams.set('watch', mode)
     else if (mode === 'watch') url.searchParams.set('watch', 'mbs')
     else url.searchParams.delete('watch')
     if (mode === 'street') url.searchParams.set('save', 'street')
@@ -185,7 +199,31 @@ async function launch() {
     () => view.arrive(),
     () => view.centreCamera(),
   )
-  const watch = watching ? new Watch(hud, view, () => switchMode('play'), full) : undefined
+  let watch: Watch | undefined
+  if (watching)
+    watch = new Watch(
+      hud,
+      view,
+      () => {
+        if (!tour || !watch) return switchMode('play')
+        clear()
+        t = watch.driver.duration
+        watch.release()
+        watch = undefined
+        watching = false
+        game.moving = game.boosting = false
+        game.vx = game.vz = 0
+        hud.notify('Your turn! Your saved roll is safe.')
+        hud.update(t)
+        then = performance.now()
+        // A reloaded tab should start the same outing under manual control.
+        const start = new URL(location.href)
+        start.search = streetStarts[tour]
+        window.history?.replaceState(null, '', start.href)
+      },
+      full,
+      tour,
+    )
   game.pickup = (t) => {
     if (!watching && (t.k !== -1 || isSite(t))) guide[t.name] = true
     view.attach(t)

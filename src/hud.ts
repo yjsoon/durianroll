@@ -978,7 +978,9 @@ export class Hud {
        ? ''
        : planeHunt() +
          action('Watch the whole roll', () => this.switchMode('full')) +
-         action('Watch the MBS run', () => this.switchMode('watch'))
+         action('Watch the MBS run', () => this.switchMode('watch')) +
+         action('Shenton Way · 24s', () => this.switchMode('shenton')) +
+         action('Void deck · 18s', () => this.switchMode('deck'))
    }
    ${g.outing ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
    ${!g.outing && !g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
