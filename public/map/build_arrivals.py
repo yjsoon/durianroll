@@ -33,9 +33,10 @@ base = read("overview")
 land = [poly(p) for p in base["land"]]
 for g in land:
     prepare(g)
-fixed = [poly(p) for p in base["water"]]
+fixed = [poly(p) for p in base["water"] + source["fixed"]]
 for name, x, z, r in source["landmarks"]:
-    fixed.append(Point(x, z).buffer(r + 1))
+    if r > 0:
+        fixed.append(Point(x, z).buffer(r + 1))
 for name, w, ow, line, _ in read("life")["roads"]:
     fixed.append(LineString(pts(line)).buffer(w * 0.5 + 0.12, quad_segs=2))
 hard = STRtree(fixed)
@@ -92,10 +93,7 @@ def choose(name, x, z, kind):
             angle = math.atan2(a, -b)
             score = distance + bias
             if kind in (1, 2):
-                aim = next(
-                    ((lx, lz) for s, lx, lz, _ in source["landmarks"] if s == name),
-                    (x, z),
-                )
+                aim = sights.get(name, (x, z))
                 # Looking towards the attraction beats looking away from it.
                 vx, vz = aim[0] - u, aim[1] - v
                 score += (1 - (a * vx + b * vz) / max(0.1, math.hypot(vx, vz))) * (
@@ -172,6 +170,7 @@ def choose(name, x, z, kind):
     out.append(result)
 
 
+sights = {s: (lx, lz) for s, lx, lz, _ in source["landmarks"]}
 for dest in source["destinations"]:
     choose(*dest)
 print("Destinations", len(out), "surveyed footpaths", sum(p[-1] for p in out))
