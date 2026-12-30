@@ -34,6 +34,17 @@ export class Cues {
         this.landed = true
       }
     }
+    if (!g.cinematic && g.lastSands >= 0) {
+      const t = g.elapsed - g.lastSands
+      if (!this.swoop && t < 0.46) {
+        play('flight', 0.255)
+        this.swoop = true
+      }
+      if (!this.landed && t >= 0.84 && t < 1.36) {
+        play('pop', 0.178)
+        this.landed = true
+      }
+    }
     if (g.won && g.winTime >= 1.55 && !this.winner) {
       if (g.winTime < 2.1) play('pop', 0.19)
       this.winner = true

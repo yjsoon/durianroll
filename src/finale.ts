@@ -1,39 +1,99 @@
 import * as T from 'three'
-import { gold, white, teal, red, polygon } from './art'
-import { clamp, mulberry, smooth } from './geo'
+import { gold, white, teal, red, polygon, Art, gem } from './art'
+import { clamp, mulberry, smooth, inPoly } from './geo'
 import { heading } from './market'
 import type { Item } from './game'
 import type { View } from './view'
 
-// Cut the map texture along the real coast. The relief's low-resolution
-// overview stays loaded, so island souvenirs need no extra network requests.
+// Keep the mapped coastline on every keepsake. A cutaway sand edge and
+// small pieces of the island's landscape remain visible from the side.
 export function souvenir(v: Pick<View, 'map'>, t: Item) {
   const coast = v.map.data.land[t.idx!]
-  const xs = coast.filter((_, i) => i % 2 === 0),
-    zs = coast.filter((_, i) => i % 2 === 1)
-  const x = (Math.min(...xs) + Math.max(...xs)) / 2,
-    z = (Math.min(...zs) + Math.max(...zs)) / 2
-  const r = coast.map((value, i) => (value - (i % 2 ? z : x)) / t.s)
-  const geo = polygon(r, 0.039)
-  const { position: p, normal, uv } = geo.attributes
-  const colors = new Float32Array(p.count * 3)
-  const texture = t.idx === 0 ? v.map.relief?.overview : null
-  const color = new T.Color()
-  const top = texture ? 0xffffff : [0x91d954, 0x60c669, 0xb6d949, 0x3bb58b][(t.idx || 0) % 4]
-  for (let i = 0; i < p.count; i++) {
-    const face = Math.abs(normal.getY(i)) > 0.5
-    color.set(face ? top : gold)
-    colors.set([color.r, color.g, color.b], 3 * i)
-    if (texture)
-      uv.setXY(i, (x + t.s * p.getX(i) + 28170) / 57600, 1 - (z + t.s * p.getZ(i) + 20940) / 38400)
+  let left = Infinity,
+    right = -Infinity,
+    top = Infinity,
+    bottom = -Infinity
+  for (let i = 0; i < coast.length; i += 2) {
+    left = Math.min(left, coast[i])
+    right = Math.max(right, coast[i])
+    top = Math.min(top, coast[i + 1])
+    bottom = Math.max(bottom, coast[i + 1])
   }
-  geo.setAttribute('color', new T.BufferAttribute(colors, 3))
-  return new T.Mesh(
-    geo,
-    new T.MeshBasicMaterial({ map: texture ?? null, vertexColors: true, side: T.DoubleSide }),
+  const x = (left + right) / 2,
+    z = (top + bottom) / 2
+  const r = coast.map((q, i) => (q - (i % 2 ? z : x)) / t.s)
+  const group = new T.Group(),
+    geo = polygon(r, 0.068)
+  const { position: p, normal, uv } = geo.attributes
+  const c = new T.Color(),
+    colors: number[] = []
+  const texture = t.idx === 0 ? v.map.relief?.overview : null
+  const land = texture ? 0xffffff : [0x84c637, 0x5bbe62, 0xa9d440, 0x52b375][(t.idx || 0) % 4]
+  for (let j = 0; j < p.count; j++) {
+    const y = p.getY(j)
+    const cap = normal.getY(j) > 0.58
+    c.set(cap ? land : y < 0.02 ? 0xb7602c : 0xffdf73)
+    colors.push(c.r, c.g, c.b)
+    if (texture) {
+      if (cap) uv.setXY(j, (x + t.s * p.getX(j) + 28170) / 57600, 1 - (z + t.s * p.getZ(j) + 20940) / 38400)
+      else uv.setXY(j, 0.465, 0.67)
+    }
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  group.add(
+    new T.Mesh(
+      geo,
+      new T.MeshBasicMaterial({ map: texture ?? null, vertexColors: true, side: T.DoubleSide }),
+    ),
   )
+  const points = Array.from({ length: r.length / 2 }, (_, i): [number, number] => [r[i * 2], r[i * 2 + 1]])
+  const random = mulberry(572 + (t.idx || 0) * 41),
+    a = new Art()
+  const industrial = [2, 8, 9, 10, 14].includes(t.idx!)
+  const city = t.idx === 0
+  const lots = city ? 61 : industrial ? 13 : 10
+  for (let i = 0, j = 0; i < 560 && j < lots; i++) {
+    const u = ((random() - 0.5) * (right - left)) / t.s,
+      w = ((random() - 0.5) * (bottom - top)) / t.s
+    if (!inPoly(u, w, points)) continue
+    const b = city ? 0.46 : 1,
+      y = 0.066
+    if (industrial && j % 4 !== 0) {
+      if (j % 3 === 0) {
+        a.cyl(0xf8f7d8, u, y + 0.044, w, 0.082, 0.087)
+        a.cyl(0xcb5142, u, y + 0.068, w, 0.085, 0.014)
+        a.cyl(0xcfd5c1, u, y + 0.092, w, 0.078, 0.008)
+      } else {
+        a.box(j % 2 ? 0xf95f41 : 0xffb441, u, y + 0.035, w, 0.104, 0.066, 0.076)
+        a.box(0xfff8d9, u, y + 0.071, w, 0.108, 0.012, 0.078)
+        if (j % 3 === 2) {
+          a.cyl(0x9a504a, u, y + 0.103, w, 0.035, 0.11)
+          a.cyl(white, u, y + 0.135, w, 0.036, 0.022)
+        }
+      }
+    } else if ((city && j % 3 !== 0) || (t.idx === 4 && j < 4)) {
+      const h = (0.08 + 0.173 * random()) * b
+      a.box(j % 3 === 1 ? 0x5b9dba : 0xfff5dc, u, y + h * 0.5, w, b * 0.062, h, b * 0.083)
+      a.box(j % 2 ? 0xfca02e : white, u, y + h, w, b * 0.064, b * 0.013, b * 0.085)
+    } else {
+      const height = (0.09 + random() * 0.079) * b
+      a.add(gem, j % 2 ? 0x237f43 : 0x438637, u, y + height * 0.36, w, b * 0.112, height, b * 0.118)
+      a.add(
+        gem,
+        j % 3 ? 0x73c12c : 0xa4d737,
+        u - 0.013 * b,
+        y + height * 0.76,
+        w,
+        b * 0.088,
+        height * 0.65,
+        b * 0.087,
+      )
+    }
+    j++
+  }
+  group.add(a.mesh(false))
+  return group
 }
-
 export const celebration = 5
 const turn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), heading)
 const face = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI * 0.5)
@@ -87,14 +147,14 @@ export class Finale {
       const { obj, p, q } = this.initial[i]
       const center = obj.userData.item.idx === 0
       const angle = ((i + 0.5) * 2 * Math.PI) / 21 + Math.min(1.25, time) * 0.083 + time * 0.08
-      const r = 0.89 + Math.sin(3 * angle + time) * 0.024
+      const r = 0.886 + Math.sin(3 * angle + time) * 0.024
       this.point.set(r * Math.cos(angle), r * Math.sin(angle) + 0.045, -0.035)
       if (center) this.point.set(0, 0.629 + 0.014 * Math.sin(time * 6), 0.186)
       obj.position.lerpVectors(p, this.point.applyQuaternion(inv), presentation)
       this.face.copy(face)
       if (!center) this.face.multiply(new T.Quaternion().setFromAxisAngle(axis, angle + time * 0.54))
       obj.quaternion.slerpQuaternions(q, this.face.premultiply(inv), presentation)
-      const scale = center ? 0.698 + 0.073 * Math.sin(Math.PI * clamp((time - 1.92) * 2, 0, 1)) : 0.147
+      const scale = center ? 0.698 + 0.073 * Math.sin(Math.PI * clamp((time - 1.92) * 2, 0, 1)) : 0.171
       obj.scale.setScalar(T.MathUtils.lerp(obj.scale.x, scale, presentation))
     }
     const portrait = clamp((0.99 - cam.aspect) * 2.4, 0, 1)

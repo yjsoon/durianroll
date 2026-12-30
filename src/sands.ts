@@ -111,6 +111,7 @@ export class SandsShot {
     }
   }
   release() {
+    this.hotel.userData.released = true
     this.hotel.position.copy(this.hotel.userData.finalPos)
     this.hotel.quaternion.copy(this.hotel.userData.finalRot)
     this.quay.removeFromParent()

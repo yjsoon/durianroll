@@ -1,67 +1,41 @@
+import { makeFlight, placeFlights, type Flight } from './flight'
+import { roadModel } from './vehicles'
+import { passengerCar, bodyVariant } from './fleet'
+import { Sightline } from './sightline'
+import { tradeWinds } from './tropics'
+import { civicByName, isSite, keepsake } from './districts'
+import { cbdSticker } from './cbd'
+import { isAir } from './aviation'
+import { airModel } from './jets'
+import { isMrt, mrtModel } from './mrt'
+import { homeModel, initialSize, landing, positionCargo, trimCargo } from './cargo'
 import { signGeometry, signMaterial } from './signs'
 import { Finale, souvenir } from './finale'
+import { Coast } from './coast'
 import { Wake } from './wake'
 import { stickyTower } from './skyline'
 import { Gleam } from './gleam'
 import { SandsShot } from './sands'
 import { floorAt } from './actors'
-import { durian } from './durian'
+import { durian, Expression } from './durian'
 import { LiteRenderer } from './lite'
 import * as T from 'three'
 import { Art, gem, gold, mat } from './art'
 import { Game, type Item } from './game'
 import { IslandMap } from './map'
-import { mulberry, clamp, inPoly, polygonCuts } from './geo'
+import { mulberry, clamp, smooth, inPoly, polygonCuts } from './geo'
 import { model, bus } from './props'
 import { heading, hallLocal, hallFloor } from './market'
 
-function clouds() {
-  const sky = new T.Group(),
-    c = new Art(),
-    random = mulberry(84637)
-  for (let i = 0; i < 40; i++) {
-    const phi = i * 2.4,
-      x = Math.cos(phi) * 0.63,
-      z = Math.sin(phi) * 0.63,
-      y = 0.07 + random() * 0.34
-    for (let j = -3; j <= 3; j++) {
-      const s = 0.046 + random() * 0.063 - 0.009 * Math.abs(j)
-      c.add(
-        gem,
-        0xffffff,
-        x + j * 0.027 * Math.sin(phi),
-        y + s * 0.24,
-        z - j * 0.027 * Math.cos(phi),
-        s * 1.46,
-        s * 0.87,
-        s,
-        j,
-      )
-    }
-  }
-  const m = c.mesh(false)
-  m.material = new T.MeshLambertMaterial({ color: 0xfffefe, fog: false, emissive: 0x565d67 })
-  sky.add(m)
-  const gradient = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    vertexShader:
-      'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:
-      'varying float h;void main(){gl_FragColor=vec4(mix(vec3(.757,.933,.965),vec3(.19,.73,1.),smoothstep(-.06,.43,h)),1.);}',
-  })
-  const dome = new T.Mesh(new T.SphereGeometry(0.92, 48, 32), gradient)
-  dome.renderOrder = -10
-  sky.add(dome)
-  return sky
-}
 const axis = new T.Vector3(),
   temp = new T.Vector3()
 export class View {
   renderer: T.WebGLRenderer | LiteRenderer
+  private sightline = new Sightline()
   camera = new T.PerspectiveCamera(62, 1, 0.04, 1250)
   scene = new T.Scene()
-  sky = clouds()
+  sky = tradeWinds()
+  private fill = new T.HemisphereLight(0xfffaff, 0xc4d8ff, 1.93)
   sunlight = new T.DirectionalLight(0xfff1d2, 2)
   shell = durian()
   gleam = new Gleam()
@@ -70,16 +44,19 @@ export class View {
     new T.MeshBasicMaterial({ transparent: true, color: 0x302942, opacity: 0.32, depthWrite: false }),
   )
   private strait = new T.Color(0x39bed2)
-  fog = new T.Fog(0xc1eef6, 120, 740)
+  fog = new T.Fog(0xb2e1fa, 120, 740)
   private sparkle = mulberry(814)
-  eyes = this.shell.getObjectByName('blink')!
-  smile = this.shell.getObjectByName('chomp')!
-  joy = this.shell.getObjectByName('joy')!
+  expression = new Expression(this.shell)
   stickers: T.Object3D[] = []
   shot?: SandsShot
   victory?: Finale
   // Only the closest few pickups need an airborne transition.
-  flights: { obj: T.Group; from: T.Vector3; to: T.Vector3; time: number }[] = []
+  flights: Flight[] = []
+  private lastHighlight = -10
+  private lastPlane = -10
+  private lastCarriage = -10
+  private seaBlend = 0
+  crown?: T.Group
   particles: { mesh: T.Mesh; velocity: T.Vector3; life: number }[] = []
   geom = new T.OctahedronGeometry(1)
   sparks = [0xffdb43, 0xffffff, 0xff685d, 0x23ffee].map((color) => new T.MeshBasicMaterial({ color }))
@@ -100,10 +77,11 @@ export class View {
   markerGroup = new T.Group()
   waves = new T.Group()
   wake?: Wake
+  private coast = new Coast()
   archipelago(t: number) {
     const g = this.game
     if (!this.markers.size) {
-      this.scene.add(this.markerGroup, this.waves)
+      this.scene.add(this.markerGroup, this.waves, this.coast.root)
       for (const island of g.islands) {
         const marker = new T.Group(),
           a = new Art()
@@ -113,7 +91,10 @@ export class View {
           new T.MeshBasicMaterial({ color: 0xfff2ab, side: T.DoubleSide }),
         )
         ring.rotation.x = -Math.PI / 2
-        marker.add(a.mesh(false), ring)
+        const cold = new Art()
+        cold.add(new T.OctahedronGeometry(1), 0x477998, 0, 300, 0, 202, 325, 202)
+        cold.box(0xd3e7ed, 0, 300, 0, 236, 120, 236)
+        marker.add(a.mesh(false), ring, cold.mesh(false))
         marker.position.set(island.x, 10, island.z)
         this.markers.set(island.id, marker)
         this.markerGroup.add(marker)
@@ -132,36 +113,25 @@ export class View {
       this.waves.add(foam.mesh(false))
     }
     this.waves.position.x = Math.sin(t * 0.7) * 71
-    let next = true
+    this.coast.update(g, t)
+    const target = g.targetIsland
     for (const island of g.islands) {
       const m = this.markers.get(island.id)!
       m.visible = !g.taken.has(island.id)
       if (!m.visible) continue
+      const ready = g.eligible(island),
+        next = island === target
       m.rotation.y = t * 2
+      m.children[0].visible = ready
+      m.children[1].visible = ready
+      m.children[2].visible = !ready
       m.children[0].position.y = 120 + Math.sin(t * 3) * 98
-      m.scale.setScalar(next ? 1.42 : 0.65)
-      next = false
+      m.scale.setScalar((ready ? (next ? 1.32 : 0.72) : 0.5) * clamp(g.visual / 3700, 0.65, 2.37))
     }
   }
-  // Roll up the outside edge of a roof, then settle back on the street.
   floorHeight() {
-    const g = this.game,
-      d = g.visual
-    if (g.indoors) return hallFloor(hallLocal(g.x, g.z).u)
-    if (g.sea || d < 8 || d > 680) return 0
-    let top = 0
-    g.nearby(g.x, g.z, d * 0.6 + 100, (i) => {
-      const [x, z, w, b, h] = g.sky[i]
-      if (h > 1.8 * d || g.taken.buildings[i]) return
-      const dx = Math.max(0, Math.abs(x - g.x) - w * 0.38),
-        dz = Math.max(0, Math.abs(z - g.z) - b * 0.38)
-      const dist = Math.sqrt(dx * dx + dz * dz)
-      if (dist < d * 0.52) top = Math.max(top, h * clamp(1 - dist / (d * 0.52), 0, 1))
-    })
-    for (const s of g.special.slice(0, 3)) {
-      if (!g.taken.has(s.id) && s.points && inPoly(g.x, g.z, s.points)) top = Math.max(top, 11)
-    }
-    return top
+    const g = this.game
+    return g.roof + (g.indoors ? hallFloor(hallLocal(g.x, g.z).u) : 0)
   }
   constructor(
     public game: Game,
@@ -179,15 +149,7 @@ export class View {
     sun.shadow.normalBias = 0.012
     sun.shadow.bias = -0.00028
     this.scene.fog = this.fog
-    this.scene.add(
-      sun,
-      sun.target,
-      new T.HemisphereLight(0xfffaff, 0xc4d8ff, 1.93),
-      this.sky,
-      this.shell,
-      this.shadow,
-      this.gleam.mesh,
-    )
+    this.scene.add(sun, sun.target, this.fill, this.sky, this.shell, this.shadow, this.gleam.mesh)
     this.shadow.rotation.x = -Math.PI / 2
     this.resize()
     window.addEventListener('resize', () => this.resize())
@@ -209,8 +171,14 @@ export class View {
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
     this.particles.forEach((p) => p.mesh.removeFromParent())
     this.particles = []
-    this.flights.forEach((a) => a.obj.position.copy(a.to))
-    this.flights = []
+    this.flights.forEach((a) => {
+      if (!a.hero) {
+        a.obj.position.copy(a.to)
+        a.obj.quaternion.copy(a.orient)
+        a.obj.userData.flying = false
+      }
+    })
+    this.flights = this.flights.filter((a) => a.hero)
     this.pop = 0
   }
   roll(dx: number, dz: number) {
@@ -218,140 +186,118 @@ export class View {
     if (l > 0) this.shell.rotateOnWorldAxis(axis.set(dz, 0, -dx).normalize(), (l * 2) / this.d)
   }
   attach(t: Item, restoring = false) {
-    const g = this.game
+    const g = this.game,
+      hero = isSite(t) || isMrt(t) || isAir(t) || t.k === -3
     if (t.k === -1) this.map.removeBuilding(t.idx!)
     if (t.k >= 0 && !t.motion) this.map.propsDirty = true
-    if (
-      !restoring &&
-      ((this.last > g.elapsed - 0.045 && t.k === -1) || (t.k >= 0 && t.s < g.visual * 0.026))
-    )
-      return
-    this.last = g.elapsed
-    this.pop = 0.062
-    const s = t.s / g.visual
+    if (!restoring) {
+      if (t.k === -4) return
+      if (!hero && ((t.k === -1 && this.last > g.elapsed - 0.078) || t.s < g.visual * 0.024)) return
+      if (g.sea && t.k !== -3 && t.s < g.visual * 0.013 && t.k !== -8 && !isSite(t) && !isAir(t)) return
+      const previous = trimCargo(this.stickers, t, g.elapsed)
+      if (previous === -2) return
+      if (previous >= 0) {
+        const [old] = this.stickers.splice(previous, 1)
+        old.removeFromParent()
+      }
+      this.last = g.elapsed
+      this.pop = hero ? 0.061 : 0.038
+    }
     let mesh: T.Object3D
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
+    else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
-    else if (t.k === -3) {
-      mesh = souvenir(this, t)
-    } else if (t.k === -2 && t.id.startsWith('L')) {
-      mesh = this.map.landmark(t.id).clone()
+    else if (isAir(t)) mesh = airModel(t, true, g.air?.byId.get(t.id)?.livery)
+    else if (isMrt(t)) mesh = mrtModel(t, 'sticker')
+    else if (t.k === -3) mesh = souvenir(this, t)
+    else if (t.k === -2 && t.id.startsWith('L')) {
+      mesh = civicByName.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
+      this.sightline.restore(mesh)
       mesh.visible = true
       mesh.position.set(0, 0, 0)
       mesh.scale.setScalar(1 / t.s)
-    } else if (t.k === -2) {
-      const town = new T.Group()
-      const replica = this.map.landmark(t.id).clone()
-      replica.position.y = 0
-      replica.visible = true
-      const center = g.special.find((s) => s.id === t.id)!
-      replica.position.x -= center.x
-      replica.position.z -= center.z
-      town.add(replica)
-      town.scale.setScalar(1 / t.s)
-      mesh = town
-    } else {
+    } else if (t.k === -2) mesh = new T.Mesh(homeModel(t.id === 'market'), mat)
+    else if (t.k === -1 && isSite(t)) mesh = cbdSticker(t.idx!)
+    else if (t.k === -1) {
       mesh = stickyTower(g.sky[t.idx!])
-    }
-    if (t.rail !== undefined) mesh.scale.set(t.rail / t.s, 2.6 / t.s, 2.6 / t.s)
-    const obj = new T.Group()
-    obj.add(mesh)
-    obj.scale.setScalar(t.k === -3 ? 0.34 : Math.min(0.296, s * (t.k >= 0 ? 1.24 : 1.06)))
-    obj.userData.d = g.visual
-    obj.userData.original = obj.scale.x
-    if (t.k === -1) {
       const [, , , , h, w, b] = g.sky[t.idx!]
       mesh.scale.set(w / t.s, h / t.s, b / t.s)
-      mesh.position.y = (h / t.s) * 0.482
+      mesh.position.y = (0.485 * h) / t.s
+    } else return
+    if (t.rail !== undefined) mesh.scale.set(t.rail / t.s, 2.6 / t.s, 2.6 / t.s)
+    mesh.traverse((o) => {
+      o.castShadow = false
+      o.receiveShadow = false
+    })
+    const obj = new T.Group()
+    obj.name = t.name
+    obj.add(mesh)
+    const duration = t.k === -3 ? 0.86 : hero ? 0.515 : 0.317
+    obj.userData = {
+      item: keepsake(t),
+      d: g.visual,
+      at: g.elapsed,
+      original: initialSize(t, g.visual),
+      flying: false,
     }
-    axis.set(t.x - g.x, 0.24 * g.visual, t.z - g.z).normalize()
-    if (t.k >= 0 && !restoring) {
-      const dx = g.x - t.x,
-        dz = g.z - t.z
-      const c = Math.cos(g.yaw),
-        sn = Math.sin(g.yaw)
-      const side =
-        Math.abs(dx * c + dz * sn) < 0.08 * g.d ? (g.count % 2 ? 1 : -1) : Math.sign(-dx * c - dz * sn)
-      const spread = 0.48 + 0.35 * Math.sin(g.count * 2.17)
-      axis
-        .set(
-          c * side * spread - sn * 0.42,
-          0.57 + 0.35 * Math.sin(g.count * 1.25),
-          sn * side * spread + c * 0.42,
-        )
-        .normalize()
-      // Anticipate the spin during the hop. A cup lands on the visible
-      // shoulder rather than immediately rotating under the fruit.
-      const speed = Math.hypot(g.vx, g.vz)
-      if (speed > 0.01) axis.applyAxisAngle(temp.set(g.vz, 0, -g.vx).normalize(), (-speed * 0.56) / this.d)
-    }
-    axis.applyQuaternion(this.shell.quaternion.clone().invert())
-    if (t.k !== -3 && t.k !== -2) {
-      const fruit = this.shell.children[0]
-      axis.applyQuaternion(fruit.quaternion.clone().invert())
-      if (axis.z > 0.59 && Math.hypot(axis.x, axis.y * 1.32) < 0.788) {
-        if (axis.lengthSq() === 0) axis.set(0, 1, 0)
-        const a = Math.atan2(axis.y * 1.32, axis.x)
-        axis.set(0.793 * Math.cos(a), 0.64 * Math.sin(a), 0.593).normalize()
-      }
-      axis.applyQuaternion(fruit.quaternion)
-    }
-    obj.position.copy(axis).multiplyScalar(t.k === -1 ? 0.507 : t.k >= 0 ? 0.519 : 0.526)
-    obj.userData.item = {
-      k: t.k,
-      name: t.name,
-      id: t.id,
-      s: t.s,
-      r: t.r,
-      idx: t.idx,
-      yaw: t.yaw,
-      route: t.route,
-      dest: t.dest,
-      sign: t.sign,
-      rail: t.rail,
-    }
-    obj.quaternion.setFromUnitVectors(temp.set(0, 1, 0), axis)
-    obj.rotateY(t.yaw)
+    obj.scale.setScalar(obj.userData.original)
+    landing(obj, this.shell, this.stickers, t, g.yaw, g.vx, g.vz, this.d, duration)
     this.shell.add(obj)
     this.stickers.push(obj)
-    if (t.id === 'LMarina Bay Sands' && g.showcase > 0) this.shot = new SandsShot(this, obj)
-    else if (!restoring && this.flights.length < 10 && t.k !== -3 && t.s > g.visual * 0.045) {
+    if (t.id === 'LMarina Bay Sands') this.crown = obj
+    if (restoring) return
+    if (t.id === 'LMarina Bay Sands' && g.showcase > 0) {
+      this.shot = new SandsShot(this, obj)
+      obj.userData.direction.copy(obj.userData.finalPos).normalize()
+    } else if (
+      t.id !== 'i0' &&
+      (this.flights.length < (hero ? 13 : 8) ||
+        t.k === -3 ||
+        t.id === 'LMarina Bay Sands' ||
+        t.k === -8 ||
+        t.k === -9) &&
+      (hero || t.s > g.visual * 0.04)
+    ) {
       const from = new T.Vector3(
         t.x,
-        t.k >= 0 ? floorAt(t) + (t.lift || 0) : this.map.relief?.at(t.x, t.z) || 0,
+        t.k >= 0 ? floorAt(t) + (t.lift || 0) : (this.map.relief?.at(t.x, t.z) || 0) + (t.lift || 0),
         t.z,
       )
-      this.flights.push({ obj, from, to: obj.position.clone(), time: 0 })
-      obj.userData.finalPos = obj.position.clone()
+      const highlight =
+        t.k === -9
+          ? g.elapsed - this.lastPlane > 3.5
+          : !g.sea &&
+            !g.taken.has('LMarina Bay Sands') &&
+            (t.k === -8
+              ? g.elapsed - this.lastCarriage > 4
+              : (isSite(t) ||
+                  t.k === 19 ||
+                  t.k === -6 ||
+                  t.k === -7 ||
+                  t.k === 9 ||
+                  t.k === 10 ||
+                  t.k === 48) &&
+                g.elapsed - this.lastHighlight > 1.72)
+      if (highlight && t.k === -9) this.lastPlane = g.elapsed
+      if (highlight) this.lastHighlight = g.elapsed
+      if (highlight && t.k === -8) this.lastCarriage = g.elapsed
+      const flight = makeFlight(obj, t, from, g.visual, duration, highlight)
+      this.flights.push(flight)
+      obj.userData.finalPos = flight.to
+      obj.userData.finalRot = flight.orient
+      obj.userData.released = true
+      obj.userData.flying = true
     }
-    if (this.stickers.length > 50) {
-      let next = 0,
-        score = Infinity
-      for (let i = 0; i < this.stickers.length - 1; i++) {
-        const o = this.stickers[i],
-          it = o.userData.item
-        const weight =
-          (it.id === 'LMarina Bay Sands' ? 100 : it.k === -2 ? 6 : it.k === -3 ? 2 : 1) *
-          o.userData.d *
-          o.userData.original *
-          (1 + i * 0.011)
-        if (weight < score) {
-          next = i
-          score = weight
-        }
-      }
-      const [old] = this.stickers.splice(next, 1)
-      old.removeFromParent()
-    }
-    if (this.particles.length < 64)
-      for (let i = 0; i < 9; i++) {
-        const m = new T.Mesh(this.geom, this.sparks[i % 4])
+    const count = hero ? 15 : 6
+    if (this.particles.length < 60)
+      for (let i = 0; i < count; i++) {
+        const m = new T.Mesh(this.geom, this.sparks[i % this.sparks.length])
         m.position.set(g.x, this.crest + g.visual * 0.71, g.z)
         const v = new T.Vector3(Math.sin(i * 2.4), this.sparkle() * 1.55, Math.cos(i * 2.4)).multiplyScalar(
-          g.visual * 1.35,
+          g.visual * (hero ? 1.5 : 1.12),
         )
         this.scene.add(m)
-        this.particles.push({ mesh: m, velocity: v, life: 0.46 })
+        this.particles.push({ mesh: m, velocity: v, life: hero ? 0.61 : 0.41 })
       }
   }
   // Only a presented frame has a wall-clock duration. Replay speed, a
@@ -362,14 +308,9 @@ export class View {
     this.map.update(t)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))
     this.pop *= Math.exp(-8 * dt)
-    const delighted = (g.showcase > 0 && g.showcase < 2.3) || g.won
-    this.eyes.scale.y = delighted ? 1 : clamp(Math.abs(((t + 1.5) % 5.25) - 2.625) * 12, 0.115, 1)
-    this.joy.visible = delighted
-    this.smile.scale.y = delighted ? 1.29 : 0.32 + Math.min(0.74, this.pop * 14)
-    this.smile.scale.x = delighted ? 1.23 : 1 - this.pop * 3
     if (g.won && !this.victory) this.victory = new Finale(this)
     const ground = this.floorHeight() + (this.map.relief?.at(x, z) || 0)
-    if (g.indoors || !dt) this.crest = ground
+    if (g.indoors || !dt || ground > this.crest) this.crest = ground
     else this.crest += (ground - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)
     if (!this.wake) {
@@ -377,30 +318,24 @@ export class View {
       this.scene.add(this.wake.root)
     }
     const wet = this.wake.update(g, this.map.relief?.at(x, z) || 0, t)
+    this.shadow.visible = !g.won
     this.shadow.material.opacity = wet ? 0.21 : 0.32
-    this.shell.position.set(x, this.crest + 0.065 + d * 0.524, z)
-    this.shell.scale.setScalar(d * (1 + this.pop))
-    this.shadow.position.set(x, this.crest + 0.123, z)
+    this.shell.position.set(x, this.crest + 0.065 + d * 0.537, z)
+    const hit = g.elapsed - g.lastHit
+    // A short compression on impact, then a spring back. Apply in world
+    // space to the displayed centre so the solid shell keeps its rotation.
+    const shock = hit >= 0 && hit < 0.43 ? Math.sin(24 * hit) * Math.exp(-hit * 7) * g.hitPower : 0
+    const scaleNow = d * (1 + this.pop - shock * 0.075)
+    this.shell.scale.setScalar(scaleNow)
+    this.shell.position.y -= shock * d * 0.03
+    this.shadow.position.set(
+      x,
+      (this.map.relief?.at(x, z) || 0) +
+        (g.indoors ? hallFloor(hallLocal(x, z).u) : 0) +
+        Math.max(0.123, d * 0.0012),
+      z,
+    )
     this.shadow.scale.setScalar(d * 1.26)
-    for (const o of this.stickers) {
-      const s = (o.userData.d / d) * o.userData.original
-      o.visible = s > 0.009 || o.userData.item.id === 'LMarina Bay Sands'
-      o.scale.setScalar(Math.min(0.34, s))
-    }
-    if (this.flights.length) {
-      const inv = this.shell.quaternion.clone().invert()
-      for (let i = this.flights.length - 1; i >= 0; i--) {
-        const flight = this.flights[i],
-          { obj, from, to } = flight
-        const p = Math.min(1, (flight.time += dt) / 0.32)
-        const f = 1 - (1 - p) ** 2
-        obj.position.copy(from).sub(this.shell.position).divideScalar(this.shell.scale.x)
-        obj.position.applyQuaternion(inv).lerp(to, f)
-        obj.position.addScaledVector(temp.set(0, 1, 0).applyQuaternion(inv), Math.sin(p * Math.PI) * 0.396)
-        obj.scale.multiplyScalar(1 + 0.24 * Math.sin(Math.PI * p))
-        if (p >= 1 || !obj.parent) this.flights.splice(i, 1)
-      }
-    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
       p.life -= dt
@@ -421,17 +356,20 @@ export class View {
     const scale = clamp(Math.log2(d / 0.6) / 8, 0, 1)
     const portrait = clamp((0.8 - cam.aspect) * 3, 0, 1)
     let pitch =
-      0.077 + 0.33 * scale + 0.27 * clamp(Math.log2(d / 120) * 0.48, 0, 1) + this.tilt - portrait * 0.035
+      0.079 + 0.235 * scale + 0.32 * clamp(Math.log2(d / 162) * 0.41, 0, 1) + this.tilt - portrait * 0.035
     const indoor = g.indoors
     const { u } = hallLocal(x, z)
     if (indoor)
       pitch = 0.096 + 0.09 * clamp((d - 0.7) / 1.23, 0, 1) + 0.205 * clamp((u - 30) / 6, 0, 1) + this.tilt
+    this.seaBlend = g.sea ? (!dt ? 1 : this.seaBlend + (1 - this.seaBlend) * (1 - Math.exp(-dt * 1.82))) : 0
     const radius =
-      (g.sea
-        ? Math.max(d * 4, 10500)
-        : d *
+      T.MathUtils.lerp(
+        d *
           (3.81 - portrait * 0.68 + (indoor ? 1.34 * portrait * clamp(1.8 - d, 0, 1) : 0)) *
-          (1 - 0.18 * scale)) * this.zoom
+          (1 - 0.18 * scale),
+        Math.max(d * 2.855, 5340),
+        this.seaBlend,
+      ) * this.zoom
     // Retain a clear view in narrow streets by pitching up over nearby roofs.
     let rise = 0
     if (!g.sea && !indoor) {
@@ -439,25 +377,33 @@ export class View {
       for (const i of this.map.details.keys()) {
         const [u, v, w, h, height] = g.sky[i],
           along = (x - u) * s + (v - z) * c
-        if (
-          along < -w ||
-          along > range + w ||
-          Math.abs((x - u) * c + (z - v) * s) > Math.hypot(w, h) * 0.59
-        )
+        if (along < -w || along > range + w || Math.abs((x - u) * c + (z - v) * s) > Math.hypot(w, h) * 0.59)
           continue
-        const pts = g.footprints.get(i)!
-        for (const q of [0.2, 0.55, 0.85, 1]) {
-          if (inPoly(x - s * range * q, z + c * range * q, pts)) {
-            rise = Math.max(rise, Math.atan2(height + 1, range * q) - pitch)
-            break
+        const pts = g.footprints.get(i)
+        if (!pts || height < this.crest + 0.19 * d) continue
+        // Test both shoulders, including a corner that can pass below the
+        // centre ray. Only pitch over a roof we could plausibly see over.
+        const cuts: number[] = []
+        for (const offset of [0, -0.407 * d, 0.407 * d]) {
+          cuts.length = 0
+          polygonCuts([x + c * offset, z + s * offset], [x - s * range, z + c * range], pts, cuts)
+          for (const q of cuts) {
+            const dy = height + 0.65 - this.crest - 0.19 * d
+            if (dy <= 0) continue
+            const wanted = Math.atan2(dy, range * q) - pitch + 0.035
+            rise = Math.max(rise, Math.min(0.56, wanted))
           }
         }
       }
     }
-    this.rise += (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 24 : 5)))
-    pitch = g.sea ? 1.23 : clamp(pitch + this.rise, 0.03, 1.285)
-    const a = pitch + (g.sea ? 0.084 : 0.177 + portrait * 0.084),
-      y = this.crest + 0.065 + d * 0.54 + radius * Math.sin(a),
+    this.rise += (Math.min(rise, 0.59) - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 6.8 : 4.5)))
+    pitch = T.MathUtils.lerp(
+      clamp(pitch + this.rise, 0.03, 1.285),
+      clamp(0.99 + this.tilt, 0.49, 1.32),
+      this.seaBlend,
+    )
+    const a = pitch + T.MathUtils.lerp(0.177 + portrait * 0.084, 0.065, this.seaBlend),
+      y = this.crest + 0.065 + d * 0.559 + radius * Math.sin(a),
       dist = radius * Math.cos(a)
     cam.position.set(x - s * dist, y, z + c * dist)
     cam.lookAt(
@@ -469,10 +415,10 @@ export class View {
     cam.far = Math.max(2300, d * 23)
     cam.updateProjectionMatrix()
     this.fog.near = Math.max(155, Math.min(1030, d * 12), d * 5)
-    this.fog.far = Math.max(885, Math.min(1850, d * 19 + 720), d * 12)
+    this.fog.far = Math.max(1080, Math.min(2250, d * 23 + 810), d * 13.5)
     if (g.sea) {
-      this.fog.near = 22000
-      this.fog.far = 48000
+      this.fog.near = Math.max(22000, radius * 1.38)
+      this.fog.far = Math.max(48000, radius * 2.65)
     }
     if (this.shot) {
       if (g.showcase > 0) {
@@ -484,14 +430,40 @@ export class View {
       }
     }
     if (this.victory) this.victory.pose(g.winTime)
+    const cut = !(this.renderer instanceof LiteRenderer)
+    if (cut) {
+      this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
+      this.sightline.use(this.map.horizon)
+      for (const mesh of this.map.central.root.children) this.sightline.use(mesh)
+    }
+    if (this.crown && !this.shot && !this.crown.userData.flying && !g.won) {
+      const trophy = makeFlight(
+        this.crown,
+        this.crown.userData.item,
+        this.shell.position.clone(),
+        d,
+        0.01,
+        true,
+      )
+      trophy.time = 1
+      this.flights.push(trophy)
+      this.crown.userData.flying = true
+    }
+    this.expression.update(g, cam, t, dt)
+    placeFlights(this.flights, this.shell, cam, this.expression.head, dt, t, g.won)
+    positionCargo(this.stickers, this.expression.head, this.shell, d, g.won)
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)
-    this.sky.rotation.y = t * 0.002
+    this.sky.children[1].rotation.y = t * 0.0016
+    this.sky.children[2].rotation.y = t * 0.0039
+    this.sky.children[3].rotation.y = t * 0.0064
     this.sky.visible = !g.sea || g.won
     this.scene.background = g.sea && !g.won ? this.strait : null
     const sun = this.sunlight,
       r = Math.max(27, d * 6)
-    sun.position.set(x - r * 0.84, r * 1.76, z - r * 0.45)
+    const finale = g.won ? smooth(0.24, 2.2, g.winTime) : 0
+    sun.position.set(x - r * 0.84, r * (1.76 - 0.69 * finale), z + r * (2.23 * finale - 0.45))
+    this.fill.intensity = 1.93 + 0.34 * finale
     sun.target.position.set(x, 0, z)
     const shadows = d < 75 && !this.simplifyShadows
     if (sun.castShadow !== shadows) {
@@ -508,8 +480,12 @@ export class View {
       const [u, v, w, l, h] = g.sky[i]
       const footprint = g.footprints.get(i)
       b.visible = true
-      if (!footprint || Math.abs(x - u) > w * 0.5 + dist + d || Math.abs(z - v) > l * 0.5 + dist + d)
+      if (cut) {
+        this.sightline.use(b)
+        if (footprint && y < h && inPoly(cam.position.x, cam.position.z, footprint)) b.visible = false
         continue
+      }
+      if (!footprint || Math.abs(x - u) > w * 0.5 + dist + d || Math.abs(z - v) > l * 0.5 + dist + d) continue
       if (inPoly(x, z, footprint)) {
         b.visible = false
         continue
@@ -517,11 +493,13 @@ export class View {
       // Two rays around the centre ray catch oblique facades without
       // hiding an entire block when the camera looks parallel to it.
       const hits: number[] = []
-      for (const offset of [0, d * 0.23, -d * 0.23]) {
+      for (const offset of [0, d * 0.23, -d * 0.23, d * 0.46, -d * 0.46]) {
         hits.length = 0
         polygonCuts([x + c * offset, z + s * offset], [cam.position.x, cam.position.z], footprint, hits)
         if (
-          hits.some((t) => this.shell.position.y + (y - this.shell.position.y) * t - 0.14 * d * (1 - t) < h)
+          hits.some(
+            (t) => this.shell.position.y + (y - this.shell.position.y) * t - 0.46 * d * (1 - t) < h + 1,
+          )
         ) {
           b.visible = false
           break
@@ -531,6 +509,12 @@ export class View {
     for (const it of g.special) {
       const m = this.map.specials.get(it.id)!
       if (!m.visible) continue
+      if (cut && m.children.length) {
+        this.sightline.use(m)
+        if (it.points && y < (it.height ?? 11) && inPoly(cam.position.x, cam.position.z, it.points))
+          m.visible = false
+        continue
+      }
       if (it.points && inPoly(x, z, it.points) && d < 9) {
         m.visible = false
         continue
@@ -549,7 +533,7 @@ export class View {
       }
     }
     this.gleam.update(g, cam, t)
-    this.map.cover(cam.position, this.shell.position, d)
+    this.map.cover(cam.position, this.shell.position, d, cut)
     this.map.actors.update(g, cam.position)
     this.renderer.render(this.scene, cam)
     if (frameTime <= 0 || frameTime > 0.28) return
