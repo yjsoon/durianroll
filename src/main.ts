@@ -211,7 +211,7 @@ async function launch() {
         rotation: view.shell.quaternion.toArray(),
         sticky: view.stickers.map((o) => ({
           item: o.userData.item,
-          p: (o.userData.finalPos ?? o.position).toArray(),
+          p: (o.userData.finalPos ?? o.userData.seat ?? o.position).toArray(),
           q: (o.userData.finalRot ?? o.quaternion).toArray(),
           d: o.userData.d,
           s: o.userData.original,
@@ -321,6 +321,7 @@ async function launch() {
       if (tilt !== undefined) view.tilt = tilt
     },
     () => view.centreCamera(),
+    view,
   )
   let watch: Watch | undefined
   if (watching)
@@ -690,7 +691,18 @@ async function launch() {
       if (hud.paused) {
         inMenu = true
         if (pad.edge(1) || pad.edge(9) || pad.edge(8) || pad.edge(3)) hud.close()
-        else if (pad.connected && usingPad) pad.menu(hud.dialog, dt)
+        else if (pad.connected && usingPad) {
+          if (hud.museum) {
+            if (pad.yaw || pad.pitch) hud.museum.turn(pad.yaw * 3.4 * dt, pad.pitch * 2.2 * dt)
+            const next = pad.edge(5)
+            if (next || pad.edge(4)) {
+              const id = hud.panel === 'haul' ? (next ? 'newer' : 'older') : next ? 'following' : 'previous'
+              const button = document.getElementById(id)
+              if (button && !button.hidden) button.click()
+            }
+          }
+          pad.menu(hud.dialog, dt, !!hud.museum)
+        }
       } else if (!inMenu) {
         if (pad.edge(9) || pad.edge(8) || pad.edge(3)) {
           inMenu = true

@@ -3,6 +3,7 @@ import { gold, cream, white, ink, Art } from './art'
 import { isSite, souvenirKey } from './districts'
 import { isMrt } from './mrt-data'
 import { clamp, hash, mulberry, smooth } from './geo'
+import type { Game } from './game'
 import type { Item } from './items'
 
 // A tray from the food centre is the length of a car wheel. Preserve a few
@@ -33,12 +34,13 @@ export function initialSize(t: Item, d: number) {
   if (t.k === -6 || t.k === -7) return 0.275
   if (t.k === -5) return 0.191
   if (t.k === -2) return clamp((t.s / d) * 1.29, 0.175, 0.319)
-  if (t.k === -1) return clamp((t.s / d) * 1.15, isSite(t) ? 0.174 : 0.098, 0.275)
+  if (t.k === -1) return clamp((t.s / d) * 1.3, isSite(t) ? 0.21 : 0.167, 0.32)
   if ([9, 10, 13, 15, 16, 19, 21, 35, 47, 48, 50, 52, 54, 55, 56, 57].includes(t.k))
-    return clamp((t.s / d) * 1.55, 0.17, 0.312)
-  return clamp((t.s / d) * 1.46, 0.147, 0.307)
+    return clamp((t.s / d) * 1.68, 0.208, 0.361)
+  return clamp((t.s / d) * 1.57, 0.177, 0.337)
 }
-const favorite = new Set([2, 6, 9, 10, 13, 15, 17, 19, 24, 45, 48, -6, -7, -8, -9, -10, -11])
+const flat = new Set([0, 1, 3, 12, 22, 25, 26, 28, 37, 42, 43])
+const favorite = new Set([1, 2, 6, 9, 10, 13, 15, 17, 19, 24, 45, 48, -6, -7, -8, -9, -10, -11])
 // Limit repetition of signs, trees and railings, without continually
 // evicting the small pickups players watched land a second ago.
 export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = false): number {
@@ -146,9 +148,10 @@ export function landing(
   for (let j = 0; j < 52; j++) {
     const near = j < 12
     if (near) {
-      const b = (0.46 + rand() * 0.57) * (j < 7 ? side : -side),
-        h = 0.32 + rand() * 0.65
-      candidate.set(c * b - s * h * 0.24, h, s * b + c * h * 0.24).normalize()
+      const b = (0.65 + rand() * 0.49) * (j < 7 ? side : -side),
+        h = 0.053 + rand() * 0.795
+      const rim = 0.12 + 0.36 * rand()
+      candidate.set(c * b - s * rim, h, s * b + c * rim).normalize()
       if (speed > 0.001) candidate.applyAxisAngle(ax, (-speed * 2 * duration) / d)
       candidate.applyQuaternion(inv)
     } else {
@@ -164,7 +167,7 @@ export function landing(
       const score = (1 - candidate.dot(dir)) / (width * width)
       if (score < separation) separation = score
     }
-    const mark = separation + (near ? (big ? 0.39 : 0.14) : 0) + rand() * 0.012
+    const mark = separation + (near ? (n < 9 ? 0.98 : big ? 0.52 : 0.24) : 0) + rand() * 0.012
     if (mark > best) {
       best = mark
       obj.position.copy(candidate)
@@ -187,6 +190,7 @@ export function landing(
           : t.k === 19 || t.k === 15
             ? 0.2
             : 0.081
+  if (flat.has(t.k)) obj.rotateX((rand() < 0.5 ? -1 : 1) * (0.33 + rand() * 0.39))
   obj.rotateX((rand() - 0.5) * lift * 2)
   obj.rotateZ((rand() > 0.5 ? 1 : -1) * lift * (0.35 + rand() * 0.65))
 }
@@ -197,7 +201,18 @@ export function positionCargo(
   shell: T.Group,
   d: number,
   winning: boolean,
+  game?: Game,
+  held=false,
 ) {
+  const loaded = smooth(0.75, 4.25, d)
+  const impact = game ? game.elapsed - game.lastHit : 10
+  const bump = game && impact < 0.455 ? Math.sin(impact * 34) * Math.exp(-impact * 8.6) * game.hitPower : 0
+  const load = game?.traction
+  const launch = load && game ? load.compress(game.elapsed) : 0
+  const shake =
+    game && !game.steady && !winning
+      ? Math.min(0.18, Math.abs(bump * 0.12 + launch * 0.16) + load!.brake * 0.045)
+      : 0
   inv.copy(head.quaternion).invert()
   orientation.copy(shell.quaternion)
   for (const o of list) {
@@ -214,14 +229,18 @@ export function positionCargo(
     const face = scratch.copy(a.direction).applyQuaternion(inv)
     const edge = Math.hypot(face.x, face.y * 1.29)
     const stalk = face.y > 0.73 && Math.abs(face.x + 0.032) < 0.24 && Math.abs(face.z) < 0.34
-    const front = face.z <= 0 ? 1 : smooth(0.52, 0.845, edge)
-    const amount = front * (stalk ? 0.47 : 1)
+    const front = face.z <= 0 ? 1 : smooth(0.49 - loaded * 0.1, 0.739 - loaded * 0.076, edge)
+    const amount = front * (stalk ? 0.58 : 1)
     o.visible = amount > 0.055
     if (!o.visible) continue
     // Tuck objects into the peel as they meet the floor. The underside is
     // compressed on contact without lifting the whole ball off the ground.
     const y = scratch.copy(a.direction).applyQuaternion(orientation).y
-    const ground = winning ? 1 : smooth(-1, -0.68, y)
+    const ground = winning || held ? 1 : smooth(-1, -0.678, y)
+    if (!a.seat) a.seat = o.position.clone()
+    const spring = shake ? shake * (0.44 + 0.55 * Math.sin(a.direction.x * 4.3 + a.direction.z * 3)) : 0
+    o.position.copy(a.seat).multiplyScalar(1 + spring)
+    if (ground < 1) o.position.multiplyScalar(0.847 + ground * 0.153)
     const base =
       it.k === -3
         ? 0.271
@@ -240,11 +259,11 @@ export function positionCargo(
                     : it.k === -1
                       ? isSite(it)
                         ? 0.211
-                        : 0.148
+                        : 0.191
                       : favorite.has(it.k)
-                        ? 0.168
-                        : 0.129
-    const shrink = Math.min(1, a.d / d) ** 0.159
+                        ? 0.211
+                        : 0.165
+    const shrink = Math.min(1, a.d / d) ** 0.114
     const size = Math.max(base, a.original * shrink)
     o.scale.setScalar(size * amount * ground)
   }

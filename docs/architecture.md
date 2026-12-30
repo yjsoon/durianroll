@@ -95,6 +95,8 @@ The logical pile contains up to 86 independently animated objects, plus the frui
 
 Run `npm run test-pile` to check this without a GPU. It compares transformed vertices and normals to the individual models, then exercises non-indexed geometry, hidden pieces, compaction and 685 replacements. Watch `/?watch=full` on WebGL to check the composition at different scales and the final arrangement of the islands.
 
+The moving shell keeps the resting seat of each piece separate from its landing arc and ground compression. Save this seat. Otherwise a series of saves on a downhill run slowly flattens the pile. A slim piece shows its broad side where possible. `src/haul.ts` clones the pose and child geometry references for the turntable, settles partly landed pieces and releases the floor constraint. The clone never reparents a live mesh. The depth mask in `src/collection.ts` gives `src/postcard.ts` a transparent portrait, including wheel spokes and the holes between landmarks. Only the button press produces the full 1440 × 1080 card. Export runs locally with no upload, screen readback or second WebGL context.
+
 ## Map layers and performance
 
 - `src/road-directory.ts` indexes the named street segments on the first street pick. Map taps use the visible road width and distinguish a surface street from a tunnel below. Enable Roads at zoom 1.9 or higher, or zoom beyond 9 in the general view. `src/atlas-view.ts` requests distant footprints after 115 ms, with up to four requests in flight and ten cached preview chunks. Preview tiles cannot add pickups, alter traffic or evict the player's live chunks.

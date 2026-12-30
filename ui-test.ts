@@ -42,6 +42,7 @@ if (!mode) {
     'slide',
     'flick',
     'controller',
+    'haul',
     'streetBoard',
     'electric',
     'replay',
@@ -185,7 +186,13 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
     c = createCanvas(this.width || 1, this.height || 1)
     backings.set(this, c)
   }
-  return c.getContext('2d')
+  const ctx = c.getContext('2d')
+  if (mode === 'haul' && !ctx.testImages) {
+    ctx.testImages = true
+    const draw = ctx.drawImage.bind(ctx)
+    ctx.drawImage = (v: any, ...rest: any[]) => draw(backings.get(v) ?? v, ...rest)
+  }
+  return ctx
 } as any
 const initialQuery =
   mode === 'streetBoard'
@@ -292,7 +299,9 @@ if (mode === 'controller') {
 // Render paths are exercised by test-render / test-angles. This test runs
 // the update loop with an empty raster step so it can cover a full replay.
 let frames = 0
-LiteRenderer.prototype.render = function () {
+const paint = LiteRenderer.prototype.render
+LiteRenderer.prototype.render = function (...args) {
+  if (mode === 'haul' && this.backdrop !== undefined) paint.apply(this, args)
   frames++
 }
 let game: Game
@@ -377,6 +386,64 @@ if (production) {
   process.exit(0)
 }
 await step(3)
+if (mode === 'haul') {
+  const g = game!
+  key('keydown', 'KeyB')
+  await step(24)
+  key('keyup', 'KeyB')
+  await step(19)
+  const d = g.d,
+    count = g.count,
+    time = g.elapsed
+  assert(count >= 3)
+  $('pause').click()
+  action('On my durian')
+  assert.equal($('displayName').textContent, 'My durian')
+  assert($('displaySize').textContent.includes(count + ' pickups'))
+  assert($('notes').textContent.includes('Tiong Bahru Market'))
+  $('newer').click()
+  assert($('card').hidden)
+  assert.equal($('displayName').textContent, 'Sweet wrapper')
+  $('older').click()
+  $('older').click()
+  assert.equal($('displayName').textContent, 'Chope tissue')
+  $('whole').click()
+  const canvas = $('exhibit').querySelector('canvas')
+  canvas.onkeydown({ code: 'ArrowDown', preventDefault() {} })
+  await step(5)
+  $('card').click()
+  const stamp = $('paper').querySelector('canvas')
+  assert(stamp && stamp.width === 1440 && stamp.height === 1080)
+  assert($('paper').textContent.includes('Save PNG'))
+  assert($('paper').querySelector('canvas').getAttribute('aria-label').includes('Tiong Bahru Market'))
+  const anchors = document.querySelectorAll('a').length
+  let downloads = 0
+  const link = Object.getPrototypeOf(document.createElement('a'))
+  const realClick = link.click
+  link.click = function () {
+    assert(this.isConnected)
+    assert.equal(this.download, 'durian-roll.png')
+    assert(this.href.startsWith('data:image/png;base64,iVBOR'))
+    assert(this.href.length > 50_000)
+    downloads++
+  }
+  stamp.toDataURL = (kind: string) => backings.get(stamp).toDataURL(kind)
+  $('paper').querySelector('button').click()
+  link.click = realClick
+  assert.equal(downloads, 1)
+  assert.equal(document.querySelectorAll('a').length, anchors)
+  $('listView').click()
+  assert($('findExhibit'))
+  action('On my durian')
+  assert($('paper').hidden)
+  assert.equal(g.elapsed, time)
+  assert.equal(g.count, count)
+  assert.equal(g.d, d)
+  close()
+  await step(2)
+  assert(g.elapsed > time)
+  console.log('On my durian, turntable, pickup list, postcard and resume passed')
+}
 if (mode === 'controller') {
   const g = game!,
     yaw = g.yaw
@@ -435,6 +502,23 @@ if (mode === 'controller') {
   assert(g.flick.running && pulses.length > 0 && g.flick.power === 1)
   await step(10)
   assert(g.flick.progress === 3)
+  await tap(9)
+  action('On my durian')
+  await step(2)
+  assert.equal($('displayName').textContent, 'My durian')
+  gp.axes[2] = -0.8
+  gp.axes[3] = 0.92
+  const angle = g.yaw
+  const scroll = $('menu').scrollTop
+  await step(9)
+  assert.equal(g.yaw, angle)
+  assert.equal($('menu').scrollTop, scroll)
+  gp.axes[2] = gp.axes[3] = 0
+  await tap(5)
+  assert.notEqual($('displayName').textContent, 'My durian')
+  await tap(4)
+  assert.equal($('displayName').textContent, 'My durian')
+  await tap(1)
   gp.axes[1] = -1
   gp.buttons[7].value = 0.7
   await step(36)

@@ -270,6 +270,9 @@ export function durian() {
   const face = mask.mesh(false)
   face.name = 'cheeks'
   head.add(face)
+  // The face scales inside its own plane so the eyes never slide onto
+  // the thorns. Keep the leaf and stalk free of the facial animation.
+
   const leaf = new Art()
   leaf.add(new T.CylinderGeometry(0.039, 0.061, 0.183, 10), 0x74401f, 0.016, 0.485, 0, 1, 1, 1, 0, -0.22)
   leaf.add(pipe, 0x542913, 0.064, 0.618, 0.002, 0.088, 0.165, 0.088, 0, -0.44)
@@ -332,10 +335,12 @@ export class Expression {
   eyes: T.Object3D
   mouth: T.Object3D
   stem: T.Object3D
+  cheeks: T.Object3D
   current: Mood = 'smile'
   phase = 0
   constructor(public shell: T.Group) {
     this.head = shell.getObjectByName('custard')!
+    this.cheeks = this.head.getObjectByName('cheeks')!
     this.eyes = this.head.getObjectByName('eyes-smile')!
     this.mouth = this.head.getObjectByName('mouth-smile')!
     this.stem = this.head.getObjectByName('stem')!
@@ -349,6 +354,10 @@ export class Expression {
       this.mouth = this.head.getObjectByName('mouth-' + next)!
       this.eyes.visible = this.mouth.visible = true
     }
+    const loaded = smooth(0.75, 4.25, g.d)
+    const span = 1 - loaded * 0.122
+    this.cheeks.scale.set(span, span, 1)
+    this.cheeks.position.z = this.eyes.position.z = this.mouth.position.z = loaded * 0.012
     const blink = clamp(Math.abs(((time + 0.35) % 3.87) - 1.935) * 15, 0.09, 1)
     const eat = g.elapsed - g.lastPickup
     const punch = Math.max(0, 1 - (g.elapsed - g.lastHit) / 0.78) * g.hitPower
@@ -364,6 +373,11 @@ export class Expression {
     this.mouth.scale.y =
       next === 'bite' ? 0.55 + 0.63 * smooth(0.24, 0.03, eat) : laugh ? 0.97 + 0.12 * Math.sin(12 * time) : 1
     this.mouth.position.y = -(1 - this.mouth.scale.y) * 0.06
+    this.eyes.scale.x = this.mouth.scale.x = span
+    this.eyes.scale.y *= span
+    this.mouth.scale.y *= span
+    this.eyes.position.y *= span
+    this.mouth.position.y *= span
     this.stem.rotation.z =
       g.traction.lean * 0.31 -
       0.19 * g.traction.brake +

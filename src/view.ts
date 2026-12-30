@@ -627,7 +627,7 @@ export class View {
     }
     this.expression.update(g, cam, t, dt, ride.tilt)
     placeFlights(this.flights, this.shell, cam, this.expression.head, dt, t, g.won)
-    positionCargo(this.stickers, this.expression.head, this.shell, d, g.won)
+    positionCargo(this.stickers, this.expression.head, this.shell, d, g.won, g)
     this.pile?.update()
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)

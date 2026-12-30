@@ -23,6 +23,9 @@ import { saves } from './saves'
 import { Controller } from './controller'
 import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item } from './game'
 import { collection, ticket, Turntable } from './collection'
+import { haul } from './haul'
+import { postcard, savePostcard } from './postcard'
+import type { View } from './view'
 import { IslandMap } from './map'
 import { heading, aisle, start } from './market'
 import {
@@ -125,6 +128,7 @@ export class Hud {
     public streetSlot: boolean,
     public arrive: (tilt?: number) => void,
     public centre: () => void,
+    public view: View,
   ) {
     for (const id of ['pause', 'challenge', 'book', 'map', 'location'])
       el(id).onclick = () => this.show(id === 'location' ? 'map' : id)
@@ -729,6 +733,10 @@ export class Hud {
   close() {
     if (this.travelling) return
     if (this.g.result && this.panel === 'result') return
+    if (this.g.result && this.panel === 'haul') {
+      this.show('result')
+      return
+    }
     this.museum = undefined
     this.dialog.close()
     this.dialog.replaceChildren()
@@ -1062,6 +1070,7 @@ export class Hud {
         () => this.switchMode('changi'),
         'split planes',
       )
+    const seePile = () => action('On my durian', () => this.show('haul'), 'pile-link')
     const school = () =>
       action('<b>After school</b><span>Courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
@@ -1128,10 +1137,11 @@ export class Hud {
        : ''
    }
    <p class="status">${g.sets.count}/${sets.length} sets · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
+   ${seePile()}
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
    <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Turn around</span><b>T · Double tap right</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Flick</span><b>Hold B · Release</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b></div>
-   <p><b>Gamepad</b> · Left stick to roll, right to look. A or RT to boost, hold X to flick, B to turn around. Click the right stick to reset the view. Y opens the map, View opens the collection and Menu pauses. LB toggles Cruise and RB takes an exit. D-pad left and right zoom. In menus, use the D-pad and A to choose, B to close.</p>
+   <p><b>Gamepad</b> · Left stick to roll, right to look. A or RT to boost, hold X to flick, B to turn around. Click the right stick to reset the view. Y opens the map, View opens the collection and Menu pauses. LB toggles Cruise and RB takes an exit. D-pad left and right zoom. In menus, use the D-pad and A to choose, B to close. On a turntable, use the right stick to spin and LB or RB to browse.</p>
    <p><b>Flick</b> · Hold B or press and hold the right side of the screen before moving. Aim with the movement controls. Release for a short dash. Scoop up three different kinds of things in one dash for 300 bonus points. Pull back to brake.</p>
    <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
@@ -1314,6 +1324,82 @@ export class Hud {
           : (g.spotting || g.outing ? action('Back to my roll', () => this.switchMode('play')) : '') +
             action('Roll again', fresh, 'primary') +
             action('View collection', () => this.show('book')))
+    } else if (which === 'haul') {
+      title = 'On my durian'
+      const models = haul(this.view)
+      body = `<section class="displayCase">
+      <div id="exhibit"></div>
+      <div class="turnBtns">
+      <button id="older" aria-label="Previous pickup">‹</button>
+      <strong id="displayName" aria-live="polite"></strong>
+      <button id="newer" aria-label="Next pickup">›</button></div>
+      <b id="displaySize"></b><p id="notes"></p>
+      <small>Drag or use arrow keys to rotate${this.controller.connected ? ' · Right stick to turn, LB / RB to browse' : ''}</small></section>
+      <button class="action primary" id="card">Make a postcard</button>
+      <div id="paper" hidden></div>
+      <button class="action" id="whole" hidden>See the whole pile</button>
+      <button class="action" id="listView">Collection</button>
+      ${
+        models.length > 1
+          ? '<h2>Still stuck on</h2><div class="list pile-list">' +
+            models
+              .slice(1)
+              .map(
+                (item, i) =>
+                  '<button class="row found" data-pile="' +
+                  (i + 1) +
+                  '"><i class="thumb" style="' +
+                  badgeStyle(item.name) +
+                  '"></i><b>' +
+                  escapeHTML(item.name) +
+                  '</b><span>View</span></button>',
+              )
+              .join('') +
+            '</div>'
+          : ''
+      }`
+      mount = () => {
+        const viewer = (this.museum = new Turntable())
+        el('exhibit').appendChild(viewer.canvas)
+        let current = 0
+        const all = this.dialog.querySelectorAll<HTMLButtonElement>('[data-pile]')
+        const show = (n: number) => {
+          current = (n + models.length) % models.length
+          const item = models[current]
+          viewer.select(item)
+          el('displayName').textContent = item.name
+          el('notes').textContent = item.description
+          el('displaySize').textContent = item.measure
+          el('whole').hidden = current === 0
+          el('card').hidden = current !== 0
+          el('paper').replaceChildren()
+          el('paper').hidden = true
+          all.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.pile) === current)))
+          this.dialog.scrollTop = 0
+        }
+        el('older').hidden = el('newer').hidden = models.length === 1
+        el('older').onclick = () => show(current - 1)
+        el('newer').onclick = () => show(current + 1)
+        el('whole').onclick = () => show(0)
+        el('listView').onclick = () => this.show('book')
+        all.forEach((b) => (b.onclick = () => show(+b.dataset.pile!)))
+        el('card').onclick = () => {
+          const image = postcard(g, models[0].description, viewer.cutout())
+          const paper = el('paper')
+          const link = document.createElement('button')
+          link.textContent = 'Save PNG'
+          link.className = 'action primary'
+          link.onclick = () => savePostcard(image)
+          image.setAttribute(
+            'aria-label',
+            'Durian Roll postcard · ' + models[0].description + ' · ' + models[0].measure,
+          )
+          paper.replaceChildren(image, link)
+          paper.hidden = false
+          paper.scrollIntoView?.({ block: 'nearest' })
+        }
+        show(0)
+      }
     } else if (which === 'book') {
       title = 'Collection'
       const { first, all, tickets, open, found } = collection(g, this.map, this.guide)
@@ -1369,8 +1455,9 @@ export class Hud {
           <button id="following" aria-label="Next model">›</button>
         </div>
         <b id="displaySize"></b><p id="notes"></p>
-        <small>Drag or use arrow keys to rotate</small>
+        <small>Drag or use arrow keys to rotate${this.controller.connected ? ' · Right stick to turn, LB / RB to browse' : ''}</small>
         </section>
+        ${seePile()}
         <p><b>${found.length} of ${all.length} collected.</b> The sizes below show when you can pick up each item.</p>
         <details id="setList"><summary>Singapore sets · ${completed} / ${sets.length}</summary>
         <p>Choose a set to see what’s missing. Finds carry over between rolls.</p>
@@ -1715,6 +1802,7 @@ export class Hud {
    <p>See the <a href="/map/CBD.txt" target="_blank">downtown building notes</a>, <a href="/map/MALLS.txt" target="_blank">shopping streets</a>, <a href="/map/CIVIC.txt" target="_blank">landmark sources</a> and <a href="/map/build_canopy.py" download>tree map converter</a>. Tower signs are stylised. Some towers use proposed designs.</p>
    <p><a href="/map/CREDITS.txt" target="_blank">Data sources, licences & downloads</a> · <a href="/map/build_map.py" download>Map converter</a> · <a href="/notices.txt" target="_blank">Software & fonts</a></p>${action('Back', () => this.show('pause'))}`
     }
+    if (which === 'result') body += seePile()
     this.dialog.innerHTML =
       '<article>' +
       (which === 'result' ? '' : btn('close', 'Close')) +

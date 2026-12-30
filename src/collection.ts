@@ -21,7 +21,7 @@ import { format, requirement, type Game, type Item } from './game'
 import { clamp } from './geo'
 import type { IslandMap } from './map'
 
-type Exhibit = {
+export type Exhibit = {
   key: string
   name: string
   description: string
@@ -370,7 +370,15 @@ export class Turntable {
     this.holder.clear()
     this.holder.rotation.set(0, 0, 0)
     this.holder.scale.setScalar(1)
-    const bounds = new T.Box3().setFromObject(item, true)
+    // Other expressions, reduced-detail alternatives and hidden
+    // pieces on the far side must not change the framing.
+    item.updateMatrixWorld(true)
+    const bounds = new T.Box3()
+    item.traverseVisible((o) => {
+      if (!(o instanceof T.Mesh)) return
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+      bounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))
+    })
     const center = bounds.getCenter(new T.Vector3())
     item.position.sub(center)
     item.updateMatrixWorld(true)
@@ -403,7 +411,7 @@ export class Turntable {
   turn(yaw: number, pitch: number) {
     this.slow = false
     this.yaw += yaw
-    this.pitch = clamp(this.pitch + pitch, -0.41, 1.54)
+    this.pitch = clamp(this.pitch + pitch, -1.48, 1.54)
     this.dirty = true
   }
   frame(now: number) {
@@ -418,6 +426,44 @@ export class Turntable {
     if (!this.dirty) return
     this.last = now
     this.draw()
+  }
+  // Use the actual depth buffer to cut out the fruit, including the
+  // gaps between bicycle spokes. No second WebGL context or network call.
+  cutout(pixels = 968) {
+    this.slow = false
+    if (this.dirty) this.draw()
+    const r = new LiteRenderer()
+    r.backdrop = 0xffe4f1ca
+    r.setSize(pixels, pixels)
+    const c = this.camera.clone()
+    c.aspect = 1
+    c.updateProjectionMatrix()
+    r.render(this.scene, c)
+    const out = document.createElement('canvas')
+    out.width = out.height = pixels
+    const image = r.image
+    let left = pixels,
+      right = 0,
+      top = pixels,
+      bot = 0
+    for (let j = 0; j < r.depth.length; j++) {
+      if (!r.depth[j]) {
+        image.data[j * 4 + 3] = 0
+        continue
+      }
+      const x = j % pixels,
+        y = Math.floor(j / pixels)
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bot = Math.max(bot, y)
+    }
+    const span = Math.max(1, right - left + 1, bot - top + 1)
+    out.width = out.height = span
+    out
+      .getContext('2d')!
+      .putImageData(image, Math.round((span - right - left - 1) / 2), Math.round((span - bot - top - 1) / 2))
+    return out
   }
   private draw() {
     const { camera: c, pitch: t } = this

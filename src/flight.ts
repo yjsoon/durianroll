@@ -108,12 +108,12 @@ export function placeFlights(
       const f = 1 - (1 - p) ** 2
       const hop = Math.sin(pi * p)
       position.copy(start).lerp(to, f)
-      arch.set(side * 0.096, 0.56, 0.12).applyQuaternion(cameraToShell)
+      arch.set(side * 0.324, 0.686, 0.135).applyQuaternion(cameraToShell)
       position.addScaledVector(arch, hop)
-      if (position.lengthSq() < 0.237 && p > 0.12) position.setLength(0.492)
+      if (position.lengthSq() < 0.307 && p > 0.095) position.setLength(0.555)
       obj.position.copy(position)
       obj.quaternion.copy(inv).slerp(orient, f)
-      obj.scale.setScalar(T.MathUtils.lerp(m.initial, size, Math.sqrt(f)) * (1 + 0.25 * hop))
+      obj.scale.setScalar(T.MathUtils.lerp(m.initial, size, Math.sqrt(f)) * (1 + 0.465 * hop))
     } else {
       // Show the miniature in a clear three-quarter view at shoulder height,
       // then let it find its seat on the rotating rind. Keep Sands on the

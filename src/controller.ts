@@ -150,7 +150,7 @@ export class Controller {
   }
   // Menus use regular DOM focus so the current action is also visible
   // when the player switches back to a mouse or keyboard.
-  menu(root: HTMLDialogElement, dt: number) {
+  menu(root: HTMLDialogElement, dt: number, turntable = false) {
     const step =
       this.push(12) || this.push(14) || this.forward > 0.48 || this.side < -0.48
         ? -1
@@ -161,8 +161,16 @@ export class Controller {
     this.scroll = step
     this.repeat -= dt
     const confirm = this.edge(0)
-    if (this.pitch) root.scrollTop += this.pitch * dt * 530
-    if (!confirm && !once && (!step || this.repeat > 0) && this.padItem && root.contains(this.padItem)) return
+    if (!turntable && this.pitch) root.scrollTop += this.pitch * dt * 530
+    if (
+      !confirm &&
+      !once &&
+      (!step || this.repeat > 0) &&
+      this.padItem &&
+      root.contains(this.padItem) &&
+      !this.padItem.hidden
+    )
+      return
     const choices = [...root.querySelectorAll<HTMLElement>('button,summary,a[href]')].filter(
       (el) =>
         !el.matches('[disabled]') &&
