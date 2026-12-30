@@ -1,3 +1,4 @@
+import { roadKind, singleDeck } from './fleet'
 import { shelterCenter } from './layby'
 import { Verge } from './verge'
 import { outings } from './outings'
@@ -137,17 +138,17 @@ export class Traffic {
     // Every highlighted stop service gets a bus. A longer section can
     // contain stops serving different routes or different directions.
     const departures: Stop[] = chosen ? [chosen] : []
-    for (const st of stops)
-      if (!departures.some((b) => b[2] === st[2] && b[3] === st[3])) departures.push(st)
+    for (const st of stops) if (!departures.some((b) => b[2] === st[2] && b[3] === st[3])) departures.push(st)
     for (let n = 0; n < Math.max(count, departures.length); n++) {
       const id = 'car' + i + '/' + n
       const service = departures[n]
-      const type = n === 0 && chosen ? 19 : [16, 21, 15, 16, 15][Math.floor(rand() * 5)]
+      const type = n === 0 && chosen ? 19 : roadKind(Math.floor(rand() * 5), id)
       const k = service ? 19 : type
       const car = makeProp(id, k, 0, 0)
       const motion = motor(path, speed, (seed + ((n + 0.46) * path.length) / count) % path.length)
       if (service) {
         car.route = service[2]
+        if (singleDeck(car.route)) car.name = 'Single-decker'
         car.dest = service[3]
         car.stop = service[1]
         motion.stop = service[0]
@@ -175,6 +176,7 @@ export class Traffic {
         objects.find((item) => item.route === route && item.dest === dest) ??
         objects.find((item) => item.route === original[2] && item.dest === original[3])!
       car.route = route
+      car.name = singleDeck(route) ? 'Single-decker' : 'Double-decker'
       car.dest = dest
       const m = car.motion!
       const calls = stops.filter((st) =>

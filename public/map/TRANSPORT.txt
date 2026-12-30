@@ -1,0 +1,33 @@
+Roll Lah! Singapore | Street fleet
+
+These are original stylised models of vehicles seen in Singapore. No
+vehicle registration is intended to identify a particular operator or
+driver. Paint and body shape are assigned deterministically per actor.
+
+The saloon, hatchback, crossover, MPV, van and executive car mix takes
+cues from common makes in Land Transport Authority's Annual Car Population
+by Make, 2024. The table lists 141,447 Toyotas, 103,061 Hondas and 77,340
+Mercedes-Benz cars. The game does not use the exact brand distribution.
+https://data.gov.sg/datasets/d_20d3fc7f08caa581c5586df51a8993c5/view
+Contains information from LTA accessed via data.gov.sg. Made available
+under the Singapore Open Data Licence.
+https://data.gov.sg/open-data-licence
+
+Comfort blue hybrid taxis take cues from the silhouette of the Ioniq
+and Prius. The roof display, yellow stripe and SH series plate are drawn
+as geometry. Fares and driver identities are not part of the simulation.
+https://www.cdgtaxi.com.sg/fares/
+
+Bus proportions take cues from the single-deck Mercedes-Benz Citaro and
+double-deck MAN A95. Both use the common SG Bus Lush Green livery.
+The bus model is chosen per service using a few characteristic examples
+and a stable fallback. Airport basement routes use single-deckers. The
+mix is illustrative. Actual vehicle allocations and timetables change.
+https://landtransportguru.net/mercedes-benz-citaro/
+https://landtransportguru.net/man-a95/
+https://landtransportguru.net/bus33/
+https://landtransportguru.net/bus36/
+https://landtransportguru.net/bus80/
+https://landtransportguru.net/bus123/
+
+See CREDITS.txt and streets/CREDITS.txt for stop, road and route sources.

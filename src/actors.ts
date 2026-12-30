@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { bodyVariant, singleDeck, roadVehicle } from './fleet'
+import { roadModel } from './vehicles'
 import { Passengers } from './passengers'
 import { walker } from './people'
 import { animal } from './animals'
@@ -94,30 +96,35 @@ export class Actors {
         it.s + 0.1 + floorAt(it) > g.d * 0.16 + (behind * cam.y) / len
       )
         continue
-      const simple = r > (car ? it.s * 8 : pet ? 12 : 21)
+      const simple = r > (car ? it.s * 10 : pet ? 12 : 21)
       if (person && simple) continue
       const frames = person ? 16 : 12
       const frame = Math.floor(((m.phase / tau) % 1) * frames + 0.5) % frames
+      const trim = car ? bodyVariant(it.k, it.id) : 0
+      const single = it.k === 19 && it.route && singleDeck(it.route)
       const key = simple
-        ? 'far' + it.k
+        ? 'far' + it.k + '/' + (single ? 'single' : trim)
         : person
           ? 'p' + m.walk + '/' + frame
           : pet
             ? 'a' + it.k + '/' + frame
             : it.route
               ? it.route + it.dest
-              : 'v' + it.k
+              : 'v' + it.k + '/' + trim
       let mesh = this.groups.get(key)
       if (!mesh) {
-        const geo = simple
-          ? smallModel(it.k)
-          : person
-            ? walker(m.walk!, (frame * tau) / frames)
-            : pet
-              ? animal(it.k, (frame * tau) / frames)
-              : it.route
-                ? bus(it.route, it.dest!)
-                : model(it.k)
+        const geo =
+          roadVehicle(it.k) && (!it.route || simple)
+            ? roadModel(it.k, trim, simple, !!single)
+            : simple
+              ? smallModel(it.k)
+              : person
+                ? walker(m.walk!, (frame * tau) / frames)
+                : pet
+                  ? animal(it.k, (frame * tau) / frames)
+                  : it.route
+                    ? bus(it.route, it.dest!)
+                    : model(it.k)
         mesh = new T.InstancedMesh(geo, mat, car && !it.route ? 256 : 32)
         mesh.castShadow = !simple
         mesh.receiveShadow = true

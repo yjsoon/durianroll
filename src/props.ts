@@ -1,6 +1,8 @@
+import { household, householdModel } from './estate'
 import { signGeometry } from './signs'
 import { hawkerFood } from './kopitiam'
-import { vehicle } from './vehicles'
+import { vehicle, roadModel } from './vehicles'
+import { moreCars, roadVehicle } from './fleet'
 import { snack } from './snacks'
 import { animal } from './animals'
 import { husk } from './durian'
@@ -52,12 +54,20 @@ export const specs = [
   ['Chwee kueh', 0.18, 'Extra chai poh!'],
   ['Nasi lemak', 0.25, 'More sambal, can?'],
   ['Prawn mee', 0.19, 'Wah, the broth!'],
+  ...household,
+  ...moreCars,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (roadVehicle(k)) return roadModel(k, 0, false)
+  if (k >= 45 && k < 45 + household.length) {
+    const made = householdModel(k)
+    cache.set(k, made)
+    return made
+  }
   const a = new Art(),
     metal = 0xacc6cd,
     green = 0x85bc25
@@ -158,8 +168,7 @@ export function model(k: number) {
         const x = (n - 4) * 0.104
         a.box(n % 2 === 0 ? red : cream, x, 0.724, 0, 0.104, 0.046, 0.65, 0, 0, 0.137)
         a.box(n % 2 === 0 ? red : cream, x, 0.629, 0.316, 0.104, 0.13, 0.026)
-        for (const j of [-1, 1])
-          a.add(gem, [gold, green, red][Math.floor(n / 3)], x, 0.362, j * 0.071, 0.102)
+        for (const j of [-1, 1]) a.add(gem, [gold, green, red][Math.floor(n / 3)], x, 0.362, j * 0.071, 0.102)
       }
       break
     case 35:
@@ -285,10 +294,6 @@ export function model(k: number) {
       a.cyl(0x55c5bb, 0, 0.696, 0, 0.945, 0.012)
       break
     case 13:
-    case 15:
-    case 16:
-    case 19:
-    case 21:
       cache.set(k, vehicle(k))
       return cache.get(k)!
     case 14:
@@ -335,6 +340,7 @@ export function bus(route: string, dest: string) {
 // Distant objects are simplified before instancing to keep a street playable on phones.
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (roadVehicle(k)) return roadModel(k, 0, true)
   const found = coarse.get(k)
   if (found) return found
   const a = new Art()
@@ -360,21 +366,7 @@ export function smallModel(k: number) {
     a.box(0x896248, 0, 0.28, 0, 0.054, 0.56, 0.054)
     a.add(gem, k === 17 ? 0x69bd38 : 0x66b848, 0, 0.692, 0, 0.7, k === 17 ? 0.3 : 0.578, 0.675)
   } else if (k === 20) a.box(0x4b626b, 0, 0.5, 0, 0.018, 1, 0.018)
-  else if ([15, 16, 19, 21].includes(k)) {
-    const bus = k === 19,
-      w = bus ? 0.222 : 0.421,
-      h = bus ? 0.36 : 0.325
-    a.box(
-      k === 15 ? 0x2084ed : k === 19 ? 0x9ed742 : k === 21 ? cream : red,
-      0,
-      h * 0.32,
-      0,
-      1,
-      h * 0.64,
-      w,
-    )
-    a.box(ink, 0, h * 0.79, 0, bus ? 0.99 : 0.65, h * 0.36, w * 0.93)
-  } else if (k === 13) {
+  else if (k === 13) {
     for (const d of [-1, 1]) {
       a.add(new T.TorusGeometry(0.18, 0.022, 3, 8), ink, 0.312 * d, 0.205, 0)
       a.box(gold, 0.172 * d, 0.32, 0, 0.352, 0.036, 0.04, 0, -0.606 * d)
