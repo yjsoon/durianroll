@@ -36,17 +36,17 @@ export const aircraft = [
 ]
 export const skytrain = {
   name: 'Changi Skytrain',
-  length: 11.8,
-  span: 2.69,
+  length: 11.964,
+  span: 2.75,
   height: 3.52,
   story:
     'An automated shuttle between the terminals. One line passes right through Jewel, beside the Rain Vortex.',
 }
 export const apronTruck = {
   name: 'Baggage tug',
-  length: 3.12,
-  span: 1.54,
-  height: 2.21,
+  length: 3.146,
+  span: 1.57,
+  height: 2.3,
   story: 'Short wheelbase, high torque. This little tractor hauls bags between aircraft and the terminal.',
 }
 export const types = [...aircraft, skytrain, apronTruck]
@@ -246,7 +246,10 @@ function along(t: Aircraft, path: Pt[], time: number, offset: number, speed: num
     break
   }
 }
+const terminalIds = [1, 2, 3, 4].map((n) => 'L' + terminalName(n))
 export class AirTraffic {
+  focus?: string
+  open = true
   readonly byId = new Map<string, Aircraft>()
   readonly parked: Aircraft[] = []
   readonly moving: Aircraft[] = []
@@ -285,20 +288,22 @@ export class AirTraffic {
     this.update(0, new Set())
   }
   update(time: number, taken: Taken) {
-    const closed = taken.has('L' + terminalName(1))
+    this.open = !terminalIds.every((id) => taken.has(id))
+    // Removing one terminal must not ground every flight at Changi.
+    for (const a of this.parked) a.active = this.open && !taken.has(a.id)
     for (const { a, dep, offset, cycle } of this.flight) {
       const age = (time + offset) % cycle
-      a.active = age < (dep ? 330 : 218) && !closed && !taken.has(a.id)
+      a.active = age < (dep ? 330 : 218) && this.open && !taken.has(a.id)
       if (a.active) pattern(a, dep, age)
     }
     for (const { a, path, offset, speed } of this.shuttle) {
-      a.active = !closed && !taken.has(a.id)
+      a.active = this.open && !taken.has(a.id)
       if (a.active) along(a, path, time, offset, speed)
     }
   }
   near(x: number, z: number, r: number, f: (a: Aircraft) => void) {
     for (const a of this.moving) if (a.active && Math.abs(x - a.x) < r && Math.abs(z - a.z) < r) f(a)
     if (Math.abs(x - 14893) < r + 2250 && Math.abs(z + 8314) < r + 3500)
-      for (const a of this.parked) if (Math.abs(x - a.x) < r && Math.abs(z - a.z) < r) f(a)
+      for (const a of this.parked) if (a.active && Math.abs(x - a.x) < r && Math.abs(z - a.z) < r) f(a)
   }
 }

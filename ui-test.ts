@@ -328,7 +328,8 @@ if (mode === 'countdown') {
 if (mode === 'airport') {
   const g = game!
   assert(g.spotting && !g.indoors && !g.trial && !g.countdown)
-  assert.equal(g.d, 320)
+  assert.equal(g.d, 175)
+  assert(g.air?.focus?.startsWith('air/stand/'))
   key('keydown', 'KeyW')
   await step(115, 60)
   key('keyup', 'KeyW')

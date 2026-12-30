@@ -174,34 +174,34 @@ export class Ticker {
     return true
   }
 }
-export type GoalPoint = { name: string; x: number; z: number }
+export type GoalPoint = { name: string; x: number; z: number; id?: string }
 export function objective(g: Game, last: number): GoalPoint | undefined {
   if (g.sea) return g.nextIsland
   if (g.spotting && g.air) {
-    if (g.jetCount < 3) {
+    const control = g.special.find((t) => t.name === 'Changi Control Tower')
+    const jewel = g.special.find((t) => t.name === 'Jewel Changi Airport')
+    if (g.jetCount === 3) {
+      if (control && g.eligible(control)) return control
+      if (jewel && g.eligible(jewel)) return jewel
+    }
+    // Keep the hunt moving between size gates. A duplicate is worth
+    // taking when no new type is within reach. Parked aircraft stay put.
+    if (
+      g.jetCount < 3 ||
+      (jewel && !g.taken.has(jewel.id) && Math.hypot(g.x - jewel.x, g.z - jewel.z) < 5500)
+    ) {
       let nearest: Item | undefined,
         distance = Infinity
       for (const t of g.air.byId.values()) {
-        if (
-          t.k !== -9 ||
-          !t.active ||
-          !g.eligible(t) ||
-          t.lift > g.visual * 0.68 ||
-          g.finds.some((it) => it.name === t.name)
-        )
-          continue
-        const d = Math.hypot(g.x - t.x, g.z - t.z) + (t.parked ? 0 : 750)
-        if (d < distance) {
+        if (t.k !== -9 || !t.active || !g.eligible(t) || t.lift > g.visual * 0.68) continue
+        const seen = g.hasFind(t)
+        const measure = Math.hypot(g.x - t.x, g.z - t.z) + (t.parked ? 0 : 1800) + (seen ? 4400 : 0)
+        if (measure < distance) {
           nearest = t
-          distance = d
+          distance = measure
         }
       }
       if (nearest) return nearest
-    } else {
-      const t =
-        g.special.find((t) => t.name === 'Changi Control Tower' && g.eligible(t)) ??
-        g.special.find((t) => t.name === 'Jewel Changi Airport' && g.eligible(t))
-      if (t) return t
     }
   }
   const hotel = g.special.find((i) => i.id === 'LMarina Bay Sands')

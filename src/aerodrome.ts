@@ -275,6 +275,45 @@ export class Aerodrome {
     depthWrite: false,
   })
   private visible = new Map<string, Actor>()
+  private beacon?: T.Group
+  // A small bobbing arrow and halo anchor the radar fix to a real wing.
+  // Both are depth tested, so a building can still occlude them.
+  private pointTo(g: Game, floor: (x: number, z: number) => number) {
+    if (this.beacon) this.beacon.visible = false
+    const a = g.air?.focus ? g.air.byId.get(g.air.focus) : undefined
+    if (!g.spotting || !a?.active || !g.eligible(a) || g.sea) return
+    if (!this.beacon) {
+      const group = (this.beacon = new T.Group())
+      this.root.add(group)
+      const gold = new T.MeshBasicMaterial({ color: 0xffd02c, fog: false })
+      const line = new T.MeshBasicMaterial({ color: 0x493048, fog: false })
+      const shaft = new T.Mesh(new T.CylinderGeometry(0.24, 0.24, 0.72, 9), gold)
+      shaft.position.y = 1.06
+      group.add(shaft)
+      const tip = new T.Mesh(new T.ConeGeometry(0.63, 0.89, 9), gold)
+      tip.rotation.x = Math.PI
+      tip.position.y = 0.53
+      group.add(tip)
+      const rim = new T.Mesh(new T.ConeGeometry(0.67, 0.96, 9), line)
+      rim.rotation.x = Math.PI
+      rim.position.y = 0.415
+      group.add(rim)
+      rim.material.side = T.BackSide
+      const ring = new T.Mesh(new T.TorusGeometry(1.5, 0.089, 6, 30), gold)
+      ring.rotation.x = Math.PI * 0.5
+      ring.position.y = -0.34
+      group.add(ring)
+    }
+    this.beacon.visible = true
+    const range = Math.hypot(g.x - a.x, g.z - a.z)
+    const s = g.visual * 0.15 + range * 0.017
+    this.beacon.position.set(
+      a.x,
+      floor(a.x, a.z) + a.lift + a.s * 0.27 + s * (0.47 + (g.steady ? 0 : 0.14 * Math.sin(5 * g.streetTime))),
+      a.z,
+    )
+    this.beacon.scale.setScalar(s)
+  }
   constructor(scene: T.Scene) {
     const [x, z] = changi(0, 0)
     this.land.position.set(x, 0, z)
@@ -288,7 +327,7 @@ export class Aerodrome {
     if (!this.root.visible) return
     const d = g.visual,
       dist = Math.hypot(g.x - 14893, g.z + 8314)
-    const open = !g.taken.has('LChangi Terminal 1') || !g.taken.has('LChangi Terminal 4')
+    const open = g.air?.open ?? false
     const jewel = dist < 1050 && d < 242 && !g.taken.has('LJewel Changi Airport')
     if (jewel && !this.spray) {
       const b = new Batch()
@@ -331,6 +370,7 @@ export class Aerodrome {
       entry.body.visible = false
       if (entry.shadow) entry.shadow.visible = false
     }
+    this.pointTo(g, floor)
     if (d > 4600) return
     g.air?.near(g.x, g.z, Math.max(2850, d * 8), (t: Aircraft) => {
       if (!t.active || g.taken.has(t.id)) return

@@ -1,7 +1,7 @@
 import { clearViewpoint, readLocation } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
-import { airportAngle, changi } from './changi'
+import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
 import { Hud, setup, el } from './hud'
 import { View } from './view'
@@ -49,10 +49,10 @@ async function launch() {
   view.map = map
   await map.init(network)
   if (game.spotting) {
-    game.d = view.d = 320
+    game.d = view.d = planeHunt.diameter
     game.quick = false
-    game.yaw = airportAngle + 0.024
-    await map.jump(...changi(-411, 1540), true)
+    game.yaw = planeHunt.yaw
+    await map.jump(...planeHunt.at, true)
     view.arrive()
   }
   if (here) {
@@ -213,7 +213,7 @@ async function launch() {
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
   if (game.outing) hud.notify('Shared location · Your saved roll is safe.')
-  if (game.spotting) hud.notify('Three types of plane to catch. Look for the gold jets on your map.')
+  if (game.spotting) hud.notify('Catch 3 types of jet. Gold planes on the radar are in reach.')
   if (
     !restored &&
     !watch &&

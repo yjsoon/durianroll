@@ -7,6 +7,8 @@ export const airfield = (x: number, z: number): Pt => [
   c * (x - 14893) + s * (z + 8314),
   c * (z + 8314) - s * (x - 14893),
 ]
+// Runway 02L in view, with a clear approach to the A gates at T3.
+export const planeHunt = { at: changi(-530, 1660), diameter: 175, yaw: airportAngle + 0.105 }
 export const terminalName = (n: number) => 'Changi Terminal ' + n
 export const doors = new Map(
   [

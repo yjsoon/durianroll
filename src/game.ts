@@ -363,6 +363,9 @@ export class Game {
       (island.idx !== 0 || this.collectedIslands === this.islands.length - 1)
     )
   }
+  hasFind(t: Item) {
+    return this.known.has(souvenirKey(t))
+  }
   remember(t: Item) {
     if (!isFind(t)) return
     const id = souvenirKey(t)
@@ -383,8 +386,16 @@ export class Game {
       this.landmarks++
       this.lastSite = this.elapsed
     }
-    if (this.spotting && t.k === -9 && !this.known.has(t.name) && this.jetCount === 2)
-      this.message('All three planes! Next stop, Jewel.')
+    if (this.spotting && t.k === -9 && !this.hasFind(t) && this.jetCount === 2) {
+      this.message(
+        'All three planes! ' +
+          (!this.taken.has('LChangi Control Tower')
+            ? 'Go for the control tower.'
+            : !this.taken.has('LJewel Changi Airport')
+              ? 'Next stop, Jewel.'
+              : 'Changi, cleared!'),
+      )
+    }
     this.remember(t)
     if (t.k === goldenKopi) this.kopiEnd = this.elapsed + kopiDuration
     const notable = isSite(t) || t.k === -3 || t.k === goldenKopi
@@ -531,11 +542,15 @@ export class Game {
     const hits = surfaces(t, this.x, this.z, d + this.baseHeight)
     if (canTake(this.d, t.s)) {
       const r = d * (isAir(t) ? 0.5 : 0.545)
+      // At the apron the ball can be riding the lip of a low terminal
+      // while a wing passes just beneath it. Let the hanging cargo brush
+      // the ground without extending reach upwards into passing flights.
+      const fringe = isAir(t) && (t.lift ?? 0) < 1 ? Math.min(this.baseHeight, d * 0.093) : 0
       const y = this.baseHeight + d * 0.5
       if (
         hits.some((h) =>
           isAir(t)
-            ? Math.hypot(Math.max(0, h.distance), Math.max(0, (h.bottom || 0) - y, y - h.top)) <= r
+            ? Math.hypot(Math.max(0, h.distance), Math.max(0, (h.bottom || 0) - y, y - h.top - fringe)) <= r
             : h.distance <= r,
         )
       )

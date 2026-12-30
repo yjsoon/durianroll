@@ -1,3 +1,4 @@
+import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
 import { clearViewpoint, rollLink } from './location'
 import { meter } from './combo'
@@ -387,6 +388,7 @@ export class Hud {
       }
     }
     const objective = !this.watching && (this.course ?? getObjective(g, this.lastGrowth))
+    if (g.spotting && g.air) g.air.focus = objective ? objective.id : undefined
     target.hidden = !objective
     if (objective) {
       const dx = objective.x - g.x,
@@ -529,9 +531,10 @@ export class Hud {
           }
       }
     }
-    if (this.course) {
-      const dx = this.course.x - cx,
-        dz = this.course.z - cz
+    const fix = this.course ?? (g.air?.focus ? g.air.byId.get(g.air.focus) : undefined)
+    if (fix) {
+      const dx = fix.x - cx,
+        dz = fix.z - cz
       const f = Math.min(1, (range * 0.882) / Math.max(1e-6, Math.hypot(dx, dz)))
       p.beginPath()
       p.arc(cx + dx * f, cz + dz * f, 11 / k, 0, Math.PI * 2)
@@ -876,7 +879,7 @@ export class Hud {
      g.trial
        ? ''
        : g.spotting
-         ? '<p>Catch a passenger jet, a wide-body and a superjumbo. The arrow points to a missing type. Your usual roll is saved.</p>' +
+         ? '<p>Catch a passenger jet, a wide-body and a superjumbo. Follow the marker. Pick up smaller jets to grow until you can take a bigger one. Your usual roll is saved.</p>' +
            action('Back to my roll', () => this.switchMode('play'))
          : '<p>Countdown gives you four minutes from the first move. Free Play counts up at a relaxed pace. Switch with F and keep your pickups and elapsed time.</p>' +
            action(
@@ -935,7 +938,9 @@ export class Hud {
           .join('') +
         (g.spotting
           ? action('Back to my roll', () => this.switchMode('play'))
-          : '<p>Want to catch all three jets? Start at 320 m on the Changi apron. No time limit.</p>' +
+          : '<p>Want to catch all three jets? Start at ' +
+            hunt.diameter +
+            ' m on the Changi apron. No time limit.</p>' +
             planeHunt())
     } else if (which === 'result' && g.timedOut) {
       title = 'Time’s up!'
