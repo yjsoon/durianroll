@@ -9,6 +9,20 @@ export default defineConfig({
         manualChunks(id) {
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'
           if (id.endsWith('/three/build/three.module.js')) return 'three-webgl'
+          // Isolate the infrequently updated surveys and models from the
+          // entry chunk. Keep preload order and all lazy worker reads intact.
+          const name = id.split('/src/')[1]
+          if (!name) return
+          if (/^(wayfinding|neighbourhoods)\.json$/.test(name)) return 'streets'
+          if (name.endsWith('.json')) return 'places'
+          if (
+            /^(art|geo|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data)\.ts$/.test(
+              name,
+            )
+          )
+            return 'miniatures'
+          if (/^(cbd[-.]|civic[-.]|landmarks\.|market-shell\.|market\.|streetscape\.)/.test(name))
+            return 'buildings'
         },
       },
     },

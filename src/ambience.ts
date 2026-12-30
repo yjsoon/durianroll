@@ -4,7 +4,9 @@ import { clamp, smooth } from './geo'
 
 const beds = ['market', 'street', 'waves'] as const
 type Bed = (typeof beds)[number]
-type Effect = 'brake' | 'flight' | 'pop' | 'flyby'
+const effects = ['brake', 'flight', 'pop', 'flyby'] as const
+type Effect = (typeof effects)[number]
+export const audioFiles = [...beds, ...effects] as const
 export function levels(g: Game) {
   const hall = g.indoors ? 1 - smooth(27, 47, hallLocal(g.x, g.z).u) : 0
   const far = smooth(62, 520, g.d)
@@ -82,7 +84,7 @@ export class Ambience {
     const master = (this.master = ctx.createGain())
     master.gain.value = 0
     master.connect(ctx.destination)
-    for (const id of [...beds, 'brake', 'flight', 'pop', 'flyby'] as const) {
+    for (const id of audioFiles) {
       void this.read(id).catch(() => {})
     }
   }

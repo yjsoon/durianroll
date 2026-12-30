@@ -8,6 +8,9 @@ import { resolve } from 'node:path'
 import { load } from './src/map-loader'
 import type { Overview, Sky, Chunk } from './src/game'
 import type { SurveyData } from './src/survey'
+import { audioFiles } from './src/ambience'
+import type { Shop } from './src/shopfronts'
+import type { Forest } from './src/aerial'
 import type { Network } from './src/traffic'
 import streets from './src/street-files.json'
 import atlas from './src/atlas-files.json'
@@ -75,11 +78,15 @@ try {
   assert.equal(bad.status, 'rejected')
   assert.equal(counts.get('brief'), 2)
   assert.equal(counts.get('corrupt'), 3)
-  const [sky, life, relief] = await Promise.all([
+  const [sky, life, relief, shops, forest] = await Promise.all([
     load<{ sky: Sky[] }>('sky'),
     load<Network>('life'),
     load<{ h: number[][] }>('relief'),
+    load<Shop[]>('shops'),
+    load<Forest>('canopy'),
   ])
+  assert(shops.length >= 5000 && shops.every((s) => sky.sky[s[0]] && s[5]))
+  assert(forest.canopy.length + forest.street.length > 10000 && forest.coast)
   assert(life.stops.length > 5000 && relief.h.length > 220)
   const ids = new Set<number>()
   for (const id of overview.chunks) {
@@ -97,10 +104,10 @@ try {
   }
   for (const k of ['island', ...atlas]) assert(statSync('dist/map/atlas/' + k + '.webp').size > 250)
   const files = readdirSync('dist/sounds')
-  assert.equal(files.filter((f) => f.endsWith('.mp3')).length, 6)
+  assert.deepEqual(files.filter((f) => f.endsWith('.mp3')).sort(), audioFiles.map((id) => id + '.mp3').sort())
+  for (const id of audioFiles) assert(statSync('dist/sounds/' + id + '.mp3').size > 200)
   const html = readFileSync('dist/index.html', 'utf8')
-  for (const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g))
-    assert(statSync('dist' + match[1]).size > 0)
+  for (const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)) assert(statSync('dist' + match[1]).size > 0)
   console.log(
     'Built worker decoded',
     overview.chunks.length,
