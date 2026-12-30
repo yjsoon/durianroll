@@ -50,6 +50,7 @@
     "test-cbd": "node --import tsx cbd-test.ts",
     "test-civic": "node --import tsx civic-test.ts",
     "test-market": "node --import tsx market-test.ts",
+    "test-pile": "node --import tsx pile-test.ts",
     "test-feel": "node --import tsx feel-test.ts",
     "test-mechanics": "node --import tsx mechanics-test.ts",
     "test-water": "node --import tsx water-test.ts",

@@ -1,3 +1,4 @@
+import { Pile } from './cargo-draw'
 import { Skipping } from './flick-art'
 import { Grounding } from './grounding'
 import { MatchView } from './match-view'
@@ -69,6 +70,7 @@ export class View {
   fog = new T.Fog(0xb2e1fa, 120, 740)
   expression = new Expression(this.shell)
   stickers: T.Object3D[] = []
+  private pile?: Pile
   shot?: SandsShot
   victory?: Finale
   // Only the closest few pickups need an airborne transition.
@@ -161,6 +163,10 @@ export class View {
     renderer = makeRenderer(),
   ) {
     this.renderer = renderer
+    if (renderer instanceof T.WebGLRenderer) {
+      this.pile = new Pile()
+      this.shell.add(this.pile.root)
+    }
     const r = this.renderer
     document.body.prepend(r.domElement)
     r.domElement.id = 'view'
@@ -259,6 +265,7 @@ export class View {
       if (previous === -2) return
       if (previous >= 0) {
         const [old] = this.stickers.splice(previous, 1)
+        this.pile?.drop(old)
         old.removeFromParent()
         if (old.userData.item.k === 63 || old.userData.item.k === 76)
           (old.children[0] as T.Mesh).geometry.dispose()
@@ -319,6 +326,7 @@ export class View {
     }
     obj.scale.setScalar(obj.userData.original)
     landing(obj, this.shell, this.stickers, t, g.yaw, g.vx, g.vz, this.d, duration)
+    this.pile?.add(obj)
     this.shell.add(obj)
     this.stickers.push(obj)
     if (t.id === 'LMarina Bay Sands') this.crown = obj
@@ -608,6 +616,7 @@ export class View {
     this.expression.update(g, cam, t, dt, ride.tilt)
     placeFlights(this.flights, this.shell, cam, this.expression.head, dt, t, g.won)
     positionCargo(this.stickers, this.expression.head, this.shell, d, g.won)
+    this.pile?.update()
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)
     this.sky.children[1].rotation.y = t * 0.0016

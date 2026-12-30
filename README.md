@@ -121,6 +121,8 @@ These images come from local renders of the game. The replay overlay is compact.
 
 ## Build and checks
 
+Run `npm run test-pile` to check attachment transforms, the packed GPU data, recycling and transparent material fallback.
+
 The game uses TypeScript, Vite and Three.js. See [how the simulation and renderer fit together](docs/architecture.md) before changing collision, map data or the collection. Run `npm test` and `npm run build` before sharing changes.
 
 | Command | Coverage |
