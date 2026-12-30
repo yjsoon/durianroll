@@ -94,6 +94,8 @@ expected.push(
 )
 expected.push(...trips.slice(19))
 assert.equal(sites.length, expected.length)
+assert.equal(expected[461][2], 'Afro Asia Building', 'Shenton trips must follow the first 461 picnic IDs')
+assert.equal(new Set(sites.map(([u, v]) => u + ',' + v)).size, expected.length, 'distinct destinations')
 const failed: string[] = []
 for (const [n, [x, z, name]] of expected.entries()) {
   const [u, v, bx, bz, yaw] = sites[n]

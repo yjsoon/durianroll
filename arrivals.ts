@@ -10,12 +10,7 @@ import type { Pt } from './src/geo'
 
 const { centres }: Network = JSON.parse(gunzipSync(readFileSync('public/map/life.bin')).toString())
 const mrt = new MRT([])
-// New destinations append after every existing row so old picnic IDs
-// continue to identify the same place and snack in a saved game.
-const original = landmarksForTrips(mrt)
-const shenton = new Set([71393, 71397, 71403, 71404, 71484, 71488, 71394])
-const extension = (it: (typeof original)[number]) => it.k === -1 && shenton.has(it.idx!)
-const collection = [...original.filter((it) => !extension(it)), ...original.filter(extension)]
+const collection = landmarksForTrips(mrt)
 const fixed: Pt[][] = []
 function box(x: number, z: number, yaw: number, length: number, width: number, offset = 0) {
   const c = Math.cos(yaw),

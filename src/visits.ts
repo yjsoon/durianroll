@@ -29,10 +29,15 @@ export function stationVisits(mrt: MRT) {
 }
 export function landmarksForTrips(mrt: MRT) {
   const all = cityItems()
+  // Saved picnic IDs contain their arrival index. Append each expansion
+  // after the initial trips, even when the map lists the towers together.
+  const shenton = new Set([71393, 71397, 71403, 71404, 71484, 71488, 71394])
+  const downtown = downtownItems()
   return [
     ...all.filter((l) => !doors.has(l.name)),
-    ...downtownItems(),
+    ...downtown.filter((l) => !shenton.has(l.idx!)),
     ...stationVisits(mrt),
     ...all.filter((l) => doors.has(l.name)),
+    ...downtown.filter((l) => shenton.has(l.idx!)),
   ]
 }
