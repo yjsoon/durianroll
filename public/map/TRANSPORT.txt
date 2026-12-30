@@ -30,4 +30,22 @@ https://landtransportguru.net/bus36/
 https://landtransportguru.net/bus80/
 https://landtransportguru.net/bus123/
 
-See CREDITS.txt and streets/CREDITS.txt for stop, road and route sources.
+The traffic simulation uses directed road centrelines. On 159 wide
+one-way sections the game also uses 340 through lanes inferred from
+pairs of parallel markings. We sample cross sections at roughly 8 m
+intervals and interpolate across junctions. We keep the bus lane free
+where a bus must turn into a stop, reject paths close to kerbs and
+buildings and use the painted lane beside the median at stops 10141
+and 10149. The number of cars, traffic signal timing, choice of lane
+and gap acceptance are simulated. The models follow local routes with
+faded ends. Vehicles are not tracked continuously across Singapore.
+
+Contains information from LTA Lane Marking, Kerb Line and Footpath
+via Fly Around SG. See CREDITS.txt and streets/CREDITS.txt for data
+sources, credits and licensing. © OpenStreetMap contributors.
+Adapted lane paths and converter under ODbL 1.0
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/raw/main/src/lanes.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_lanes.py
+Each key is a directed road index from life.bin. Each value contains
+a list of paths as metres east and south of 103.856 E, 1.285 N.

@@ -21,6 +21,7 @@
     "test-heritage": "node --import tsx heritage-test.ts",
     "test-shops": "node --import tsx shopfront-test.ts",
     "test-corners": "node --import tsx corner-test.ts",
+    "test-lanes": "node --import tsx lane-test.ts",
     "test-streets": "node --import tsx wayfinding-test.ts",
     "test-collection": "node --import tsx collection-test.ts",
     "test-ui": "node --import tsx ui-test.ts",

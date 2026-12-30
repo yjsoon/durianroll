@@ -19,7 +19,7 @@ import { celebration } from './finale'
 import { clamp, segDist, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { opening } from './stock'
-import { advance } from './motion'
+import { moveTraffic, giveWay } from './lanes'
 import type { Traffic } from './traffic'
 export { opening, makeProp, type Item }
 import { marketOutline } from './market-shell'
@@ -190,9 +190,10 @@ export class Game {
   moveActors(dt: number) {
     const inside = this.indoors
     const exiting = inside && hallLocal(this.x, this.z).u >= 23
+    if (dt && this.d < 4.5 && (!inside || exiting)) giveWay(this.actors, this)
     for (const it of this.actors) {
       if ((!!it.indoor !== inside && !exiting) || this.taken.has(it.id)) continue
-      advance(it, this.streetTime, dt, this)
+      moveTraffic(it, this.streetTime, dt, this)
     }
   }
   refresh(chunks: Chunk[]) {
@@ -205,7 +206,7 @@ export class Game {
       return
     }
     const { x, z, d } = this
-    const traffic = this.traffic?.around(x, z, d, this.streetTime) || []
+    const traffic = this.traffic?.around(x, z, d, this.streetTime, this.taken) || []
     this.items = this.stock.concat(
       extras(x, z, d, chunks),
       this.pavements.around(x, z, d),

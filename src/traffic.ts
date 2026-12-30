@@ -5,7 +5,8 @@ import { outings } from './outings'
 import { clamp, mulberry } from './geo'
 import { local } from './market'
 import { makeProp, type Item, type Path } from './items'
-import { advance, motor, patrol, pathFor, position } from './motion'
+import { distribute, moveTraffic } from './lanes'
+import { motor, patrol, pathFor, position } from './motion'
 type Stop = [number, string, string, string]
 export type Service = [string, number, number, number[], Stop[]]
 export type Direction = [route: string, destination: string]
@@ -168,6 +169,8 @@ export class Traffic {
       car.motion = motion
       objects.push(car)
     }
+    distribute(i, objects, speed)
+    for (const car of objects) car.motion!.road = i
     const selected = this.choice
     if (selected?.id === i) {
       const { route, dest, code, at } = selected
@@ -283,7 +286,7 @@ export class Traffic {
     this.cached.set(i, entry)
     return entry
   }
-  around(x: number, z: number, d: number, t: number) {
+  around(x: number, z: number, d: number, t: number, taken?: Set<string>) {
     const reach = clamp(d * 8 + 32, 148, 435)
     const ids = new Set<number>(),
       objects: Item[] = []
@@ -291,7 +294,7 @@ export class Traffic {
       for (let j = Math.floor((z - reach) / step); j <= Math.floor((z + reach) / step); j++) {
         for (const id of this.cells.get(cell(i, j)) || []) ids.add(id)
       }
-    const player = { x, z, d }
+    const player = { x, z, d, taken }
     if (d < 14)
       for (const site of this.visits) {
         if (Math.abs(site.x - x) > 67 || Math.abs(site.z - z) > 67) continue
@@ -306,7 +309,7 @@ export class Traffic {
           if (it.k === -4 || it.k === 9) {
             if (Math.hypot(it.motion.path.line[0] - x, it.motion.path.line[1] - z) > 90) continue
           } else limit += 42
-          advance(it, t, 0, player)
+          moveTraffic(it, t, 0, player)
         }
         if (Math.abs(it.x - x) < limit && Math.abs(it.z - z) < limit) objects.push(it)
       }

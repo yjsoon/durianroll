@@ -19,6 +19,9 @@ export type Motion = {
   wait: number
   phase: number
   fade: number
+  headway?: number
+  road?: number
+  crossGap?: number
   velocity: number
 }
 export type Item = {
