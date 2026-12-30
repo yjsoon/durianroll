@@ -404,7 +404,8 @@ export class Hud {
       this.ringBell(pickupTone(t, g))
       return
     }
-    if (announce || t === g.streak.item || g.second.scored(g, t)) this.beep(pickupTone(t, g))
+    if (announce || t === g.streak.item || g.second.scored(g, t) || g.delivery.scored(g, t))
+      this.beep(pickupTone(t, g))
     if (!announce) return
     const m = el('pickup')
     m.innerHTML =
@@ -1273,6 +1274,7 @@ export class Hud {
    <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
+   <p>Clip a seat or table while small and a drink can fly off. Steer toward the ring to catch it for 180 points before it hits the floor.</p>
    <p>Double back when the thing you bumped turns gold. You get 250 extra points for coming back in time. Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
    </details>
    ${

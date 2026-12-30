@@ -1,3 +1,4 @@
+import { catchBonus, firstLanding } from './spill'
 import { holdDelay } from './scramble'
 import { returnBonus } from './second-helping'
 import { neighbourhood, treeName } from './heritage'
@@ -153,6 +154,7 @@ export function pickupTone(t: Item, g: Game) {
   const variation = ((g.count * 137) % 167) / 167
   if (t.k === 91 || t.k === 92) return (t.k === 91 ? 880 : 1090) + Math.min(10, g.cableRide?.streak ?? 0) * 32
   if (g.second.scored(g, t)) return 1560
+  if (g.delivery.scored(g, t)) return 1295
   if (t.k === 58) return 1340
   if (t === g.streak.item && g.chain >= 2 && t.k !== -3 && !isSite(t)) return 474 + g.streak.multiplier * 59
   if (t.k === -8) return 410
@@ -223,6 +225,27 @@ export function notice(g: Game): HitNotice | undefined {
       age: g.elapsed - won,
       duration: 2.05,
     }
+  const { caught, lastCatch } = g.delivery
+  if (caught && g.elapsed - lastCatch < 1.59)
+    return {
+      text: shortName(caught) + ' catch!  +' + catchBonus,
+      kind: 'bonus',
+      age: g.elapsed - lastCatch,
+      duration: 1.59,
+    }
+  const cup = g.delivery.up
+  if (cup && cup.toss && !g.taken.has(cup.id)) {
+    const age = g.elapsed - cup.toss.start
+    const duration = cup.toss.duration * firstLanding
+    if (age < duration)
+      return {
+        text: 'Catch the ' + cup.name.toLowerCase() + '!',
+        turn: Math.atan2(cup.toss.x - g.x, g.z - cup.toss.z) - g.yaw,
+        kind: 'ready',
+        age,
+        duration,
+      }
+  }
   const ledge = g.scramble.ledge
   const hold = g.elapsed - g.scramble.since
   if (ledge && hold > 0.18 && hold < 1.35 && !g.taken.has(ledge.id))

@@ -219,6 +219,7 @@ async function launch() {
         version: 4,
         deliveries: [...game.delivery.opened],
         shifted: game.shunt.save(game),
+        drinks: game.delivery.saveDrinks(),
         countdown: game.countdown,
         quick: game.quick,
         finds: game.finds,
@@ -396,8 +397,19 @@ async function launch() {
   }
   const restored = !watching && !game.spotting && !game.outing && !game.trial && readRoll(slot, game)
   if (restored) {
-    const { taken, matchWins, rotation, sticky, trail, finds, carriage, deliveries, shifted, ...state } =
-      restored
+    const {
+      taken,
+      matchWins,
+      rotation,
+      sticky,
+      trail,
+      finds,
+      carriage,
+      deliveries,
+      shifted,
+      drinks,
+      ...state
+    } = restored
     // Keep the restored diameter and inventory stable until the player
     // gives the first input. Street and hall animation can still run.
     Object.assign(game, state, { moving: false })
@@ -411,6 +423,7 @@ async function launch() {
     for (const id of taken) game.taken.add(id)
     game.delivery.restore(game, deliveries)
     game.shunt.restore(game, shifted)
+    game.delivery.restoreDrinks(game, drinks)
     for (const id of matchWins) game.play.wins.add(id)
     for (const stroke of trail) game.trail.write(stroke)
     for (const item of finds.reverse()) game.remember(item)

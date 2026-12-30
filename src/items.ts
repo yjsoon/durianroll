@@ -44,6 +44,7 @@ export type Item = {
     yaw: number
     start: number
     duration: number
+    drink?: boolean
     airborne: boolean
     spin: number
   }

@@ -645,6 +645,7 @@ export class Game {
     if (!this.eligible(t)) return
     if (t.k === -3) t = this.islands.find((i) => i.id === t.id)!
     if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
+    if (t.toss?.drink) this.delivery.catchDrink(this, t)
     this.taken.add(t.id)
     this.count++
     if (this.flick.running) this.flick.collect(this, t)
@@ -715,6 +716,7 @@ export class Game {
       { distance, nx, nz, top } = hit
     if (distance > r * 1.58 || this.baseHeight + d <= (hit.bottom || 0)) return
     if (t.k === 30) this.delivery.strike(this, t, distance, nx, nz)
+    if (t.k === 12 || t.k === 36) this.delivery.cast(this, t, nx, nz, distance)
     const step = top - this.baseHeight
     const small = t.k >= 0
     const mobile = isAir(t) || (t.k === ship && 'moving' in t) || (t.motion && t.k !== 9 && t.k !== 10)
@@ -841,6 +843,11 @@ export class Game {
     }
     if (dist > Math.max(this.reach(t), d * 0.8 + t.r * 1.6 + 1) && !this.kopiLeft) return
     if (t.k >= 0 && t.k !== overhead && t.k !== erp && canTake(this.d, t.s)) {
+      if (t.toss?.drink && t.lift) {
+        const height = t.lift + t.s * 0.49 - this.baseHeight - d * 0.5
+        if (Math.hypot(dist, height) <= 0.53 * d + t.s * 0.51) this.take(t)
+        return
+      }
       if (dist <= this.reach(t) || canPull(this, t, dist)) this.take(t)
       return
     }

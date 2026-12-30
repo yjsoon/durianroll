@@ -6,6 +6,7 @@ import { Grounding } from './grounding'
 import { MatchView } from './match-view'
 import { Ride } from './roll-feel'
 import { shelter } from './shelter'
+import { Drinks } from './drinks'
 import { KopiPull, Sparks } from './pickup-fx'
 import { goldenKopi } from './combo'
 import { erp } from './erp'
@@ -84,6 +85,7 @@ export class View {
   private seaBlend = 0
   private chute = 0
   crown?: T.Group
+  readonly drinks = new Drinks()
   readonly sparks = new Sparks()
   readonly ride = new Ride()
   readonly coffee = new KopiPull()
@@ -165,6 +167,7 @@ export class View {
     public game: Game,
     renderer = makeRenderer(),
   ) {
+    game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
     if (renderer instanceof T.WebGLRenderer) {
       this.pile = new Pile()
@@ -194,6 +197,7 @@ export class View {
       this.sparks.mesh,
       this.ride.burst,
       this.coffee.mesh,
+      this.drinks.root,
     )
     if (game.ghost?.shell) this.scene.add(game.ghost.shell)
     this.resize()
@@ -230,6 +234,7 @@ export class View {
     this.chute = 0
     this.match.reset()
     this.sparks.clear()
+    this.drinks.clear()
     this.coffee.mesh.visible = false
     this.flights.forEach((a) => {
       if (!a.hero) {
@@ -261,6 +266,7 @@ export class View {
     if (t.k === -1) this.map.removeBuilding(t.idx!)
     if (t.k >= 0 && !t.motion) this.map.propsDirty = true
     if (!restoring) {
+      if (t.indoor && g.d < 3.43) this.drinks.burst(g, t)
       this.wake?.scoop(g, t)
       if (t.k === -4) return
       if (!hero && ((t.k === -1 && this.last > g.elapsed - 0.078) || t.s < g.visual * 0.024)) return
@@ -477,6 +483,7 @@ export class View {
     this.skip.update(g, d, ground + offset, t, wet)
     this.sparks.update(dt, d)
     this.coffee.update(g, d, ground)
+    if (g.indoors || this.drinks.root.visible) this.drinks.update(g)
     const cam = this.camera,
       s = Math.sin(yaw),
       c = Math.cos(yaw)
