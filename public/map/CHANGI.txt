@@ -1,0 +1,35 @@
+Roll Lah! Singapore | Changi Airport
+
+The geometry in src/changi.json is adapted from OpenStreetMap by
+build_changi.py. Map © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+The snapshot has three runways, 796 taxiway ways, 179 apron polygons,
+298 parking lines, 132 gate points and 87 jet bridge ways. The four
+terminal outlines include their piers. Gate numbers and pier layouts
+may change. Terminal 5 is shown under construction. Runways, piers,
+Skytrain paths and jet bridges are simplified for the camera. Aircraft,
+gates and roads are not intended for real navigation.
+
+The movement interval and proportion of local liveries take cues from
+two Civil Aviation Authority of Singapore datasets. For 2025 the sum
+of commercial arrivals and departures was 373,961. Of scheduled flights,
+189,544 local and 162,744 foreign movements imply a 53.8% local share.
+The schedule is simulated at four times the mean rate. It does not
+represent airline operations, actual flight paths or live traffic.
+https://data.gov.sg/datasets/d_26b26baae3317ffe90353882da4c47be/view
+https://data.gov.sg/datasets/d_18f279334e39d96468fedf422bdaeb96/view
+Contains information from CAAS accessed via data.gov.sg. Made available
+under the Singapore Open Data Licence.
+https://data.gov.sg/open-data-licence
+
+References for terminal details and model dimensions
+https://www.changiairport.com/en/at-changi/map.html
+https://www.changiairport.com/en/corporate/about-us/future-developments/changi-east.html
+https://www.jewelchangiairport.com/en/attractions/rain-vortex.html
+https://ourairports.com/airports/WSSS/
+https://www.singaporeair.com/en_UK/sg/flying-withus/our-story/our-fleet/boeing-737-8/
+https://www.singaporeair.com/en_UK/sg/flying-withus/our-story/our-fleet/airbus-a350-900/
+https://www.singaporeair.com/en_UK/sg/flying-withus/our-story/our-fleet/airbus-a380-800/
