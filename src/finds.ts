@@ -1,4 +1,5 @@
 import { treeName } from './heritage'
+import { malls } from './malls'
 import { cbd } from './cbd'
 import ids from './finds.json'
 import { isSite, shortName } from './districts'
@@ -36,7 +37,11 @@ export const badgeInfo = (t: Item) => {
   if (t.k === 19 && t.dest) return t.dest
   if (t.k === 63 || t.k === 64 || t.k === 68) return t.stop ?? format(t.s)
   if (t.k === 62) return treeName(t) ?? 'NParks'
-  if (t.k === -1) return format(t.s) + ((cbd.get(t.idx!)?.height ?? t.s) < t.s ? ' across' : ' tall')
+  if (t.k === -1)
+    return (
+      format(t.s) +
+      ((cbd.get(t.idx!)?.height ?? malls.get(t.idx!)?.height ?? t.s) < t.s ? ' across' : ' tall')
+    )
   if (isSite(t)) return 'Landmark'
   return format(t.s)
 }

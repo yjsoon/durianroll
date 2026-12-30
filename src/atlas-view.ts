@@ -1,4 +1,6 @@
 import { blockId, flatName, type Flat } from './housing'
+import { ionVisit } from './orchard'
+import { malls } from './malls'
 import { cornerId } from './corners'
 import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
@@ -20,6 +22,7 @@ type Kind =
   | 'stop'
   | 'rail'
   | 'tower'
+  | 'mall'
   | 'tree'
   | 'monument'
   | 'sign'
@@ -82,6 +85,7 @@ const colors: Record<Kind, string> = {
   stop: '#216396',
   landmark: '#018575',
   tower: '#027465',
+  mall: '#984869',
   rail: '#a44379',
   tree: '#3f842b',
   monument: '#954027',
@@ -119,6 +123,18 @@ function destinations(g: Game): Destination[] {
   const order = [...districtOrder, ...places.map((_, i) => i).filter((i) => !all.has(i))]
   const pins = order.map((i) => places[i])
   for (const l of g.special.slice(3)) {
+    if (l.name === ionVisit.name) {
+      const collected = g.taken.has(l.id)
+      pins.push({
+        ...ionVisit,
+        kind: 'mall',
+        x: l.x,
+        z: l.z,
+        id: collected ? undefined : l.id,
+        note: 'Shopping · ' + (collected ? 'Collected' : 'Collect at ' + requirement(l.s * 4)),
+      })
+      continue
+    }
     if (g.taken.has(l.id)) continue
     pins.push({
       name: l.name,
@@ -152,6 +168,23 @@ function destinations(g: Game): Destination[] {
       kind: t.k === -1 ? 'tower' : 'rail',
       note: 'Collect at ' + requirement(t.s * 4),
       landing: landingPlace(t),
+    })
+  }
+  for (const m of malls.values()) {
+    if (!g.sky[m.index]) continue
+    const { x, z, name, landing, yaw, words } = m,
+      id = 'b' + m.index
+    const taken = g.taken.has(id)
+    pins.push({
+      x,
+      z,
+      name,
+      kind: 'mall',
+      landing,
+      yaw,
+      words,
+      id: taken ? undefined : id,
+      note: 'Shopping · ' + (taken ? 'Collected' : 'Collect at ' + requirement(g.buildingSize(m.index) * 4)),
     })
   }
   for (const p of heritage) {
@@ -356,7 +389,9 @@ export class AtlasView {
     if (kind === 'road') return g.sea ? [] : this.map.roads.search(query)
     const matches = (s: string) => words.every((w) => s.includes(w))
     const found = this.anchors.filter(
-      (t) => (kind === 'all' || kind === t.kind) && matches(t.words ?? t.name.toLowerCase()),
+      (t) =>
+        (kind === 'all' || kind === t.kind || (kind === 'landmark' && t.name === ionVisit.name)) &&
+        matches(t.words ?? t.name.toLowerCase()),
     )
     if ((kind === 'sign' || (query.trim().length >= 2 && kind === 'all')) && g.corners) {
       // Keep one result per street, with the nearest legible sign.
@@ -421,7 +456,12 @@ export class AtlasView {
         if (t) found.push(t)
       }
     }
-    found.sort((a, b) => Math.hypot(g.x - a.x, g.z - a.z) - Math.hypot(g.x - b.x, g.z - b.z))
+    const exactName = query.trim().toLowerCase()
+    found.sort(
+      (a, b) =>
+        Number(b.name.toLowerCase() === exactName) - Number(a.name.toLowerCase() === exactName) ||
+        Math.hypot(g.x - a.x, g.z - a.z) - Math.hypot(g.x - b.x, g.z - b.z),
+    )
     if (!g.sea && kind === 'all' && query.trim().length >= 2 && !/^\d+$/.test(query.trim())) {
       const roads = this.map.roads
       const exact = roads.find(query)
@@ -648,6 +688,7 @@ export class AtlasView {
         !selected(t) &&
         ((t.kind === 'rail' && this.zoom < 4.2) ||
           (t.kind === 'tower' && this.zoom < 11) ||
+          (t.kind === 'mall' && this.zoom < 19) ||
           (t.kind === 'tree' && this.zoom < 18) ||
           (t.kind === 'monument' && this.zoom < 13))
       )
@@ -670,7 +711,12 @@ export class AtlasView {
       p.lineWidth = t.kind === 'district' ? 2 : 3
       p.beginPath()
       if (t.kind === 'stop' || t.kind === 'rail') p.roundRect(x - r, y - r, 2 * r, 2 * r, 4)
-      else if (t.kind === 'landmark' || t.kind === 'tower' || (t.kind === 'island' && !t.locked)) {
+      else if (
+        t.kind === 'landmark' ||
+        t.kind === 'tower' ||
+        t.kind === 'mall' ||
+        (t.kind === 'island' && !t.locked)
+      ) {
         p.moveTo(x, y - r - 1)
         p.lineTo(x + r, y)
         p.lineTo(x, y + r + 1)

@@ -1,4 +1,6 @@
 import { singleDeck } from './fleet'
+import { malls } from './malls'
+import { mallModel } from './mall-art'
 import { cbd, cbdModel, cbdStory } from './cbd'
 import { civicByName } from './districts'
 import { mrtModel, railCode, mrtNames } from './mrt'
@@ -187,6 +189,9 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
     if (g.sky[t.index]) {
       add(t.name, g.buildingSize(t.index), () => cbdModel(t.index), cbdStory(t.index), false, t.angle)
     }
+  for (const m of malls.values())
+    if (g.sky[m.index])
+      add(m.name, g.buildingSize(m.index), () => mallModel(m.index), m.story, false, m.yaw - 0.26)
   if (g.mrt) {
     const codes = new Set<string>()
     for (const obj of g.mrt.items) {

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { hash, smooth, clamp } from './geo'
 import { civicByName } from './districts'
+import { malls } from './malls'
 import { cbd } from './cbd'
 import type { Item } from './items'
 
@@ -37,7 +38,7 @@ export type Flight = {
 }
 function faceOf(t: Item) {
   if (t.id === 'LMarina Bay Sands') return -1.12
-  if (t.k === -1) return cbd.get(t.idx!)?.angle ?? -0.32
+  if (t.k === -1) return cbd.get(t.idx!)?.angle ?? malls.get(t.idx!)?.yaw ?? -0.32
   if (t.k === -2) return civicByName.get(t.name)?.angle ?? -0.456
   if (t.k === -9) return -0.62
   if (t.k === -7 || t.k === -8) return -0.42

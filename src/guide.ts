@@ -3,6 +3,7 @@ import { spots, canTake, requirement, type Game, type Item } from './game'
 import { aisle, hallLocal } from './market'
 import { isSite, shortName } from './districts'
 import { inPoly } from './geo'
+import { malls } from './malls'
 import { isMrt } from './mrt-data'
 import { specs } from './props'
 import { upcoming } from './road-level'
@@ -166,6 +167,14 @@ export function caption(t: Item) {
   if (t.k === -7) return 'Track works today!'
   if (t.k === -5) return 'Exit here, lah!'
   if (t.k === -6) return 'Platform coming along!'
+  if (t.k === -1 && malls.has(t.idx!))
+    return t.idx === 60539
+      ? 'Dabao Tangs!'
+      : t.idx === 74109
+        ? 'Whole street also can!'
+        : t.idx === 60677
+          ? 'Taka in the bag!'
+          : 'Whole mall, one bag!'
   if (t.k === -1 && isSite(t)) return 'CBD in the bag!'
   if (t.k === -1 && t.address) return t.address
   if (t.id === 'LMerlion') return 'Shiok, free shower!'

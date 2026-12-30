@@ -1,6 +1,7 @@
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
+import { findMall } from './malls'
 import { clearViewpoint, readLocation } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
@@ -31,6 +32,12 @@ async function launch() {
     (!watching || tour) && !route && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
       ? params.get('postal')
       : null
+  const mall =
+    !watching && !game.spotting && !here && !route && !postal ? findMall(params.get('mall')) : undefined
+  if (mall) {
+    const [x, z] = mall.landing
+    here = { x, z, yaw: mall.yaw, d: 2, hall: false }
+  }
   game.outing = !!here
   const trial =
     watching || game.spotting || here || route || postal
@@ -104,6 +111,7 @@ async function launch() {
       if (expressId === undefined || !joinRoad(game, expressId, road?.metres)) clearViewpoint(game)
       map.dirty = true
       view.arrive()
+      if (mall) view.tilt = -0.21
       if (road && game.carriage && !game.countdown && params.get('cruise') === '1') {
         cruiseControl(game)
         if (params.get('exit') === '1') takeExit(game)
@@ -193,6 +201,7 @@ async function launch() {
         'deck',
         'd',
         'postal',
+        'mall',
         'road',
         'carriage',
         'cruise',
@@ -210,7 +219,7 @@ async function launch() {
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
-    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'road', 'carriage', 'cruise', 'exit'])
+    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'mall', 'road', 'carriage', 'cruise', 'exit'])
       url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
     if (mode === 'changi') {
@@ -232,7 +241,10 @@ async function launch() {
     switchMode,
     guide,
     streetSlot,
-    () => view.arrive(),
+    (tilt) => {
+      view.arrive()
+      if (tilt !== undefined) view.tilt = tilt
+    },
     () => view.centreCamera(),
   )
   let watch: Watch | undefined
@@ -322,7 +334,7 @@ async function launch() {
         ? road.name
         : home
           ? flatName(home) + ' · ' + home[5]
-          : 'Shared location · Your saved roll is safe.',
+          : (mall?.name ?? 'Shared location · Your saved roll is safe.'),
     )
   else if (route) hud.notify('Road unavailable. Open the map and choose Roads to search.')
   else if (postal)

@@ -442,7 +442,28 @@ if (mode === 'roads') {
     if (q === 'Orchard Rd') assert($('cruise').hidden)
     key('keydown', 'KeyM')
   }
-  close()
+  action('Malls')
+  const mallSearch = $('atlasSearch')
+  for (const [q, first] of [
+    ['Tangs', 'Tang Plaza'],
+    ['ION Orchard', 'ION Orchard'],
+    ['Takashimaya', 'Ngee Ann City'],
+    ['Swissotel', 'Raffles City'],
+    ['Bugis plus', 'Bugis+'],
+  ]) {
+    mallSearch.value = q
+    mallSearch.oninput()
+    const match = $('placeMatches').querySelector('button')
+    assert(match?.textContent.includes(first), q + ' -> ' + match?.textContent)
+    match.click()
+    await snapshot('mall_' + q)
+    assert.match($('selection').textContent, /Shopping · Collect at/)
+  }
+  $('goTo').click()
+  await jump()
+  await step(2)
+  assert(Math.hypot(g.x + 123, g.z + 1597) < 4)
+  assert(Math.cos(g.yaw + 1.27143) > 0.998)
   assert.equal(data.get('sgMarketSave'), existing)
   $('pause').click()
   action('Back to my roll')

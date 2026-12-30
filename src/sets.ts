@@ -18,6 +18,7 @@ export const sets = [
   },
   { title: 'Garden city', items: ['Pandan plant', 'Rain tree', 'Heritage tree', 'Palm'] },
   { title: 'Flag down a cab', items: ['Taxi', 'Taxi sign', 'Street name sign'] },
+  { title: 'Window shopping', items: ['ION Orchard', 'Tang Plaza', 'Wisma Atria', 'Ngee Ann City'] },
   { title: 'Island hopper', items: ['Sentosa', 'Pulau Ubin', 'Jurong Island', 'Pulau Tekong'] },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))

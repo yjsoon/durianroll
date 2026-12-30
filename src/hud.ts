@@ -9,6 +9,7 @@ import { singleDeck } from './fleet'
 import { sets } from './sets'
 import { isSite, shortName } from './districts'
 import { badgeStyle, badgeTint, badgeTitle, badgeInfo, recent, comparison, distanceLabel } from './finds'
+import { malls } from './malls'
 import { stationVisits, downtownItems, landingPlace } from './visits'
 import { AtlasView, type Destination } from './atlas-view'
 import { Ambience } from './ambience'
@@ -115,7 +116,7 @@ export class Hud {
     public switchMode: (mode: string) => void,
     public guide: Record<string, boolean>,
     public streetSlot: boolean,
-    public arrive: () => void,
+    public arrive: (tilt?: number) => void,
     public centre: () => void,
   ) {
     for (const id of ['pause', 'challenge', 'book', 'map', 'location'])
@@ -687,7 +688,7 @@ export class Hud {
         if (approach.route === undefined || !joinRoad(g, approach.route, approach.metres)) clearViewpoint(g)
         this.notify(approach.name)
       }
-      this.arrive()
+      this.arrive(approach?.kind === 'mall' && g.d < 9 ? -0.21 : undefined)
       this.lastGrowth = g.elapsed
       if (!approach) this.lastMessage = 0
       this.ticker.until = -1
@@ -865,7 +866,12 @@ export class Hud {
         output.replaceChildren()
         output.hidden = kind === 'all' && !input.value.trim()
         for (const b of buttons) b.setAttribute('aria-pressed', String(kind === b.dataset.places))
-        input.placeholder = kind === 'road' ? 'PIE, CTE Exit 2 or Orchard Rd' : 'Place, road or postal code'
+        input.placeholder =
+          kind === 'road'
+            ? 'PIE, CTE Exit 2 or Orchard Rd'
+            : kind === 'mall'
+              ? 'Tangs, Bugis+ or Jurong Point'
+              : 'Place, road or postal code'
         if (output.hidden) return
         if ((kind === 'block' || kind === 'deck') && !this.map.housing) {
           output.textContent = 'Loading block addresses…'
@@ -1248,7 +1254,7 @@ export class Hud {
         const search = el('findExhibit') as HTMLInputElement
         const sections = this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')
         const list = Array.from(el('entries').children) as HTMLElement[]
-        const siteNames = new Set([...g.special, ...downtownItems(g)].map((t) => t.name))
+        const siteNames = new Set([...g.special, ...downtownItems(g), ...malls.values()].map((t) => t.name))
         const railNames = new Set(g.mrt?.items.map((t) => t.name))
         const islandNames = new Set(g.islands.map((t) => t.name))
         let section = 'all'
@@ -1337,7 +1343,7 @@ export class Hud {
           ? ''
           : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span><span>Heritage tree</span><span>Monument</span><span>Expressway</span><span>Tunnel</span></div>' +
             '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Place, road or postal code">' +
-            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="shop">Shops</button><button data-places="sign">Signs</button></div>' +
+            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="mall">Malls</button><button data-places="shop">Shops</button><button data-places="sign">Signs</button></div>' +
             '<div id="placeMatches" hidden></div>') +
         '<p class="mapHint">' +
         (disabled
@@ -1526,7 +1532,7 @@ export class Hud {
    <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Local streets use a level surface. Expressway grades and tunnel depths are estimates. Terrain appears at city scale.</p><p>At sea the camera compresses the durian above 1.9 km. The comparison circle shows the island and durian at the same scale. The gold line marks one quarter of your diameter. Islands use their longest mapped span. Each one adds growth based on its area.</p>
    <p>Changi gates, terminals and taxiways come from OpenStreetMap. CAAS air traffic totals and LTA vehicle data via data.gov.sg inform simulated traffic. <a href="/map/CHANGI.txt" target="_blank">Airport sources</a> · <a href="/map/TRANSPORT.txt" target="_blank">Street fleet</a>.</p>
    <p>Surface MRT data from <a href="https://github.com/satviksinha/sg-mrt" target="_blank">Singapore’s MRT in 3D</a>, LTA and OpenStreetMap contributors (ODbL 1.0). Train schedules and station details are simulated. <a href="/map/MRT.txt" target="_blank">Rail sources and licences</a>.</p>
-   <p>See the <a href="/map/CBD.txt" target="_blank">downtown building notes</a>, <a href="/map/CIVIC.txt" target="_blank">landmark sources</a> and <a href="/map/build_canopy.py" download>tree map converter</a>. Tower signs are stylised. Some towers use proposed designs.</p>
+   <p>See the <a href="/map/CBD.txt" target="_blank">downtown building notes</a>, <a href="/map/MALLS.txt" target="_blank">shopping streets</a>, <a href="/map/CIVIC.txt" target="_blank">landmark sources</a> and <a href="/map/build_canopy.py" download>tree map converter</a>. Tower signs are stylised. Some towers use proposed designs.</p>
    <p><a href="/map/CREDITS.txt" target="_blank">Data sources, licences & downloads</a> · <a href="/map/build_map.py" download>Map converter</a> · <a href="/notices.txt" target="_blank">Software & fonts</a></p>${action('Back', () => this.show('pause'))}`
     }
     this.dialog.innerHTML =
