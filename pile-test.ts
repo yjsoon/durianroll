@@ -2,12 +2,25 @@
 // Run without WebGL. The portable renderer always uses the original objects.
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { pocketLandmark, landmarks } from './src/landmarks'
 import { Pile } from './src/cargo-draw'
 import { maxCargo } from './src/cargo'
 import { mat, cube, Art, white } from './src/art'
 import { model } from './src/props'
 import { mulberry } from './src/geo'
 
+let lighter = 0
+for (const l of landmarks) {
+  const item = pocketLandmark(l.name)
+  if (!item) continue
+  lighter++
+  const span = (o: T.Object3D) => new T.Box3().setFromObject(o, true).getSize(new T.Vector3())
+  const ratio = span(item).divide(span(l.make()))
+  for (const dim of ratio.toArray()) assert(dim >= 0.92 && dim <= 1.08)
+  const mesh = item.children[0] as T.Mesh
+  assert(mesh.geometry.attributes.position.count / 3 < 2400)
+}
+assert.equal(lighter, 4)
 const pile = new Pile(),
   on: T.Group[] = []
 const r = mulberry(9212)

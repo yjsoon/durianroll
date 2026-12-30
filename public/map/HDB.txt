@@ -91,3 +91,6 @@ panels share a second draw. The horizon uses the lighter skyline atlas.
 Try the game URLs /?postal=460090 (Bedok), /?postal=520740 (Tampines)
 and /?postal=141078 (Dawson). At /?postal=150081 (Redhill) go straight
 into the void deck.
+
+Collectible buildings
+After rebuilding the street chunks, run python3 public/map/build_pocket_types.py to update src/pocket-blocks.json. It indexes 3,183 newer blocks and 738 point blocks. The skyline classes identify the remaining slab blocks and car parks. The small attached models use the same era palette and known HDB block numbers as the street models. Repeated windows become colour bands on tall models. Street and collection models retain their own level of detail.

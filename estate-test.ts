@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { createCanvas } from '@napi-rs/canvas'
 import * as T from 'three'
+import { pocketBlock, pocketType } from './src/pocket-block'
 import { estateBlock, pattern } from './src/hdb-art'
 import { walkUp } from './src/frontage'
 import { planDeck, soffit } from './src/void-deck'
@@ -42,7 +43,23 @@ for (const k of load('overview').chunks) {
   const chunk: Chunk = load(k)
   for (const [, type, , r, i] of chunk.b) {
     if (!type.startsWith('hdb') && type !== 'carpark') continue
-    const [x, z, , , h] = sky[i]
+    const [x, z, , , h, w, b, , style] = sky[i]
+    const parcel = homes.byIndex.get(i)
+    if (style !== 7 || parcel) {
+      assert.equal(pocketType(i, style, parcel), type)
+      if (i % 97 === 0) {
+        const L = Math.max(h, w, b)
+        const model = pocketBlock(sky[i], i, parcel, L)!
+        const size = new T.Box3().setFromObject(model, true).getSize(new T.Vector3())
+        for (const [j, value] of [w, h, b].entries()) {
+          const ratio = (size.getComponent(j) * L) / value
+          assert(
+            ratio >= 0.98 && ratio <= 1.22,
+            type + ' ' + i + ' ' + size.toArray() + ' ' + j + ' ' + ratio,
+          )
+        }
+      }
+    }
     if (walkUp(x, z, h, type)) continue
     const home = homes.byIndex.get(i)
     catalogue++

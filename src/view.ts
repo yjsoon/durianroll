@@ -1,4 +1,6 @@
+import { pocketLandmark } from './landmarks'
 import { Pile } from './cargo-draw'
+import { pocketBlock } from './pocket-block'
 import { Skipping } from './flick-art'
 import { Grounding } from './grounding'
 import { MatchView } from './match-view'
@@ -267,6 +269,7 @@ export class View {
         const [old] = this.stickers.splice(previous, 1)
         this.pile?.drop(old)
         old.removeFromParent()
+        if (old.userData.estate) (old.children[0].children[0] as T.Mesh).geometry.dispose()
         if (old.userData.item.k === 63 || old.userData.item.k === 76)
           (old.children[0] as T.Mesh).geometry.dispose()
       }
@@ -278,6 +281,7 @@ export class View {
           : Math.max(this.pop, 0.025 + 0.071 * Math.min(0.28, t.s / g.visual))
     }
     let mesh: T.Object3D
+    let estate = false
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
     else if (t.k === 76) mesh = new T.Mesh(parkingSouvenir(t.stop ?? 'P'), mat)
     else if (t.k === 63) mesh = new T.Mesh(signKeepsake(t), mat)
@@ -291,7 +295,7 @@ export class View {
     else if (isMrt(t)) mesh = mrtModel(t, 'sticker')
     else if (t.k === -3) mesh = souvenir(this, t)
     else if (t.k === -2 && t.id.startsWith('L')) {
-      mesh = civicByName.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
+      mesh = pocketLandmark(t.name) ?? civicByName.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
       this.sightline.restore(mesh)
       mesh.visible = true
       mesh.position.set(0, 0, 0)
@@ -302,10 +306,17 @@ export class View {
       mesh.scale.setScalar(1 / t.s)
     } else if (t.k === -1 && isSite(t)) mesh = cbdSticker(t.idx!)
     else if (t.k === -1) {
-      mesh = stickyTower(g.sky[t.idx!])
-      const [, , , , h, w, b] = g.sky[t.idx!]
-      mesh.scale.set(w / t.s, h / t.s, b / t.s)
-      mesh.position.y = (0.485 * h) / t.s
+      const block = g.sky[t.idx!]
+      const flat = pocketBlock(block, t.idx!, g.housing?.byIndex.get(t.idx!), t.s)
+      if (flat) {
+        mesh = flat
+        estate = true
+      } else {
+        mesh = stickyTower(block)
+        const [, , , , h, w, b] = block
+        mesh.scale.set(w / t.s, h / t.s, b / t.s)
+        mesh.position.y = (0.485 * h) / t.s
+      }
     } else return
     if (t.rail !== undefined) mesh.scale.set(t.rail / t.s, 2.6 / t.s, 2.6 / t.s)
     mesh.traverse((o) => {
@@ -317,6 +328,7 @@ export class View {
     obj.add(mesh)
     const duration = t.k === -3 ? 0.86 : hero ? 0.515 : 0.317
     obj.userData = {
+      estate,
       item: keepsake(t),
       d: g.visual,
       at: g.elapsed,

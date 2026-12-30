@@ -159,7 +159,7 @@ export const sandsFeet = [
   [-21, 5, 61, -1.13, 51],
   [17, -84, 51, -1.29, 49],
 ]
-function sands(b: Batch) {
+function sands(b: Batch, pocket = false) {
   // Each curved hotel slab splays into two feet. The western wing is glazed.
   for (const [x, z, length, yaw, span] of sandsFeet) {
     const p = frame(x, z, yaw)
@@ -185,6 +185,12 @@ function sands(b: Batch) {
           dark,
         )
       }
+      if (pocket) {
+        if (i % 2 === 1)
+          for (const side of [bay(y1) - 0.3, garden(y1) + 0.3])
+            b.quad(p(-end, y1 - 2, side), p(end, y1 - 2, side), p(end, y1, side), p(-end, y1, side), ivory)
+        continue
+      }
       // The garden elevation has a curved profile with cream fins,
       // blue-grey balcony glass and irregular bands of planters.
       for (let n = -3; n <= 3; n++) {
@@ -209,7 +215,7 @@ function sands(b: Batch) {
         }
       }
     }
-    for (let k = 0; k <= 10; k++) {
+    for (let k = 0; k <= 10; k += pocket ? 5 : 1) {
       const u = (length * k) / 10 - end
       b.rod(p(u, 0, -0.3), p(u, 189, bay(189) - 0.3), k % 10 === 0 ? 1.5 : 0.63, pearl)
     }
@@ -235,12 +241,13 @@ function sands(b: Batch) {
     b.box(cx, 11.9, cz, len + 3.1, 1.25, 23.3, ivory, a)
     b.box(cx, 14, cz, len + 4.2, 1.2, 24, pearl, a)
     b.box(cx, 4.3, cz, len + 3, 1.08, 23.8, slate, a)
-    for (let j = 0; j < len; j += 4.4) {
-      b.rod(p(j, 0, -10.8), p(j, 14.6, -10.8), 0.36, white)
-      b.rod(p(j, 0, 10.8), p(j, 14.6, 10.8), 0.36, pearl)
-      b.rod(p(j, 14.6, -10.8), p(j, 19, 0), 0.42, white)
-      b.rod(p(j, 14.6, 10.8), p(j, 19, 0), 0.42, white)
-    }
+    if (!pocket)
+      for (let j = 0; j < len; j += 4.4) {
+        b.rod(p(j, 0, -10.8), p(j, 14.6, -10.8), 0.36, white)
+        b.rod(p(j, 0, 10.8), p(j, 14.6, 10.8), 0.36, pearl)
+        b.rod(p(j, 14.6, -10.8), p(j, 19, 0), 0.42, white)
+        b.rod(p(j, 14.6, 10.8), p(j, 19, 0), 0.42, white)
+      }
     for (const side of signs)
       b.quad(p(0, 14.8, side * 10), p(len, 14.8, side * 10), p(len, 18.8, 0), p(0, 18.8, 0), 0x9ed6d8)
   }
@@ -289,7 +296,7 @@ function sands(b: Batch) {
     if (i <= 1 || i >= 7) continue
     b.quad(a(-0.89, 0.04), c(-0.89, 0.04), c(-0.3, 0.04), a(-0.3, 0.04), 0x24d6e3)
     b.quad(a(0.28, 0.02), c(0.28, 0.02), c(0.85, 0.02), a(0.85, 0.02), green)
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 5; k += pocket ? 3 : 1) {
       const u = k * 0.2,
         [x0, , z0] = a(0.6, 0),
         [x1, , z1] = c(0.6, 0)
@@ -383,10 +390,27 @@ export const supertrees = [
   [56, 24, 30, 19],
   [55, -58, 25, 15],
 ]
-function grove(b: Batch) {
+function grove(b: Batch, pocket = false) {
   const trees = supertrees
   for (const [x, z, h, w] of trees) {
     const r = w / 2
+    if (pocket) {
+      b.drum(x, 0, z, r * 0.34, h * 0.73, 0x65a552, 6, r * 0.26)
+      b.drum(x, h * 0.46, z, r * 0.25, h * 0.42, 0xb84999, 6, r * 0.53)
+      b.drum(x, h * 0.88, z, r * 0.53, h * 0.12, 0xe067b7, 9, r)
+      b.drum(x, h * 0.97, z, r * 0.68, h * 0.04, 0x9c367c, 9)
+      for (let j = 0; j < 5; j++) {
+        const a = (TAU * j) / 5
+        b.rod(
+          [x + r * 0.26 * cos(a), h * 0.44, z + r * 0.26 * sin(a)],
+          [x + r * cos(a), h, z + r * sin(a)],
+          0.62,
+          0xffc0d6,
+          3,
+        )
+      }
+      continue
+    }
     b.drum(x, 0, z, r * 0.31, h * 0.77, 0x447c64, 8, r * 0.22)
     b.drum(x, h * 0.7, z, r * 0.29, h * 0.21, 0xb24995, 8, r * 0.5)
     b.drum(x, h * 0.9, z, r * 0.52, h * 0.025, 0x62296c)
@@ -589,7 +613,7 @@ function merlion(b: Batch) {
 
 // The outline changes twice before the roof terrace. Preserve the plaza
 // under the projecting glass nose, and the residence's recessed corners.
-function ion(b: Batch) {
+function ion(b: Batch, pocket = false) {
   const loop = (p: Point[], y: number): V[] => p.map(([x, z]) => [x, y, z])
   function lid(p: Point[], y: number, c: number, ceiling = false) {
     const v = loop(p, y)
@@ -601,6 +625,32 @@ function ion(b: Batch) {
     }
   }
   const glasswork = [0x9cdad8, 0x72ccdf, 0x418db3, 0x75adcd, 0xc2aed1, 0x9abdd3, 0xe7c8ae]
+  if (pocket) {
+    // Keep the four surveyed outlines. A collar, a few crossed ribs and
+    // ten broad courses describe the mall at ~30 pixels across.
+    b.skin(loop(ionBase.local, 0), loop(ionBase.local, 7), slate)
+    lid(ionBase.local, 0, dark, true)
+    b.skin(loop(ionUpper.local, 7), loop(ionUpper.local, 22), glasswork)
+    lid(ionUpper.local, 7, pearl, true)
+    lid(ionUpper.local, 22, ivory)
+    b.skin(loop(ionCanopy.local, 17.5), loop(ionCanopy.local, 23), pearl)
+    lid(ionCanopy.local, 23, 0xc3dbdf)
+    const r = ionUpper.local
+    for (let i = 0; i < r.length; i += 3) {
+      const [x, z] = r[i],
+        [u, v] = r[(i + 3) % r.length]
+      b.rod([x * 1.012, 7, z * 1.012], [u * 1.012, 22, v * 1.012], 1.1, white, 3)
+    }
+    const top = ionTower.high
+    for (let j = 0; j < 10; j++) {
+      const h = mix(22, top, j / 10),
+        end = mix(22, top, (j + 1) / 10)
+      b.skin(loop(ionTower.local, h), loop(ionTower.local, end - 2), j % 3 === 0 ? 0x83b9d3 : blue)
+      b.skin(loop(ionTower.local, end - 2), loop(ionTower.local, end), j % 2 ? pearl : white)
+    }
+    lid(ionTower.local, top, slate)
+    return
+  }
   function podium(points: Point[], rows: number[], lobby = false) {
     // Subdivide long straight walls without losing the tight bends near
     // the entrance. Repeat the diagonal pearl ribs around the corners.
@@ -755,7 +805,7 @@ function pinnacle(b: Batch) {
   }
 }
 
-function jewel(b: Batch, glassShell = b) {
+function jewel(b: Batch, glassShell = b, pocket = false) {
   // Rain Vortex and offset ring of faceted, triangular glass panes.
   const profile = [
     [1, 0],
@@ -786,11 +836,21 @@ function jewel(b: Batch, glassShell = b) {
       const facets = [0x6dc2cb, 0x83d2d7, 0xa0e1e5, 0x87c8db, 0x7cbad0]
       glassShell.tri(a, c, d, j < 2 ? glass : facets[(i + j) % 5])
       glassShell.tri(a, d, e, j < 2 ? blue : facets[(i + j + 2) % 5])
+      if (pocket) {
+        if (i % 4 === 0) b.rod(a, e, 0.85, pearl, 3)
+        continue
+      }
       b.rod(a, c, 0.29, j < 3 ? slate : pearl, 3)
       b.rod(a, e, 0.36, white, 3)
       if (j % 2) b.rod(a, d, 0.26, pearl, 3)
       else b.rod(c, e, 0.26, pearl, 3)
     }
+  if (pocket) {
+    b.drum(0, 0, 0, 6.5, 24.7, cyan, 12, 7.2)
+    b.drum(0, 24, 0, 8.1, 1.3, 0x056b96, 12)
+    b.drum(-10, 0, -2, 86, 0.6, slate, 20)
+    return
+  }
   // The rest of the Rain Vortex descends through the basement.
   b.drum(0, 0, 0, 25, 0.59, 0x25b9d8, 25)
   b.drum(0, 0.63, 0, 12, 0.5, 0x9af5fd, 22)
@@ -1169,6 +1229,25 @@ function landmark(name: string, x: number, z: number, size: number, radius: numb
 }
 
 // Size is the characteristic longest span. Radius is the ground contact proxy.
+// Independent pickup models. Gallery and street models never inherit
+// layer masks or changes in geometry from the pile.
+const reduced: Record<string, (b: Batch) => void> = {
+  'ION Orchard': (b) => ion(b, true),
+  'Supertree Grove': (b) => grove(b, true),
+  'Marina Bay Sands': (b) => sands(b, true),
+  'Jewel Changi Airport': (b) => jewel(b, b, true),
+}
+const pocketCache = new Map<string, T.Group>()
+export function pocketLandmark(name: string) {
+  if (!Object.hasOwn(reduced, name)) return
+  if (!pocketCache.has(name)) {
+    const kit = new Batch()
+    reduced[name](kit)
+    pocketCache.set(name, kit.build(name))
+  }
+  return pocketCache.get(name)!.clone()
+}
+
 export const landmarks: Landmark[] = [
   landmark('Marina Bay Sands', 520, 140, 340, 45, sands),
   landmark('Singapore Flyer', 793, -488, 165, 54, flyer),
