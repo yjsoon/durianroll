@@ -183,7 +183,7 @@ export class Game {
   turnOff?: Choice
   get highwayY() {
     const r = this.carriage
-    return r ? level(r.road, r.at) : 0
+    return r ? level(r.road, r.at, r.lateral) : 0
   }
   get tunnel() {
     const r = this.carriage
@@ -301,14 +301,20 @@ export class Game {
       under,
       this.pavements.around(x, z, d).filter((it) => {
         if (!this.express || (it.k !== 40 && it.k !== 41 && it.k !== 59 && it.k !== 60)) return true
-        const near = this.express.nearest(
+        let clear = true
+        this.express.around(
           it.x,
           it.z,
-          16,
-          (road, a) => road.span(a).grade >= 0 && level(road, a) < it.s + 0.3,
+          18,
+          ({ road }, at, lateral, gap) => {
+            if (!clear || road.span(at).grade < 0) return
+            const height = it.rail ? 1.08 : it.s
+            if (gap > road.width(at) + 0.68 || level(road, at, lateral) > height + 0.35) return
+            if (!it.rail || inRoad(road, it.x, it.z, at, it.s, height)) clear = false
+          },
           true,
         )
-        return !near || !inRoad(near.road, it.x, it.z, near.at, it.s, it.rail ? 1.08 : it.s)
+        return clear
       }),
       this.corners?.around(x, z, d) ?? [],
       this.shops?.goods(this) ?? [],

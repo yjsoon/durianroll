@@ -24,10 +24,20 @@ mouthMaterial.onBeforeCompile = (shader) => {
   )
 }
 const col = new T.Color()
-type Section = { x: number; y: number; z: number; c: number; s: number; w: number; at: number }
+type Section = {
+  edge?: (x: number) => number
+  x: number
+  y: number
+  z: number
+  c: number
+  s: number
+  w: number
+  at: number
+}
 function cross(r: Carriageway, at: number) {
   const p = r.point(at)
-  return { x: p.x, z: p.z, y: level(r, at), c: Math.cos(p.yaw), s: Math.sin(p.yaw), w: r.width(at), at }
+  const edge = r.merge?.road.arterial && r.length - at < 110 ? (x: number) => level(r, at, x) : undefined
+  return { edge, x: p.x, z: p.z, y: level(r, at), c: Math.cos(p.yaw), s: Math.sin(p.yaw), w: r.width(at), at }
 }
 function curve(
   art: Art,
@@ -46,30 +56,21 @@ function curve(
     z = p.z + p.s * lo
   const u = q.x + q.c * lo2,
     v = q.z + q.s * lo2
+  const y00 = (p.edge?.(lo) ?? p.y) + bottom,
+    y01 = (p.edge?.(hi) ?? p.y) + top,
+    y10 = (q.edge?.(lo2) ?? q.y) + bottom,
+    y11 = (q.edge?.(hi2) ?? q.y) + top
   const dx = p.c * (hi - lo),
     dz = p.s * (hi - lo),
-    dy = top - bottom
+    dy = y01 - y00
   const a = u - x,
-    b = q.y - p.y,
+    b = y10 - y00,
     c = v - z
   const nx = dy * c - dz * b,
     ny = dz * a - dx * c,
     nz = dx * b - dy * a
   const normal = Math.hypot(nx, ny, nz) || 1
-  art.p.push(
-    x,
-    p.y + bottom,
-    z,
-    x + dx,
-    p.y + top,
-    z + dz,
-    u,
-    q.y + bottom,
-    v,
-    q.x + q.c * hi2,
-    q.y + top,
-    q.z + q.s * hi2,
-  )
+  art.p.push(x, y00, z, x + dx, y01, z + dz, u, y10, v, q.x + q.c * hi2, y11, q.z + q.s * hi2)
   col.set(color)
   for (let j = 0; j < 4; j++) {
     art.c.push(col.r, col.g, col.b)
@@ -277,6 +278,9 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
     const b = Math.min(end, f.at + Math.max(0, f.length * f.direction))
     for (let s = a; s < b; s += 2) cuts.push(s)
     if (a < b) cuts.push(b)
+  }
+  if (r.merge?.road.arterial) {
+    for (let at = Math.max(start, r.length - 38); at < end; at += 1.5) cuts.push(at)
   }
   for (let i = r.index(start); i < r.distance.length && r.distance[i] < end; i++)
     if (r.distance[i] > start) cuts.push(r.distance[i])

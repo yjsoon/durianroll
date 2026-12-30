@@ -259,7 +259,7 @@ export class ExpressTraffic {
     m.phase = at
     m.lateral = lateral
     info.at = at
-    info.y = level(r, at)
-    info.angle = pitchAt(r, at)
+    info.y = level(r, at, lateral)
+    info.angle = pitchAt(r, at, lateral)
   }
 }

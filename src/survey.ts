@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { level } from './road-level'
 import { ways, nearbySignal } from './wayfinding'
 import { lettering } from './road-paint'
 import { Art, mat, white, gold, ink } from './art'
@@ -423,6 +424,25 @@ class SurveyTile {
             }
           }
           if (j !== 2 || nearbySignal(x, z, 5)) continue
+          // A crossing can also be mapped under an elevated junction.
+          // Don't let its decorative lamp head break through a slip lane.
+          let buried = false
+          this.g.express?.around(
+            x,
+            z,
+            18,
+            ({ road }, at, lateral, gap) => {
+              if (
+                !buried &&
+                road.span(at).grade >= 0 &&
+                gap < road.width(at) + 0.47 &&
+                level(road, at, lateral) < 3.4
+              )
+                buried = true
+            },
+            true,
+          )
+          if (buried) continue
           a.cyl(slate, x, 1.441, z, 0.104, 2.88)
           if (signal) {
             const angle = Math.atan2(dx, dz)

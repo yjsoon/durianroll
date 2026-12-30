@@ -362,8 +362,8 @@ export class View {
     )
     this.shadow.scale.setScalar(d * 1.26)
     if (g.carriage) {
-      const { road, at } = g.carriage
-      this.shadow.rotation.set(-Math.PI / 2 + pitchAt(road, at), -road.point(at).yaw, 0, 'YXZ')
+      const { road, at, lateral } = g.carriage
+      this.shadow.rotation.set(-Math.PI / 2 + pitchAt(road, at, lateral), -road.point(at).yaw, 0, 'YXZ')
     } else this.shadow.rotation.set(-Math.PI / 2, 0, 0, 'YXZ')
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
@@ -402,7 +402,8 @@ export class View {
     const route = g.carriage,
       depth = route ? portalDistance(route.road, route.at) : -Infinity
     let inTube = depth > 26
-    if (route) pitch -= pitchAt(route.road, route.at) * Math.cos(route.road.point(route.at).yaw - yaw)
+    if (route)
+      pitch -= pitchAt(route.road, route.at, route.lateral) * Math.cos(route.road.point(route.at).yaw - yaw)
     const { radius, lift: rise } = route
       ? { radius: desired, lift: 0 }
       : this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)

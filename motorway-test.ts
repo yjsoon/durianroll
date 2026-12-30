@@ -106,6 +106,16 @@ for (const a of express.elevated) {
       v = a.point(join.at)
     assert(Math.hypot(u.x - v.x, u.z - v.z) < 0.15)
     assert(Math.abs(level(b, b.length) - level(a, join.at)) < 0.01)
+    // Left wheels, centre and right wheels should all meet the
+    // sloping road. A level centreline alone can hide a 70 cm step.
+    for (let d = 0; d < 8; d += 1.5) {
+      const w = b.width(b.length - d)
+      for (const side of [-w, 0, w]) {
+        const p = b.point(b.length - d, side)
+        const along = (p.x - v.x) * Math.sin(v.yaw) - (p.z - v.z) * Math.cos(v.yaw)
+        assert(Math.abs(level(b, b.length - d, side) - level(a, join.at + along)) < 0.015)
+      }
+    }
     connections++
   }
   if (!a.data.crown) continue

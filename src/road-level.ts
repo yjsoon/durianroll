@@ -69,7 +69,7 @@ function rise(d: number, space: number) {
   const fraction = (t < shoulder ? (t * t) / (2 * shoulder) : t - shoulder * 0.5) / (1 - shoulder)
   return f < 0.5 ? fraction : 1 - fraction
 }
-export function level(road: Carriageway, at: number): number {
+export function level(road: Carriageway, at: number, lateral = 0): number {
   if (road.arterial) {
     // Only the graded segment is part of this alignment. Join the local
     // surface at either end. Short river spans get a low crown and never
@@ -145,16 +145,17 @@ export function level(road: Carriageway, at: number): number {
     if (join && d < Math.min(320, bound)) {
       const shared = road.forks.find((f) => f.branch && f.direction === direction)
       if (direction < 0 && join.road.arterial) {
-        const height = level(join.road, join.at) - onRamp
-        const blend = Math.min(bound, 123)
-        const separation = Math.min(
-          1,
-          Math.abs(Math.sin(road.point(road.length).yaw - join.road.point(join.at).yaw)),
-        )
-        const move = lerp(1, 0, smooth(0.22, 0.75, separation))
-        const target = level(join.road, join.at - move * Math.min(d, 45)) - onRamp
+        // Project each wheel track onto the destination centreline.
+        // At a sharp turn this changes the crossfall as well as the
+        // incline. Otherwise one edge of the ramp ends in a step.
+        const blend = Math.min(bound, 108)
+        if (d >= blend) return onRamp + y
+        const p = road.point(Math.max(at, road.length - 32), lateral)
+        const q = join.road.point(join.at)
+        const along = (p.x - q.x) * Math.sin(q.yaw) - (p.z - q.z) * Math.cos(q.yaw)
+        const target = level(join.road, join.at + along) - onRamp
         const hold = Math.min(18, join.road.width(join.at) + 7)
-        return onRamp + lerp(move ? target : height, y, smooth(hold, blend, d))
+        return onRamp + lerp(target, y, smooth(hold, blend, d))
       }
       const main = shared?.other ?? join.road
       const start = shared?.offset ?? join.at
@@ -217,7 +218,8 @@ export function openEdges(road: Carriageway, at: number) {
   }
   return mask
 }
-export const pitchAt = (r: Carriageway, at: number) => Math.atan((level(r, at + 3) - level(r, at - 3)) / 6)
+export const pitchAt = (r: Carriageway, at: number, lateral = 0) =>
+  Math.atan((level(r, at + 3, lateral) - level(r, at - 3, lateral)) / 6)
 // Survey tiles cover the ground and can put a second railing through
 // a rising deck. Only suppress objects inside the road's actual width,
 // at a height where the model intersects the running surface.
