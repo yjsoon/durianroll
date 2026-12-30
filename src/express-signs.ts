@@ -127,8 +127,11 @@ export function gantry(root: T.Group, art: Art, r: Carriageway, at: number, exit
     t.stroke()
     const city = r.to
     if (exit) {
+      const right = (exit.choice?.side ?? -1) > 0
+      t.save()
+      if (right) t.translate(467, 0)
       t.fillStyle = pale
-      t.fillRect(549, 12, 8, 358)
+      t.fillRect(right ? -10 : 549, 12, 8, 358)
       t.fillStyle = '#ffdb43'
       t.fillRect(21, 22, 259, 77)
       t.fillStyle = '#101c22'
@@ -143,9 +146,13 @@ export function gantry(root: T.Group, art: Art, r: Carriageway, at: number, exit
       if (towards[1]) words(t, short(towards[1]), 275, 224, 488, 65)
       arrow(t, 132, 303, (exit.choice?.side ?? -1) * Math.PI * 0.25, 0.69)
       words(t, Math.round((exit.at - at) / 10) * 10 + ' m', 361, 313, 250, 52)
+      t.restore()
+      t.save()
+      if (right) t.translate(-553, 0)
       words(t, r.code, 780, 97, 362, 113)
       words(t, '(' + city + ')', 783, 203, 415, 71)
       arrow(t, 780, 307, 0, 0.71)
+      t.restore()
     } else {
       words(t, r.code + ' (' + city + ')', 512, 106, 915, 119)
       for (const x of [205, 512, 819]) arrow(t, x, 270, 0, 0.85)

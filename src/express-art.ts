@@ -118,6 +118,32 @@ function structure(a: Art, p: Section, q: Section, side: number) {
   wall(0xf4e3bd, 0.45, 0.42, 0.48, 0.52)
   wall(0x4b626a, 0.7, 1.06, 1.19, 0.79)
 }
+// Bougainvillea spill over the planter boxes on Singapore's flyovers.
+// Build a run at a time into the deck mesh. Keep the sightline over
+// the rail clear, especially at merges and along the bay.
+function planter(a: Art, r: Carriageway, at: number, sign: number) {
+  const tone = Math.floor(at / 47 + r.id) % 4
+  const light = [0xff91bc, 0xff7ca9, 0xff8969, 0xffb5e1][tone]
+  const flower = [0xde347c, 0xe23273, 0xf45b43, 0xd65eaa][tone]
+  const pos = r.point(at, sign * (r.width(at) + 0.91))
+  const h = level(r, at)
+  const yaw = -pos.yaw
+  a.box(0xa89583, pos.x, h + 0.82, pos.z, 0.84, 0.48, 5.9, yaw)
+  a.box(0xe6daca, pos.x, h + 1.02, pos.z, 0.93, 0.115, 5.97, yaw)
+  for (let i = -1; i <= 1; i++) {
+    const t = at + i * 1.97,
+      seed = Math.abs(Math.sin(t * 4.711 + r.id))
+    const p = r.point(t, sign * (r.width(t) + 0.89))
+    const y = level(r, t) + 1.11
+    a.add(gem, seed > 0.45 ? 0x489150 : 0x347850, p.x, y, p.z, 1.06, 0.54 + 0.13 * seed, 2.95, yaw)
+    if (seed < 0.16) continue
+    const off = -sign * (0.24 + seed * 0.11)
+    const x = p.x + Math.cos(yaw) * off,
+      z = p.z - Math.sin(yaw) * off
+    a.add(gem, flower, x, y + 0.15, z, 0.75, 0.5, 1.36 + seed * 0.8, yaw)
+    a.add(gem, light, x + Math.sin(yaw) * 0.44, y + 0.34, z + Math.cos(yaw) * 0.44, 0.41, 0.28, 0.81, yaw)
+  }
+}
 const open = (mask: number, sign: number) => !!(mask & (sign === -1 ? 1 : 2))
 function tube(a: Art, p: Section, q: Section, at: number, mask: number) {
   const code = Math.floor(at / 8)
@@ -308,6 +334,12 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
         3.6,
         -yaw,
       )
+    }
+  }
+  if (!r.link || r.link.mode !== 'exit') {
+    for (let s = Math.ceil((start - 3) / 6) * 6 + 3; s < end && s + 3 < r.length; s += 6) {
+      if (r.span(s).grade <= 0 || level(r, s) < 5.8 || openEdges(r, s)) continue
+      if (r.code === 'ECP' || s % 48 < 29) planter(a, r, s, -1)
     }
   }
   cuts.sort((a, b) => a - b)

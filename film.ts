@@ -197,7 +197,7 @@ export async function filmHud() {
         p.fillText(speed, 34, 198)
         const cue = cruiseCue(g)
         if (cue) {
-          const txt = (cue.armed ? 'Taking ' : '') + cue.text
+          const txt = cue.armed ? cue.text + '   ✓' : cue.text
           font(16)
           const length = len(txt) + 32
           box((1024 - length) / 2, h - 54, length, 33, 17, cue.armed ? '#ffda52' : pill)
