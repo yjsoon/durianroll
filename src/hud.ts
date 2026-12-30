@@ -1346,7 +1346,7 @@ export class Hud {
             : g.trial
               ? 'Fast travel is off during a trial.'
               : 'Wait for the hotel to land before fast travel.'
-          : 'Tap a place to track it or jump there. Choose Roads for expressway codes. Zoom in for bus stops.') +
+          : 'Choose Roads, then zoom in and tap a street or its name. Track it or jump there. Zoom closer for bus stops.') +
         '</p>'
       if (g.sea) {
         body +=
@@ -1515,7 +1515,7 @@ export class Hud {
       body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
    <p>Physical <a href="/map/erp.json" target="_blank">ERP frames</a> use LTA DataMall ERP Gantry, September 2026, under the Singapore Open Data Licence and © OpenStreetMap contributors (ODbL 1.0) via Fly Around SG. Prices are fictional.</p>
    <p>Contains LTA, HDB and <a href="https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view" target="_blank">NEA hawker centre data</a> under the Singapore Open Data Licence. Also uses Google Open Buildings heights, Meta and WRI canopy data, ESA WorldCover and GEDTM30 terrain.</p>
-   <p>Expressways, exits, bus segments and major roads use OpenStreetMap via BBBike. Solid gold traces surface roads and bridges. Dashes follow tunnels. <a href="/map/EXPRESSWAYS.txt" target="_blank">Road data and licence</a>.</p>
+   <p>Expressways, exits, bus segments and major roads use OpenStreetMap via BBBike. Solid gold traces surface roads and bridges. Dashes follow tunnels. <a href="/map/PASSAGES.txt" target="_blank">Covered streets and estimated clearances</a>. <a href="/map/EXPRESSWAYS.txt" target="_blank">Road data and licence</a>.</p>
    <p>Street names, taxi points, trees, paving, road markings, signals, pedestrian bridges and building details use the <a href="https://singaride.com/map-data/" target="_blank">SingaRide map</a> by Rajiv Cheriyan, including LTA and Overture Maps contributors. Signal cycles are simulated. <a href="/map/RIDE.txt" target="_blank">Credits and adapted data under ODbL 1.0</a>.</p>
    <p>Subzones from URA Master Plan 2025, Heritage Trees from NParks and Monuments from the National Heritage Board via data.gov.sg. <a href="/map/NEIGHBOURHOODS.txt" target="_blank">Sources and Singapore Open Data Licence</a>.</p>
    <p>Search residential blocks by address or postal code using HDB Property Information, HDB Existing Building and OpenStreetMap. <a href="/map/HDB.txt" target="_blank">Block records, sources &amp; estimates</a></p>

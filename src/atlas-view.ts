@@ -2,11 +2,13 @@ import { blockId, flatName, type Flat } from './housing'
 import { cornerId } from './corners'
 import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
+import type { Chunk } from './game'
+import { load } from './map-loader'
 import { landingPlace, downtownItems, stationVisits } from './visits'
 import { distanceLabel } from './finds'
 import { requirement, format, spots, type Game } from './game'
 import type { IslandMap } from './map'
-import { expressPin } from './road-directory'
+import { expressPin, minimumRoadWidth, safeStreet } from './road-directory'
 import { drawPaths, drawExpressways } from './radar'
 import { start } from './market'
 
@@ -181,6 +183,57 @@ export class AtlasView {
   private cx = -1200
   private cz = -3960
   private zoom = 1
+  private tiles = new Map<string, Chunk>()
+  private pending = new Set<string>()
+  private cooldown = new Map<string, number>()
+  private tileTimer?: ReturnType<typeof setTimeout>
+  private visibleTiles() {
+    const { width, height } = this.canvas,
+      x = (width * 0.5) / this.k + 100,
+      z = (height * 0.5) / this.k + 100
+    const keys: string[] = []
+    for (let i = Math.floor((this.cx - x) / 2048); i <= Math.floor((this.cx + x) / 2048); i++)
+      for (let j = Math.floor((this.cz - z) / 2048); j <= Math.floor((this.cz + z) / 2048); j++) {
+        const key = i + '_' + j
+        if (this.map.data.chunks.includes(key)) keys.push(key)
+      }
+    return keys
+  }
+  // Zooming in on a street across town should show its buildings even
+  // while the player remains at the market. Keep these read-only tiles
+  // separate from simulation, traffic, pickups and the main streaming set.
+  private survey(keys: string[]) {
+    const needed = keys.filter(
+      (key) =>
+        !this.tiles.has(key) &&
+        !this.map.chunks.has(key) &&
+        !this.pending.has(key) &&
+        (this.cooldown.get(key) ?? 0) < performance.now(),
+    )
+    if (!needed.length) return
+    this.tileTimer = setTimeout(() => {
+      if (!this.canvas.isConnected) return
+      for (const key of needed) {
+        if (this.pending.size >= 4) return
+        if (this.map.chunks.has(key)) continue
+        this.pending.add(key)
+        void load<Chunk>(key)
+          .then((tile) => {
+            if (!this.canvas.isConnected) return
+            this.tiles.set(key, tile)
+            if (this.tiles.size > 10) this.tiles.delete(this.tiles.keys().next().value!)
+          })
+          .catch(() => {
+            // A missing optional tile leaves the road map intact.
+            this.cooldown.set(key, performance.now() + 15000)
+          })
+          .finally(() => {
+            this.pending.delete(key)
+            if (this.canvas.isConnected) this.invalidate()
+          })
+      }
+    }, 115)
+  }
   private roadFocus = false
   focusRoads(value: boolean) {
     if (this.roadFocus === value) return
@@ -189,7 +242,7 @@ export class AtlasView {
   }
   private anchors: Destination[]
   private hits: Pin[] = []
-  private captions: { r: Rect; t: Destination }[] = []
+  private captions: { r: Rect; t: Destination; rotated?: { c: Point; a: number; width: number } }[] = []
   private chosen?: Destination
   private touches = new Map<number, Point>()
   private down?: Point
@@ -445,26 +498,37 @@ export class AtlasView {
         range = d
       }
     }
-    for (const { r, t } of this.captions)
-      if (contains(r, point)) {
-        this.select(t)
-        return
+    for (const { r, t, rotated } of this.captions) {
+      if (!contains(r, point)) continue
+      if (rotated) {
+        const { c, a, width } = rotated,
+          dx = point.x - c.x,
+          dz = point.y - c.y
+        // Don't give a diagonal label the whole rectangle around it.
+        if (
+          Math.abs(dx * Math.cos(a) + dz * Math.sin(a)) > width * 0.5 + 4 ||
+          Math.abs(dz * Math.cos(a) - dx * Math.sin(a)) > 14
+        )
+          continue
       }
+      this.select(t)
+      return
+    }
     if (near) {
       this.select(near.t)
       return
     }
     const { game: g } = this.map
-    if (!g.sea && g.express) {
-      const spot = g.express.nearest(
+    if (!g.sea && g.traffic) {
+      const spot = this.map.roads.pick(
         this.cx + (point.x - this.middle.x) / this.k,
         this.cz + (point.y - this.middle.y) / this.k,
-        Math.min(180, 10 + 11 / this.k),
-        undefined,
-        this.k >= 0.3,
+        this.k,
+        this.zoom,
+        this.roadFocus || this.chosen?.kind === 'road',
       )
       if (spot) {
-        this.select(expressPin(spot.road, spot.at))
+        this.select(spot)
         return
       }
     }
@@ -474,6 +538,7 @@ export class AtlasView {
     this.select()
   }
   private base() {
+    clearTimeout(this.tileTimer)
     const p = this.context,
       { width: w, height: h } = this.canvas,
       { game: g, data } = this.map,
@@ -498,11 +563,15 @@ export class AtlasView {
       for (const r of data.green) path(r, '#a4d57e')
       for (const r of data.water) path(r, '#77cfdf')
       // Ignore minor streets at island scale. At the closest scale
-      // show the footprints and named roads already cached by the game.
+      // include the active road's surrounding blocks and minor streets.
       if (this.zoom > 16) {
-        for (const c of this.map.chunks.values()) {
+        const keys = this.visibleTiles()
+        this.survey(keys)
+        for (const key of keys) {
+          const c = this.map.chunks.get(key) ?? this.tiles.get(key)
+          if (!c) continue
           for (const [, , , r, id] of c.b)
-            if (!g.taken.buildings[id] && !g.omitted.has(id)) path(r, '#d4c39c')
+            if (!g.taken.buildings[id] && !g.omitted.has(id)) path(r, '#d3cfaa')
           for (const [width, , line] of c.r) path(line, '#fffae4', Math.max(width, 2 / k))
         }
         for (const site of g.special)
@@ -510,7 +579,7 @@ export class AtlasView {
       }
       const special = this.chosen?.kind === 'road' ? this.chosen : undefined
       for (const [name, width, , r] of g.traffic?.data.roads ?? []) {
-        if (width < (this.zoom < 1.6 ? 9.9 : this.zoom < 4 ? 7 : 0)) continue
+        if (width < minimumRoadWidth(this.zoom)) continue
         path(r, '#fff9df', Math.max(width, (width > 9 ? 2.7 : 1.64) / k))
       }
       if (g.express) {
@@ -555,6 +624,14 @@ export class AtlasView {
       { x: 12, y: h - 69, w: 209, h: 61 },
       { x: w - 74, y: 6, w: 67, h: 88 },
     ]
+    if (this.chosen) {
+      const { x, y } = this.at(this.chosen.x, this.chosen.z)
+      taken.push({ x: x - 23, y: y - 23, w: 46, h: 46 })
+      if (this.chosen.kind === 'road' && this.chosen.yaw !== undefined && this.zoom > 8) {
+        const a = this.chosen.yaw
+        taken.push({ x: x + 31 * Math.sin(a) - 11, y: y - 31 * Math.cos(a) - 11, w: 22, h: 22 })
+      }
+    }
     const disjoint = (r: Rect) =>
       r.x >= 9 &&
       r.y >= 7 &&
@@ -612,7 +689,7 @@ export class AtlasView {
       p.font = '700 ' + size + 'px Fredoka, sans-serif'
       const width = Math.min(w * 0.53, p.measureText(name).width) + 8
       const height = size + 5
-      const gap = distance(c, you) < 42 ? 34 : 14
+      const gap = selected(t) ? (t.kind === 'road' ? 55 : 36) : distance(c, you) < 42 ? 36 : 14
       for (const [u, v] of [
         [x, y - height * 0.5 - gap],
         [x, y + height * 0.5 + gap],
@@ -697,8 +774,12 @@ export class AtlasView {
     // Name the visible through roads on closer views. The longest
     // segments win. Keep a clear margin around every existing label.
     if (this.zoom > 9 && !g.sea && g.traffic) {
-      const names = new Map<string, { p: Point; d: number; a: number; priority: number }>()
+      const names = new Map<
+        string,
+        { p: Point; d: number; a: number; priority: number; yaw: number; x: number; z: number }
+      >()
       for (const [name, width, , line] of g.traffic.data.roads) {
+        if (!safeStreet(name) || name === this.chosen?.name) continue
         for (let i = 2; i < line.length; i += 2) {
           const x = (line[i - 2] + line[i]) * 0.5,
             z = (line[i - 1] + line[i + 1]) * 0.5
@@ -710,19 +791,33 @@ export class AtlasView {
           if (d * this.k < 15 || d <= (names.get(name)?.d ?? 0)) continue
           const a = Math.atan2(dz, dx)
           const priority = Math.hypot(x - this.cx, z - this.cz) / width
-          names.set(name, { p: this.at(x, z), d, a: Math.abs(a) > Math.PI / 2 ? a + Math.PI : a, priority })
+          names.set(name, {
+            p: this.at(x, z),
+            d,
+            a: Math.abs(a) > Math.PI / 2 ? a + Math.PI : a,
+            priority,
+            yaw: Math.atan2(dx, -dz),
+            x,
+            z,
+          })
         }
       }
       let count = 0
       const limit = this.zoom > 48 ? 13 : 9
       p.font = '900 21px Nunito,sans-serif'
-      for (const [name, { p: c, a }] of [...names].sort((a, b) => a[1].priority - b[1].priority)) {
+      for (const [name, { p: c, a, yaw, x, z }] of [...names].sort((a, b) => a[1].priority - b[1].priority)) {
         const width = p.measureText(name).width + 8
         if (width > w * 0.4 || width > names.get(name)!.d * this.k * 1.82) continue
         const dx = Math.abs(Math.cos(a)) * width * 0.5 + 10,
           dy = Math.abs(Math.sin(a)) * width * 0.5 + 10
         const r = { x: c.x - dx, y: c.y - dy, w: 2 * dx, h: 2 * dy }
-        if (!disjoint(r)) continue
+        if (
+          !disjoint(r) ||
+          this.hits.some(
+            ({ c }) => c.x > r.x - 10 && c.x < r.x + r.w + 10 && c.y > r.y - 10 && c.y < r.y + r.h + 10,
+          )
+        )
+          continue
         taken.push(r)
         p.save()
         p.translate(c.x, c.y)
@@ -733,6 +828,7 @@ export class AtlasView {
         p.fillStyle = '#415760'
         p.fillText(name, 0, 0)
         p.restore()
+        this.captions.push({ r, t: this.map.roads.streetPin(name, x, z, yaw), rotated: { c, a, width } })
         if (++count >= limit) break
       }
       if (this.zoom >= 17) {
@@ -749,6 +845,24 @@ export class AtlasView {
       p.strokeStyle = '#ffed6b'
       p.lineWidth = 3
       p.stroke()
+      if (this.chosen.kind === 'road' && this.chosen.yaw !== undefined && this.zoom > 8) {
+        // A short heading pointer outside the ring previews the jump.
+        p.save()
+        p.translate(c.x, c.y)
+        p.rotate(this.chosen.yaw)
+        p.beginPath()
+        p.moveTo(0, -39)
+        p.lineTo(9, -22)
+        p.lineTo(0, -25)
+        p.lineTo(-9, -22)
+        p.closePath()
+        p.strokeStyle = ink
+        p.lineWidth = 4
+        p.stroke()
+        p.fillStyle = '#ffed6b'
+        p.fill()
+        p.restore()
+      }
     }
     p.save()
     p.translate(you.x, you.y)

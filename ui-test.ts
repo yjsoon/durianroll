@@ -390,11 +390,31 @@ if (mode === 'roads') {
     match.click()
     await snapshot(q.includes(' ') ? q.replaceAll(' ', '_') : first.split(' ')[0])
     assert($('selection').textContent.includes(first))
+    if (q === 'Orchard Rd') {
+      // Select a spot 120 m east along the visible road stroke on a
+      // half-size canvas. Follow the new landing, not the default result.
+      const atlas = $('atlas')
+      atlas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 475, height: 320 })
+      atlas.setPointerCapture = () => {}
+      // Wait through the map's short drag debounce and read the distant
+      // block layer without moving the simulation to Orchard yet.
+      const before = [g.x, g.z, g.count]
+      await new Promise((resolve) => setTimeout(resolve, 180))
+      await snapshot('orchard_blocks')
+      assert.deepEqual([g.x, g.z, g.count], before)
+      const at = { clientX: 275, clientY: 181, pointerId: 1 }
+      atlas.onpointerdown(at)
+      atlas.onpointerup(at)
+      await snapshot('orchard_tap')
+      assert.match($('selection').textContent, /Orchard Road.*Heading south-east/)
+    }
     $('goTo').click()
     await jump()
     await step(3)
-    if (q === 'Orchard Rd') assert.equal(g.traffic!.nearest(g.x, g.z, 12), 'Orchard Road')
-    else if (q === 'ERP BKE') assert.equal(g.carriage?.road.code, 'BKE')
+    if (q === 'Orchard Rd') {
+      assert.equal(g.traffic!.nearest(g.x, g.z, 12), 'Orchard Road')
+      assert(Math.hypot(g.x + 2026.4, g.z + 1856.6) < 4)
+    } else if (q === 'ERP BKE') assert.equal(g.carriage?.road.code, 'BKE')
     else if (g.carriage?.road.arterial) {
       assert.equal(g.tunnel, q === 'Fort Canning Tunnel')
       assert.equal($('cruise').hidden, false)

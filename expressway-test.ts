@@ -2,7 +2,7 @@ import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { Expressways } from './src/expressways'
-import { RoadDirectory } from './src/road-directory'
+import { RoadDirectory, safeStreet } from './src/road-directory'
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
 const express = new Expressways(read('expressways'))
 const directory = new RoadDirectory(read('life'), express)
@@ -119,6 +119,39 @@ for (const [q, name] of [
   assert(pin?.name.includes(name), q)
   assert.equal(pin, directory.search(q)[0])
 }
+// A tap should land on the chosen segment, not at the directory's default
+// point half a district away. Only a visible upper carriageway can win a tie.
+let streetCount = 0,
+  decks = 0
+for (const row of directory.streets) {
+  if (!safeStreet(row.name)) continue
+  const point = directory.pick(row.x, row.z, 0.9, 54, true)
+  assert(point?.landing, row.name)
+  if (point.route !== undefined) {
+    const r = express.all[point.route]
+    assert(
+      r.span(point.metres!).grade >= 0 &&
+        Math.hypot(row.x - point.x, row.z - point.z) < Math.max(r.width(point.metres!), 3),
+      row.name,
+    )
+    decks++
+    continue
+  }
+  assert.equal(point.name, row.name)
+  assert(Math.hypot(row.x - point.x, row.z - point.z) < 0.05, row.name)
+  streetCount++
+}
+const tapped = directory.pick(-2115, -1900, 0.9, 54)
+assert(tapped?.name === 'Orchard Road' && tapped.yaw! > 2)
+assert(Math.hypot(tapped.x + 2115, tapped.z + 1900) < 4 && tapped.x !== directory.find('Orchard Road')!.x)
+for (const q of ['Victoria Street', 'Orchard Road']) {
+  const p = directory.find(q)!
+  assert.equal(directory.pick(p.x, p.z, 0.13, 8, true)?.name, q)
+  assert.equal(directory.pick(p.x, p.z, 0.13, 8, false), undefined)
+}
+assert.equal(directory.pick(-27000, 14000, 0.72, 44, true), undefined)
+assert(streetCount > 3800 && decks > 0)
+console.log(streetCount, 'street taps and', decks, 'at overlapping decks')
 const km = (n: number) => (n / 1000).toFixed(2)
 console.log(
   'Mainlines',

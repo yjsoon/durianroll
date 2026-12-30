@@ -1,3 +1,4 @@
+import { clamp } from './geo'
 import type { Gantry } from './erp'
 import type { Destination } from './atlas-view'
 import type { Network } from './traffic'
@@ -46,6 +47,13 @@ export const roadWords = (t: string) =>
     .map((k) => short[k] ?? k)
     .join(' ')
 type Entry = Destination & { words: string }
+type Stroke = { name: string; width: number; line: number[]; extra: boolean }
+const tile = 320
+export const safeStreet = (name: string) =>
+  !!name && !/checkpoint|Laluan Tambak|Malaysia|underpass|tunnel/i.test(name)
+const bearing = ['North', 'North-east', 'East', 'South-east', 'South', 'South-west', 'West', 'North-west']
+/** Match the minor-road cutoff used when painting the atlas. */
+export const minimumRoadWidth = (zoom: number) => (zoom < 1.6 ? 9.9 : zoom < 4 ? 7 : 0)
 export function expressPin(road: Carriageway, at: number): Entry {
   const { x, z, yaw } = road.point(at)
   if (road.arterial) {
@@ -150,7 +158,12 @@ export class RoadDirectory {
   gantries: Entry[] = []
   private exact = new Map<string, Entry>()
   private big = new Set<string>()
-  constructor(network: Network, express?: Expressways, gates: Gantry[] = []) {
+  private streetGrid?: Map<number, Stroke[]>
+  constructor(
+    private network: Network,
+    private express?: Expressways,
+    gates: Gantry[] = [],
+  ) {
     const chosen = new Map<string, { score: number; entry: Entry }>()
     if (express) {
       for (const code of Object.keys(express.data.names)) {
@@ -293,8 +306,7 @@ export class RoadDirectory {
     // Never place a surface player over a tunnel or a checkpoint queue.
     if (express)
       for (const [name, tunnel, line] of express.data.arteries) {
-        if (!tunnel && !/checkpoint|Laluan Tambak|Malaysia|underpass|tunnel/i.test(name))
-          select(name, 6, line, true)
+        if (!tunnel && safeStreet(name)) select(name, 6, line, true)
       }
     for (const { entry } of chosen.values()) {
       this.streets.push(entry)
@@ -303,6 +315,105 @@ export class RoadDirectory {
     this.streets.sort(
       (a, b) => Number(this.big.has(b.name)) - Number(this.big.has(a.name)) || a.name.localeCompare(b.name),
     )
+  }
+  // Only taps require a spatial index. Store a reference per intersected
+  // cell, not a second copy of the 158k points used by local traffic.
+  private grid() {
+    if (this.streetGrid) return this.streetGrid
+    const grid = new Map<number, Stroke[]>()
+    const add = (name: string, width: number, line: number[], extra = false) => {
+      if (!safeStreet(name)) return
+      const stroke = { name, width, line, extra }
+      let last = NaN
+      for (let i = 2; i < line.length; i += 2) {
+        const x = Math.floor(line[i - 2] / tile),
+          z = Math.floor(line[i - 1] / tile),
+          u = Math.floor(line[i] / tile),
+          v = Math.floor(line[i + 1] / tile)
+        for (let a = Math.min(x, u); a <= Math.max(x, u); a++)
+          for (let b = Math.min(z, v); b <= Math.max(z, v); b++) {
+            const key = a * 1000 + b
+            if (key === last) continue
+            last = key
+            let bin = grid.get(key)
+            if (!bin) grid.set(key, (bin = []))
+            if (bin.at(-1) !== stroke) bin.push(stroke)
+          }
+      }
+    }
+    for (const [name, width, , line] of this.network.roads) add(name, width, line)
+    for (const [name, tunnel, line] of this.express?.data.arteries ?? [])
+      if (!tunnel) add(name, 6, line, true)
+    return (this.streetGrid = grid)
+  }
+  streetPin(name: string, x: number, z: number, yaw: number): Entry {
+    const direction = bearing[(Math.round((yaw * 4) / Math.PI) + 8) % 8]
+    return {
+      kind: 'road',
+      name,
+      x,
+      z,
+      yaw,
+      landing: [x, z],
+      words: roadWords(name),
+      note: (this.big.has(name) ? 'Major road' : 'Street') + ' · Heading ' + direction.toLowerCase(),
+    }
+  }
+  /** Project onto the actual section under the cursor. Text search has a
+   * different job, picking a single scenic starting point for a whole road. */
+  pick(x: number, z: number, k: number, zoom: number, focus = false) {
+    const route = this.express?.nearest(
+      x,
+      z,
+      Math.min(180, 10 + 11 / k),
+      (road) => !road.arterial || k >= 0.057,
+      k >= 0.3,
+    )
+    const main = route ? expressPin(route.road, route.at) : undefined
+    if (!focus && zoom <= 9) return main
+    if (zoom < 1.9) return main
+    // At a crossing the visible top deck wins. When a named road crosses a
+    // dashed tunnel, the surface is selectable at the same world position.
+    let tolerance = Math.min(68, 3 + 12 / k)
+    if (main && route) {
+      const gap = Math.hypot(x - main.x, z - main.z)
+      const tunnel = route.road.span(route.at).grade < 0
+      if (!tunnel && gap < Math.max(route.road.width(route.at), 2.5 / k)) return main
+      tolerance = Math.min(tolerance, gap + (tunnel ? Math.max(3, 3 / k) : 0))
+    }
+    const grid = this.grid(),
+      seen = new Set<Stroke>()
+    const cutoff = minimumRoadWidth(zoom),
+      radius = tolerance
+    let best = tolerance ** 2,
+      hit: Entry | undefined
+    for (let a = Math.floor((x - radius) / tile); a <= Math.floor((x + radius) / tile); a++)
+      for (let b = Math.floor((z - radius) / tile); b <= Math.floor((z + radius) / tile); b++) {
+        for (const stroke of grid.get(a * 1000 + b) ?? []) {
+          if (seen.has(stroke)) continue
+          seen.add(stroke)
+          const { name, width, line, extra } = stroke
+          if (!extra && width < cutoff) continue
+          for (let i = 2; i < line.length; i += 2) {
+            const u = line[i - 2],
+              v = line[i - 1],
+              dx = line[i] - u,
+              dz = line[i + 1] - v
+            const l2 = dx * dx + dz * dz
+            if (l2 < 0.01) continue
+            const t = clamp(((x - u) * dx + (z - v) * dz) / l2, 0, 1)
+            const px = u + t * dx,
+              pz = v + t * dz
+            // Prefer the travelled alignment on a near tie with the
+            // overview layer. It shares its heading with the vehicle paths.
+            const d2 = (px - x) ** 2 + (pz - z) ** 2 + (extra ? 0.36 : 0)
+            if (d2 >= best) continue
+            best = d2
+            hit = this.streetPin(name, px, pz, Math.atan2(dx, -dz))
+          }
+        }
+      }
+    return hit ?? main
   }
   find(q: string) {
     return this.exact.get(roadWords(q))
