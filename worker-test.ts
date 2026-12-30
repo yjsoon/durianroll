@@ -14,6 +14,8 @@ import type { CornerLayer } from './src/corners'
 import type { Shop } from './src/shopfronts'
 import type { Forest } from './src/aerial'
 import type { Network } from './src/traffic'
+import grounds from './src/grounds.json'
+import type { Grounds } from './src/grounds'
 import streets from './src/street-files.json'
 import walks from './src/footways.json'
 import type { Walkway } from './src/survey'
@@ -125,6 +127,17 @@ try {
     const detail = await load<SurveyData>('streets/' + key)
     assert(detail.foot && detail.kerb && detail.lane)
   }
+  assert.deepEqual(
+    readdirSync('dist/map/grounds')
+      .filter((name) => name.endsWith('.bin'))
+      .sort(),
+    grounds.map((key) => key + '.bin').sort(),
+  )
+  for (const key of grounds) {
+    assert(streets.includes(key))
+    const sites = await load<Grounds>('grounds/' + key)
+    assert(Object.values(sites).some((a) => Array.isArray(a) && a.length))
+  }
   for (const key of walks) {
     assert(streets.includes(key))
     const patches = await load<Walkway[]>('footways/' + key)
@@ -154,7 +167,9 @@ try {
     streets.length,
     'surveys,',
     walks.length,
-    'paving tiles and',
+    'paving tiles,',
+    grounds.length,
+    'estate tiles and',
     ids.size,
     'buildings. Plain and compressed responses, duplicate requests, 404, 503, corrupt data and asset inventory passed.',
   )

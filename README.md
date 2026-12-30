@@ -133,6 +133,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
+| `npm run test-grounds -- --all` | Check estate tiles, geometry, labels, court directions, pickup sizes, slides and nets |
+| `npm run test-visibility` | Test prop and ground rendering during turns, resizing and off-screen motion |
 | `npm run test-estates`, `npm run test-estates -- --all` | Window atlas, address panels, camera cutouts and triangle counts on a sample or the full set of block and car park outlines |
 | `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
 | `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |
@@ -172,7 +174,9 @@ The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to
 
 Compare `/?postal=460090` in Bedok with `/?postal=141078` on Dawson Road. Early slab blocks have open corridors, louvres and drying poles. Newer towers have taller windows, panels and projecting fins. The drawings take cues from the completion year and Fly Around SG’s building types. The paint, rooftop equipment and details outside individual flats are illustrative. The walls, laundry and deck share one mesh and a window atlas. The sign and large block number share a second draw.
 
-In 3,232 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 52 additional candidates closed where street fixtures would block the approach. The address search still includes them.
+In 3,272 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 12 additional candidates closed where street fixtures would block the approach. The address search still includes them.
+
+The [estate layer](public/map/GROUNDS.txt) adds 5,522 outdoor play, sports and fitness surfaces, 2,054 HDB car park codes and 129,476 trees near homes. Try rolling a 60 cm durian up the steps of a slide. At 70 cm you can also roll under a badminton net. Cars keep their paint colours as you approach. A collected sign keeps its car park code. The 502 models in the gallery include 17 new finds for the park, court and playground.
 
 The [ground-floor plans](public/map/PASSAGES.txt) cover road links, shelters and driveways, including ten custom CBD towers. A road ending at a wall stays blocked there. In a passage the durian can hit either wall or a pier. Growth in excess of the clearance is stored until it rolls out. Basement access roads are represented at street level.
 
@@ -228,6 +232,8 @@ The repository includes the generated files. To regenerate them, use the linked 
 
 Save the [LTA Bus Stop GeoJSON](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view) in `TRANSIT` as `ltastops.geojson`. For residential blocks add [the HDB downloads](public/map/HDB.txt) to `TRANSIT` as `hdb.csv` and `hdb-buildings.geojson`.
 
+Save the [five estate datasets](public/map/GROUNDS.txt) in `TRANSIT` under the filenames listed there.
+
 Save the [four LTA GeoJSON files](public/map/JUNCTIONS.txt) in `TRANSIT` as `traffic-sign.geojson`, `signal-aspect.geojson`, `taxi-stop.geojson` and `school-zone.geojson`.
 
 New snapshots can change IDs and service totals. Use an isolated checkout for regeneration.
@@ -263,11 +269,13 @@ python public/map/build_corners.py "$RIDE"
 python public/map/build_food_centre.py
 node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$TRANSIT/Singapore.osm.pbf"
 npm run curbs
-node --import tsx deck-approach-test.ts --apply
 python -B public/map/build_passages.py "$BASE"
 python -B public/map/build_stops.py
 python -B public/map/build_platforms.py "$TRANSIT/ltastops.geojson"
 python -B public/map/build_junctions.py "$TRANSIT/traffic-sign.geojson" "$TRANSIT/signal-aspect.geojson" "$TRANSIT/taxi-stop.geojson" "$TRANSIT/school-zone.geojson"
+node --import tsx deck-approach-test.ts --apply
+python -B public/map/build_grounds.py "$BASE" "$TRANSIT/carpark-outlines.geojson" "$TRANSIT/carparks.csv" "$TRANSIT/parking-lot.geojson" "$TRANSIT/parks.geojson" "$TRANSIT/recycling.geojson"
+npm run test-grounds -- --all
 npm run test-junctions
 npm run test-ecolinks
 npm run test-greenery

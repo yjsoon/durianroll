@@ -15,9 +15,10 @@ export default defineConfig({
           if (!name) return
           if (/^(wayfinding|neighbourhoods)\.json$/.test(name)) return 'streets'
           if (name === 'kerb-shifts.json') return 'kerbs'
+          if (/^(mrt|footbridges|changi|lanes)\.json$/.test(name)) return 'transport'
           if (name.endsWith('.json')) return 'places'
           if (
-            /^(art|geo|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data)\.ts$/.test(
+            /^(art|geo|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data|bus-body|coachwork|playground|platform|shelter|woodland|ground-paint|visible-rows)\.ts$/.test(
               name,
             )
           )
