@@ -60,6 +60,11 @@ export class LiteRenderer {
   image!: ImageData
   buf!: Uint32Array
   private clearing = false
+  private focusX = 0
+  private focusY = 0
+  private focusReach = Infinity
+  private focusRadius = 0
+  private focal = 1
   depth!: Float32Array
   projected = new Float32Array(0)
   view = new T.Matrix4()
@@ -96,6 +101,7 @@ export class LiteRenderer {
     scene.updateMatrixWorld()
     this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.view)
+    this.focal = 0.5 * this.h * camera.projectionMatrix.elements[5]
     this.near = camera.near
     this.far = camera.far
     const f = scene.fog as T.Fog
@@ -151,6 +157,16 @@ export class LiteRenderer {
     const geo = m.geometry,
       material = m.material as T.MeshLambertMaterial
     if (!geo.attributes.position?.count) return
+    // Open playground equipment gets the same circular sightline as in
+    // WebGL. A back wall, the lower steps and the net behind the fruit stay.
+    const centre = material.userData.durianEye as T.Vector4 | undefined
+    if (centre && centre.w > 0 && centre.z < -centre.w * 0.21) {
+      const pixel = -this.focal / centre.z
+      this.focusX = this.w * 0.5 + centre.x * pixel
+      this.focusY = this.h * 0.5 - centre.y * pixel
+      this.focusReach = -1 / (centre.z + 0.195 * centre.w)
+      this.focusRadius = (0.659 * centre.w * pixel) ** 2
+    } else this.focusReach = Infinity
     if (!geo.boundingSphere) geo.computeBoundingSphere()
     if (m instanceof T.InstancedMesh) {
       for (let i = 0; i < m.count; i++) {
@@ -445,6 +461,8 @@ export class LiteRenderer {
           continue
         }
         if (iz <= depth[off]) continue
+        if (iz > this.focusReach && (col - this.focusX) ** 2 + (row - this.focusY) ** 2 < this.focusRadius)
+          continue
         if (tex && uv) {
           const A = (U * a * uv[i] + V * b * uv[j] + W * c * uv[k]) / iz,
             B = 1 - (U * a * uv[i + 1] + V * b * uv[j + 1] + W * c * uv[k + 1]) / iz

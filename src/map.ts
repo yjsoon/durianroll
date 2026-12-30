@@ -35,7 +35,7 @@ import walks from './footways.json'
 import grounds from './grounds.json'
 import type { Grounds } from './grounds'
 import { passengerCar, bodyVariant } from './fleet'
-import { yardModel } from './playground'
+import { yardModel, slideSection } from './playground'
 import { roadModel } from './vehicles'
 import measured from './street-files.json'
 import { Hall } from './hall'
@@ -402,6 +402,37 @@ export class IslandMap {
   horizon = skylineBatch()
   rows = new VisibleRows()
   props = new Map<number, T.InstancedMesh>()
+  // Stairs, open goal frames and shelters remain underneath the player.
+  // Cover just the part between the lens and the fruit.
+  readonly openFrames: T.InstancedMesh[] = []
+  private hoods: { item: Item; slot: number; stored?: T.Matrix4 }[] = []
+  private roofs?: T.InstancedMesh
+  private cutRoofs(cam: T.Vector3, target: T.Vector3, d: number) {
+    if (!this.roofs) return
+    for (const o of this.hoods) {
+      const t = o.item
+      const dx = t.x - 0.36 * Math.cos(t.yaw) - target.x
+      const dz = t.z + 0.36 * Math.sin(t.yaw) - target.z
+      // Cut the pitched hood as a whole if it would be in front of
+      // the near cheek. Keep both side walls and every tread.
+      const eyeX = cam.x - target.x,
+        eyeZ = cam.z - target.z
+      const f = clamp((dx * eyeX + dz * eyeZ) / Math.max(0.01, eyeX * eyeX + eyeZ * eyeZ), 0, 1)
+      const y = target.y + f * (cam.y - target.y) - floorAt(t)
+      const hide =
+        y > 1.88 - d * 0.52 &&
+        y < 2.69 + d * 0.46 &&
+        (dx - f * eyeX) ** 2 + (dz - f * eyeZ) ** 2 < (0.81 + d * 0.52) ** 2
+      if (hide && !o.stored) {
+        o.stored = new T.Matrix4()
+        this.rows.original(this.roofs, o.slot, o.stored)
+        this.rows.set(this.roofs, o.slot, this.hidden)
+      } else if (!hide && o.stored) {
+        this.rows.set(this.roofs, o.slot, o.stored)
+        o.stored = undefined
+      }
+    }
+  }
   street = road()
   // The carpark, conserved shop bays and rounded corner staircases
   // should still read in an aerial view. Keep the street meshes intact for
@@ -1188,6 +1219,7 @@ export class IslandMap {
     const m = this.horizon,
       g = this.game
     this.hall.cover(g, cam)
+    if (this.hoods.length) this.cutRoofs(cam, target, d)
     this.central.cover(cam, target, d, shader)
     this.shopfronts?.screen(cam, target, d)
     if (this.railway.root.visible) this.railway.cover(cam, target, d)
@@ -1267,6 +1299,8 @@ export class IslandMap {
     this.woodland?.begin()
     this.stopSigns.begin()
     this.obstacles.length = 0
+    this.hoods.length = 0
+    if (this.roofs) this.roofs.count = 0
     const exiting = this.indoor && hallLocal(g.x, g.z).u >= 20
     for (const s of g.items) {
       if (s.crown) {
@@ -1330,17 +1364,19 @@ export class IslandMap {
             : new T.InstancedMesh(
                 car
                   ? roadModel(s.k, trim, coarse)
-                  : s.k === 76
-                    ? yardModel(76, coarse)
-                    : s.k === 35
-                      ? shelter(pad, coarse)
-                      : board
-                        ? streetBlade(board, coarse)
-                        : s.k === signal || s.k === crossing || s.k === beacon
-                          ? poleModel(s.k, false, s.timer, s.school, coarse)
-                          : coarse
-                            ? smallModel(s.k)
-                            : model(s.k),
+                  : s.k === 72 && !coarse
+                    ? slideSection(false)
+                    : s.k === 76
+                      ? yardModel(76, coarse)
+                      : s.k === 35
+                        ? shelter(pad, coarse)
+                        : board
+                          ? streetBlade(board, coarse)
+                          : s.k === signal || s.k === crossing || s.k === beacon
+                            ? poleModel(s.k, false, s.timer, s.school, coarse)
+                            : coarse
+                              ? smallModel(s.k)
+                              : model(s.k),
                 mat,
                 s.k === 35 ? 64 : board ? 212 : car || s.k >= 70 ? 256 : 2600,
               )
@@ -1350,6 +1386,10 @@ export class IslandMap {
         m.frustumCulled = false
         this.scene.add(m)
         this.props.set(key, m)
+        if ([72, 74, 75, 81, 84, 85, 86].includes(s.k)) {
+          m.userData.openFrame = true
+          this.openFrames.push(m)
+        }
       }
       if (m.count >= m.instanceMatrix.count) continue
       const floor = floorAt(s)
@@ -1360,9 +1400,20 @@ export class IslandMap {
       if (s.rail !== undefined) ob.scale.set(s.rail, 2.6, 2.6)
       else ob.scale.setScalar(s.s)
       ob.updateMatrix()
-      if (d < 60 && s.s > d * 0.37 && near(s.x, s.z, g.x, g.z, 12 + d * 10 + s.s))
+      if (d < 60 && !m.userData.openFrame && s.s > d * 0.37 && near(s.x, s.z, g.x, g.z, 12 + d * 10 + s.s))
         this.obstacles.push({ m, item: s, slot: m.count })
       m.setMatrixAt(m.count++, ob.matrix)
+      if (s.k === 72 && !coarse) {
+        if (!this.roofs) {
+          this.roofs = new T.InstancedMesh(slideSection(true), mat, 256)
+          this.roofs.count = 0
+          this.roofs.castShadow = this.roofs.receiveShadow = true
+          this.roofs.frustumCulled = false
+          this.scene.add(this.roofs)
+        }
+        this.hoods.push({ item: s, slot: this.roofs.count })
+        this.roofs.setMatrixAt(this.roofs.count++, ob.matrix)
+      }
       if (
         s.k !== 41 &&
         s.k !== signal &&
@@ -1392,6 +1443,15 @@ export class IslandMap {
     this.rows.begin()
     this.woodland?.finish(this.rows)
     this.rows.record(blobs)
+    if (this.roofs) {
+      this.roofs.visible = !!this.roofs.count
+      if (this.roofs.visible) {
+        this.roofs.instanceMatrix.clearUpdateRanges()
+        this.roofs.instanceMatrix.addUpdateRange(0, this.roofs.count * 16)
+        this.roofs.instanceMatrix.needsUpdate = true
+        this.rows.record(this.roofs)
+      }
+    }
     this.plates.finish(g.x, g.z)
     this.stopSigns.finish()
     blobs.instanceMatrix.clearUpdateRanges()

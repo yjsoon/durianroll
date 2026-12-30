@@ -74,6 +74,7 @@ export class View {
   private lastPlane = -10
   private lastCarriage = -10
   private seaBlend = 0
+  private chute = 0
   crown?: T.Group
   readonly sparks = new Sparks()
   readonly ride = new Ride()
@@ -212,6 +213,7 @@ export class View {
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
     this.ride.reset()
+    this.chute = 0
     this.sparks.clear()
     this.coffee.mesh.visible = false
     this.flights.forEach((a) => {
@@ -405,6 +407,13 @@ export class View {
     const portrait = clamp((0.8 - cam.aspect) * 3, 0, 1)
     let pitch =
       0.079 + 0.235 * scale + 0.32 * clamp(Math.log2(d / 162) * 0.41, 0, 1) + this.tilt - portrait * 0.035
+    const clearance = g.slide.camera(g)
+    if (this.chute || clearance) {
+      this.chute +=
+        (clearance - this.chute) * (dt ? 1 - Math.exp(-dt * (clearance > this.chute ? 19 : 7)) : 1)
+      if (this.chute < 0.001) this.chute = 0
+      pitch += this.chute * 0.72
+    }
     const indoor = g.indoors
     const { u, v: hallV } = hallLocal(x, z)
     if (indoor)
@@ -574,11 +583,12 @@ export class View {
     if (this.victory) this.victory.pose(g.winTime)
     const cut = !(this.renderer instanceof LiteRenderer)
     this.map.highway?.prepareLens(g)
+    this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
+    for (const frame of this.map.openFrames) this.sightline.use(frame)
     if (cut) {
       this.map.shopfronts?.cover(this.sightline)
       this.map.overpasses.cover(this.sightline)
       this.map.gantries.cover(this.sightline)
-      this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
       this.sightline.use(this.map.horizon)
       for (const mesh of this.map.central.root.children) this.sightline.use(mesh)
     }

@@ -136,7 +136,7 @@ function bbq(a: Body, simple: boolean) {
 
 // Recessed treads feed a smooth steel chute. The other end is an open
 // stair. Physical contact uses six progressively higher climbable steps.
-function slide(a: Body, simple: boolean) {
+function slide(a: Body, simple: boolean, roof = true) {
   const post = 0x008988
   for (const s of half)
     for (const z of half) {
@@ -162,10 +162,27 @@ function slide(a: Body, simple: boolean) {
   }
   for (let j = 0; j < 6; j++)
     a.box(j % 2 ? 0xf1c040 : 0xe65e43, -1.518 + j * 0.138, 0.163 + 0.182 * j, 0, 0.177, 0.065, 0.798)
+  if (roof) slideRoof(a)
+}
+function slideRoof(a: Body) {
   a.add(cone, 0xe85342, -0.36, 2.28, 0, 1.584, 0.61, 1.577, Math.PI / 8)
   a.add(gem, gold, -0.36, 2.61, 0, 0.157)
 }
 
+// Keep the canopy and railings in distinct batches near the player.
+// Leave the distant models and collectible thumbnails in one piece.
+export function slideSection(roof: boolean) {
+  const key = roof ? 472 : 372
+  const cached = cache.get(key)
+  if (cached) return cached
+  const a = new Body()
+  if (roof) slideRoof(a)
+  else slide(a, false, false)
+  const scale = 1 / outside[2][1]
+  const geo = a.geo().scale(scale, scale, scale)
+  cache.set(key, geo)
+  return geo
+}
 function exercise(a: Body, simple: boolean) {
   for (const d of half) {
     const x = d * 0.832

@@ -1,7 +1,8 @@
 import { finishTiles } from './tiles-test'
 import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game'
-import { Vector3 } from 'three'
+import { Vector3, InstancedMesh } from 'three'
+import { slideSection } from './src/playground'
 import { vehicleBlocksView } from './src/actors'
 import { vehicleDimensions } from './src/fleet'
 import { makeProp } from './src/items'
@@ -180,3 +181,48 @@ for (const k of [15, 16, 21, 54, 55, 56, 57, 19, 19]) {
   }
 }
 console.log(samples, 'vehicle headings checked on the ground and on the roof')
+
+// Visit a real slide behind the market. The canopy should give way over
+// the platform, but the camera must still see the bed and exit ramp.
+game.sea = false
+game.d = view.d = 0.6
+game.yaw = Math.PI / 2 + 1.537
+await map.jump(-2829.5175888294, 49.6219872244, true)
+await finishTiles()
+view.arrive()
+const section = (hood: boolean) =>
+  view.scene.children.find(
+    (m): m is InstancedMesh => m instanceof InstancedMesh && m.geometry === slideSection(hood),
+  )
+const visible = (hood: boolean) => {
+  const m = section(hood)
+  if (!m?.visible) return false
+  const a = m.instanceMatrix.array
+  for (let i = 0; i < m.count * 16; i += 16)
+    if (Math.abs(a[i + 12] + 2829.4) < 0.1 && Math.abs(a[i + 14] - 53.1) < 0.1 && a[i + 5] > 0) return true
+  return false
+}
+frame('ride')
+assert(visible(true) && visible(false))
+const initialR = r.render
+r.render = () => {}
+for (let i = 1; i <= 330; i++) {
+  const { x, z } = game
+  game.step(1 / 60, 0, 1)
+  view.roll(game.x - x, game.z - z)
+  view.draw(1 / 60, time + i / 60)
+  if ([156, 187, 201].includes(i)) {
+    r.render = initialR
+    frame('ride-' + i)
+    r.render = () => {}
+    assert(visible(false), 'the slide must never wink out under the rider')
+    if (i === 156) assert(!visible(true), 'cut away the canopy')
+    if (i === 187) assert(view.camera.position.y > view.shell.position.y + 1.5, 'look down on the chute')
+  }
+}
+r.render = initialR
+assert(!game.slide.supported && game.slide.thrill > 0)
+game.yaw += Math.PI
+frame('ride-again')
+assert(visible(true) && visible(false))
+console.log('Hood, slide support, run-out and return passed')

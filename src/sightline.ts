@@ -30,6 +30,7 @@ export class Sightline {
       if (!cut) {
         // Never alter a material shared with a pickup or the player.
         cut = original.clone()
+        cut.userData.durianEye = this.focus
         const key = original.customProgramCacheKey()
         cut.customProgramCacheKey = () => key + '-sightline'
         cut.onBeforeCompile = (shader, renderer) => {

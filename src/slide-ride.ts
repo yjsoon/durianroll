@@ -1,4 +1,4 @@
-import { clamp } from './geo'
+import { clamp, smooth } from './geo'
 import type { Item } from './items'
 
 // Ramp support for a small fruit. Use the perpendicular distance from
@@ -8,13 +8,14 @@ export class SlideRide {
   private track?: Item
   private onChute = false
   private speed = 0
+  private clearance?: Item
   private end = -10
   private now = 0
   private last = -Infinity
   private crossed = false
   thrill = -10
   clear() {
-    this.track = undefined
+    this.track = this.clearance = undefined
     this.speed = 0
     this.end = this.thrill = -10
     this.last = -Infinity
@@ -27,6 +28,29 @@ export class SlideRide {
       this.speed = 0
       this.onChute = this.crossed = false
     }
+  }
+  // As the durian crests the platform, look down the chute. A stopped
+  // player can still look around at the foot without seeing the underside
+  // of the steel sheet. Turning away immediately releases the camera.
+  camera(g: { x: number; z: number; yaw: number; d: number }) {
+    const t = this.clearance
+    if (!t || g.d > 1.2) return 0
+    const dx = g.x - t.x,
+      dz = g.z - t.z
+    const c = Math.cos(t.yaw),
+      s = Math.sin(t.yaw)
+    const u = c * dx - s * dz,
+      v = s * dx + c * dz
+    if (u > 5 || u < -3 || Math.abs(v) > 4) {
+      this.clearance = undefined
+      return 0
+    }
+    return (
+      smooth(-0.69, 0.49, u) *
+      smooth(4.05, 2.3, u) *
+      smooth(1.26, 0, Math.abs(v)) *
+      smooth(0.17, 0.92, Math.sin(g.yaw + t.yaw))
+    )
   }
   get supported() {
     return this.last === this.now
@@ -72,7 +96,7 @@ export class SlideRide {
       g.vx -= side * s
       g.vz -= side * c
     }
-    this.track = t
+    this.track = this.clearance = t
     this.last = this.now
     const speed = c * g.vx - s * g.vz
     const r = g.d * 0.49
