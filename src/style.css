@@ -528,7 +528,16 @@ article {
   border-width: 2px;
   padding: 9px;
 }
+@media (max-width: 1050px) {
+  .flick-tip {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
+  #tips .touch {
+    text-align: center;
+    line-height: 1.22;
+  }
   .touch {
     display: inline;
   }

@@ -217,6 +217,46 @@ for (const hz of rates) {
     }
   }
 }
+// Keep the low-roof grace while winding up. A tall wall rejects
+// the same charge. Repeated keydown and sub-frame taps can't recharge it.
+for (const hz of rates) {
+  for (const height of [9, 17]) {
+    const a = wall(height)
+    a.quick = true
+    a.z = 10
+    a.flick.held = true
+    for (let n = 0; n < hz; n++) a.step(1 / hz, 0, 1, true)
+    assert(a.flick.fill === 1 && a.z === 10)
+    a.flick.held = false
+    let bounced = false,
+      ascent = 0
+    for (let n = 0; n < hz; n++) {
+      a.step(1 / hz, 0, 0)
+      if (height === 17) {
+        assert(a.z >= 6.37 - 0.00001 && !a.roof)
+        if (a.vz > 0 && a.flick.struck > 0) bounced = true
+      }
+      ascent = Math.max(ascent, a.roof)
+    }
+    if (height === 17) assert(bounced && !a.flick.running)
+    else assert(ascent > 8.9)
+    assert(!a.taken.has('low'))
+    a.flick.held = true
+    for (let n = 0; n < hz; n++) a.step(1 / hz, 0, 0)
+    assert(!a.flick.drawing && !a.flick.running)
+    a.flick.held = false
+    a.step(1 / hz, 0, 0)
+    a.flick.held = true
+    a.step(1 / hz, 0, 0)
+    assert(a.flick.drawing)
+    a.flick.held = false
+    a.step(1 / hz, 0, 0)
+    assert(!a.flick.running)
+  }
+}
+console.log(
+  'Flick launch, wall rebound, measured roof climb, held inputs and cooldown at ' + rates.join(', ') + ' Hz',
+)
 // A stalled corner case beside the first cart. Starting against the
 // stalls and then rolling straight must get the player to the street.
 for (const hz of rates) {

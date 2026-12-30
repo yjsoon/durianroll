@@ -40,6 +40,7 @@ if (!mode) {
     'hoops',
     'football',
     'slide',
+    'flick',
     'streetBoard',
     'electric',
     'replay',
@@ -353,6 +354,51 @@ if (production) {
   process.exit(0)
 }
 await step(3)
+if (mode === 'flick') {
+  const g = game!,
+    canvas = $('view'),
+    palm = { pointerType: 'touch', pointerId: 12, clientX: 292, clientY: 532 }
+  const startX = g.x,
+    startZ = g.z,
+    yaw = g.yaw
+  key('keydown', 'KeyB')
+  await step(16)
+  assert(g.flick.fill > 0.7 && g.flick.fill < 1)
+  key('keydown', 'Escape')
+  await step(2)
+  key('keyup', 'KeyB')
+  assert(!g.flick.drawing)
+  action('Resume')
+  await step(2)
+  assert(!g.flick.running)
+  canvas.onpointerdown(palm)
+  canvas.onpointermove({ ...palm, clientX: 317 })
+  await step(26)
+  assert(!g.flick.drawing && g.yaw > yaw + 0.1)
+  canvas.onpointermove(palm)
+  canvas.onlostpointercapture(palm)
+  canvas.onpointerdown(palm)
+  await step(20)
+  assert(g.flick.drawing)
+  canvas.onpointercancel(palm)
+  canvas.onlostpointercapture(palm)
+  await step(4)
+  assert(!g.flick.running && g.flick.fired < 0)
+  canvas.onpointerdown(palm)
+  await step(32)
+  assert(g.flick.fill === 1 && $('combo').textContent.includes('Release!'))
+  assert(Math.hypot(startX - g.x, startZ - g.z) < 0.02)
+  canvas.onlostpointercapture(palm)
+  await step(12)
+  assert(g.flick.running && g.flick.progress === 3 && g.flick.scored > 0 && g.points >= 300)
+  assert($('combo').textContent.includes('+300'))
+  assert(Math.hypot(startX - g.x, startZ - g.z) > 1.4)
+  key('keydown', 'KeyS')
+  await step(1)
+  assert(!g.flick.running)
+  key('keyup', 'KeyS')
+  console.log('Flick aim, menu, touch cancel, drag, launch, variety bonus and brake passed')
+}
 if (mode === 'erp') {
   const g = game!
   assert(g.outing && !g.countdown && g.cruise)

@@ -1,3 +1,4 @@
+import { Flick } from './flick'
 import { Traction } from './traction'
 import { Play, isMatchBall } from './kick'
 import type { AfterSchool } from './after-school'
@@ -221,6 +222,7 @@ export class Game {
     }
     return !this.carriage || !separated(this.carriage)
   }
+  readonly flick = new Flick()
   readonly traction = new Traction()
   readonly play = new Play()
   afterSchool?: AfterSchool
@@ -632,6 +634,7 @@ export class Game {
     if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
     this.taken.add(t.id)
     this.count++
+    if (this.flick.running) this.flick.collect(this, t)
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)
     if (isSite(t)) {
       this.landmarks++
@@ -771,7 +774,9 @@ export class Game {
       const shift = mobile ? Math.min(penetration, r * 0.29) : penetration
       this.x += nx * shift
       this.z += nz * shift
-      const bounce = force * (1 + (power > 0.33 ? 0.32 : 0.0))
+      const dash = this.flick.running
+      if (dash) this.flick.hit(this.elapsed, power)
+      const bounce = force * (1 + (power > 0.33 ? (dash ? 0.45 : 0.32) : 0.0))
       this.vx += nx * bounce
       this.vz += nz * bounce
     }
@@ -1014,8 +1019,10 @@ export class Game {
       this.turnOff = undefined
       this.vx = this.vz = 0
     }
-    this.boosting = !!(boost && (side || forward || this.cruise))
-    if (side || forward) this.moving = true
+    const flick = this.flick
+    if (flick.held || flick.drawing || flick.running || flick.blocked) flick.advance(this, dt, side, forward)
+    this.boosting = flick.running || (!flick.drawing && !!(boost && (side || forward || this.cruise)))
+    if (side || forward || flick.drawing || flick.running) this.moving = true
     if (!this.moving) return
     this.elapsed += dt
     this.streak.expire(this.elapsed)
@@ -1041,7 +1048,7 @@ export class Game {
         : this.indoors
           ? Math.min(3.45, 1.08 + 0.94 * d)
           : Math.max(1.85, Math.pow(d, 0.77) * 2.1)) *
-        (boost ? 1.8 : 1) *
+        (boost && !flick.running ? 1.8 : 1) *
         (this.fast ? 1 : this.sea ? 0.58 : 0.75) *
         (1 - this.climb * 0.21)) /
       Math.max(1, Math.hypot(side, forward))
@@ -1050,15 +1057,30 @@ export class Game {
       s = Math.sin(this.yaw)
     if (this.cruise && this.carriage) drive(this, side, boost, dt)
     else {
-      this.vx += ((side * c + forward * s) * sp - this.vx) * f
-      this.vz += ((side * s - forward * c) * sp - this.vz) * f
+      if (flick.drawing) {
+        const brake = Math.exp(-dt * 21)
+        this.vx *= brake
+        this.vz *= brake
+      } else if (flick.running) {
+        const pace = sp * (1.24 + 1.53 * flick.strength) * Math.max(1, Math.hypot(side, forward))
+        const thrust = 1 - Math.exp(-dt * 32)
+        this.vx += (flick.x * pace - this.vx) * thrust
+        this.vz += (flick.z * pace - this.vz) * thrust
+      } else {
+        this.vx += ((side * c + forward * s) * sp - this.vx) * f
+        this.vz += ((side * s - forward * c) * sp - this.vz) * f
+      }
       this.slide.push(this, dt, forward < -0.2)
       this.x = clamp(this.x + this.vx * dt, -29800, 27500)
       this.z = clamp(this.z + this.vz * dt, -21900, 15000)
       if (this.express && this.d <= 6.3) roadContact(this)
       else this.carriage = undefined
     }
-    this.scramble.aim(this.elapsed, side * c + forward * s, side * s - forward * c)
+    this.scramble.aim(
+      this.elapsed,
+      flick.drawing ? 0 : side * c + forward * s,
+      flick.drawing ? 0 : side * s - forward * c,
+    )
     this.trail.stamp(this.x, this.z, d)
     this.underBlock = undefined
     this.underLink = undefined

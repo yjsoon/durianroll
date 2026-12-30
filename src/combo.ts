@@ -85,6 +85,12 @@ export function canPull(g: Game, it: Item, dist: number) {
 
 export function meter(g: Game) {
   if (g.won) return
+  const flick = g.flick
+  if (flick.drawing)
+    return { label: flick.fill === 1 ? 'Release!' : 'Flick', fill: flick.fill, gold: flick.fill > 0.9 }
+  if (g.elapsed - flick.scored < 1.35)
+    return { label: 'Flick! +300', fill: 1 - (g.elapsed - flick.scored) / 1.35, gold: true }
+  if (flick.running) return { label: 'Flick · ' + flick.progress + '/3', fill: flick.strength, gold: true }
   if (g.kopiLeft > 0)
     return {
       label: 'Kopi pull · ' + Math.ceil(g.kopiLeft) + 's',

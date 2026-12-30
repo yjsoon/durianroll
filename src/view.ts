@@ -1,3 +1,4 @@
+import { Skipping } from './flick-art'
 import { Grounding } from './grounding'
 import { MatchView } from './match-view'
 import { Ride } from './roll-feel'
@@ -61,6 +62,7 @@ export class View {
   shell = durian()
   gleam = new Gleam()
   match = new MatchView()
+  readonly skip = new Skipping()
   readonly grounding = new Grounding()
   readonly shadow = this.grounding.shadow
   private strait = new T.Color(0x39bed2)
@@ -178,6 +180,7 @@ export class View {
       this.shell,
       this.shadow,
       this.gleam.mesh,
+      this.skip.mesh,
       this.match.root,
       this.sparks.mesh,
       this.ride.burst,
@@ -214,6 +217,7 @@ export class View {
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
     this.ride.reset()
+    this.skip.reset()
     this.chute = 0
     this.match.reset()
     this.sparks.clear()
@@ -389,6 +393,7 @@ export class View {
     const ride = this.ride.sample(g, this.shell, this.stickers, d, dt, wet)
     this.ride.shape(g, this.shell, d, this.pop, this.camera)
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
+    this.skip.update(g, d, ground + offset, t, wet)
     this.sparks.update(dt, d)
     this.coffee.update(g, d, ground)
     const cam = this.camera,
@@ -539,7 +544,10 @@ export class View {
       g.steady || !g.boosting || g.sea
         ? 0
         : Math.min(4, (Math.hypot(g.vx, g.vz) / Math.max(1, d ** 0.77)) * 1.34)
-    this.boostFov = g.steady ? 0 : this.boostFov + (targetFov - this.boostFov) * (1 - Math.exp(-6 * dt))
+    const kick = g.flick.running ? g.flick.strength * 5.5 : -2.15 * g.flick.fill
+    this.boostFov = g.steady
+      ? 0
+      : this.boostFov + (targetFov + kick - this.boostFov) * (1 - Math.exp(-(g.flick.running ? 13 : 6) * dt))
     cam.fov = this.baseFov + this.boostFov
     cam.near = Math.max(0.035, d * 0.039)
     // Distant jets project into the skyline several kilometres before
@@ -765,6 +773,7 @@ export class View {
         this.map.highway.root,
         this.map.actors.root,
         this.gleam.mesh,
+        this.skip.mesh,
         this.sky,
         this.sparks.mesh,
         this.ride.burst,

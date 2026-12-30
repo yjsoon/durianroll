@@ -98,7 +98,15 @@ export class Ride {
     const shock = hit ? Math.sin(22 * age) * Math.exp(-age * 7.8) * Math.min(1.18, g.hitPower) : 0
     shell.scale.setScalar(d * (1 + pop))
     const landing = g.traction.compress(g.elapsed)
-    const load = clamp(landing * 0.235 + g.traction.brake * 0.058 - g.traction.falling * 0.038, -0.084, 0.19)
+    const charge = g.flick.fill,
+      release = g.elapsed - g.flick.fired
+    const anticipation =
+      charge * 0.148 - (release >= 0 ? 0.123 * smooth(0.18, 0.027, release) * g.flick.power : 0)
+    const load = clamp(
+      anticipation + landing * 0.235 + g.traction.brake * 0.058 - g.traction.falling * 0.038,
+      -0.105,
+      0.19,
+    )
     const squash = Math.abs(load) > 0.002 && !g.sea
     shell.matrixAutoUpdate = !hit && !squash
     shell.position.y += d * (this.load.spring + shock * 0.026)

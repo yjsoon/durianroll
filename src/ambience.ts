@@ -12,7 +12,7 @@ export const audioFiles = [...beds, ...effects, 'husk'] as const
 export function rolling(g: Game) {
   const { speed, skid, falling } = g.traction
   const pace = smooth(0.014, 1.9, speed)
-  const rate = clamp(0.55 + 0.52 * speed + 0.24 * skid, 0.55, 1.98)
+  const rate = clamp(0.55 + 0.52 * speed + 0.24 * skid + 1.23 * g.flick.fill, 0.55, 1.98)
   const air = g.waterContact || g.sea || g.won || !g.moving || g.showcase > 0
   const gain = air
     ? 0
@@ -20,7 +20,7 @@ export function rolling(g: Game) {
       smooth(0.035, 0.34, speed) *
       (1 - falling * 0.9) *
       (1 - 0.86 * smooth(50, 600, g.d))
-  return { gain, rate }
+  return { gain: air ? 0 : Math.max(gain, 0.048 * g.flick.fill), rate }
 }
 export function levels(g: Game) {
   const hall = g.indoors ? 1 - smooth(27, 47, hallLocal(g.x, g.z).u) : 0

@@ -76,7 +76,7 @@ export function setup() {
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
  <div id="replay" hidden><span id="stamp"></span><button id="speed" aria-label="Playback speed">1×</button><button id="islandRun" hidden>Island finale</button><button id="playNow">Play now</button></div>
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
- <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="touch">Drag left to roll · Right to look</span></div>
+ <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span></div>
  <div id="toasts" role="status"></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
@@ -97,6 +97,7 @@ export class Hud {
   sound = saves.getItem('sgSound') !== 'off'
   ctx?: AudioContext
   ambient?: Ambience
+  private flickScore = -10
   lastBeep = 0
   ticker = new Ticker()
   radar = new RadarBase()
@@ -369,12 +370,22 @@ export class Hud {
       this.show('result')
       return
     }
-    if (t - this.lastMap < 0.08 && g.sea === this.inStrait) return
+    if (t - this.lastMap < 0.08 && g.sea === this.inStrait) {
+      // Read a charge or a reward on the exact frame it happens.
+      if (g.flick.drawing || g.flick.running || (g.flick.scored !== this.flickScore && g.flick.scored >= 0))
+        this.updateCombo()
+      return
+    }
     this.inStrait = g.sea
     this.lastMap = t
     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
     this.clock()
     this.updateCombo()
+    const times = g.flick
+    if (times.scored >= 0 && times.scored !== this.flickScore) {
+      this.flickScore = times.scored
+      this.beep(1394)
+    }
     const [n, unit] = format(g.d).split(' ')
     el('size').innerHTML = n + ' <small>' + unit + '</small>'
     el('progress').style.width = 100 * progress(g.d) + '%'
@@ -1116,7 +1127,8 @@ export class Hud {
    <p class="status">${g.sets.count}/${sets.length} sets · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
-   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b></div>
+   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Flick</span><b>Hold B · Release</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b></div>
+   <p><b>Flick</b> · Hold B or press and hold the right side of the screen before moving. Aim with the movement controls. Release for a short dash. Scoop up three different kinds of things in one dash for 300 bonus points. Pull back to brake.</p>
    <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}

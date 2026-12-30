@@ -439,6 +439,7 @@ async function launch() {
   let touchBoost = false,
     move: number | undefined,
     look: number | undefined,
+    press = 0,
     originX = 0,
     originY = 0,
     lx = 0,
@@ -448,6 +449,8 @@ async function launch() {
   const clear = () => {
     keys.clear()
     move = look = undefined
+    press = -1
+    game.flick.cancel()
     touchBoost = false
     side = forward = 0
     el('stick').hidden = true
@@ -537,6 +540,8 @@ async function launch() {
     if (watch || lost || hud.paused || game.showcase > 0) return
     canvas.setPointerCapture(e.pointerId)
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.55) {
+      if (move !== undefined) return
+      if (press < 0.235) press = -1
       move = e.pointerId
       originX = e.clientX
       originY = e.clientY
@@ -546,6 +551,8 @@ async function launch() {
       stick.style.top = originY + 'px'
       stick.firstElementChild!.setAttribute('style', '')
     } else {
+      if (look !== undefined) return
+      press = move === undefined && e.pointerType === 'touch' ? 0 : -1
       look = e.pointerId
       lx = e.clientX
       ly = e.clientY
@@ -566,10 +573,22 @@ async function launch() {
       )
     }
     if (look === e.pointerId) {
+      // Reserve a short stationary press for Flick. A camera drag or
+      // simultaneous look-and-roll has priority until the charge starts.
+      if (press >= 0 && press < 0.235) {
+        if (Math.hypot(e.clientX - lx, e.clientY - ly) < 8) return
+        press = -1
+      }
       game.yaw += (e.clientX - lx) * 0.006
       view.tilt = clamp(view.tilt + (e.clientY - ly) * 0.004, game.indoors ? -0.11 : -0.46, 0.74)
       lx = e.clientX
       ly = e.clientY
+    }
+  }
+  canvas.onpointercancel = (e) => {
+    if (look === e.pointerId) {
+      press = -1
+      game.flick.cancel()
     }
   }
   canvas.onlostpointercapture = (e) => {
@@ -579,7 +598,10 @@ async function launch() {
       side = forward = 0
       el('stick').hidden = true
     }
-    if (look === e.pointerId) look = undefined
+    if (look === e.pointerId) {
+      look = undefined
+      press = -1
+    }
   }
   canvas.onwheel = (e) => {
     e.preventDefault()
@@ -618,6 +640,8 @@ async function launch() {
       const b = forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
       game.yaw += (key('KeyE') - key('KeyQ')) * dt * 2
       view.zoom = clamp(view.zoom + dt * (key('Minus') - key('Equal')), 0.66, 2.15)
+      if (look !== undefined && press >= 0) press += dt
+      game.flick.held = keys.has('KeyB') || (look !== undefined && press >= 0.235)
       const x = game.x,
         z = game.z,
         n = Math.ceil(dt * 90)

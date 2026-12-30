@@ -18,7 +18,7 @@ export default defineConfig({
           if (/^(mrt|footbridges|changi|lanes)\.json$/.test(name)) return 'transport'
           if (name.endsWith('.json')) return 'places'
           if (/^(hud|atlas-view|radar|guide)\.ts$/.test(name)) return 'guide'
-          if (/^(traction|scramble|slide-ride|roll-feel|combo|inventory|pickup-fx|sightline)\.ts$/.test(name))
+          if (/^(flick|traction|scramble|slide-ride|roll-feel|combo|inventory|pickup-fx|sightline)\.ts$/.test(name))
             return 'rolling'
           if (
             /^(art|geo|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data|bus-body|coachwork|playground|platform|shelter|woodland|ground-paint|visible-rows)\.ts$/.test(
