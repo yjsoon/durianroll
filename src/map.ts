@@ -1,4 +1,5 @@
-import { Passages, type PassageRow } from './passages'
+import { lowerFloor, upperTrim } from './passage-art'
+import { Passages, type Passage, type PassageRow } from './passages'
 import { placeGantries } from './erp'
 import { GantryView } from './erp-art'
 import { deckArt, serviceBays } from './deck-art'
@@ -97,6 +98,7 @@ function architecture(
   name: string,
   home?: Flat,
   open?: VoidDeck,
+  passage?: Passage,
 ) {
   const g = new T.Group(),
     a = new Art(),
@@ -114,7 +116,8 @@ function architecture(
               ? 4
               : 0
   const [wallTint, roofTint] = ways.finishes[id] ?? []
-  const h = Math.max(height, 2),
+  const lower = open ? soffit : (passage?.clearance ?? 0)
+  const h = Math.max(height, 2, lower + 0.24),
     floors = home?.[4] ?? Math.max(1, Math.round(h / 3.25))
   const flat = r.map((v, i) => v - (i % 2 ? z : x))
   const roof = polygon(flat),
@@ -132,12 +135,13 @@ function architecture(
     a.add(roof, 0xe3ded2, 0, soffit, 0)
     a.add(roof, 0xc9c4b4, 0, 0.068, 0)
   }
-  const lower = open ? soffit : 0
+  if (passage) a.add(roof, passage.kind === 'glass' ? 0xe8ddca : 0xd0d0c6, 0, lower, 0)
   roof.dispose()
   const details = new Art(),
     hdb = type.startsWith('hdb')
   const accent = [0x3eaaaa, 0xf1a263, 0xe67b5a, 0x699ec9, 0x7ca95d][id % 5]
   const uvs: number[] = []
+  const fascia = passage && (passage.kind === 'glass' || passage.kind === 'shelter' || h - lower < 1.8)
   for (let i = 0; i < flat.length; i += 2) {
     const j = (i + 2) % flat.length,
       ax = flat[i],
@@ -158,7 +162,8 @@ function architecture(
       1,
       angle,
     )
-    if (width > 3.9) {
+    if (passage) upperTrim(details, passage, ax, az, bx, bz, h, face, accent)
+    else if (width > 3.9) {
       const cx = (ax + bx) * 0.5,
         cz = (az + bz) * 0.5
       details.box(s === 2 ? 0xbe4d2e : cream, cx, h - 0.052, cz, width + 0.14, 0.233, 0.49, angle)
@@ -215,8 +220,10 @@ function architecture(
       }
     }
     const cols = s >= 2 ? n / 4 : n,
-      rows = s >= 2 ? (floors - (open ? 1 : 0)) / 3 : floors
-    uvs.push(0, rows, cols, rows, 0, 0, cols, 0)
+      levels = passage ? Math.max(1, Math.round((h - lower) / 3.25)) : floors - (open ? 1 : 0),
+      rows = s >= 2 ? levels / 3 : levels
+    if (fascia) uvs.push(0, 0, 0, 0, 0, 0, 0, 0)
+    else uvs.push(0, rows, cols, rows, 0, 0, cols, 0)
   }
   const top = a.p.length / 3 - uvs.length / 2
   if (h > 9 && inPoly(0, 0, ring(flat))) {
@@ -224,8 +231,10 @@ function architecture(
     details.box(0xb5c8c5, 0, h + 1.347, 0, 4.112, 0.19, 3.314)
     if (hdb) details.cyl(0x8fa9b4, 0, h + 2.401, 0, 2.385, 1.974)
   }
+  const piers = passage && lowerFloor(g, details, passage, x, z, tint, a.i.length, ring(r))
   const cover = open && deckArt(details, open, x, z, accent, a.i.length)
   const geo = a.geo(details)
+  if (piers) g.userData.revealPiers = piers.reveal.bind(piers, geo)
   if (cover) g.userData.revealDeck = cover.reveal.bind(cover, geo)
   const coords = new Float32Array(geo.attributes.position.count * 2)
   coords.set(uvs, top * 2)
@@ -235,7 +244,7 @@ function architecture(
   m.receiveShadow = true
   g.add(m)
   g.position.set(x, 0, z)
-  if (home) addBlockPlate(g, home, old)
+  if (home && !passage) addBlockPlate(g, home, old)
   return g
 }
 function strip(a: Art, line: number[], w: number, x: number, z: number, bound: number, surveyed: boolean) {
@@ -267,7 +276,7 @@ function clear(o: T.Object3D) {
   o.traverse((c) => {
     if (c instanceof T.Mesh) {
       c.geometry.dispose()
-      if (c.userData.blockPlate) {
+      if (c.userData.blockPlate || c.userData.passagePlate) {
         c.material.map?.dispose()
         c.material.dispose()
       }
@@ -371,6 +380,7 @@ export class IslandMap {
             name,
             this.housing?.byIndex.get(id),
             this.game.deck(id),
+            this.game.openings.get(id),
           ),
         )
         return
@@ -921,6 +931,7 @@ export class IslandMap {
               name,
               this.housing?.byIndex.get(id),
               this.game.deck(id),
+              this.game.openings.get(id),
             )
           this.prepared.delete(id)
           this.scene.add(b)

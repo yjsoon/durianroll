@@ -595,9 +595,19 @@ export class View {
       const footprint = g.footprints.get(i)
       b.visible = true
       const open = b.userData.passage
-      if (open && g.d + g.roof <= open.limit + 1e-7 && y < open.clearance) {
-        if (cut) this.sightline.use(b)
-        continue
+      if (open) {
+        const below = g.d + g.roof <= open.limit + 1e-7 && y < open.clearance
+        b.userData.revealPiers(
+          x,
+          z,
+          cam.position.x,
+          cam.position.z,
+          below && Math.abs(x - u) < w * 0.5 + dist + d && Math.abs(z - v) < l * 0.5 + dist + d ? d : 0,
+        )
+        if (below) {
+          if (cut) this.sightline.use(b)
+          continue
+        }
       }
       if (b.userData.revealDeck) {
         const near =
