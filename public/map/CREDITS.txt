@@ -178,3 +178,15 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+Detailed models and mobility
+/map/CBD.txt and /map/cbd.json cover the tower footprints and podiums.
+/map/CIVIC.txt documents the civic sites and public art.
+/map/MRT.txt explains the rail network and train simulation.
+/map/CHANGI.txt and /map/build_changi.py cover the airport and flights.
+/map/TRANSPORT.txt lists vehicle references and LTA registration data.
+The derived airport and surface rail data are available under ODbL 1.0.
+https://github.com/yjsoon/durianroll/blob/main/src/changi.json
+https://github.com/yjsoon/durianroll/blob/main/src/mrt.json
+The tree clusters in /map/canopy.bin are generated from the map's tree
+samples by /map/build_canopy.py. See the credits above for source terms.

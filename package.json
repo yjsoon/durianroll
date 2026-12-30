@@ -21,7 +21,11 @@
     "audit-roads": "node --import tsx streets.ts",
     "test-angles": "node --import tsx look-test.ts",
     "test-render": "node --import tsx render-test.ts",
-    "test-map": "node --import tsx map-test.ts"
+    "test-map": "node --import tsx map-test.ts",
+    "badges": "node --import tsx badges.ts",
+    "test-cbd": "node --import tsx cbd-test.ts",
+    "test-civic": "node --import tsx civic-test.ts",
+    "test-rail": "node --import tsx mrt-test.ts"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.1.0",
