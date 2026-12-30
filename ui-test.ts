@@ -12,7 +12,7 @@ import { radarPickups } from './src/radar'
 import { createCanvas, Path2D, GlobalFonts } from '@napi-rs/canvas'
 import { LiteRenderer } from './src/lite'
 import { Game } from './src/game'
-import { turns } from './src/drive'
+import { relaxed as turns } from './src/drive'
 import { heading } from './src/market'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -135,7 +135,8 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   }
   return c.getContext('2d')
 } as any
-const query = mode === 'replay' ? '?watch=mbs' : mode === 'trial' ? '?trial=0' : ''
+const query =
+  mode === 'replay' ? '?watch=mbs' : mode === 'trial' ? '?trial=0' : mode === 'freeRoll' ? '?pace=free' : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -331,10 +332,7 @@ if (mode === 'controls') {
   $('findFood').value = 'tiong bahru'
   $('findFood').oninput()
   assert($('noCentres').hidden)
-  assert.equal(
-    Array.from($('menu').querySelectorAll('button.food')).filter((b: any) => !b.hidden).length,
-    1,
-  )
+  assert.equal(Array.from($('menu').querySelectorAll('button.food')).filter((b: any) => !b.hidden).length, 1)
   action('Tiong Bahru Market')
   await jump()
   assert(game!.indoors)
@@ -417,22 +415,20 @@ if (mode === 'freeRoll') {
   let enteredSea = false,
     hotel = false
   down()
-  for (let n = 0; n < 10500 && !g.result; n++) {
+  for (let n = 0; n < 17100 && !g.result; n++) {
     const atSea = g.sea
-    if (g.showcase > 0 || g.won) {
-      if (!hotel) {
-        console.log('Touch pickup at MBS', g.elapsed.toFixed(1), g.d.toFixed(2), g.count)
-        assert(g.taken.has('LMarina Bay Sands'))
-        hotel = true
-      }
+    assert.equal(g.showcase, 0)
+    if (!hotel && g.taken.has('LMarina Bay Sands')) {
+      console.log('Touch pickup at MBS', g.elapsed.toFixed(1), g.d.toFixed(2), g.count)
+      assert(g.taken.has('LMarina Bay Sands'))
+      hotel = true
+    }
+    if (g.won) {
       release()
       await step(1, 52)
       continue
     }
-    if (hotel && !enteredSea) {
-      enteredSea = true
-      down()
-    }
+    if (hotel && !enteredSea) enteredSea = true
     if (g.d > 30 && !rested) {
       release()
       $('pause').click()
@@ -445,12 +441,7 @@ if (mode === 'freeRoll') {
     }
     const distance = (point: { x: number; z: number }) => Math.hypot(point.x - g.x, point.z - g.z)
     let target = turns[corner]
-    if (
-      !atSea &&
-      !hotel &&
-      g.d < 1360 &&
-      ((corner === 0 && !g.indoors) || distance(target) < target.gate)
-    ) {
+    if (!atSea && !hotel && g.d < 1360 && ((corner === 0 && !g.indoors) || distance(target) < target.gate)) {
       if (++corner >= turns.length) {
         corner = 22
         repeat++

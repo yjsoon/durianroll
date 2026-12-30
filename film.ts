@@ -3,7 +3,18 @@
 import { GlobalFonts, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { format, type Game, type Item } from './src/game'
-import { place, nearbyBus, Ticker, progress, label, caption, pickupTone } from './src/guide'
+import {
+  impact,
+  knockTone,
+  place,
+  nearbyBus,
+  Ticker,
+  progress,
+  label,
+  caption,
+  pickupTone,
+} from './src/guide'
+import { filmRail, comparison } from './src/finds'
 import { Cues, levels } from './src/ambience'
 const navy = '#153649',
   paper = '#fffbea',
@@ -21,13 +32,15 @@ export async function filmHud() {
     )
   }
   const icon = await loadImage(readFileSync('public/durian.svg'))
+  const sheet = await loadImage(readFileSync('public/finds.webp'))
   const ticker = new Ticker()
   const beds: number[][] = [],
     sounds: [number, string, number][] = [],
     cues = new Cues()
   const pulses: [number, number][] = []
   const count = new Intl.NumberFormat('en-SG')
-  let titleAt = 0
+  let titleAt = 0,
+    lastKnock = -10
   return {
     pickup(it: Item, g: Game, t: number) {
       if (ticker.add(it, g)) {
@@ -47,9 +60,7 @@ export async function filmHud() {
         for (let i = 0; i < rate * 0.16; i++) {
           const dt = i / rate
           const gain =
-            dt < 0.012
-              ? 0.0001 * 920 ** (dt / 0.012)
-              : 0.092 * (1 / 920) ** Math.min(1, (dt - 0.012) / 0.143)
+            dt < 0.012 ? 0.0001 * 920 ** (dt / 0.012) : 0.092 * (1 / 920) ** Math.min(1, (dt - 0.012) / 0.143)
           if (i + at >= 0 && i + at < track.length)
             track[i + at] += Math.round(32767 * Math.sin(phase) * gain)
           phase += (Math.PI * 2 * hz * 0.65 * (1 / 0.65) ** Math.min(1, dt / 0.064)) / rate
@@ -188,6 +199,56 @@ export async function filmHud() {
         p.textAlign = 'center'
         p.fillText(service.route!, u + 20, 80)
         p.textAlign = 'left'
+      }
+      p.save()
+      p.translate(843, service ? 106 : 73)
+      filmRail(p as unknown as CanvasRenderingContext2D, g, sheet as unknown as CanvasImageSource)
+      p.restore()
+      if (g.sea && g.nextIsland) {
+        p.save()
+        p.translate(17, 158)
+        comparison(p as unknown as CanvasRenderingContext2D, g, g.nextIsland)
+        p.restore()
+      } else if (!g.won) {
+        const pace = g.fast ? 'Quick Roll' : 'Free Roll'
+        font(14, false)
+        box(20, 152, len(pace) + 23, 23, 14, paper)
+        p.fillStyle = navy
+        p.fillText(pace, 31, 164)
+      }
+      const win = g.sets.awardAt(g.elapsed)
+      if (win && !g.won) {
+        p.save()
+        p.globalAlpha = Math.min(1, win.age * 7, (2.5 - win.age) * 5)
+        p.translate(21 - 18 * (1 - p.globalAlpha), g.sea ? 264 : 203)
+        font(17)
+        const n = len(win.title)
+        box(-2, -18, n + 82, 36, 18, navy)
+        box(0, -16, n + 78, 31, 16, gold)
+        star(16, -1, 10, 5)
+        p.fillStyle = navy
+        p.fillText(win.title, 32, -1)
+        font(14, false)
+        p.fillText(win.total + '/' + win.total, 40 + n, -1)
+        p.restore()
+      }
+      if (g.lastHit > lastKnock && g.hitPower > 0.32) {
+        pulses.push([time, knockTone(g.hitPower)])
+        lastKnock = g.lastHit
+      }
+      const knock = impact(g)
+      if (knock) {
+        p.save()
+        const a = g.elapsed - g.lastHit
+        p.globalAlpha = Math.min(1, (1.35 - a) * 5)
+        p.translate(512, 67 + Math.sin(a * 29) * 5 * Math.max(0, 1 - a / 0.4))
+        font(15, false)
+        const width = Math.min(len(knock) + 30, 441)
+        box(-width / 2, -15, width, 30, 16, '#8c371ff2')
+        p.fillStyle = '#fff6e7'
+        p.textAlign = 'center'
+        p.fillText(knock, 0, 0, width - 21)
+        p.restore()
       }
       const it = ticker.item
       if (it && ticker.until > g.elapsed) {

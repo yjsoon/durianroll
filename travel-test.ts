@@ -6,7 +6,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { Game, canTake, spots } from './src/game'
 import { directory, stopView } from './src/bus-stops'
 import sites from './src/arrivals.json'
-import { landmarksForTrips,landingPlace } from './src/visits'
+import { landmarksForTrips, landingPlace } from './src/visits'
 import { start, heading } from './src/market'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -85,8 +85,8 @@ for (const [title, x, z] of places) {
   assert(nearest < 2, title + ' nearest ' + nearest)
 }
 const expected = spots.slice(1).map(([n, x, z]) => [x, z, n] as const)
-const trips=landmarksForTrips(g.mrt!).map(t=>[...landingPlace(t),t.name] as const)
-expected.push(...trips.slice(0,19))
+const trips = landmarksForTrips(g.mrt!).map((t) => [...landingPlace(t), t.name] as const)
+expected.push(...trips.slice(0, 19))
 expected.push(
   ...g
     .traffic!.data.centres.filter((p) => p[2] !== 'Tiong Bahru Market')

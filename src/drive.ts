@@ -25,19 +25,37 @@ export const turns = [
   via(-2300, 109, 28),
   via(-2085, 122, 47),
   via(-1886, 123, 61),
-  via(-1673, 287, 92),
+  via(-1740, 85, 45),
+  via(-1625, 263, 65),
   via(-1490, 469, 104),
   via(-1218, 585, 154),
-  via(-941, 813, 206),
+  via(-1049, 442, 90),
+  via(-782, 143, 104),
+  via(-594, 464, 139),
   via(-508, 1056, 245),
   via(-294, 450, 302),
   via(-729, -190, 338),
   via(-1626, -739, 332),
+  via(-2986, -661, 377),
+  via(-4360, -495, 371),
   via(-2191, -133, 355),
   via(-1902, 834, 406),
   via(-1223, 994, 412),
 ]
+export const relaxed = [
+  ...turns.slice(0, 20),
+  via(-1420, 266, 90),
+  via(-1687, -280, 125),
+  via(-2457, -608, 134),
+  via(-3159, -251, 125),
+  via(-4256, -482, 136),
+  via(-4644, -490, 142),
+  via(-3261, 785, 247),
+  via(-2125, 1045, 314),
+  ...turns.slice(20),
+]
 export class Driver {
+  path = turns
   at = 0
   duration = 0
   still = 0
@@ -51,10 +69,16 @@ export class Driver {
   constructor(
     public g: Game,
     public full = false,
-  ) {}
+    quick = true,
+  ) {
+    this.path = quick ? turns : relaxed
+    g.quick = quick
+    g.cinematic = !full
+  }
   onward() {
     if (this.done && this.g.showcase > 0 && !this.full) {
       this.full = true
+      this.g.cinematic = false
       this.done = false
     }
   }
@@ -98,15 +122,15 @@ export class Driver {
       return
     }
     if (g.d >= 1360) this.final = true
-    let goal = turns[this.at]
+    let goal = this.path[this.at]
     if (this.final) goal = via(520, 140)
     else if ((this.at === 0 && !g.indoors) || Math.hypot(goal.x - g.x, goal.z - g.z) < goal.gate) {
       this.at++
-      if (this.at >= turns.length) {
-        this.at = 22
+      if (this.at >= this.path.length) {
+        this.at = this.path.length - 9
         this.lapse++
       }
-      goal = turns[this.at]
+      goal = this.path[this.at]
     }
     this.since += dt
     if (this.since >= 1.2) {

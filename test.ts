@@ -74,8 +74,7 @@ function setup() {
 for (const l of landmarks) {
   const mesh = l.make()
   mesh.traverse((o) => {
-    if ('geometry' in o)
-      assert((o.geometry as any).attributes.position.array.every(Number.isFinite), l.name)
+    if ('geometry' in o) assert((o.geometry as any).attributes.position.array.every(Number.isFinite), l.name)
   })
 }
 for (let k = 0; k < specs.length; k++)
@@ -133,7 +132,7 @@ assert.equal(trial.result, 'Steady lah!')
 function finish(end: Game) {
   assert(end.sea)
   for (const island of end.islands) {
-    assert(canTake(end.d, island.s))
+    assert(canTake(end.d + end.bank, island.s))
     for (let n = 0; n < 2000 && !end.taken.has(island.id); n++) {
       end.yaw = Math.atan2(island.x - end.x, end.z - island.z)
       end.step(1 / 60, 0, 1)
