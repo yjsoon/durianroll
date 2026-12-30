@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { ways, nearbySignal } from './wayfinding'
+import { lettering } from './road-paint'
 import { Art, white, gold, ink } from './art'
 import { forecourts } from './layby'
 import { lanes, arrows } from './markings'
@@ -21,17 +23,7 @@ export type SurveyData = {
 const yellow = 0xffc126,
   slate = 0x34535a
 const tint = new T.Color()
-function strip(
-  a: Art,
-  c: number,
-  x: number,
-  z: number,
-  u: number,
-  v: number,
-  y: number,
-  w: number,
-  off = 0,
-) {
+function strip(a: Art, c: number, x: number, z: number, u: number, v: number, y: number, w: number, off = 0) {
   const dx = u - x,
     dz = v - z,
     len = Math.hypot(dx, dz)
@@ -173,8 +165,7 @@ class SurveyTile {
   anticipate() {
     const { x, z, d } = this.g
     const range = Math.max(226, 6 * d) + 72
-    if (Math.abs(this.warmX - x) < 38 && Math.abs(this.warmZ - z) < 38 && range < this.warmRange + 26)
-      return
+    if (Math.abs(this.warmX - x) < 38 && Math.abs(this.warmZ - z) < 38 && range < this.warmRange + 26) return
     this.warmX = x
     this.warmZ = z
     this.warmRange = range
@@ -248,6 +239,8 @@ class SurveyTile {
       else this.broad.push({ x, z, w, h, parts: [f] })
     }
     forecourts(key, group)
+    for (const [x, z, h, word] of ways.words[key] ?? [])
+      group(x, z, (a) => lettering(a, x, z, (h * 128) / 180, word))
     if (key === '-2_-1') {
       // The survey has two separate kerb rings around Blk 18. The
       // centreline-derived asphalt stops at the long island's north edge.
@@ -322,7 +315,7 @@ class SurveyTile {
               )
             }
           }
-          if (j !== 2) continue
+          if (j !== 2 || nearbySignal(x, z, 5)) continue
           a.cyl(slate, x, 1.441, z, 0.104, 2.88)
           if (signal) {
             const angle = Math.atan2(dx, dz)
@@ -394,10 +387,7 @@ export class Survey {
   trim() {
     for (const [key, tile] of this.loaded) {
       const [i, j] = key.split('_').map(Number)
-      const distance = Math.max(
-        Math.abs((i + 0.5) * 2048 - this.g.x),
-        Math.abs((j + 0.5) * 2048 - this.g.z),
-      )
+      const distance = Math.max(Math.abs((i + 0.5) * 2048 - this.g.x), Math.abs((j + 0.5) * 2048 - this.g.z))
       if (distance < 3450 && this.g.d < 85) continue
       for (const m of tile.root.children) if (m instanceof T.Mesh) m.geometry.dispose()
       tile.root.removeFromParent()

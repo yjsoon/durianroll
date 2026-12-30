@@ -14,6 +14,8 @@ import { Finale, souvenir } from './finale'
 import { Coast } from './coast'
 import { Wake } from './wake'
 import { stickyTower } from './skyline'
+import { bridgeModel } from './crossings'
+import { overhead } from './wayfinding'
 import { Gleam } from './gleam'
 import { SandsShot } from './sands'
 import { floorAt } from './actors'
@@ -208,6 +210,7 @@ export class View {
     }
     let mesh: T.Object3D
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
+    else if (t.k === overhead) mesh = new T.Mesh(bridgeModel(t, true), mat)
     else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
     else if (isAir(t)) mesh = airModel(t, true, g.air?.byId.get(t.id)?.livery)
@@ -444,6 +447,7 @@ export class View {
     if (this.victory) this.victory.pose(g.winTime)
     const cut = !(this.renderer instanceof LiteRenderer)
     if (cut) {
+      this.map.overpasses.cover(this.sightline)
       this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
       this.sightline.use(this.map.horizon)
       for (const mesh of this.map.central.root.children) this.sightline.use(mesh)

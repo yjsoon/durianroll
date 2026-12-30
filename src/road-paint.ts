@@ -2,6 +2,9 @@
 // See public/notices.txt and public/map/streets/CREDITS.txt.
 import { Art } from './art'
 const ink: Record<string, string> = {
+  ':': '13 12|11 10',
+  Q: '00 04 24 20 00|11 20',
+  Z: '04 24 00 20',
   '0': '00 20 24 04 00',
   '1': '04 14 10|00 20',
   '2': '04 24 22 02 00 20',
@@ -56,7 +59,7 @@ const words = [
   '40',
   '50',
 ]
-export function lettering(a: Art, x: number, z: number, bearing: number, kind: number) {
+export function lettering(a: Art, x: number, z: number, bearing: number, kind: number | string) {
   const h = (bearing * Math.PI) / 128,
     s = Math.sin(h),
     c = Math.cos(h)
@@ -81,7 +84,7 @@ export function lettering(a: Art, x: number, z: number, bearing: number, kind: n
     }
     a.i.push(i, i + 2, i + 1, i + 1, i + 2, i + 3)
   }
-  const mark = words[kind]
+  const mark = typeof kind === 'string' ? kind : words[kind]
   if (!mark) {
     stroke(-0.6, 1.5, 0.6, 1.5, 0.16)
     stroke(0.6, 1.5, 0, -1.5, 0.16)

@@ -1,3 +1,4 @@
+import { overhead, overpasses } from './wayfinding'
 import type { Game, Item } from './game'
 import { specs } from './props'
 import { maxCargo } from './cargo'
@@ -63,6 +64,7 @@ function validSticker(g: Game, value: Sticker) {
     !vector(value.q, 4)
   )
     return false
+  if (it.k === overhead) return overpasses[it.idx!]?.id === it.id
   if (isAir(it)) return g.air?.byId.get(it.id)?.idx === it.idx && g.air?.byId.get(it.id)?.k === it.k
   if (isMrt(it)) return g.mrt?.byId.get(it.id)?.k === it.k
   if (it.k === -1) return Number.isInteger(it.idx) && !!g.sky[it.idx!]

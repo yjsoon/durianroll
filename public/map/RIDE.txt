@@ -1,0 +1,71 @@
+Roll Lah! Singapore | Additional central streets
+
+Contains adapted data from Ride Around Singapore (SingaRide), built by
+Rajiv Cheriyan. Downloaded on 30 December 2026.
+https://singaride.com/map-data/
+
+Download the adapted database under the Open Database Licence 1.0
+https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json
+Download the converter
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_wayfinding.py
+https://opendatacommons.org/licenses/odbl/1-0/
+https://creativecommons.org/licenses/by/4.0/
+
+We reprojected coordinates, filtered and combined signal heads on
+shared poles, removed duplicated words and estimated two support
+locations per pedestrian bridge from the outlines. We only kept
+bridges where both piers fit clear of mapped traffic lanes. Where
+the clearance was absent we used 5.5 m. The simulated phases, light
+models, signs, bridge details and roof treatment are interpretations.
+The vehicle simulation is local. Buses follow their own stop timing.
+This layer adds 5,028 mapped signal poles, 788 words and time markings,
+155 bridges, 40 additional building names and 2,743 pairs of optional
+wall and roof colours. The building match requires at least 70% outline
+overlap by intersection over union. Coverage varies by district.
+The coordinates in the output are metres east and south from 103.856 E
+and 1.285 N. Street keys use the same 2,048 m grid as the local tiles.
+
+This project uses no SingaRide character assets, audio or source code.
+The following credits accompany the source database.
+
+Map data of Ride Around Singapore
+
+LICENCE
+This database is made available under the Open Database License 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+You may share it, change it and build on it. Keep the credits below, and offer
+what you make from the data under the same licence.
+
+CREDITS
+- © OpenStreetMap contributors (ODbL 1.0)
+  https://www.openstreetmap.org/copyright
+- Overture Maps Foundation, release 2026-12-16.0 (ODbL 1.0)
+  https://docs.overturemaps.org/attribution
+- Contains information from Kerb Line, Footpath, Lane Marking, Covered Linkway and Cycling Path accessed on 23 December 2026 from LTA DataMall, which is made available under the terms of the Singapore Open Data Licence version 1.0 (Singapore Open Data Licence 1.0)
+  https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+- Some road data from TomTom, through Overture Maps (ODbL 1.0)
+  https://docs.overturemaps.org/attribution
+- Building footprints: Google Open Buildings (CC BY 4.0)
+  https://sites.research.google/open-buildings/
+- Building footprints: Microsoft Global ML Building Footprints (ODbL 1.0)
+  https://github.com/microsoft/GlobalMLBuildingFootprints
+- Building footprints: Esri Community Maps contributors (CC BY 4.0)
+  https://communitymaps.arcgis.com/home/
+- Contains information from National Map Line accessed on 27 December 2026 from data.gov.sg, made available under the Singapore Open Data Licence (Singapore Open Data Licence)
+  https://data.gov.sg/datasets/d_10480c0b59e65663dfae1028ff4aa8bb/view
+- Contains information from HDB Existing Building and HDB Property Information, accessed on 23 December 2026 from data.gov.sg, made available under the Singapore Open Data Licence (Singapore Open Data Licence 1.0)
+  https://data.gov.sg/open-data-licence
+- Building heights: worked out from the Open Buildings 2.5D Temporal Dataset by Google (CC BY 4.0)
+  https://sites.research.google/gr/open-buildings/temporal/
+- Contains information from Master Plan 2025 (Landed Housing Area, Building Height Control, Conserved Building, Land Use and Planning Area Boundary layers), HDB Existing Building and HDB Property Information, accessed on 24 December 2026 from data.gov.sg, which is made available under the terms of the Singapore Open Data Licence version 1.0 (Singapore Open Data Licence 1.0)
+  https://data.gov.sg/open-data-licence
+- Contains information from Kerb Line, Footpath and Lane Marking accessed on 23 December 2026 from LTA DataMall, which is made available under the terms of the Singapore Open Data Licence version 1.0 (Singapore Open Data Licence 1.0)
+  https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+- Contains information from Lane Marking, Arrow Marking, Word Marking, Road Crossing and Traffic Light accessed on 23 December 2026 from LTA DataMall, which is made available under the terms of the Singapore Open Data Licence version 1.0 (Singapore Open Data Licence 1.0)
+  https://datamall.lta.gov.sg/content/datamall/en/static-data.html
+- Contains information on street objects from LTA DataMall, accessed on 23 December 2026 (Singapore Open Data Licence 1.0)
+  https://data.gov.sg/open-data-licence
+- Contains information on lane markings from LTA DataMall, accessed on 23 December 2026 (Singapore Open Data Licence 1.0)
+  https://data.gov.sg/open-data-licence
+- Contains information on pedestrian bridges and train stations from LTA DataMall, accessed on 23 December 2026 (Singapore Open Data Licence 1.0)
+  https://data.gov.sg/open-data-licence

@@ -1,3 +1,5 @@
+import { Lamps, Overpasses, poleModel } from './crossings'
+import { ways, signal, crossing } from './wayfinding'
 import { Aerodrome } from './aerodrome'
 import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
@@ -90,16 +92,21 @@ function architecture(
             : type.startsWith('hdb')
               ? 4
               : 0
+  const [wallTint, roofTint] = ways.finishes[id] ?? []
   const h = Math.max(height, 2),
     floors = Math.max(1, Math.round(h / 3.25))
   const flat = r.map((v, i) => v - (i % 2 ? z : x))
   const roof = polygon(flat),
-    tint = bay ? 0xf7faf8 : s === 3 ? 0xfffdf2 : s === 1 ? skyPalette[id % 4] : palette[id % 7]
+    tint = bay
+      ? 0xf7faf8
+      : s === 3
+        ? 0xfffdf2
+        : (wallTint ?? (s === 1 ? skyPalette[id % 4] : palette[id % 7]))
   let area = 0
   for (let n = 0; n < flat.length; n += 2)
     area += flat[n] * flat[(n + 3) % flat.length] - flat[n + 1] * flat[(n + 2) % flat.length]
   const face = area < 0 ? 1 : -1
-  a.add(roof, s === 2 ? 0xd77548 : 0xeee6cf, 0, h, 0)
+  a.add(roof, roofTint ?? (s === 2 ? 0xd77548 : 0xeee6cf), 0, h, 0)
   roof.dispose()
   const details = new Art(),
     hdb = type.startsWith('hdb')
@@ -333,6 +340,8 @@ export class IslandMap {
   hall = new Hall()
   actors = new Actors()
   stopSigns = new StopSigns()
+  lamps: Lamps
+  overpasses: Overpasses
   survey: Survey
   ready = false
   constructor(
@@ -344,6 +353,8 @@ export class IslandMap {
     this.slots = new Int32Array(sky.length).fill(-1)
     this.startup = game.stock
     this.survey = new Survey(game)
+    this.lamps = new Lamps(scene)
+    this.overpasses = new Overpasses(scene)
     scene.add(this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
     const things = marketSites().concat(cityItems())
     this.specials.set('market', market())
@@ -450,6 +461,7 @@ export class IslandMap {
       this.game.names.set(
         i,
         n ||
+          ways.names[i] ||
           (f.startsWith('hdb')
             ? 'HDB block'
             : f === 'shophouse'
@@ -559,6 +571,8 @@ export class IslandMap {
     this.aerial?.update(this.floor)
     this.central.update(g, this.floor)
     this.airport.update(g, this.floor)
+    this.overpasses.update(g, this.floor)
+    this.lamps.update(g)
     this.railway.root.visible = !this.inAisle && !g.won && d < 2500
     if (this.railway.root.visible) this.railway.update(x, z, d, g.streetTime, g.taken, this.floor)
     if (g.sea && this.relief?.overview && !this.land[0].userData.atlas) {
@@ -963,7 +977,15 @@ export class IslandMap {
         m =
           s.sign !== undefined
             ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 320)
-            : new T.InstancedMesh(coarse ? smallModel(s.k) : model(s.k), mat, 2600)
+            : new T.InstancedMesh(
+                s.k === signal || s.k === crossing
+                  ? poleModel(s.k, false)
+                  : coarse
+                    ? smallModel(s.k)
+                    : model(s.k),
+                mat,
+                2600,
+              )
         m.count = 0
         m.castShadow = !coarse
         m.receiveShadow = true
@@ -982,7 +1004,15 @@ export class IslandMap {
       if (d < 60 && s.s > d * 0.37 && near(s.x, s.z, g.x, g.z, 12 + d * 10 + s.s))
         this.obstacles.push({ m, item: s, slot: m.count })
       m.setMatrixAt(m.count++, ob.matrix)
-      if (s.k !== 41 && !coarse && !s.lift && blobs.count < 1600 && d < 95) {
+      if (
+        s.k !== 41 &&
+        s.k !== signal &&
+        s.k !== crossing &&
+        !coarse &&
+        !s.lift &&
+        blobs.count < 1600 &&
+        d < 95
+      ) {
         const vehicle = [13, 15, 16, 19, 21].includes(s.k),
           shade = [17, 18].includes(s.k)
         ob.position.set(

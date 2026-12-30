@@ -1,3 +1,4 @@
+import { poles } from './wayfinding'
 import { makeProp, type Item } from './items'
 import { local } from './market'
 import { pathFor, patrol, position } from './motion'
@@ -29,8 +30,8 @@ export class Pavements {
       if (!cells.has(i)) cells.set(i, { features: [] })
       cells.get(i)!.features.push(make)
     }
-    for (const [i, [x, z]] of bollard.entries())
-      add(x, z, () => [makeProp('post' + key + '/' + i, 40, x, z)])
+    for (const p of poles(key)) add(p.x, p.z, () => [p])
+    for (const [i, [x, z]] of bollard.entries()) add(x, z, () => [makeProp('post' + key + '/' + i, 40, x, z)])
     for (const [i, p] of rail.entries())
       for (let j = 2; j < p.length; j += 2) {
         const u = p[j - 2],
@@ -69,9 +70,7 @@ export class Pavements {
     // Follow the actual vertices, not a straight line across the corner.
     for (const [i, p] of foot.entries()) {
       const seed = hash(key + ':' + i)
-      const path = pathFor(
-        Array.from({ length: p.length / 2 }, (_, n) => ({ x: p[n * 2], z: p[n * 2 + 1] })),
-      )
+      const path = pathFor(Array.from({ length: p.length / 2 }, (_, n) => ({ x: p[n * 2], z: p[n * 2 + 1] })))
       if (path.length < 8) continue
       const rand = mulberry(seed)
       const walkers = Math.floor(path.length / 26 + rand())
@@ -90,15 +89,7 @@ export class Pavements {
           startTime = rand() * span * 3.7
         const speed = (style === 1 || style === 4 ? 1.55 : 0.91) + rand() * 0.3
         add(middle.x, middle.z, () => {
-          const person = patrol(
-            'foot' + key + '/' + i + '/' + j,
-            first,
-            last,
-            style,
-            speed,
-            startTime,
-            false,
-          )
+          const person = patrol('foot' + key + '/' + i + '/' + j, first, last, style, speed, startTime, false)
           const points = [first]
           for (let k = 1; k < path.distance.length - 1; k++) {
             if (path.distance[k] <= at - span || path.distance[k] >= at + span) continue

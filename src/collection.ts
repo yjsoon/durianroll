@@ -27,6 +27,9 @@ type Exhibit = {
 type Entry = { exhibit: Exhibit; known: boolean; threshold: string }
 
 const stories: Record<number, string> = {
+  59: 'A traffic light at a mapped junction. The amber light gives approaching drivers a moment to slow down.',
+  60: 'A button box at a pedestrian crossing. The green light blinks before it changes.',
+  61: 'A pedestrian overhead bridge, or POB. This example spans Shenton Way. Each bridge uses its own mapped outline and collection size.',
   58: 'One glittering cup on the Tiong Bahru market floor. It pulls in loose food for six seconds, as long as there’s a clear path and you’re big enough.',
   0: 'A twist of paper left over from a sweet. The smallest thing in the collection.',
   1: 'A packet of tissues on a hawker table means someone has choped the seat.',

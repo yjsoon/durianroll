@@ -1,3 +1,4 @@
+import { lightLimit } from './wayfinding'
 import { clamp } from './geo'
 import type { Motion, Item, Path } from './items'
 
@@ -54,7 +55,12 @@ export function patrol(
   motion.walk = style
   return { ...a, id, k: -4, s, yaw: 0, r: 0.232, name: 'Pedestrian', motion, indoor }
 }
-export function advance(it: Item, t: number, dt: number, player: { x: number; z: number; d: number }) {
+export function advance(
+  it: Item,
+  t: number,
+  dt: number,
+  player: { x: number; z: number; d: number; taken?: Set<string> },
+) {
   const m = it.motion!,
     p = m.path,
     len = p.length
@@ -96,7 +102,8 @@ export function advance(it: Item, t: number, dt: number, player: { x: number; z:
       lateral = Math.abs(s * dx + c * dz)
     const gap = forward - it.s * 0.49 - player.d * 0.57
     const yieldToPlayer = forward > 0 && lateral < 0.47 * player.d + (it.k === 19 ? 1.41 : 1.04)
-    const rate = yieldToPlayer ? clamp(gap * 0.32, 0, 1) : 1
+    const limit = it.k !== 19 && player.taken ? lightLimit(it.x, it.z, it.yaw, t, it.s, player.taken) : 1
+    const rate = Math.min(limit, yieldToPlayer ? clamp(gap * 0.32, 0, 1) : 1)
     m.velocity += (m.speed * rate - m.velocity) * (1 - Math.exp(-dt * (rate < 1 ? 13 : 3.5)))
     m.wait += dt * (m.speed - m.velocity)
   }

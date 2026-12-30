@@ -1,3 +1,5 @@
+import { poleModel, bridgeModel, streetSpecs } from './crossings'
+import { crossing, signal, overhead } from './wayfinding'
 import { household, householdModel } from './estate'
 import { signGeometry } from './signs'
 import { hawkerFood } from './kopitiam'
@@ -57,12 +59,19 @@ export const specs = [
   ...household,
   ...moreCars,
   ['Golden kopi', 0.15, 'Six seconds of snack power!'],
+  ...streetSpecs,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (k === overhead) return bridgeModel(undefined, true)
+  if (k === crossing || k === signal) {
+    const geo = poleModel(k, true)
+    cache.set(k, geo)
+    return geo
+  }
   if (roadVehicle(k)) return roadModel(k, 0, false)
   if (k >= 45 && k < 45 + household.length) {
     const made = householdModel(k)
@@ -378,6 +387,12 @@ export function bus(route: string, dest: string) {
 // Distant objects are simplified before instancing to keep a street playable on phones.
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (k === overhead) return bridgeModel(undefined, true)
+  if (k === crossing || k === signal) {
+    const geo = poleModel(k, true)
+    cache.set(k, geo)
+    return geo
+  }
   if (roadVehicle(k)) return roadModel(k, 0, true)
   const found = coarse.get(k)
   if (found) return found

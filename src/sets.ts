@@ -5,6 +5,7 @@ export const sets = [
   { title: 'Hawker classics', items: ['Chwee kueh', 'Laksa', 'Chicken rice', 'Prawn mee', 'Nasi lemak'] },
   { title: 'Market day', items: ['Tingkat', 'Pasar bag', 'Auntie’s trolley', 'Community cat'] },
   { title: 'Downstairs', items: ['Ice cream cart', 'Chess table', 'Laundry rack', 'Letter boxes'] },
+  { title: 'Look both ways', items: ['Traffic light', 'Crossing signal', 'Overhead bridge', 'Road sign'] },
   {
     title: 'Last train',
     items: ['Double-decker', 'East West Line viaduct', 'East West Line carriage', 'Redhill MRT'],

@@ -1,0 +1,107 @@
+// Derived from SingaRide map data, ODbL 1.0. Sources and grid in /map/RIDE.txt.
+import layer from './wayfinding.json'
+import type { Item } from './items'
+import type { Pt } from './geo'
+type Layers = {
+  lights: Record<string, [number, number, number, number][]>
+  words: Record<string, [number, number, number, string][]>
+  bridges: [string, number, number, number, number, number, Pt[], Pt[]][]
+  names: Record<number, string>
+  finishes: Record<number, [number | null, number | null]>
+}
+export const ways = layer as unknown as Layers
+export const signal = 59,
+  crossing = 60,
+  overhead = 61
+export const overpasses = ways.bridges.map(([id, x, z, s, clearance, roof, piers, points], idx) => ({
+  id: 'overpass/' + id,
+  k: overhead,
+  name: 'Overhead bridge',
+  x,
+  z,
+  s,
+  idx,
+  yaw: 0,
+  r: Math.max(...points.map(([a, b]) => Math.hypot(x - a, z - b))),
+  points,
+  height: clearance + (roof ? 3.48 : 1.61),
+  clearance,
+  piers,
+  roof,
+}))
+export type Overpass = (typeof overpasses)[number]
+
+// Crossing directions are true azimuths. The front of the model faces
+// local +z. Group co-located heads into one pole for collisions.
+const cells = new Map<number, Item[]>()
+const cell = (x: number, z: number) => Math.floor(x / 64) * 10000 + Math.floor(z / 64)
+export function lightsFor(key: string) {
+  return (ways.lights[key] ?? []).map(([x, z, bearing, ped], i) => {
+    const s = ped ? 2.84 : 3.85
+    return {
+      x,
+      z,
+      s,
+      k: ped ? crossing : signal,
+      id: 'light/' + key + '/' + i,
+      yaw: Math.PI - (bearing * Math.PI) / 180,
+      name: ped ? 'Crossing signal' : 'Traffic light',
+      r: 0.25,
+    }
+  })
+}
+const lights = new Map<string, Item[]>()
+for (const tile of Object.keys(ways.lights)) {
+  const row = lightsFor(tile)
+  lights.set(tile, row)
+  for (const t of row) {
+    const id = cell(t.x, t.z)
+    if (!cells.has(id)) cells.set(id, [])
+    cells.get(id)!.push(t)
+  }
+}
+export function poles(key: string) {
+  return lights.get(key) ?? []
+}
+export function nearbySignal(x: number, z: number, r: number) {
+  for (let i = Math.floor((x - r) / 64); i <= Math.floor((x + r) / 64); i++)
+    for (let j = Math.floor((z - r) / 64); j <= Math.floor((z + r) / 64); j++) {
+      const list = cells.get(i * 10000 + j)
+      if (list) for (const p of list) if (Math.hypot(p.x - x, p.z - z) < r) return true
+    }
+  return false
+}
+// This is a simulated two-phase intersection, not a live LTA feed.
+export function lampState(yaw: number, t: number, pedestrian = false) {
+  const phase = (t + (Math.abs(Math.sin(yaw)) > 0.707 ? 14 : 0)) % 28
+  if (pedestrian) return phase < 8 || (phase < 11 && Math.floor(phase * 3) % 2 === 0) ? 2 : 0
+  return phase < 11 ? 2 : phase < 13 ? 1 : 0
+}
+
+export function lightLimit(x: number, z: number, yaw: number, t: number, size: number, gone: Set<string>) {
+  let rate = 1
+  const dx = Math.cos(yaw),
+    dz = -Math.sin(yaw)
+  for (let i = Math.floor((x - 20) / 64); i <= Math.floor((x + 20) / 64); i++)
+    for (let j = Math.floor((z - 20) / 64); j <= Math.floor((z + 20) / 64); j++) {
+      const list = cells.get(i * 10000 + j)
+      if (!list) continue
+      for (const p of list) {
+        if (p.k !== signal || gone.has(p.id)) continue
+        const a = p.x - x,
+          b = p.z - z
+        const gap = dx * a + dz * b - size * 0.5
+        // Ignore a head that looks across the road or toward another lane.
+        if (
+          gap < 0.32 ||
+          gap > 17 ||
+          Math.abs(dx * b - dz * a) > 8.6 ||
+          dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) > -0.79
+        )
+          continue
+        const state = lampState(p.yaw, t)
+        if (state === 0 || (state === 1 && gap > 6)) rate = Math.min(rate, Math.max(0, (gap - 2.8) / 11))
+      }
+    }
+  return rate
+}

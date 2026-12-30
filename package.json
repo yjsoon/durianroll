@@ -18,6 +18,7 @@
     "test-combo": "node --import tsx combo-test.ts",
     "test-ghost": "node --import tsx ghost-test.ts",
     "test-location": "node --import tsx location-test.ts",
+    "test-streets": "node --import tsx wayfinding-test.ts",
     "test-collection": "node --import tsx collection-test.ts",
     "test-ui": "node --import tsx ui-test.ts",
     "test-travel": "node --import tsx travel-test.ts",

@@ -190,3 +190,9 @@ https://github.com/yjsoon/durianroll/blob/main/src/changi.json
 https://github.com/yjsoon/durianroll/blob/main/src/mrt.json
 The tree clusters in /map/canopy.bin are generated from the map's tree
 samples by /map/build_canopy.py. See the credits above for source terms.
+
+SingaRide by Rajiv Cheriyan supplied additional LTA signals, road words
+and pedestrian bridge outlines as well as building finishes and names.
+See RIDE.txt for full upstream attribution and the derived ODbL database.
+https://singaride.com/map-data/
+https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json

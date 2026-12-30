@@ -1,3 +1,4 @@
+import { overhead, overpasses } from './wayfinding'
 import type { TrialGhost } from './ghost'
 import { canPull, goldenKopi, kopiDuration, Streak, pullRadius } from './combo'
 import { AirTraffic, isAir } from './aviation'
@@ -513,7 +514,7 @@ export class Game {
       return
     }
     if (dist > Math.max(this.reach(t), d * 0.8 + t.r * 1.6 + 1) && !this.kopiLeft) return
-    if (t.k >= 0 && canTake(this.d, t.s)) {
+    if (t.k >= 0 && t.k !== overhead && canTake(this.d, t.s)) {
       if (dist <= this.reach(t) || canPull(this, t, dist)) this.take(t)
       return
     }
@@ -606,6 +607,9 @@ export class Game {
       this.contact(t)
       if (this.showcase > 0) return
     }
+    if (!this.sea)
+      for (const br of overpasses)
+        if (Math.abs(br.x - this.x) < d + br.r && Math.abs(br.z - this.z) < d + br.r) this.contact(br)
     const rail = this.mrt?.near(this.x, this.z, d * 0.78 + 90)
     if (rail) {
       for (const t of rail) if (t.k === -8) this.contact(t)
