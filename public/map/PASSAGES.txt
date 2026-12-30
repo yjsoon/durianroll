@@ -1,0 +1,41 @@
+Roll Lah! Singapore | Ground floors, covered roads and raised walkways
+
+Map © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Open Database Licence 1.0
+https://opendatacommons.org/licenses/odbl/1-0/
+
+This adapted database and its builder are available at /map/passages.bin
+and /map/build_passages.py under ODbL 1.0. For the full dataset and
+height sources see CREDITS.txt and https://github.com/yjsoon/durianroll.
+
+Source snapshot
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+The 12 original through-road cuts use the lower and mouths contours in
+the island tiles, including the centre pier at NUS Business Link. Their
+source building IDs match scripts/island/passages.py in Fly Around SG.
+The local game ground is level. Soffit heights are estimates relative
+to that ground. Gameplay limits account for overhead trim and include
+the mapped 4.5 m restriction on Victoria Street, 2.6 m at NTU S4 and
+5 m at BIZ2. These values are for the game only.
+
+For other overlaps we use the mapped centre lines and widths to
+approximate a passage through the lower floor. Open service courts,
+posts, lighting, storefront placement, ceiling heights where unknown
+and the architectural details are illustrative. Some overlaps represent
+a parking garage, work site or covered drop-off. Some upper floors have
+a mapped minimum height or shelter tag. Buildings with playable HDB
+void decks or custom models use their own plans.
+
+Rebuild after generating the map, shops and housing, including the deck
+approach check. Use Python 3.11+, NumPy and Shapely 2.1+.
+python -B public/map/build_passages.py /path/to/fly-around-sg
+
+The file is gzip-compressed UTF-8 JSON. Each row contains
+[sky index, clear height cm, type, OpenStreetMap ID, solids, portals?].
+Positions are in centimetres east and south of that building's sky.bin
+centre. Each solid is a closed footprint. The first coordinate pair is
+relative to the centre. Each subsequent pair is a delta from the last
+point. A three-number array gives the minimum x, minimum z and side of
+a square post. Portal segments contain two pairs both relative to the
+centre. See src/passages.ts for the decoder and usable height limits.
