@@ -8,6 +8,8 @@ import * as T from 'three'
 import { Corners, streetItem, type CornerLayer } from './src/corners'
 import { specs, model, smallModel } from './src/props'
 import { canTake, Game } from './src/game'
+import { Expressways } from './src/expressways'
+import { RoadDirectory } from './src/road-directory'
 import { Traffic } from './src/traffic'
 import { StreetPlates } from './src/plates'
 import { surfaces } from './src/contact'
@@ -99,7 +101,14 @@ assert(!plates.root.visible)
 // Exercise search without constructing an interactive canvas.
 g.x = -705.59
 g.z = 718.73
-const search = AtlasView.prototype.search.bind({ map: { game: g }, anchors: [] } as unknown as AtlasView)
+const directory = new RoadDirectory(traffic.data, new Expressways(read('expressways')))
+const search = AtlasView.prototype.search.bind({
+  map: { game: g, roads: directory },
+  anchors: [],
+} as unknown as AtlasView)
+assert.equal(search('Shenton Way', 'all')[0], directory.find('Shenton Way'))
+assert.equal(search('PIE Changi', 'all')[0], directory.find('PIE Changi'))
+assert.equal(search('Chin Swee Tunnel', 'all')[0], directory.find('Chin Swee Tunnel'))
 const roads = search('', 'sign')
 assert.equal(new Set(roads.map((t) => t.name)).size, roads.length)
 const shenton = search('shenton way street sign', 'all')
