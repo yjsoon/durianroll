@@ -965,6 +965,7 @@ export class IslandMap {
     this.cut = next
   }
   removeBuilding(i: number) {
+    if (this.game.sea) return
     const index = this.slots[i]
     if (index === undefined || index < 0) return
     this.horizon.setMatrixAt(index, this.hidden)

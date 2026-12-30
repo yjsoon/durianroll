@@ -2,6 +2,7 @@ import { finishTiles } from './tiles-test'
 import * as T from 'three'
 import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game.ts'
+import { AerialCity } from './src/aerial'
 import { RadarBase } from './src/radar'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -41,8 +42,7 @@ function stats() {
     assert(Number.isFinite(o.geometry.boundingSphere.radius))
     const k = ((o.count ?? 1) * (o.geometry.index?.count ?? a.count)) / 3
     faces += k
-    if (o.isInstancedMesh)
-      types.set('prop' + [...map.props.entries()].find(([, mesh]) => mesh === o)?.[0], k)
+    if (o.isInstancedMesh) types.set('prop' + [...map.props.entries()].find(([, mesh]) => mesh === o)?.[0], k)
   })
   console.log(
     'Diameter',
@@ -107,6 +107,66 @@ for (const d of [1, 4, 8, 22, 45, 128, 310, 700, 1500, 2000]) {
   }
   console.log('Refresh', Math.round(performance.now() - a), 'ms')
   stats()
+}
+
+// The entire archipelago fits in range at the last zoom. No moving the
+// camera should re-upload the city. Compare incremental edits with a full
+// rebuild, including partial crowns on the peels of overlapping tracks.
+{
+  const data = read('canopy')
+  const city = new AerialCity(new T.Scene(), game, data)
+  const floor = () => 0
+  Object.assign(game, { x: -29800, z: -21900, d: 15500, sea: true })
+  city.update(floor)
+  const batches = (a: AerialCity) => [a.blocks, a.shade, a.trees]
+  const versions = () => batches(city).map((m) => m.instanceMatrix.version)
+  const before = versions()
+  assert(city.blocks.count > 12000 && city.trees.count > 20000)
+  Object.assign(game, { x: 27500, z: 15000, d: 28000, streetTime: 60 })
+  city.update(floor)
+  assert.deepEqual(versions(), before)
+  const n = city.blocks.count
+  game.taken.add('b' + city.skyline[0])
+  city.update(floor)
+  assert.equal(city.blocks.count, n - 1)
+  assert.equal(city.shade.count, n - 1)
+  assert.equal(city.trees.instanceMatrix.version, before[2])
+  const blocks = city.blocks.instanceMatrix.version
+  const trees = city.trees.count
+  for (const x of [-2600, -850, 1200]) {
+    game.trail.write([x, -3500, 3600])
+    city.update(floor)
+  }
+  assert(city.trees.count < trees)
+  assert.equal(city.blocks.instanceMatrix.version, blocks)
+  game.collectedIslands++
+  game.taken.add('i2')
+  city.update(floor)
+  const rebuilt = new AerialCity(new T.Scene(), game, data)
+  rebuilt.update(floor)
+  // Slot order changes when instances disappear. Match by translation.
+  function snapshot(m: T.InstancedMesh) {
+    const rows: number[][] = []
+    for (let j = 0; j < m.count; j++) {
+      const v = m.instanceMatrix.array
+      const a = Array.from(v.subarray(j * 16, j * 16 + 16))
+      if (m.instanceColor) a.push(...m.instanceColor.array.subarray(j * 3, j * 3 + 3))
+      rows.push(a)
+    }
+    return rows.sort((a, b) => a[12] - b[12] || a[14] - b[14] || a[5] - b[5])
+  }
+  for (const [i, m] of batches(city).entries()) {
+    const real = snapshot(m),
+      expected = snapshot(batches(rebuilt)[i])
+    assert.equal(real.length, expected.length)
+    for (let j = 0; j < real.length; j++)
+      assert(
+        real[j].every((v, k) => Math.abs(v - expected[j][k]) < 0.0002),
+        'Aerial layer ' + i + ' instance ' + j,
+      )
+  }
+  assert(city.trees.count > 0)
+  console.log('Incremental skyline, shadows and trail match a clean rebuild')
 }
 
 // A collected building must vanish from a stationary minimap before
