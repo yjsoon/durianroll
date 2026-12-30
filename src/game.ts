@@ -7,7 +7,7 @@ import { AirTraffic, isAir } from './aviation'
 import { SetProgress } from './sets'
 import { fillFraction } from './estate'
 import { Trail } from './trail'
-import { box, polygon, support, surfaces, type Contact } from './contact'
+import { box, polygon, support, surfaces, yields, pressedHeight, type Contact } from './contact'
 import { cbdWings, cbd, cbdBase, cbdTower, cbdSkip, setCbdHeights } from './cbd'
 import { cityItems, cityReplacements, keepsake, isFind, souvenirKey, isSite } from './districts'
 import { isMrt, MRT } from './mrt-data'
@@ -478,10 +478,9 @@ export class Game {
     const force = Math.max(0, -(nx * this.vx + nz * this.vz))
     const speed = Math.max(1.6, Math.pow(d, 0.77) * 2.1)
     const power = force / speed
-    const flexible = small && [7, 9, 10, 11, 13, 14, 17, 18, 20, 31, 32, 33, 39, 40, 41].includes(t.k)
-    const soft = flexible && (t.s < d * 1.2 || t.r < d * 0.115)
+    const soft = small && yields(t, d)
     if (soft) {
-      this.stepHeight = Math.max(this.stepHeight, support(distance, r, Math.min(top, 0.18 * d)))
+      this.stepHeight = Math.max(this.stepHeight, support(distance, r, pressedHeight(d, top)))
       if (force > 0) {
         this.vx += nx * force * 0.021
         this.vz += nz * force * 0.021

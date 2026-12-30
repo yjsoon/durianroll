@@ -1,3 +1,4 @@
+import { Bending } from './bend'
 import { Shopfronts, type Shop } from './shopfronts'
 import { Lamps, Overpasses, poleModel } from './crossings'
 import { ways, signal, crossing } from './wayfinding'
@@ -836,20 +837,24 @@ export class IslandMap {
   // durian. Keep the lower storeys for orientation and restore the instance
   // when the camera clears it. No shared geometry or collision data changes.
   cut = new Map<number, number>()
-  obstacles: { item: Item; m: T.InstancedMesh; slot: number; stored?: T.Matrix4 }[] = []
+  obstacles: { item: Item; m: T.InstancedMesh; slot: number; bent?: boolean; stored?: T.Matrix4 }[] = []
   hidden = new T.Matrix4().makeScale(0, 0, 0)
+  private bend = new Bending()
   private cutProps(cam: T.Vector3, target: T.Vector3, d: number) {
     const ax = cam.x - target.x,
       az = cam.z - target.z,
       dist = Math.hypot(ax, az) || 0.01,
       dx = ax / dist,
       dz = az / dist
+    const bend = this.bend
+    bend.begin(this.game)
     for (const o of this.obstacles) {
       const { item: s, m, slot } = o
       const x = s.x - target.x,
         z = s.z - target.z
       const f = x * dx + z * dz
       const edge = clamp(1 - f / dist, 0, 1) * d * 0.48
+      const lean = bend.press(s)
       const h = target.y + (cam.y - target.y) * clamp(f / dist, 0, 1)
       const lateral = Math.abs(x * dz - z * dx)
       const k = s.k
@@ -868,23 +873,27 @@ export class IslandMap {
                   ? 0.446
                   : 0.31) * s.s
       const top = ([12, 19, 21, 15, 16, 35].includes(k) ? 0.46 : 1) * s.s + floorAt(s)
-      const hide = f > 0 && f < dist + w && h - edge < top && lateral < edge + w
+      const hide = !lean && f > 0 && f < dist + w && h - edge < top && lateral < edge + w
       if (k === 35) {
         const plate = this.stopSigns.signs.get(s.id)
         if (plate) plate.visible = !hide
       }
-      if (hide === !!o.stored) continue
-      if (hide) {
-        o.stored = new T.Matrix4()
-        m.getMatrixAt(slot, o.stored)
-        m.setMatrixAt(slot, this.hidden)
-      } else {
-        m.setMatrixAt(slot, o.stored!)
+      if (hide || lean) {
+        if (!o.stored) {
+          o.stored = new T.Matrix4()
+          m.getMatrixAt(slot, o.stored)
+        } else if (hide && !o.bent) continue
+        o.bent = !!lean
+        m.setMatrixAt(slot, lean ? bend.transform(o.stored, lean, s) : this.hidden)
+      } else if (o.stored) {
+        m.setMatrixAt(slot, o.stored)
         o.stored = undefined
-      }
+        o.bent = false
+      } else continue
       m.instanceMatrix.addUpdateRange(slot * 16, 16)
       m.instanceMatrix.needsUpdate = true
     }
+    bend.end()
   }
   cover(cam: T.Vector3, target: T.Vector3, d: number, shader = false) {
     const m = this.horizon,

@@ -31,6 +31,7 @@
     "badges": "node --import tsx badges.ts",
     "test-cbd": "node --import tsx cbd-test.ts",
     "test-civic": "node --import tsx civic-test.ts",
+    "test-mechanics": "node --import tsx mechanics-test.ts",
     "test-airport": "node --import tsx airport-test.ts",
     "test-rail": "node --import tsx mrt-test.ts"
   },

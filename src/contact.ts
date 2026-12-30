@@ -10,6 +10,13 @@ import { mrtBounds, mrtConcourse, mrtPier, isMrt } from './mrt-data'
 
 export type Contact = { distance: number; nx: number; nz: number; top: number; bottom?: number }
 
+// Slender street props can give under pressure. They still need to reach
+// the ordinary 4× threshold to come off the ground.
+const flexible = new Set([7, 9, 10, 11, 13, 14, 17, 18, 20, 31, 32, 33, 39, 40, 41])
+export function yields(t: Item, d: number) {
+  return (t.s < d * 1.2 || t.r < d * 0.115) && flexible.has(t.k)
+}
+export const pressedHeight = (d: number, height: number) => Math.min(height, d * 0.18)
 export function polygon(x: number, z: number, points: Pt[], top: number): Contact {
   let dx = 0,
     dz = 0,
