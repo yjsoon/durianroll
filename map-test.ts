@@ -174,6 +174,32 @@ for (const d of [1, 4, 8, 22, 45, 128, 310, 700, 1500, 2000]) {
   stats()
 }
 
+// At intermediate zoom the camera can move within the cached window.
+// A collection must still remove the building and its shadow on that frame.
+{
+  const city = new AerialCity(new T.Scene(), game, read('canopy'))
+  const floor = () => 0
+  Object.assign(game, { x: -2600, z: -900, d: 2000, sea: true, streetTime: 5 })
+  city.update(floor)
+  const before = city.blocks.instanceMatrix.version
+  const count = city.blocks.count
+  game.x += 182
+  game.streetTime += 2
+  city.update(floor)
+  assert.equal(city.blocks.instanceMatrix.version, before)
+  const id = city.skyline.find((i) => {
+    const [x, z] = game.sky[i]
+    return Math.hypot(x - game.x, z - game.z) < 2000 && !game.taken.has('b' + i)
+  })
+  assert.notEqual(id, undefined)
+  game.taken.add('b' + id)
+  city.update(floor)
+  assert.equal(city.blocks.count, count - 1)
+  assert.equal(city.shade.count, count - 1)
+  assert.equal(city.blocks.instanceMatrix.version, before + 1)
+  game.taken.delete('b' + id)
+}
+
 // The entire archipelago fits in range at the last zoom. No moving the
 // camera should re-upload the city. Compare incremental edits with a full
 // rebuild, including partial crowns on the peels of overlapping tracks.

@@ -207,8 +207,21 @@ export function paintBox(
     out[i * 2 + 1] = 1 - (upper + (roof ? 84 - y * 78 : 509 - y * (20 * rows - 1))) / 2048
   }
 }
+// Footprint boxes rest on opaque ground. Drop the underside rather
+// than sending two permanently hidden triangles per building to the GPU.
+export function standingBox() {
+  const box = cube.clone(),
+    idx = box.index!.array,
+    normal = box.attributes.normal
+  const triangles: number[] = []
+  for (let i = 0; i < idx.length; i += 3)
+    if (normal.getY(idx[i]) > -0.5) triangles.push(idx[i], idx[i + 1], idx[i + 2])
+  box.clearGroups()
+  box.setIndex(triangles)
+  return box
+}
 export function skylineBatch() {
-  const box = cube.clone()
+  const box = standingBox()
   const attr = new T.InstancedBufferAttribute(new Float32Array(135000 * 4), 4)
   box.setAttribute('panel', attr)
   const material = new T.MeshLambertMaterial({ map: facadeAtlas() })

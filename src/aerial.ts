@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Game } from './game'
-import { Art, cube } from './art'
+import { Art } from './art'
+import { standingBox } from './skyline'
 import { smooth } from './geo'
 import { malls } from './malls'
 import { cbd } from './cbd'
@@ -30,7 +31,7 @@ const roofs = [
   0x7bb7d6, 0xe6d9a9, 0x99b3c3, 0xcecdc4, 0xe2be84, 0xde683a,
 ]
 function geometry() {
-  const g = cube.clone()
+  const g = standingBox()
   const c: T.Color = new T.Color()
   const values: number[] = []
   const n = g.attributes.normal
@@ -68,8 +69,7 @@ function tone(hex: number) {
   }
   return col
 }
-// At the widest view every surviving instance is in range. Remove a
-// collected one by filling its slot with the last instance. The batch
+// Remove a collected object by filling its slot with the last instance. The batch
 // never needs to be sorted, and every copy includes its original tint.
 function removeSlot(mesh: T.InstancedMesh, slot: number) {
   const from = --mesh.count
@@ -78,8 +78,29 @@ function removeSlot(mesh: T.InstancedMesh, slot: number) {
     if (!attr) continue
     const n = attr.itemSize
     attr.array.copyWithin(n * slot, n * from, n * (from + 1))
+    dirty(attr, slot)
   }
 }
+// Hundreds of removals during a sweep should not cause hundreds of
+// WebGL calls. Merge adjacent edits into a single enclosing range. Preserve
+// earlier ranges when a frame is skipped, as in a throttled browser tab.
+function dirty(attr: T.InstancedBufferAttribute, i: number) {
+  const n = attr.itemSize,
+    start = i * n
+  const old = attr.updateRanges[0]
+  if (!old) attr.addUpdateRange(start, n)
+  else {
+    const end = Math.max(old.start + old.count, start + n)
+    old.start = Math.min(old.start, start)
+    old.count = end - old.start
+  }
+}
+function flush(mesh: T.InstancedMesh) {
+  mesh.visible = mesh.count > 0
+  if (mesh.instanceMatrix.updateRanges.length) mesh.instanceMatrix.needsUpdate = true
+  if (mesh.instanceColor?.updateRanges.length) mesh.instanceColor.needsUpdate = true
+}
+
 const fullView = 5500
 function instance(
   mesh: T.InstancedMesh,
@@ -173,13 +194,15 @@ export class AerialCity {
     this.root.add(this.trees, this.shade, this.blocks)
     scene.add(this.root)
   }
-  // At 5.5 km the dimensions stop changing and the 57 km draw range
-  // covers the survey even from the opposite corner. In this phase both
-  // pickups and clearings are permanent. No tile reloads or distance fades.
+  // Switching to sea scale makes city and canopy positions independent
+  // of the camera. Only edit the buildings that were collected and the
+  // crowns intersecting the new stamps. Rebuild on a new size band.
+  private cacheRadius = 0
+  private seaScale = -1
   private sweep() {
     const g = this.game
     const islands = this.lastIslands !== g.collectedIslands
-    const gone = islands ? Array.from({ length: 81 }, (_, i) => g.taken.has('i' + i)) : null
+    const gone = islands ? this.islands() : null
     if (islands || this.lastTaken !== g.taken.size) {
       const prev = this.buildings.length
       for (let j = prev - 1; j >= 0; j--) {
@@ -191,16 +214,29 @@ export class AerialCity {
         this.buildings.pop()
       }
       if (prev !== this.buildings.length) {
-        finish(this.blocks)
-        finish(this.shade)
+        flush(this.blocks)
+        flush(this.shade)
       }
       this.lastTaken = g.taken.size
     }
     if (islands || this.strokes !== g.trail.strokes.length) {
       const m = this.trees
       let changed = false
+      // A sampled cell can extend up to 1.5 cells beyond a brush.
+      let minX = Infinity,
+        maxX = -Infinity,
+        minZ = Infinity,
+        maxZ = -Infinity
+      for (let i = this.strokes; i < g.trail.strokes.length; i++) {
+        const [x, z, r] = g.trail.strokes[i]
+        minX = Math.min(minX, x - r - 48)
+        minZ = Math.min(minZ, z - r - 48)
+        maxX = Math.max(maxX, x + r + 48)
+        maxZ = Math.max(maxZ, z + r + 48)
+      }
       for (let j = this.groves.length - 1; j >= 0; j--) {
         const grove = this.groves[j]
+        if (!gone && (grove[0] < minX || grove[0] > maxX || grove[1] < minZ || grove[1] > maxZ)) continue
         const amount = gone?.[grove[5]] ? 0 : 1 - g.trail.sample(grove[0], grove[1])
         const previous = this.density[j]
         if (Math.abs(previous - amount) < 0.0001) continue
@@ -222,25 +258,40 @@ export class AerialCity {
           values[k + 8] *= scale
           values[k + 10] *= scale
           this.density[j] = amount
+          dirty(m.instanceMatrix, j)
         }
       }
-      if (changed) finish(m)
+      if (changed) flush(m)
       this.strokes = g.trail.strokes.length
     }
     this.lastIslands = g.collectedIslands
+  }
+  private visited = new Uint8Array(81)
+  private islands() {
+    this.visited.fill(0)
+    for (const island of this.game.islands) if (this.game.taken.has(island.id)) this.visited[island.idx!] = 1
+    return this.visited
   }
   update(floor: (x: number, z: number) => number) {
     const g = this.game,
       { x, z, visual: d } = g
     this.root.visible = d > 46 && !g.won
     if (!this.root.visible) return
-    const all = g.sea && d >= fullView
-    const cached = this.lastSea && this.lastD >= fullView
-    if (all && cached) return this.sweep()
+    const scale = smooth(800, fullView, d)
     const change = Math.hypot(x - this.lastX, z - this.lastZ)
+    const reach = Math.max(1010, d * 10.5)
+    // A margin beyond the draw range is cheap compared to
+    // rebuilding every matrix on each small change of the camera centre.
     if (
-      all === cached &&
-      g.sea === this.lastSea &&
+      g.sea &&
+      this.lastSea &&
+      ((this.seaScale === 1 && scale === 1) ||
+        (Math.abs(this.seaScale - scale) < 0.06 && scale < 1 && reach + change < this.cacheRadius))
+    )
+      return this.sweep()
+    if (
+      !g.sea &&
+      !this.lastSea &&
       g.collectedIslands === this.lastIslands &&
       Math.abs(d - this.lastD) < d * 0.054 &&
       change < Math.max(37, d * 0.124) &&
@@ -253,26 +304,26 @@ export class AerialCity {
     this.lastSea = g.sea
     this.lastIslands = g.collectedIslands
     this.lastTime = g.streetTime
-    const gone = Array.from({ length: 81 }, (_, idx) => g.taken.has('i' + idx))
+    const gone = this.islands()
     this.groves.length = this.buildings.length = 0
     this.lastTaken = g.taken.size
     this.strokes = g.trail.strokes.length
-    const scale = smooth(800, fullView, d)
-    const reach = Math.max(1010, Math.min(57000, d * 10.5))
+    this.seaScale = scale
+    const window = (this.cacheRadius = g.sea ? (scale === 1 ? 70000 : reach + Math.max(2600, d * 2)) : reach)
     const alive = (i: number) => !(this.coast[i] && gone[this.coast[i]]) && !g.taken.buildings[i]
     this.blocks.count = this.shade.count = 0
     if (g.sea) {
       for (const i of this.skyline) {
         if (!alive(i)) continue
         const [u, v, , , height, length, depth, angle, style] = g.sky[i]
-        if (Math.abs(u - x) > reach || Math.abs(v - z) > reach) continue
+        if (Math.abs(u - x) > window || Math.abs(v - z) > window) continue
         // Far away, use a minimum legible footprint and lift the relief
         // like a tabletop map. Collision dimensions always remain in metres.
         const w = length * (1 + 0.65 * scale) + 22 + 27 * scale
         const b = depth * (1 + 0.68 * scale) + 16 + 27 * scale
         const h = height * (1.5 + 2.1 * scale) + scale * 36 + 14
         const a = (angle * Math.PI) / 180
-        if (all && this.blocks.count < this.blocks.instanceMatrix.count) this.buildings.push(i)
+        if (this.blocks.count < this.blocks.instanceMatrix.count) this.buildings.push(i)
         instance(this.blocks, u, h * 0.5, v, a, w, h, b, roofs[style ?? 6])
         instance(this.shade, u + h * 0.39, 1, v + h * 0.236, a, w * 1.31, 1, b * 1.29)
       }
@@ -284,20 +335,20 @@ export class AerialCity {
     const far = d > 385
     const index = far ? this.main : this.local
     for (
-      let i = Math.max(-29, Math.floor((x - reach) / 1024));
-      i <= Math.min(27, Math.floor((x + reach) / 1024));
+      let i = Math.max(-29, Math.floor((x - window) / 1024));
+      i <= Math.min(27, Math.floor((x + window) / 1024));
       i++
     ) {
       for (
-        let j = Math.max(-22, Math.floor((z - reach) / 1024));
-        j <= Math.min(15, Math.floor((z + reach) / 1024));
+        let j = Math.max(-22, Math.floor((z - window) / 1024));
+        j <= Math.min(15, Math.floor((z + window) / 1024));
         j++
       ) {
         const list = index.get(i * 1000 + j)
         if (!list) continue
         for (const grove of list) {
           const [u, v, w, h, green, id] = grove
-          if (gone[id] || Math.abs(u - x) > reach || Math.abs(v - z) > reach) continue
+          if (gone[id] || Math.abs(u - x) > window || Math.abs(v - z) > window) continue
           const distance = d > 175 ? 0 : Math.hypot(u - x, v - z)
           const amount = 1 - g.trail.sample(u, v)
           if (amount < 0.12) continue
@@ -307,7 +358,7 @@ export class AerialCity {
             w * fade * (far ? (green ? 0.76 : 0.53) : 0.54 + smooth(120, 390, d) * 0.23) * (1 + 0.78 * scale)
           const height = (h * (green ? 1.4 : 1.08) + scale * (green ? 92 : 52)) * fade
           const tint = (green ? forestColours : streetColours)[Math.abs(u * 7 + v) % 7]
-          if (all && m.count < m.instanceMatrix.count) {
+          if (g.sea && m.count < m.instanceMatrix.count) {
             this.groves.push(grove)
             this.density[m.count] = amount
           }
