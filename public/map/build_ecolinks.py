@@ -97,6 +97,37 @@ def road_links(ways):
     return pieces
 
 
+def banks(way, ax, pts, a, b, hazard):
+    # Illustrative, short abutments on the flat street map. Sit the apron
+    # under the end of the outline and fan it out towards the forest floor.
+    result = []
+    for i, (first, last) in enumerate([a, b]):
+        c, d = ax[i], ax[1 - i]
+        dx = (c[0] - d[0]) / math.dist(c, d)
+        dz = (c[1] - d[1]) / math.dist(c, d)
+        start, end = sorted(
+            [pts[first], pts[last]], key=lambda p: -p[0] * dz + p[1] * dx
+        )
+        reach = 20 if way == 502258427 else 21 if way == 937011211 else 15
+
+        def at(p, depth, lateral):
+            return [
+                round(p[0] + depth * dx - lateral * dz, 2),
+                round(p[1] + depth * dz + lateral * dx, 2),
+            ]
+
+        foot = [
+            at(start, -5, -0.45),
+            at(end, -5, 0.45),
+            at(end, reach, 4.6),
+            at(start, reach, -4.6),
+        ]
+        pad = sh.Polygon(foot)
+        assert pad.is_valid and not len(hazard.query(pad, predicate="intersects"))
+        result.append(foot)
+    return result
+
+
 def build(w):
     links = road_links(w.roads)
     # Collision supports must lie inside the actual outline and outside
@@ -157,6 +188,7 @@ def build(w):
                 "points": pts,
                 "piers": piers,
                 "axis": [[round(v, 2) for v in p] for p in ax],
+                "banks": banks(way, ax, pts, a, b, hazard),
                 "clearance": clearance,
                 "width": width,
                 "size": length or round(axis.length, 1),

@@ -37,6 +37,10 @@ Mandai uses a 140 m collection size. Bidadari uses the length along
 the mapped outline. Trees on these structures are illustrative. The
 game does not represent public access to the wildlife corridors.
 Models and planting were drawn for this game. No photos are embedded.
+The tapered banks at each end of a span adapt the forest to street
+level. The six footprints in the banks field are illustrative trapezoids
+checked against the road network. The collision envelope includes the
+vegetated retaining walls. See VERGES.txt for the adjoining tree layer.
 
 Background on the nature reserves and crossing dimensions
 https://en.wikipedia.org/wiki/Eco-Link@BKE

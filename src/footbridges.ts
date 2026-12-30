@@ -4,18 +4,22 @@ import { crossings } from './bridge-sites'
 import source from './footbridges.json'
 import { inPoly, segDist, type Pt } from './geo'
 import { decks } from './ecolinks.json'
-/** Keep ground-level lamps and tree crowns clear of the planted roof. */
+import type { Item } from './items'
+
+const reserves = decks.map((d) => ({ centre: d.centre, polygons: [d.points, ...d.banks] as Pt[][] }))
+/** Keep ground-level lamps and tree crowns clear of planted roofs and banks. */
 export function underWildlife(x: number, z: number, margin = 0) {
-  for (const d of decks) {
-    if (Math.abs(x - d.centre[0]) > 90 + margin || Math.abs(z - d.centre[1]) > 90 + margin) continue
-    const p = d.points as Pt[]
-    if (inPoly(x, z, p)) return true
-    if (margin > 0)
-      for (let i = 0; i < p.length; i++) if (segDist(x, z, p[i], p[(i + 1) % p.length]) < margin) return true
+  for (const d of reserves) {
+    if (Math.abs(x - d.centre[0]) > 103 + margin || Math.abs(z - d.centre[1]) > 103 + margin) continue
+    for (const p of d.polygons) {
+      if (inPoly(x, z, p)) return true
+      if (margin > 0)
+        for (let i = 0; i < p.length; i++)
+          if (segDist(x, z, p[i], p[(i + 1) % p.length]) < margin) return true
+    }
   }
   return false
 }
-import type { Item } from './items'
 
 export type SpanStyle =
   | 'walk'
@@ -49,6 +53,7 @@ export type Overpass = Item & {
   idx: number
   points: Pt[]
   height: number
+  banks?: Pt[][]
   piers: Pt[]
   clearance: number
   posted: number
@@ -83,6 +88,8 @@ export function addFootbridges(list: Overpass[], k: number) {
     ,
     roads,
   ] of source as unknown as Piece[]) {
+    const banks = decks.find((d) => d.way === way)?.banks as Pt[][] | undefined
+    const extent = banks ? [...points, ...banks.flat()] : points
     list.push({
       idx: list.length,
       id: 'overpass/w' + way,
@@ -92,7 +99,8 @@ export function addFootbridges(list: Overpass[], k: number) {
       s,
       yaw: 0,
       name: crossings.get(way)?.name ?? 'Overhead bridge',
-      r: Math.max(...points.map(([a, b]) => Math.hypot(x - a, z - b))),
+      banks,
+      r: Math.max(...extent.map(([a, b]) => Math.hypot(x - a, z - b))),
       piers,
       points,
       height: clearance + designs[style],

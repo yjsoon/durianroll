@@ -174,5 +174,80 @@ export function greenDeck(o: Overpass) {
       if (shape.some((a, k) => segDist(x, z, a, shape[(k + 1) % shape.length]) < 2.1)) continue
       tree(x, z, 7.25 + random() * (bke ? 6.8 : 6.27))
     }
+  // Bring the planted surface down into the forest using the same
+  // trapezoids that exclude traffic, trees and the player's collider.
+  for (const bank of o.banks ?? []) {
+    const [a, c, d, e] = bank
+    const width = Math.hypot(a[0] - c[0], a[1] - c[1])
+    const row = (t: number, u: number): V => {
+      const s = t < 0.23 ? 0 : (t - 0.23) / 0.77
+      const mix = (i: 0 | 1) => (a[i] * (1 - u) + c[i] * u) * (1 - t) + (e[i] * (1 - u) + d[i] * u) * t
+      return [mix(0) - o.x, (h + 2.67) * (1 - s) - s * 0.112, mix(1) - o.z]
+    }
+    const base = (p: V): V => [p[0], -0.112, p[2]]
+    // Retaining wall with planting pockets. Individual strips follow
+    // the slope in height at the two returns beside the approach.
+    function wall(a: V, c: V, bands: boolean) {
+      const length = Math.hypot(a[0] - c[0], a[2] - c[2])
+      const at = (t: number, y: number): V => [a[0] + (c[0] - a[0]) * t, y, a[2] + (c[2] - a[2]) * t]
+      const top = (t: number) => Math.max(0, a[1] + (c[1] - a[1]) * t)
+      const layers = bands ? 4 : 2
+      for (let i = 0; i < layers; i++) {
+        const y = i / layers,
+          v = (i + 1) / layers
+        b.quad(
+          at(0, top(0) * y - 0.095),
+          at(1, top(1) * y - 0.095),
+          at(1, top(1) * v),
+          at(0, top(0) * v),
+          i === 0 ? 0x889480 : i % 2 ? 0xabb19a : 0xc3c4ae,
+        )
+      }
+      b.rod(at(0, top(0)), at(1, top(1)), 0.159, 0xe1ded3, 5)
+      if (top(0) > 0.02) b.rod(base(a), a, 0.166, 0x727e78, 5)
+      const count = Math.ceil(length / 1.29)
+      for (let j = 0; j < count; j++) {
+        const t = (j + 0.5) / count,
+          y = top(t)
+        const drop = 0.48 + random() * 1.82
+        if (y > 1.86) {
+          b.orb(...at(t, y - 0.18), 1.24, Math.min(y - 0.08, drop), 1.09, foliage(), 5, 3)
+          if (random() < 0.34)
+            b.orb(...at(t, y - drop * 0.6), 0.74, Math.min(y - drop * 0.6, 0.85), 0.76, 0x69ab43, 5, 3)
+        }
+        const size = 0.76 + random() * 0.77
+        b.orb(...at(t, size * 0.828), 1.19, size * 0.891, 1.12, foliage(), 5, 3)
+      }
+    }
+    const n = Math.ceil(width / 4)
+    for (const [t, s] of [
+      [0, 0.23],
+      [0.23, 0.47],
+      [0.47, 0.74],
+      [0.74, 1],
+    ]) {
+      for (let i = 0; i < n; i++) {
+        const f = i / n,
+          g = (i + 1) / n
+        const aa = row(t, f),
+          bb = row(t, g),
+          cc = row(s, g),
+          dd = row(s, f)
+        b.tri(aa, bb, cc, 0x57933c)
+        b.tri(aa, cc, dd, 0x639d39)
+        if (!t) wall(aa, bb, true)
+        if (!i) wall(aa, dd, false)
+        if (i === n - 1) wall(bb, cc, false)
+        const [x, y, z] = row(t + (s - t) * 0.37, (i + 0.44) / n)
+        b.orb(x, y + 0.65, z, 2.54, 1.48 + random() * 0.5, 2.28, foliage(), 6, 3)
+        if (t > 0 && random() < 0.465) {
+          const ht = 4.36 + random() * 3.25
+          b.drum(x, y, z, 0.21, ht, 0x7a5031, 5, 0.134)
+          b.orb(x, y + ht, z, 3.33, 2.35, 3.47, foliage(), 6, 4)
+          b.orb(x + 1.85, y + ht - 1.23, z, 2.78, 1.74, 2.62, foliage(), 5, 4)
+        }
+      }
+    }
+  }
   return (b.build(o.name).children[0] as T.Mesh).geometry
 }

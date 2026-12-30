@@ -202,6 +202,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     const o = 'piers' in t ? (t as Overpass) : overpasses[t.idx!]
     if (!o) return []
     const hits = o.piers.map(([u, v]) => box(x, z, u, v, 0, 1.17, 1.17, o.clearance))
+    if (o.banks) for (const pad of o.banks) hits.push(polygon(x, z, pad, o.clearance + 2.65))
     if (reach >= o.clearance) hits.push({ ...polygon(x, z, o.points, o.height), bottom: o.clearance })
     return hits
   }
