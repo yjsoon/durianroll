@@ -1,6 +1,6 @@
 // Signed distance, in metres, from the centre of the rolling body to a
 // footprint. Normals always point out of the solid, even on a bad spawn.
-import { crossing, signal, overhead, overpasses } from './wayfinding'
+import { crossing, signal, overhead, overpasses, type Overpass } from './wayfinding'
 import { isAir, types } from './aviation'
 import { vehicleDimensions } from './fleet'
 import { area, clamp, inPoly, type Pt } from './geo'
@@ -170,7 +170,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     dz = z - t.z,
     h = t.height ?? landmarkHeights[t.name] ?? t.s
   if (t.k === overhead) {
-    const o = overpasses[t.idx!]
+    const o = 'piers' in t ? (t as Overpass) : overpasses[t.idx!]
     if (!o) return []
     const hits = o.piers.map(([u, v]) => box(x, z, u, v, 0, 1.17, 1.17, o.clearance))
     if (reach >= o.clearance) hits.push({ ...polygon(x, z, o.points, o.height), bottom: o.clearance })

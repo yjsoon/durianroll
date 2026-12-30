@@ -166,6 +166,33 @@ export function openEdges(road: Carriageway, at: number) {
   return mask
 }
 export const pitchAt = (r: Carriageway, at: number) => Math.atan((level(r, at + 3) - level(r, at - 3)) / 6)
+// Survey tiles cover the ground and can put a second railing through
+// a rising deck. Only suppress objects inside the road's actual width,
+// at a height where the model intersects the running surface.
+export function inRoad(
+  road: Carriageway,
+  x: number,
+  z: number,
+  from: number,
+  radius: number,
+  height: number,
+) {
+  const min = Math.max(0, from - radius - 4),
+    max = Math.min(road.length, from + radius + 4)
+  const p = road.line
+  for (let i = road.index(min); i <= road.index(max); i++) {
+    const dx = p[i * 2 + 2] - p[i * 2],
+      dz = p[i * 2 + 3] - p[i * 2 + 1]
+    const u = x - p[i * 2],
+      v = z - p[i * 2 + 1],
+      len = road.distance[i + 1] - road.distance[i]
+    const f = clamp((dx * u + dz * v) / (len * len), 0, 1)
+    const at = road.distance[i] + len * f
+    if (Math.hypot(u - dx * f, v - dz * f) < road.width(at, i) - 0.16 && level(road, at) < height + 0.3)
+      return true
+  }
+  return false
+}
 export function separated(point: RoadPoint) {
   return point.road.span(point.at).grade !== 0 || Math.abs(level(point.road, point.at) - onRamp) > 0.19
 }

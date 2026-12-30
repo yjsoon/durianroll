@@ -1,6 +1,10 @@
 // Derived from SingaRide map data, ODbL 1.0. Sources and grid in /map/RIDE.txt.
 import layer from './wayfinding.json'
 import type { Item } from './items'
+import type { Expressways } from './expressways'
+import type { Traffic } from './traffic'
+import { level } from './road-level'
+import { inPoly } from './geo'
 import type { Pt } from './geo'
 type Layers = {
   lights: Record<string, [number, number, number, number][]>
@@ -26,10 +30,68 @@ export const overpasses = ways.bridges.map(([id, x, z, s, clearance, roof, piers
   points,
   height: clearance + (roof ? 3.48 : 1.61),
   clearance,
+  posted: clearance,
   piers,
   roof,
 }))
 export type Overpass = (typeof overpasses)[number]
+
+// Footbridge clearances are relative to the road underneath, not sea
+// level. Sample the perimeter against elevated carriageways. If a high
+// viaduct already clears the whole footbridge, retain the walk below it.
+export function fitFootbridges(express: Expressways, traffic: Traffic) {
+  return overpasses.map((o) => {
+    let shift = 0,
+      ceiling = Infinity
+    for (const [i, [x, z]] of o.points.entries()) {
+      const [u, v] = o.points[(i + 1) % o.points.length]
+      const n = Math.ceil(Math.hypot(u - x, v - z))
+      for (let j = 0; j < n; j++) {
+        express.around(
+          x + ((u - x) * j) / n,
+          z + ((v - z) * j) / n,
+          18,
+          ({ road }, at, _, gap) => {
+            if (road.span(at).grade < 0 || gap > road.width(at) + 1.22) return
+            const y = level(road, at)
+            if (y > o.height + 1.65) ceiling = Math.min(ceiling, y - 1.5)
+            else if (y > 0.2) shift = Math.max(shift, y)
+          },
+          true,
+        )
+      }
+    }
+    if (!shift) return o
+    if (shift + o.height > ceiling) shift = ceiling + 1.5
+    const piers = o.piers.map(([x, z]): Pt => {
+      // Move a support along the approach rather than into a moving lane.
+      // Only consider points inside the measured walkway polygon.
+      const clear = (u: number, v: number) =>
+        !express.nearest(
+          u,
+          v,
+          18,
+          (r, at) => {
+            if (r.span(at).grade < 0 || level(r, at) > o.clearance + shift + 1.3) return false
+            const p = r.point(at)
+            return Math.hypot(p.x - u, p.z - v) < r.width(at) + 2.05
+          },
+          true,
+        )
+      if (clear(x, z)) return [x, z]
+      for (let r = 0.5; r <= 10; r += 0.5)
+        for (let a = 0; a < 32; a++) {
+          const angle = Math.atan2(o.z - z, o.x - x) + (a * Math.PI) / 16
+          const u = x + Math.cos(angle) * r,
+            v = z + Math.sin(angle) * r
+          if (inPoly(u, v, o.points) && clear(u, v) && traffic.verge.allows({ x: u, z: v, s: 2.6 }))
+            return [u, v]
+        }
+      return [x, z]
+    })
+    return { ...o, piers, clearance: o.clearance + shift, height: o.height + shift }
+  })
+}
 
 // Crossing directions are true azimuths. The front of the model faces
 // local +z. Group co-located heads into one pole for collisions.

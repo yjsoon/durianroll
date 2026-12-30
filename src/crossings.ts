@@ -152,7 +152,7 @@ function geometry(o: Overpass) {
           pos(-0.76, 0.33, 0.069),
           white,
         )
-        stencil(b, deck.toFixed(1) + 'M', (u, v) => pos(u, v, 0.079), 1.31, 0.416, ink)
+        stencil(b, o.posted.toFixed(1) + 'M', (u, v) => pos(u, v, 0.079), 1.31, 0.416, ink)
       }
     }
   }
@@ -164,8 +164,12 @@ function geometry(o: Overpass) {
   return (b.build(o.name).children[0] as T.Mesh).geometry
 }
 export function bridgeModel(it?: Item, normal = false): T.BufferGeometry {
-  const o = it ? overpasses[it.idx!] : overpasses.find((b) => b.id === 'overpass/29801_28965')!
-  const k = o.idx + (normal ? 1000 : 0)
+  const o = it
+    ? 'piers' in it && !normal
+      ? (it as Overpass)
+      : overpasses[it.idx!]
+    : overpasses.find((b) => b.id === 'overpass/29801_28965')!
+  const k = o.idx + (normal ? 1000 : o !== overpasses[o.idx] ? 2000 : 0)
   let geo = bridgeCache.get(k)
   if (!geo) {
     if (normal) {
@@ -187,7 +191,7 @@ export class Overpasses {
     if (!this.root.visible) return
     for (const m of this.visible.values()) m.visible = false
     const d = g.visual
-    for (const o of overpasses) {
+    for (const o of g.footbridges) {
       if (g.taken.has(o.id) || Math.hypot(o.x - g.x, o.z - g.z) > Math.max(250, d * 4.5) + o.r) continue
       let mesh = this.visible.get(o.idx)
       if (!mesh) {

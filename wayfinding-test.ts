@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { Expressways } from './src/expressways'
+import { Traffic } from './src/traffic'
+import { level } from './src/road-level'
+import { fitFootbridges } from './src/wayfinding'
 import { Game } from './src/game'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -38,7 +42,43 @@ g.onDeck = false
 const shenton = overpasses.find((b) => b.id === 'overpass/29801_28965')!
 assert(Math.abs(shenton.clearance - 4.5) < 0.1)
 assert(Math.hypot(shenton.x + 705.6, shenton.z - 718.7) < 34)
-for (const o of overpasses) {
+const network = new Expressways(JSON.parse(gunzipSync(readFileSync('public/map/expressways.bin')).toString()))
+const traffic = new Traffic(JSON.parse(gunzipSync(readFileSync('public/map/life.bin')).toString()))
+const fitted = fitFootbridges(network, traffic)
+assert(fitted.some((o) => o.clearance > o.posted + 3))
+for (const o of fitted) {
+  for (const [x, z] of o.piers)
+    network.around(
+      x,
+      z,
+      17,
+      ({ road }, at, _, gap) => {
+        if (road.span(at).grade < 0 || level(road, at) > o.clearance + 1.5) return
+        assert(gap >= road.width(at) + 1.08, o.id + ' pier on ' + road.id)
+      },
+      true,
+    )
+  for (const [i, [x, z]] of o.points.entries()) {
+    const [u, v] = o.points[(i + 1) % o.points.length]
+    const n = Math.ceil(Math.hypot(u - x, v - z) * 1.5)
+    for (let j = 0; j < n; j++)
+      network.around(
+        x + ((u - x) * j) / n,
+        z + ((v - z) * j) / n,
+        17,
+        ({ road }, at, _, gap) => {
+          if (road.span(at).grade < 0 || gap > road.width(at) + 0.5) return
+          const h = level(road, at)
+          assert(
+            o.clearance - h >= o.posted - 0.25 || h > o.height + 1.2,
+            o.id + ' blocked by ' + road.id + ' at ' + at,
+          )
+        },
+        true,
+      )
+  }
+}
+for (const o of fitted) {
   const geo = bridgeModel(o)
   assert(geo.attributes.position.count >= 90 && geo.attributes.position.array.every(Number.isFinite))
   assert.equal(specs[o.k][0], o.name)

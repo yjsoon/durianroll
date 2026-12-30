@@ -7,7 +7,7 @@ import { Corners, type CornerLayer } from './corners'
 import { Bending } from './bend'
 import { Shopfronts, type Shop } from './shopfronts'
 import { Lamps, Overpasses, poleModel } from './crossings'
-import { ways, signal, crossing } from './wayfinding'
+import { ways, signal, crossing, fitFootbridges } from './wayfinding'
 import { Aerodrome } from './aerodrome'
 import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
@@ -607,12 +607,13 @@ export class IslandMap {
       .catch(() => {
         /* Individual trees are still part of each street tile. */
       })
+    this.game.traffic = new Traffic(life)
     if (highways) {
       this.game.express = new Expressways(highways)
       this.game.motorwayTraffic = new ExpressTraffic(this.game.express)
       this.highway = new ExpressView(this.game.express, this.scene)
+      this.game.footbridges = fitFootbridges(this.game.express, this.game.traffic)
     }
-    this.game.traffic = new Traffic(life)
     this.update(0)
     this.ready = true
   }

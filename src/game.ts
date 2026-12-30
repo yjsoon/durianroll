@@ -22,7 +22,7 @@ import { clamp, segDist, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { opening } from './stock'
 import { moveTraffic, giveWay } from './lanes'
-import { drive, roadContact, level, separated, portalDistance } from './road-level'
+import { drive, roadContact, level, separated, portalDistance, inRoad } from './road-level'
 import type { ExpressTraffic } from './express-traffic'
 import type { Expressways, RoadPoint, Choice } from './expressways'
 import type { Traffic } from './traffic'
@@ -171,6 +171,7 @@ export class Game {
   special: Item[] = []
   traffic?: Traffic
   express?: Expressways
+  footbridges = overpasses
   motorwayTraffic?: ExpressTraffic
   carriage?: RoadPoint
   cruise = false
@@ -277,7 +278,17 @@ export class Game {
       }),
       this.motorwayTraffic?.around(this) ?? [],
       under,
-      this.pavements.around(x, z, d),
+      this.pavements.around(x, z, d).filter((it) => {
+        if (!this.express || (it.k !== 40 && it.k !== 41 && it.k !== 59 && it.k !== 60)) return true
+        const near = this.express.nearest(
+          it.x,
+          it.z,
+          16,
+          (road, a) => road.span(a).grade >= 0 && level(road, a) < it.s + 0.3,
+          true,
+        )
+        return !near || !inRoad(near.road, it.x, it.z, near.at, it.s, it.rail ? 1.08 : it.s)
+      }),
       this.corners?.around(x, z, d) ?? [],
       this.shops?.goods(this) ?? [],
       traffic.filter((it) => it.k !== -4 || !it.id.startsWith('edge') || !this.pavements.has(it.x, it.z)),
@@ -738,7 +749,7 @@ export class Game {
       if (this.showcase > 0) return
     }
     if (!this.sea)
-      for (const br of overpasses)
+      for (const br of this.footbridges)
         if (Math.abs(br.x - this.x) < d + br.r && Math.abs(br.z - this.z) < d + br.r) this.contact(br)
     if (!this.sea) this.shops?.contact(this, this.touchDoor)
     if (d >= 150)
