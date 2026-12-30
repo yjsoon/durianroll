@@ -1,4 +1,6 @@
 // Build the place list from the same data as the in-game picker.
+import { overpasses } from './src/wayfinding'
+import { ionOrigin, ionPosts } from './src/orchard'
 import { spots } from './src/game'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
@@ -42,6 +44,8 @@ for (let i = 1; i < sandsLobby.length; i++) {
 }
 for (const [x, z, a] of duxton) box(x - 1640, z + 905, -a, 39, 23)
 for (const site of collection) if (site.points) fixed.push(site.points)
+for (const [x, z] of ionPosts) box(ionOrigin[0] + x, ionOrigin[1] + z, 0, 1.82, 1.82)
+for (const o of overpasses) for (const [x, z] of o.piers) box(x, z, 0, 1.17, 1.17)
 for (const site of mrt.gates) {
   const b = mrtBounds(site)
   box(site.x, site.z, site.yaw, b.length, b.width)

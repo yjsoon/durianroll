@@ -1255,7 +1255,11 @@ export class Hud {
         const search = el('findExhibit') as HTMLInputElement
         const sections = this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')
         const list = Array.from(el('entries').children) as HTMLElement[]
-        const siteNames = new Set([...g.special, ...downtownItems(g), ...malls.values()].map((t) => t.name))
+        const siteNames = new Set(
+          [...g.special, ...downtownItems(g), ...malls.values(), ...g.footbridges.filter(isSite)].map(
+            (t) => t.name,
+          ),
+        )
         const railNames = new Set(g.mrt?.items.map((t) => t.name))
         const islandNames = new Set(g.islands.map((t) => t.name))
         let section = 'all'

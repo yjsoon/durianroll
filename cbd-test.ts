@@ -17,6 +17,7 @@ import {
 } from './src/cbd'
 import { Game } from './src/game'
 import { downtownItems } from './src/visits'
+import { malls } from './src/malls'
 import { Central } from './src/central'
 import { edge, clockwise } from './src/cbd-mesh'
 import { polygon } from './src/contact'
@@ -177,9 +178,28 @@ const central = new Central(new T.Scene())
 const floor = () => 0
 const overview = JSON.parse(gunzipSync(readFileSync('public/map/overview.bin')).toString())
 game.configure(overview, sky, [])
-Object.assign(game, { onDeck: false, items: [], mrt: undefined, large: [], x: -396, z: 285, d: 3 })
+Object.assign(game, {
+  onDeck: false,
+  items: [],
+  mrt: undefined,
+  large: [],
+  footbridges: [],
+  x: -396,
+  z: 285,
+  d: 3,
+})
 central.update(game, floor)
-assert.equal(central.root.children.filter((m) => m.visible).length, cbd.size)
+const nearMallNames = [...malls.values()]
+  .filter((m) => Math.hypot(m.x - game.x, m.z - game.z) <= 1250)
+  .map((m) => m.name)
+const expectedNames = [...[...cbd.values()].map((t) => t.name), ...nearMallNames].sort()
+assert.deepEqual(
+  central.root.children
+    .filter((m) => m.visible)
+    .map((m) => m.name)
+    .sort(),
+  expectedNames,
+)
 let walls = 0
 for (const [index, t] of cbd) {
   assert(!game.omitted.has(index), t.name)
