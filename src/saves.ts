@@ -201,6 +201,7 @@ export function readRoll(slot: string, g: Game) {
   // Only the persisted fields can replace gameplay state. Never restore
   // transient flags, the simulation clock's running state or live objects.
   return {
+    shifted: Array.isArray(s.shifted) ? s.shifted.slice(0, 128) : [],
     deliveries: Array.isArray(s.deliveries) ? s.deliveries.slice(0, 64) : [],
     x: s.x as number,
     z: s.z as number,

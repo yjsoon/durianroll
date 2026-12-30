@@ -35,6 +35,7 @@ export type Item = {
   name: string
   r: number
   openedAt?: number
+  skid?: { x: number; z: number; angle: number }
   toss?: {
     ox: number
     oz: number

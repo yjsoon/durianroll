@@ -467,7 +467,10 @@ export class IslandMap {
   propsDirty = false
   private gameRevision = 0
   private deliveryRevision = 0
-  private movingProps: { item: Item; m: T.InstancedMesh; slot: number }[] = []
+  private shiftRevision = 0
+  private leanAxis = new T.Vector3()
+  private tipping = new T.Quaternion()
+  private movingProps: { item: Item; m: T.InstancedMesh; slot: number; shadow?: number }[] = []
   startup: Item[]
   indoor = false
   inAisle = false
@@ -819,11 +822,18 @@ export class IslandMap {
       d = g.visual
     this.prepare()
     this.hall.update(g)
-    if (this.deliveryRevision !== g.delivery.revision) this.propsDirty = true
+    if (this.deliveryRevision !== g.delivery.revision || this.shiftRevision !== g.shunt.revision)
+      this.propsDirty = true
     else if (this.movingProps.length) {
-      for (const { item, m, slot } of this.movingProps) {
+      for (const { item, m, slot, shadow } of this.movingProps) {
         this.placeMoving(item, floorAt(item))
         this.rows.move(m, slot, this.sample.matrix)
+        if (shadow !== undefined) {
+          const pose = this.sample.matrix
+          this.rows.original(this.blobs, shadow, pose)
+          pose.setPosition(item.x + item.s * 0.08, floorAt(item) + 0.002, item.z + item.s * 0.041)
+          this.rows.move(this.blobs, shadow, pose)
+        }
       }
     }
     this.highway?.update(g)
@@ -1332,12 +1342,22 @@ export class IslandMap {
     const tip = thud < 1 ? 0.34 * Math.sin(thud * 11) * (1 - thud) : 0
     if (tip) ob.position.y += 0.255 * Math.abs(tip)
     ob.rotation.set(s.toss?.spin || 0, s.yaw, tip)
+    if (s.skid) {
+      const { x, z, angle } = s.skid
+      // A tilt about the wheel on the far side raises the near wheel.
+      // Compound in world space so the lean always follows the blow.
+      this.leanAxis.set(z, 0, -x)
+      ob.quaternion.premultiply(this.tipping.setFromAxisAngle(this.leanAxis, angle))
+      const reach = s.k === 8 ? 0.423 : s.k === 7 ? 0.399 : s.k === 13 ? 0.206 : 0.282
+      ob.position.y += s.s * reach * Math.abs(Math.sin(angle))
+    }
     ob.scale.setScalar(s.s)
     ob.updateMatrix()
   }
   updateProps() {
     this.movingProps.length = 0
     this.deliveryRevision = this.game.delivery.revision
+    this.shiftRevision = this.game.shunt.revision
     const blobs = this.blobs
     if (!blobs.parent) {
       blobs.frustumCulled = false
@@ -1458,7 +1478,7 @@ export class IslandMap {
       const floor = floorAt(s)
       if ((s.k === 63 || s.k === 76) && d < 24 && near(s.x, s.z, g.x, g.z, 72)) this.plates.show(s, floor)
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
-      if (s.toss || (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)) {
+      if (s.skid || s.toss || (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)) {
         this.movingProps.push({ item: s, m, slot: m.count })
         this.placeMoving(s, floor)
       } else {
@@ -1506,6 +1526,7 @@ export class IslandMap {
           s.s * (vehicle ? 0.53 : shade ? 0.621 : 0.77),
         )
         ob.updateMatrix()
+        if (s.skid) this.movingProps.at(-1)!.shadow = blobs.count
         blobs.setMatrixAt(blobs.count++, ob.matrix)
       }
     }

@@ -1,5 +1,6 @@
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
+import { Shunt } from './shunt'
 import { Delivery } from './spill'
 import { Flick } from './flick'
 import { Traction } from './traction'
@@ -226,6 +227,7 @@ export class Game {
     return !this.carriage || !separated(this.carriage)
   }
   readonly delivery = new Delivery()
+  readonly shunt = new Shunt()
   readonly flick = new Flick()
   readonly traction = new Traction()
   readonly play = new Play()
@@ -754,6 +756,10 @@ export class Game {
       top <= d * (small ? 0.86 : 1.12)
     )
       canMount = this.scramble.push(t, this.elapsed, nx, nz)
+    // Transfer the incoming motion even when the player rolls up
+    // over the prop. Resolve the collision at the contact point first.
+    if (small && distance < r && step > d * 0.078)
+      this.shunt.strike(this, t, nx, nz, -(nx * this.vx + nz * this.vz))
     if (canMount) {
       // Growing into climbing range halfway through a contact must not
       // teleport the ball to the roof. While climbing, only advance as
@@ -1059,6 +1065,7 @@ export class Game {
       oldZ = this.z
     this.tick = dt
     if (this.delivery.moving) this.delivery.advance(this)
+    if (this.shunt.moving) this.shunt.advance(this)
     this.slide.begin(this.elapsed, dt)
     if (this.play.moving.size) this.play.step(this, dt)
     this.climb *= Math.exp(-dt * 5)
