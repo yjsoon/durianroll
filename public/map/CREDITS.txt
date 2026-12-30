@@ -193,6 +193,8 @@ samples by /map/build_canopy.py. See the credits above for source terms.
 
 SingaRide by Rajiv Cheriyan supplied additional LTA signals, road words
 and pedestrian bridge outlines as well as building finishes and names.
+The street signs, taxi points, extra amenities and patches of footpath,
+cycling path, plaza and boardwalk also use this map.
 See RIDE.txt for full upstream attribution and the derived ODbL database.
 https://singaride.com/map-data/
 https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json

@@ -1,12 +1,16 @@
 import * as T from 'three'
 import { ways, nearbySignal } from './wayfinding'
 import { lettering } from './road-paint'
-import { Art, white, gold, ink } from './art'
+import { Art, mat, white, gold, ink } from './art'
 import { forecourts } from './layby'
 import { lanes, arrows } from './markings'
 import type { Game } from './game'
 
+// Decimetres in a 2,048 m cell. The first ring is the outside, the
+// rest are holes. Only a subset of the road surveys have this layer.
+export type Walkway = [3 | 4 | 5 | 8, ...number[][]]
 export type SurveyData = {
+  walks?: Walkway[]
   rd: number[][][]
   foot: number[][]
   kerb: number[][]
@@ -148,6 +152,45 @@ function fill(a: Art, rings: number[][], color: number, y: number) {
     }
   for (const [p, q, r] of faces) a.i.push(start + p, start + q, start + r)
 }
+// Keep every sampled surface below vector asphalt (-.002) and the
+// kerb aprons (-.0305). Even a coarsely sampled edge cannot cover a lane.
+// Distinct heights also break ties where two smoothed outlines meet.
+export const paving = {
+  3: [0xe9d5b8, -0.049],
+  4: [0xb86453, -0.042],
+  5: [0xd7cfbd, -0.056],
+  8: [0xb27d55, -0.035],
+} as const
+const paved = mat.clone()
+paved.onBeforeCompile = (shader) => {
+  // Metre-scale scored slabs and timber boards. Let joints fade away
+  // continuously once a pixel covers multiple paving stones.
+  shader.vertexShader =
+    'varying vec3 walkVertex;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwalkVertex=position;')
+  shader.fragmentShader =
+    'varying vec3 walkVertex;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+    #include <color_fragment>
+    if(walkVertex.y<-.033 && walkVertex.y>-.060) {
+      vec2 world=walkVertex.xz;
+      vec2 grid=mat2(.52567466,.85068569,-.85068569,.52567466)*world;
+      bool board=walkVertex.y>-.038;
+      bool cycle=!board && walkVertex.y>-.045;
+      vec2 units=board?vec2(2.6,.24):cycle?vec2(2.4,8.):walkVertex.y<-.052?vec2(1.3,.81):vec2(1.44,1.44);
+      vec2 at=grid/units;
+      vec2 aa=clamp(fwidth(at),.0002,1.);
+      vec2 edge=abs(fract(at+.5)-.5);
+      vec2 seams=(1.-smoothstep(vec2(0.),vec2(.013)/units+aa*.5,edge))*min(vec2(1.),vec2(.02)/units/aa);
+      float grain=fract(52.982*fract(dot(floor(at),vec2(.06711,.00583))))-.5;
+      diffuseColor.rgb*=1.+grain*(board ? .15 : cycle ? .025 : .048)*(1.-smoothstep(.05,.34,max(aa.x,aa.y))) - (board ? .38 : cycle ? .09 : .26)*max(seams.x,seams.y);
+    }
+  `,
+    )
+}
+
 type Bake = (a: Art) => void
 type Cell = { x: number; z: number; parts: Bake[]; mesh?: T.Mesh; w?: number; h?: number }
 const size = 128
@@ -186,6 +229,7 @@ class SurveyTile {
     const a = new Art()
     for (const f of cell.parts) f(a)
     cell.mesh = a.mesh(false)
+    if (this.paved) cell.mesh.material = paved
     cell.mesh.visible = false
     this.root.add(cell.mesh)
     return cell.mesh
@@ -200,6 +244,7 @@ class SurveyTile {
     return false
   }
   broad: Cell[] = []
+  private paved = false
   constructor(public g: Game) {}
   add(key: string, data: SurveyData) {
     const group = (x: number, z: number, f: Bake) => {
@@ -220,7 +265,7 @@ class SurveyTile {
     }
     // A kerb or asphalt island can span an entire 512 m source tile.
     // Test the full bounds of long features rather than a single vertex.
-    const span = (p: number[], f: Bake) => {
+    const span = (p: number[], f: Bake, compact = false) => {
       let left = Infinity,
         right = -Infinity,
         top = Infinity,
@@ -235,8 +280,19 @@ class SurveyTile {
         z = (top + bottom) * 0.5,
         w = (right - left) * 0.5,
         h = (bottom - top) * 0.5
-      if (w < 70 && h < 70) group(x, z, f)
+      if (compact || (w < 70 && h < 70)) group(x, z, f)
       else this.broad.push({ x, z, w, h, parts: [f] })
+    }
+    if (data.walks?.length) {
+      this.paved = true
+      const [i, j] = key.split('_').map(Number)
+      for (const [kind, ...rings] of data.walks) {
+        const [colour, y] = paving[kind]
+        const world = rings.map((r) => r.map((p, k) => p * 0.1 + 2048 * (k % 2 ? j : i)))
+        // Each input patch is at most 256 m across. Its midpoint can
+        // share the same 128 m draw cell as nearby kerbs and lane paint.
+        span(world[0], (a) => fill(a, world, colour, y), true)
+      }
     }
     forecourts(key, group)
     for (const [x, z, h, word] of ways.words[key] ?? [])

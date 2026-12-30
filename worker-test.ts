@@ -14,6 +14,8 @@ import type { Shop } from './src/shopfronts'
 import type { Forest } from './src/aerial'
 import type { Network } from './src/traffic'
 import streets from './src/street-files.json'
+import walks from './src/footways.json'
+import type { Walkway } from './src/survey'
 import atlas from './src/atlas-files.json'
 
 const assets = 'dist/assets'
@@ -105,6 +107,22 @@ try {
     const detail = await load<SurveyData>('streets/' + key)
     assert(detail.foot && detail.kerb && detail.lane)
   }
+  for (const key of walks) {
+    assert(streets.includes(key))
+    const patches = await load<Walkway[]>('footways/' + key)
+    assert(patches.length > 0)
+    for (const [kind, ...rings] of patches) {
+      assert([3, 4, 5, 8].includes(kind))
+      assert(rings.length > 0)
+      for (const r of rings) {
+        assert(r.length >= 6 && r.length % 2 === 0)
+        assert(
+          r.every((x) => Number.isInteger(x) && x >= -1500 && x <= 21980),
+          key,
+        )
+      }
+    }
+  }
   for (const k of ['island', ...atlas]) assert(statSync('dist/map/atlas/' + k + '.webp').size > 250)
   const files = readdirSync('dist/sounds')
   assert.deepEqual(files.filter((f) => f.endsWith('.mp3')).sort(), audioFiles.map((id) => id + '.mp3').sort())
@@ -116,7 +134,9 @@ try {
     overview.chunks.length,
     'chunks,',
     streets.length,
-    'surveys and',
+    'surveys,',
+    walks.length,
+    'paving tiles and',
     ids.size,
     'buildings. Plain and compressed responses, duplicate requests, 404, 503, corrupt data and asset inventory passed.',
   )

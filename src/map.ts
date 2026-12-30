@@ -12,9 +12,9 @@ import { signGeometry, signMaterial } from './signs'
 import { lettering } from './road-paint'
 import { skylineBatch, dimensions } from './skyline'
 import { frontage, walkUp, windows, expo } from './frontage'
-import { Survey, type SurveyData } from './survey'
+import { Survey, type SurveyData, type Walkway } from './survey'
+import walks from './footways.json'
 import measured from './street-files.json'
-const streetKeys = new Set(measured)
 import { Hall } from './hall'
 import { Actors, floorAt } from './actors'
 import { arrival } from './outings'
@@ -33,6 +33,8 @@ import { cbd } from './cbd'
 import { MRTView } from './mrt'
 import { load } from './map-loader'
 export { load }
+const walkKeys = new Set(walks)
+const streetKeys = new Set(measured)
 const near = (x: number, z: number, x1: number, z1: number, r: number) =>
   Math.abs(x - x1) < r && Math.abs(z - z1) < r
 const palette = [0xf0e2c9, 0xfff3db, 0xe6e7de, 0xd6dcd5, 0xeac9af, 0xf7eee0, 0xd2e6e8]
@@ -420,7 +422,11 @@ export class IslandMap {
   }
   private async surveyTile(key: string) {
     try {
-      const data = await load<SurveyData>('streets/' + key)
+      const [data, paths] = await Promise.all([
+        load<SurveyData>('streets/' + key),
+        walkKeys.has(key) ? load<Walkway[]>('footways/' + key).catch(() => undefined) : undefined,
+      ])
+      if (paths) data.walks = paths
       this.survey.add(key, data)
       this.oldx = Infinity
       this.dirty = true

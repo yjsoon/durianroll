@@ -7,9 +7,12 @@ https://singaride.com/map-data/
 Download the adapted database under the Open Database Licence 1.0
 https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json
 https://github.com/yjsoon/durianroll/raw/main/public/map/corners.bin
+https://github.com/yjsoon/durianroll/tree/main/public/map/footways
+https://github.com/yjsoon/durianroll/raw/main/src/footways.json
 Download the converters
 https://github.com/yjsoon/durianroll/blob/main/public/map/build_wayfinding.py
 https://github.com/yjsoon/durianroll/blob/main/public/map/build_corners.py
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_footways.py
 https://opendatacommons.org/licenses/odbl/1-0/
 https://creativecommons.org/licenses/by/4.0/
 
@@ -46,6 +49,24 @@ last two fields, where present, give the suggested viewpoint's x and z.
 To rebuild, extract the source archives with tiles/street, data/street,
 data/map and data/trees in a common directory. Pass that directory to
 build_corners.py after the other map layers have been prepared.
+
+The ground supplement uses the one-metre surface grid in tiles/ground.
+We extracted footpaths (3), cycling paths (4), plazas (5) and boardwalks
+(8), simplified the contours, transformed them from SVY21 and rounded to
+the nearest 10 cm. The result contains 67,544 polygons on 44 street tiles.
+There are 38,123 footpath patches, 1,610 cycling patches, 27,707 plaza
+patches and 104 boardwalk patches. A patch can be just part of a path.
+These are material classes in the source map. Some plaza areas are under
+buildings. Boardwalks and cycle paths can be interrupted where a source
+tile is missing or an outline is smaller than our rendering threshold.
+The background layer sits below the asphalt, LTA footpaths and kerbs.
+The colours, joints and textures are artistic choices.
+
+The files in footways/ are gzip-compressed JSON. Each row is a class
+number, an exterior ring, then any holes. Ring coordinates are pairs of
+x and z in decimetres relative to the tile's north-west origin. Multiply
+each tile index by 2048 to get its origin in world metres. Regenerate
+from the common directory using build_footways.py after the street build.
 
 This project uses no SingaRide character assets, audio or source code.
 The following credits accompany the source database.
