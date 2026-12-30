@@ -26,6 +26,7 @@
     "test-heritage": "node --import tsx heritage-test.ts",
     "test-decks": "node --import tsx void-deck-test.ts",
     "audit-decks": "node --import tsx deck-approach-test.ts",
+    "test-estates": "node --import tsx estate-test.ts",
     "test-housing": "node --import tsx housing-test.ts",
     "test-shops": "node --import tsx shopfront-test.ts",
     "test-corners": "node --import tsx corner-test.ts",

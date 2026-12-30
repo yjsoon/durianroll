@@ -3,14 +3,15 @@ import type { Flat } from './housing'
 
 // A compact, original address panel sits above the covered walkway. Its
 // position, lettering and finish are illustrative. The address comes from HDB.
-export function addBlockPlate(group: T.Group, flat: Flat, walkUp: boolean) {
+export type GableNumber = { x: number; y: number; z: number; yaw: number; width: number; accent: number }
+export function addBlockPlate(group: T.Group, flat: Flat, walkUp: boolean, end?: GableNumber) {
   const [, no, street, postal, , year, x, z] = flat
   const a = flat[10],
     c = Math.cos(a),
     s = Math.sin(a)
   const canvas = document.createElement('canvas')
   canvas.width = 512
-  canvas.height = 192
+  canvas.height = end ? 400 : 192
   const p = canvas.getContext('2d')!
   const color = walkUp ? '#156359' : year < 1985 ? '#245591' : year < 2000 ? '#175b72' : '#1a475f'
   const ink = walkUp ? '#fef6d9' : '#fffefa'
@@ -43,13 +44,51 @@ export function addBlockPlate(group: T.Group, flat: Flat, walkUp: boolean) {
   p.fillStyle = walkUp ? '#b4e3c0' : '#fce19c'
   p.font = '800 27px Nunito, sans-serif'
   p.fillText(postal.split('').join(' '), mid, 147, width)
+  if (end) {
+    p.fillStyle = '#fff7dd'
+    p.fillRect(0, 192, 512, 208)
+    p.fillStyle = '#' + end.accent.toString(16).padStart(6, '0')
+    p.fillRect(0, 198, 512, 11)
+    p.fillRect(0, 383, 512, 11)
+    p.fillStyle = '#194158'
+    p.font = '900 195px Nunito, sans-serif'
+    p.fillText(no, 256, 303, 470)
+  }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  const mesh = new T.Mesh(new T.PlaneGeometry(4.32, 1.62), new T.MeshBasicMaterial({ map }))
+  // Both panels share the same draw and lifetime. Build in block space to
+  // avoid putting a second address panel on every little return wall.
+  const geo = new T.BufferGeometry()
+  const vertices: number[] = [],
+    uv: number[] = [],
+    indices: number[] = []
+  function sign(
+    cx: number,
+    y: number,
+    cz: number,
+    yaw: number,
+    w: number,
+    h: number,
+    top: number,
+    bottom: number,
+  ) {
+    const k = vertices.length / 3
+    for (const v of [1, -1])
+      for (const u of [-1, 1]) {
+        vertices.push(cx + Math.cos(yaw) * u * w * 0.5, y + v * h * 0.5, cz - Math.sin(yaw) * u * w * 0.5)
+        uv.push((u + 1) * 0.5, 1 - (v > 0 ? top : bottom) / canvas.height)
+      }
+    indices.push(k, k + 2, k + 1, k + 2, k + 3, k + 1)
+  }
   const out = walkUp ? 1.21 : 1.11
-  mesh.position.set(x - group.position.x + s * out, 4.26, z - group.position.z + c * out)
-  mesh.rotation.y = a
+  sign(x - group.position.x + s * out, 4.26, z - group.position.z + c * out, a, 4.32, 1.62, 0, 192)
+  if (end) sign(end.x, end.y, end.z, end.yaw, end.width, end.width * 0.396, 196, 396)
+  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map }))
   mesh.name = 'Blk ' + no + ' ' + street
   mesh.userData.blockPlate = true
   group.add(mesh)

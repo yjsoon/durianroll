@@ -130,6 +130,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
+| `npm run test-estates`, `npm run test-estates -- --all` | Window atlas, address panels, camera cutouts and triangle counts on a sample or the full set of block and car park outlines |
 | `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
 | `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |
 | `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
@@ -165,6 +166,8 @@ The game adapts the MIT geometry and collision work in [Fly Around SG](https://g
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Local streets stay level. The expressway renderer uses estimated vertical profiles based on bridge layers and tunnel tags. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
 
 The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to game buildings. It uses HDB Existing Building, HDB Property Information and OpenStreetMap addresses. The storey counts inform window rows and 112 height corrections. The illustrated number plates face useful viewing spots, which can differ from the actual entrances.
+
+Compare `/?postal=460090` in Bedok with `/?postal=141078` on Dawson Road. Early slab blocks have open corridors, louvres and drying poles. Newer towers have taller windows, panels and projecting fins. The drawings take cues from the completion year and Fly Around SG’s building types. The paint, rooftop equipment and details outside individual flats are illustrative. The walls, laundry and deck share one mesh and a window atlas. The sign and large block number share a second draw.
 
 In 3,232 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 52 additional candidates closed where street fixtures would block the approach. The address search still includes them.
 

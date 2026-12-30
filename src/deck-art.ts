@@ -1,6 +1,6 @@
 import { Art, cream, gold, ink, red, white } from './art'
 import { soffit, type VoidDeck, type Pier } from './void-deck'
-import type { BufferGeometry } from 'three'
+import { Color, type BufferGeometry } from 'three'
 import { crossesBox } from './geo'
 
 type Section = { pier: Pier; first: number; last: number; saved?: Uint16Array | Uint32Array }
@@ -52,15 +52,38 @@ export function deckArt(art: Art, plan: VoidDeck, x: number, z: number, accent: 
     const [px, pz] = point(u, v)
     art.box(col, px - x, y, pz - z, w, h, d, a)
   }
+  const columnTop = new Color(cream),
+    columnBase = new Color(accent)
   for (const p of piers) {
     if (p.lift) continue
     const first = art.i.length
     const px = p.x - x,
       pz = p.z - z
-    art.box(cream, px, soffit * 0.5, pz, p.w, soffit, p.d, p.a)
-    art.box(accent, px, 0.27, pz, p.w + 0.012, 0.54, p.d + 0.012, p.a)
-    art.box(white, px, 0.612, pz, p.w + 0.017, 0.088, p.d + 0.017, p.a)
-    art.box(0xc3c4b8, px, soffit - 0.125, pz, 0.658, 0.25, 0.658, p.a)
+    // These meet the slab and soffit. A two-tone open sleeve has no
+    // internal caps that could z-fight when the camera passes a column.
+    const c = Math.cos(p.a),
+      s = Math.sin(p.a)
+    for (let k = 0; k < 4; k++) {
+      const nx = [s, c, -s, -c][k],
+        nz = [c, -s, -c, s][k]
+      const dx = k % 2 ? p.w : p.d,
+        w = k % 2 ? p.d : p.w
+      const a = px + nx * dx * 0.5,
+        z = pz + nz * dx * 0.5
+      for (let j = 0; j < 2; j++) {
+        const lo = j ? 0.6 : 0.06,
+          hi = j ? soffit : 0.6
+        const i = art.p.length / 3
+        const col = j ? columnTop : columnBase
+        for (let m = 0; m < 4; m++) {
+          const u = ((m % 2) - 0.5) * w
+          art.p.push(a + nz * u, m < 2 ? lo : hi, z - nx * u)
+          art.c.push(col.r, col.g, col.b)
+          art.n.push(nx, 0, nz)
+        }
+        art.i.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
+      }
+    }
     view.record(p, first, art.i.length)
     art.ground(0x948e82, px, 0.074, pz, 0.75, 0.75, p.a)
   }
@@ -122,45 +145,4 @@ export function deckArt(art: Art, plan: VoidDeck, x: number, z: number, accent: 
   for (let k = -4; k <= 4; k++)
     for (let j = -1; j <= 1; j++) ground(0xffde77, u + k * 0.151, 0.09, 2.56 + j * 0.127, 0.061, 0.063)
   return view
-}
-
-// Closed ground floors retain their collision wall. Shallow service
-// grilles, bins behind screens and meter cabinets break up blank bays.
-export function serviceBays(
-  art: Art,
-  x: number,
-  z: number,
-  width: number,
-  angle: number,
-  face: number,
-  accent: number,
-  id: number,
-) {
-  const c = Math.cos(angle),
-    s = Math.sin(angle)
-  const count = Math.ceil(width / 5.2)
-  const dx = width / count
-  const add = (col: number, u: number, y: number, q: number, w: number, h: number, d: number) =>
-    art.box(col, x + c * u + face * s * q, y, z - s * u + face * c * q, w, h, d, angle)
-  add(0x869398, 0, 0.224, 0.076, width, 0.456, 0.05)
-  add(0xe2dcc8, 0, 2.68, 0.104, width, 0.319, 0.099)
-  for (let i = 0; i < count; i++) {
-    const u = (i + 0.5) * dx - width * 0.5
-    const style = (id + i) % 4
-    if (style === 0 && dx > 3.65) {
-      add(0xcdccba, u, 1.27, 0.088, dx - 0.494, 2.55, 0.084)
-      add(ink, u, 1.129, 0.13, 1.412, 2.263, 0.057)
-      for (const k of [-1, 1]) add(0x99aab3, u + k * 0.318, 1.08, 0.168, 0.607, 2.146, 0.04)
-      add(accent, u, 2.435, 0.187, 1.68, 0.271, 0.06)
-    } else if (style === 2) {
-      add(0xabbaac, u, 1.425, 0.086, dx - 0.5, 2.12, 0.062)
-      add(0x375462, u, 1.584, 0.123, dx - 0.94, 1.35, 0.052)
-      for (let k = 0; k < 5; k++) add(cream, u, 1.11 + k * 0.239, 0.165, dx - 0.94, 0.086, 0.052)
-    } else {
-      add(0x729699, u, 1.65, 0.082, dx - 0.54, 1.67, 0.052)
-      add(0x386271, u, 1.999, 0.139, dx - 0.54, 0.221, 0.052)
-      add(cream, u, 1.038, 0.152, dx - 0.54, 0.108, 0.069)
-      for (let k = 0; k < 3; k++) add(0xd4d1c4, u + dx * 0.212 * (k - 1), 1.765, 0.152, 0.065, 1.47, 0.066)
-    }
-  }
 }

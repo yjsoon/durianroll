@@ -6,7 +6,8 @@ import { lowerFloor, upperTrim } from './passage-art'
 import type { Passage, PassageRow } from './passages'
 import { placeGantries } from './erp'
 import { GantryView } from './erp-art'
-import { deckArt, serviceBays } from './deck-art'
+import { deckArt } from './deck-art'
+import { estateBlock } from './hdb-art'
 import { soffit, type VoidDeck } from './void-deck'
 import { Housing, type Flat } from './housing'
 import { streetBlade } from './street-art'
@@ -140,6 +141,8 @@ function architecture(
               ? 4
               : 0
   const [wallTint, roofTint] = ways.finishes[id] ?? []
+  if (!old && !passage && (type.startsWith('hdb') || type === 'carpark'))
+    return estateBlock(height, type, id, r, x, z, home, open, wallTint, roofTint)
   const lower = open ? soffit : (passage?.clearance ?? 0)
   const h = Math.max(height, 2, lower + 0.24),
     floors = home?.[4] ?? Math.max(1, Math.round(h / 3.25))
@@ -191,38 +194,10 @@ function architecture(
       const cx = (ax + bx) * 0.5,
         cz = (az + bz) * 0.5
       details.box(s === 2 ? 0xbe4d2e : cream, cx, h - 0.052, cz, width + 0.14, 0.233, 0.49, angle)
-      if (old || hdb)
+      if (old)
         frontage(details, id, old, h, home ? 'Blk ' + home[1] : name, cx, cz, width, angle, face, floors)
       if (bay) {
         expo(details, h, cx, cz, width, angle, face)
-      } else if (hdb && !old) {
-        // Painted stair cores, horizontal bands and recessed ground-floor arcades
-        if (!open) {
-          details.box(0x55646b, cx, 1.454, cz, width, 2.871, 0.11, angle)
-          serviceBays(details, cx, cz, width, angle, face, accent, id)
-          const count = Math.ceil(width / 5.2)
-          for (let j = 0; j <= count; j++)
-            details.box(
-              cream,
-              ax + ((bx - ax) * j) / count,
-              1.6,
-              az + ((bz - az) * j) / count,
-              0.531,
-              3.2,
-              0.51,
-              angle,
-            )
-        }
-        details.box(accent, cx, open ? 3.24 : 3.111, cz, width + 0.24, open ? 0.32 : 0.441, 1.97, angle)
-        details.box(accent, ax, (h + lower) * 0.5, az, 0.55, h - lower, 0.58, angle)
-        if (width > 12) {
-          for (let k = 3; k < floors; k += 4)
-            details.box(white, cx, (k * h) / floors, cz, width, 0.24, 0.619, angle)
-          const ux = ax + (bx - ax) * 0.28,
-            uz = az + (bz - az) * 0.28
-          details.box(accent, ux, h * 0.5 + 1.48, uz, 1.95, h - 2.41, 0.51, angle)
-          details.box(white, ux, h + 0.41, uz, 2.29, 0.6, 0.805, angle)
-        }
       } else if (s === 2) {
         details.box(accent, cx, 2.93, cz, width, 0.293, 2.088, angle)
         details.box(white, ax, h * 0.5, az, 0.325, h, 0.382, angle)

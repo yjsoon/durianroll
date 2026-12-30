@@ -66,3 +66,26 @@ https://github.com/yjsoon/durianroll/blob/main/public/map/build_housing.py
 https://github.com/yjsoon/durianroll/blob/main/deck-approach-test.ts
 
 No government agency endorses this project.
+
+Close-up architecture
+
+Near the durian, estate blocks retain their ground outlines. The number
+of floors sets the window rows. The completion year and slab, point or
+newer building class guide the choice of open galleries, louvres, wall
+panels and taller windows. The exterior colours, laundry, gardens, lift
+cores, equipment on roofs and parked cars are inventions. A sign above
+the void deck shows the address, and a suitable larger wall can carry
+one number panel. Short return walls no longer repeat the number.
+Tiong Bahru walk-ups and buildings with raised arcades, mapped passages
+or bespoke models have their own treatment.
+
+The design draws on the distinctions in Fly Around SG's building kit.
+https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/src/kit/buildings.ts
+The original illustrated window atlas in src/hdb-windows.ts is generated
+once at runtime. The mesh, vertex colours and UVs in src/hdb-art.ts
+cover the walls, roof and trim in one draw per close block. Both number
+panels share a second draw. The horizon uses the lighter skyline atlas.
+
+Try the game URLs /?postal=460090 (Bedok), /?postal=520740 (Tampines)
+and /?postal=141078 (Dawson). At /?postal=150081 (Redhill) go straight
+into the void deck.
