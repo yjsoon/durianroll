@@ -225,3 +225,7 @@ The adapted map and builder are passages.bin and build_passages.py.
 
 Shopping streets and upper floors
 See MALLS.txt for the 29 sites, adapted data, sources and layout.
+
+Additional footbridges and cycle crossings
+See FOOTBRIDGES.txt for the OSM extract, measured paths, inferred
+supports, adapted database, builder and architecture references.

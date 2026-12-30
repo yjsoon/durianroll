@@ -1,4 +1,6 @@
-// Derived from SingaRide map data, ODbL 1.0. Sources and grid in /map/RIDE.txt.
+// SingaRide and OpenStreetMap, ODbL 1.0. See /map/RIDE.txt and /map/FOOTBRIDGES.txt.
+import { addFootbridges, type Overpass } from './footbridges'
+export type { Overpass } from './footbridges'
 import layer from './wayfinding.json'
 import type { Item } from './items'
 import type { Expressways } from './expressways'
@@ -17,24 +19,27 @@ export const ways = layer as unknown as Layers
 export const signal = 59,
   crossing = 60,
   overhead = 61
-export const overpasses = ways.bridges.map(([id, x, z, s, clearance, roof, piers, points], idx) => ({
-  id: 'overpass/' + id,
-  k: overhead,
-  name: 'Overhead bridge',
-  x,
-  z,
-  s,
-  idx,
-  yaw: 0,
-  r: Math.max(...points.map(([a, b]) => Math.hypot(x - a, z - b))),
-  points,
-  height: clearance + (roof ? 3.48 : 1.61),
-  clearance,
-  posted: clearance,
-  piers,
-  roof,
-}))
-export type Overpass = (typeof overpasses)[number]
+export const overpasses: Overpass[] = ways.bridges.map(
+  ([id, x, z, s, clearance, roof, piers, points], idx) => ({
+    id: 'overpass/' + id,
+    k: overhead,
+    name: 'Overhead bridge',
+    x,
+    z,
+    s,
+    idx,
+    yaw: 0,
+    r: Math.max(...points.map(([a, b]) => Math.hypot(x - a, z - b))),
+    points,
+    height: clearance + (roof ? 3.48 : 1.61),
+    clearance,
+    posted: clearance,
+    piers,
+    roof,
+  }),
+)
+// Saves contain numeric indices for the original survey. Only append new entries.
+addFootbridges(overpasses, overhead)
 
 // Footbridge clearances are relative to the road underneath, not sea
 // level. Sample the perimeter against elevated carriageways. If a high

@@ -1,0 +1,61 @@
+Roll Lah! Singapore | Pedestrian and cycle crossings
+
+Map © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+ODbL 1.0. Adapted database and builder
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/blob/main/src/footbridges.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_footbridges.py
+Singapore extract via BBBike
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+Use the 26 December 2026 OSM snapshot described in EXPRESSWAYS.txt.
+The 155 mapped outlines in the SingaRide survey (see RIDE.txt) keep
+their original indices. The additional OSM layer matches bridge paths
+to major roads and expressways and adds selected landmarks. To rebuild
+after the street, rail and expressway layers, from the project root
+run python -B public/map/build_footbridges.py Singapore.osm.pbf
+with Shapely 2.1+ and osmium. The builder uses local road and building
+tiles, the signal and bridge survey, kerb surfaces, the traffic network,
+rail paths and the gantry locations to check placement.
+
+There are 375 more decks from 382 OSM ways. The 71 crossings of expressway
+mainlines in this addition span eight expressways. The MCE and KPE are
+largely underground. The other road matches include 107 named routes.
+This is a selection, not a national inventory. Partial paths, junctions,
+stairs and ramps can be omitted. We joined contiguous mapped sections,
+trimmed approaches and avoided overlaps. Of 433 candidate decks, we
+left out 30 without clear supports, 15 intersecting buildings, 12
+too close to railways and one overlapping another crossing.
+
+Each record lists a main way ID, centre pair, pickup size, clearance,
+style, width, support pairs, outline pairs, path pairs, source IDs,
+intersected road names and additional length at the two stair landings.
+Pairs are metres east and south from 103.856 E, 1.285 N. Height and
+size are in metres. The centreline comes from the source. Width, the
+outline, columns, clearance, roof treatment and fine detail are largely
+inferred. 105 decks have a landing extended along the end tangent by
+up to six metres to keep columns away from traffic. The road profile
+can raise a deck during loading. Height markings, traffic, the skyline
+and the flat ground are an interpretation for a game. Never use the
+game to determine if a vehicle fits or for route planning.
+
+The size check uses the greatest plan span including approaches, except
+for four named bridges where the published length takes precedence.
+At the Helix, OSM includes the approaches. At Henderson Waves it covers
+only part of the full walking length. At Cavenagh it covers the main
+span. The support locations and vertical profiles are illustrative.
+The ION canopy is part of the building geometry in MALLS.txt.
+
+Architectural references
+https://en.wikipedia.org/wiki/Orchard_Gateway
+https://www.openstreetmap.org/way/474288924
+https://en.wikipedia.org/wiki/Southern_Ridges
+https://en.wikipedia.org/wiki/Henderson_Waves
+https://en.wikipedia.org/wiki/Helix_Bridge
+https://en.wikipedia.org/wiki/Cavenagh_Bridge
+https://en.wikipedia.org/wiki/Rail_Corridor_(Singapore)
+https://en.wikipedia.org/wiki/Jurong_East
+https://www.openstreetmap.org/way/315739150
+https://www.openstreetmap.org/way/41524384
+All meshes and textures are original interpretations.

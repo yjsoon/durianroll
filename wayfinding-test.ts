@@ -13,7 +13,7 @@ import { Game } from './src/game'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { kerbStroke, paving, type SurveyData, type Walkway } from './src/survey'
-import { inRing, type Pt } from './src/geo'
+import { inPoly, inRing, type Pt } from './src/geo'
 import shifts from './src/kerb-shifts.json'
 import { bridgeModel, poleModel } from './src/crossings'
 import { ways, overpasses, signal, crossing, lampState, lightLimit, poles } from './src/wayfinding'
@@ -22,7 +22,12 @@ import { model, specs } from './src/props'
 const g = new Game()
 const lamps = Object.keys(ways.lights).flatMap(poles)
 assert.equal(new Set(lamps.map((i) => i.id)).size, lamps.length)
-assert(lamps.length >= 5000 && overpasses.length >= 150)
+assert(lamps.length >= 5000 && ways.bridges.length === 155)
+assert.equal(overpasses.length, 530)
+assert.equal(new Set(overpasses.map((o) => o.id)).size, overpasses.length)
+assert(overpasses.every((o, i) => o.idx === i && !o.design === i < ways.bridges.length))
+const motorCodes = new Set(overpasses.flatMap((o) => o.design?.roads ?? []).filter((n) => n.length === 3))
+assert.deepEqual(motorCodes, new Set(['AYE', 'BKE', 'CTE', 'ECP', 'KJE', 'PIE', 'SLE', 'TPE']))
 assert(Object.values(ways.words).flat().length >= 740)
 for (const p of lamps) {
   assert.equal(specs[p.k][0], p.name)
@@ -53,6 +58,12 @@ const traffic = new Traffic(JSON.parse(gunzipSync(readFileSync('public/map/life.
 const fitted = fitFootbridges(network, traffic)
 assert(fitted.some((o) => o.clearance > o.posted + 3))
 for (const o of fitted) {
+  for (const [x, z] of o.piers) {
+    if (o.design) {
+      assert(traffic.verge.allows({ x, z, s: 2.6 }), o.id + ' pier conflicts with traffic')
+      assert(inPoly(x, z, o.points), o.id + ' pier outside walkway')
+    }
+  }
   for (const [x, z] of o.piers)
     network.around(
       x,
