@@ -136,8 +136,10 @@ export function gantry(root: T.Group, art: Art, r: Carriageway, at: number, exit
       t.textBaseline = 'middle'
       t.font = '900 58px Nunito,sans-serif'
       t.fillText(exit.ref ? 'EXIT ' + exit.ref : 'EXIT', 148, 64, 245)
-      const towards = exit.towards.length ? exit.towards : [exit.name]
-      words(t, short(towards[0]), 275, 148, 488, 77)
+      const towards = [
+        ...new Set([exit.choice?.name, ...exit.towards, exit.name].filter((s): s is string => !!s)),
+      ]
+      words(t, short(towards[0] || 'Exit'), 275, 148, 488, 77)
       if (towards[1]) words(t, short(towards[1]), 275, 224, 488, 65)
       arrow(t, 132, 303, (exit.choice?.side ?? -1) * Math.PI * 0.25, 0.69)
       words(t, Math.round((exit.at - at) / 10) * 10 + ' m', 361, 313, 250, 52)

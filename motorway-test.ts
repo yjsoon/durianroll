@@ -12,6 +12,9 @@ import {
   onRamp,
   takeExit,
   upcoming,
+  openEdges,
+  stacked,
+  structures,
 } from './src/road-level'
 import { exitPin } from './src/road-directory'
 import { ExpressTraffic, laneOffset } from './src/express-traffic'
@@ -87,6 +90,41 @@ for (const r of express.all) {
 
 assert.equal(forks, 210)
 console.log('Took', forks, 'mapped exits from map pins.')
+
+// The extreme cases here are KPE's short surface exits and the
+// southbound PIE slip road that runs beside it for over 400 metres.
+let mouths = 0,
+  peakGrade = 0
+for (const r of express.all) {
+  for (const structure of structures(r)) {
+    if (!structure.tunnel) continue
+    for (const at of [structure.start, structure.end]) {
+      if (at < 0 || at > r.length) continue
+      mouths++
+      assert(Math.abs(level(r, at) - onRamp) < 0.05, 'portal ' + r.id + ' at ' + at)
+    }
+  }
+  for (let t = 2; t <= r.length; t += 2) {
+    const slope = Math.abs(level(r, t) - level(r, t - 2)) / 2
+    if (slope > peakGrade) peakGrade = slope
+    assert(slope < 0.16, 'ramp too steep ' + r.id + ' at ' + t)
+  }
+  for (const f of r.forks) {
+    if (!f.branch || stacked(r)) continue
+    const end = Math.min(f.length, Math.max(5, f.hold))
+    for (let t = 0; t <= end; t += 2) {
+      const u = f.at + t * f.direction,
+        v = f.offset + t * f.direction
+      if (Math.abs(level(r, u) - level(f.other, v)) > 1) continue
+      const a = r.point(u),
+        b = f.other.point(v)
+      if (Math.hypot(a.x - b.x, a.z - b.z) > r.width(u) + f.other.width(v) + 0.6) continue
+      const side = f.side > 0 ? 2 : 1
+      assert(openEdges(r, u) & side, 'barrier across ' + r.id + ' at ' + u)
+    }
+  }
+}
+console.log('Level portals', mouths, 'peak model grade', peakGrade.toFixed(3))
 
 // A stationary durian can stop a lane. A tile refresh must not
 // teleport queued cars or swap displays on a bus already in sight.

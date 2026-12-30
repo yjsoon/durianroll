@@ -44,6 +44,19 @@ export function portalDistance(road: Carriageway, at: number) {
   for (const s of structures(road)) if (s.tunnel) d = Math.max(d, Math.min(at - s.start, s.end - at))
   return d
 }
+// Joined tunnel codes share one profile, including mouths where a
+// short ramp merges at the exact MCE / KPE boundary.
+function tunnelDepth(road: Carriageway, at: number, depth: number) {
+  if (road.link) return depth
+  for (const f of road.forks) {
+    if (f.branch || !f.other.link || f.other.span(f.offset).grade >= 0) continue
+    const length = portalDistance(f.other, f.offset)
+    if (length >= 260) continue
+    const ceiling = Math.max(4, (length - 32) * 0.055)
+    depth = Math.min(depth, lerp(ceiling, 12.5, smooth(42, 256, Math.abs(f.at - at))))
+  }
+  return depth
+}
 export function level(road: Carriageway, at: number) {
   let y = 0
   let mouth = -Infinity
@@ -65,22 +78,78 @@ export function level(road: Carriageway, at: number) {
   if (!hasBefore || !road.segment[0].grade) y *= smooth(2, !hasBefore ? 145 : 31, at)
   if (!hasAfter || !road.segment.at(-1)!.grade) y *= smooth(2, !hasAfter ? 145 : 31, road.length - at)
   y *= 1 - smooth(-135, -6, mouth)
-  y -= 12.5 * smooth(82, 292, mouth)
+  if (mouth > 0) {
+    // Some slip roads surface in under 100 m. A single fixed tunnel depth
+    // would make those exits unreasonably steep. Ease the parent towards
+    // the surface on both sides, without changing the mapped portal.
+    let depth = tunnelDepth(road, at, 12.5)
+    if (road.prev && at < 256) depth = tunnelDepth(road.prev, road.prev.length + at, depth)
+    if (road.next && road.length - at < 256) depth = tunnelDepth(road.next, at - road.length, depth)
+    y -= depth * smooth(82, 292, mouth)
+  }
   // Ramps can diverge from the middle of a flyover or tunnel. Match
   // the parent surface exactly at both ends, then follow the ramp tags.
   const link = road.link
   if (link) {
-    const blend = Math.min(road.length * 0.49, 115)
-    if (link.from && at < blend) {
-      const { road: main, at: start } = link.from
-      y = lerp(level(main, start) - onRamp, y, smooth(0, blend, at))
-    }
-    if (link.into && road.length - at < blend) {
-      const { road: main, at: end } = link.into
-      y = lerp(level(main, end) - onRamp, y, smooth(0, blend, road.length - at))
+    const bound = road.length * (link.from && link.into ? 0.49 : 0.94)
+    const direction = link.from && at < bound ? 1 : -1
+    const join = direction > 0 ? link.from : link.into
+    const d = direction > 0 ? at : road.length - at
+    if (join && d < Math.min(320, bound)) {
+      const shared = road.forks.find((f) => f.branch && f.direction === direction)
+      const main = shared?.other ?? join.road
+      const start = shared?.offset ?? join.at
+      // Leave space to climb out of short tunnel exits by the mapped portal.
+      const bore = main.span(start).grade < 0
+      const opening = bore ? portalDistance(road, direction > 0 ? 0 : road.length) : Infinity
+      const max = Math.min(bound, bore ? Math.max(24, opening - 29) : 320)
+      const hold = Math.min(max * (bore ? 0.23 : 0.42), shared ? Math.min(102, shared.hold + 9) : 0)
+      const blend = Math.min(max, hold + (bore ? 176 : 164))
+      if (d < blend) {
+        const parent = level(main, start + direction * (shared ? (bore ? Math.min(d, hold) : d) : 0)) - onRamp
+        y = lerp(parent, y, smooth(hold, blend, d))
+      }
     }
   }
   return onRamp + y
+}
+export function stacked(road: Carriageway) {
+  // Lane tags can include turn lanes, and OSM uses a single centre
+  // line for stacked decks. Give close, vertically separating bores
+  // independent linings instead of cutting walls through one another.
+  return road.forks.some(
+    (f) =>
+      f.branch &&
+      road.span(f.at).grade < 0 &&
+      portalDistance(road, f.at) < 210 &&
+      f.hold > portalDistance(road, f.at) * 0.31,
+  )
+}
+// Each bit means that a barrier on that side would be inside the
+// neighbouring lane. At the shared nose the ramp can lie entirely
+// inside the parent carriageway. Keep both edges clear in that case.
+export function openEdges(road: Carriageway, at: number) {
+  let mask = 0
+  for (const f of road.forks) {
+    const d = (at - f.at) * f.direction
+    if (d < 0 || d > f.length + 1) continue
+    if (stacked(f.branch ? road : f.other)) continue
+    const u = f.offset + d * f.direction
+    const height = Math.abs(level(road, at) - level(f.other, u))
+    if (height > 1) continue
+    const a = road.point(at),
+      b = f.other.point(u)
+    const gap = Math.hypot(a.x - b.x, a.z - b.z)
+    const own = road.width(at),
+      other = f.other.width(u)
+    // Exactly one outer edge must enclose the shared section. Close
+    // both inner walls once there is room for a physical divider.
+    if (gap > own + other + 0.72) continue
+    if (f.branch && gap + own < other - 0.35) return 3
+    if (!f.branch && gap + other <= own + 0.35) continue
+    mask |= f.side < 0 ? 1 : 2
+  }
+  return mask
 }
 export const pitchAt = (r: Carriageway, at: number) => Math.atan((level(r, at + 3) - level(r, at - 3)) / 6)
 export function separated(point: RoadPoint) {

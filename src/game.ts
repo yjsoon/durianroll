@@ -263,8 +263,13 @@ export class Game {
       extras(x, z, d, chunks).filter((t) => {
         if (!this.express || (t.k !== 17 && t.k !== 18 && t.k !== 20 && t.k !== 39)) return true
         const canopy = t.k === 17 || t.k === 18
-        const spot = this.express.nearest(t.x, t.z, 16, (r, at) =>
-          r.span(at).grade >= 0 ? level(r, at) < (canopy ? t.s + 1 : 1.5) : portalDistance(r, at) < 98,
+        const spot = this.express.nearest(
+          t.x,
+          t.z,
+          16,
+          (r, at) =>
+            r.span(at).grade >= 0 ? level(r, at) < (canopy ? t.s + 1 : 1.5) : portalDistance(r, at) < 98,
+          true,
         )
         return (
           !spot || Math.abs(spot.lateral) > spot.road.width(spot.at) + (canopy ? Math.min(4, t.s * 0.3) : 0.3)

@@ -95,6 +95,9 @@ export class Carriageway implements Path {
   link?: Link
   merge?: RoadJoin
   approaches: RoadJoin[] = []
+  // A shared mouth at either end of a slip road. Cache its length once
+  // instead of doing neighbour searches for each stripe, pier and lamp.
+  forks: Fork[] = []
   constructor(
     public id: number,
     public data: Motorway,
@@ -180,6 +183,52 @@ export class Carriageway implements Path {
   }
 }
 
+export type Fork = {
+  at: number
+  direction: number
+  other: Carriageway
+  offset: number
+  branch: boolean
+  side: number
+  length: number
+  hold: number
+}
+function fork(main: Carriageway, at: number, other: Carriageway, offset: number, direction: number) {
+  const max = Math.min(
+    460,
+    direction > 0 ? Math.min(main.length - at, other.length - offset) : Math.min(at, offset),
+  )
+  if (max < 4) return
+  let length = 0,
+    side = -1,
+    hold = 0
+  const a = main.point(at),
+    b = other.point(offset)
+  for (; length < max; length += 2) {
+    const t = at + length * direction,
+      u = offset + length * direction
+    main.point(t, 0, a)
+    other.point(u, 0, b)
+    const delta = (b.x - a.x) * Math.cos(a.yaw) + (b.z - a.z) * Math.sin(a.yaw)
+    if (length <= 52 && Math.abs(delta) > 0.15) side = Math.sign(delta)
+    const sep = Math.hypot(b.x - a.x, b.z - a.z)
+    if (sep > main.width(t) + other.width(u) + 2.2) break
+    if (sep < main.width(t) + 0.85) hold = length
+  }
+  if (length < 2) return
+  main.forks.push({ at, direction, other, offset, branch: false, side, length, hold })
+  other.forks.push({
+    at: offset,
+    direction,
+    other: main,
+    offset: at,
+    branch: true,
+    side: -side,
+    length,
+    hold,
+  })
+}
+
 export class Expressways {
   roads: Carriageway[]
   all: Carriageway[]
@@ -196,6 +245,15 @@ export class Expressways {
     }
     this.all = roads.slice()
     for (const branch of data.connectors ?? []) this.connect(branch)
+    for (const road of roads) {
+      for (const j of road.exits) if (j.choice) fork(road, j.at, j.choice.road, j.choice.at, 1)
+      for (const a of road.approaches) {
+        if (a.at === 0 && road.prev && road.prev !== a.road)
+          fork(road.prev, road.prev.length, a.road, a.road.length, -1)
+        else fork(road, a.at, a.road, a.road.length, -1)
+      }
+      if (road.merge && !road.merge.road.link) fork(road.merge.road, road.merge.at, road, road.length, -1)
+    }
     for (const road of this.all) {
       const { line, distance, segment } = road
       let start = 0

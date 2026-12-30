@@ -454,13 +454,19 @@ export class View {
       for (const f of [1, 0.65, 0.3]) {
         const eye = x - s * dist * f,
           south = z + c * dist * f
-        g.express.around(eye, south, 17, ({ road }, at, _, gap) => {
-          if (road === route?.road || gap > road.width(at) + 2.6) return
-          const roof = level(road, at) - 1.88
-          if (roof < this.crest + d * 0.5 + 0.75) return
-          const floor = this.crest + d * 0.5
-          cap = Math.min(cap, floor + (roof - floor) / f)
-        })
+        g.express.around(
+          eye,
+          south,
+          17,
+          ({ road }, at, _, gap) => {
+            if (road === route?.road || gap > road.width(at) + 2.6) return
+            const roof = level(road, at) - 1.88
+            if (roof < this.crest + d * 0.5 + 0.75) return
+            const floor = this.crest + d * 0.5
+            cap = Math.min(cap, floor + (roof - floor) / f)
+          },
+          true,
+        )
       }
       if (cap < y) {
         y = cap
@@ -483,7 +489,12 @@ export class View {
       const change = portalDistance(route.road, route.at + 1) - depth
       const towards = change * heading
       const lens = depth - towards * dist
-      inTube = lens > 0 && (towards > 0.54 || depth > 36)
+      inTube =
+        lens > 0 &&
+        (towards > 0.54 ||
+          depth > 36 ||
+          level(route.road, route.at - heading * dist) < 0.01 ||
+          g.highwayY < 0.01)
     }
     const targetFov =
       g.steady || !g.boosting || g.sea
@@ -498,6 +509,12 @@ export class View {
     cam.updateProjectionMatrix()
     this.fog.near = Math.max(155, Math.min(1030, d * 12), d * 5)
     this.fog.far = Math.max(1080, Math.min(2250, d * 23 + 810), d * 13.5)
+    if (route) {
+      // The bay opens up above the tree line on Benjamin Sheares Bridge.
+      const horizon = smooth(0.2, 9, g.highwayY)
+      this.fog.near += horizon * 220
+      this.fog.far += horizon * 1070
+    }
     if (route && depth > 0) {
       const factor = smooth(0, 61, depth)
       this.fog.near = T.MathUtils.lerp(this.fog.near, 62, factor)

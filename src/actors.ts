@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stacked } from './road-level'
 import { bodyVariant, singleDeck, roadVehicle, vehicleDimensions } from './fleet'
 import { roadModel } from './vehicles'
 import { Passengers } from './passengers'
@@ -93,6 +94,7 @@ export class Actors {
         const { route, at } = m.highway
         const active = g.carriage
         const bore = route.span(at).grade < 0
+        if (bore && active && active.road !== route && stacked(active.road)) continue
         if (
           (bore || g.tunnel) &&
           active?.road !== route &&

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Art, white, ink, gem } from './art'
 import type { Carriageway, Expressways } from './expressways'
 import { gantry, speedBoard, portal } from './express-signs'
-import { level, portalDistance, structures } from './road-level'
+import { level, portalDistance, structures, openEdges, stacked } from './road-level'
 import type { Game } from './game'
 
 const slice = 120,
@@ -118,10 +118,12 @@ function structure(a: Art, p: Section, q: Section, side: number) {
   wall(0xf4e3bd, 0.45, 0.42, 0.48, 0.52)
   wall(0x4b626a, 0.7, 1.06, 1.19, 0.79)
 }
-function tube(a: Art, p: Section, q: Section, at: number) {
+const open = (mask: number, sign: number) => !!(mask & (sign === -1 ? 1 : 2))
+function tube(a: Art, p: Section, q: Section, at: number, mask: number) {
   const code = Math.floor(at / 8)
   curve(a, p, q, 0x354555, -p.w - 0.98, p.w + 0.98, 6.82, 6.82, -q.w - 0.98, q.w + 0.98)
   for (const sign of [-1, 1]) {
+    if (open(mask, sign)) continue
     const wall = (color: number, offset: number, bottom: number, top: number, far = offset) =>
       curve(
         a,
@@ -148,10 +150,11 @@ function tube(a: Art, p: Section, q: Section, at: number) {
     wall(0x253d50, -1.47, 6.54, 6.8, -1.75)
   }
 }
-function fittings(a: Art, r: Carriageway, s: number) {
+function fittings(a: Art, r: Carriageway, s: number, mask: number) {
   const p = cross(r, s),
     angle = -Math.atan2(p.s, p.c)
   for (const sign of [-1, 1]) {
+    if (open(mask, sign)) continue
     const offset = (p.w - 1.22) * sign,
       x = p.x + offset * p.c,
       z = p.z + offset * p.s
@@ -160,7 +163,7 @@ function fittings(a: Art, r: Carriageway, s: number) {
     const edge = (p.w + 1) * sign
     a.box(0x789295, p.x + edge * p.c, p.y + 3.18, p.z + edge * p.s, 0.066, 5.54, 0.1, angle)
   }
-  if (s % 48 === 0) {
+  if (!open(mask, -1) && s % 48 === 0) {
     const x = p.x - (p.w + 0.88) * p.c,
       z = p.z - (p.w + 0.88) * p.s
     a.box(0x415d65, x, p.y + 1.83, z, 0.14, 3.06, 1.67, angle)
@@ -178,7 +181,7 @@ function fittings(a: Art, r: Carriageway, s: number) {
       angle,
     )
   }
-  if (s % 96 === 0) {
+  if (!mask && s % 96 === 0) {
     const lanes = r.span(s).lanes
     for (let k = 0; k < lanes; k++) {
       const lane = p.w * (((k + 0.5) * 2) / lanes - 1),
@@ -202,11 +205,35 @@ function fittings(a: Art, r: Carriageway, s: number) {
   }
 }
 
-function deck(root: T.Group, r: Carriageway, start: number, end: number) {
+function deck(root: T.Group, r: Carriageway, start: number, end: number, data: Expressways) {
+  // A portal, viaduct or adjacent main road can pass directly below
+  // the span. Check the entire support footprint, including the slip roads.
+  const occupied = (x: number, z: number, top: number) => {
+    let blocked = false
+    data.around(
+      x,
+      z,
+      15,
+      ({ road }, at, _, gap) => {
+        if (blocked || road === r || gap > road.width(at) + 1.85) return
+        const y = level(road, at)
+        if (y > -1.4 && y < top + 0.8) blocked = true
+      },
+      true,
+    )
+    return blocked
+  }
   const cuts = [start, end],
     a = new Art(),
     inner = new Art()
 
+  // Include the exact fork and smaller samples around barriers.
+  for (const f of r.forks) {
+    const a = Math.max(start, f.at + Math.min(0, f.length * f.direction))
+    const b = Math.min(end, f.at + Math.max(0, f.length * f.direction))
+    for (let s = a; s < b; s += 2) cuts.push(s)
+    if (a < b) cuts.push(b)
+  }
   for (let i = r.index(start); i < r.distance.length && r.distance[i] < end; i++)
     if (r.distance[i] > start) cuts.push(r.distance[i])
   for (let f = Math.floor(start / 9) * 9; f < end; f += 9) {
@@ -222,10 +249,13 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number) {
         if (at >= start && at < end) portal(root, a, r, at, reverse)
       }
     }
-  for (const exit of r.exits) {
-    const at = exit.at - 170
+  const first = r.next?.exits[0]
+  const exits = first?.at === 0 ? r.exits.concat({ ...first, at: r.length }) : r.exits
+  for (const exit of exits) {
+    let at = exit.at - 170
+    if (at >= 0 && openEdges(r, at)) at -= 50
     if (at >= start && at < end && (exit.ref || exit.towards[0] || exit.name)) {
-      if (Math.abs(portalDistance(r, at)) > 28) gantry(root, a, r, at, exit)
+      if (!openEdges(r, at) && Math.abs(portalDistance(r, at)) > 28) gantry(root, a, r, at, exit)
     }
   }
   for (let i = Math.ceil(start / 600); i * 600 < end; i++) {
@@ -234,33 +264,38 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number) {
       r.link ||
       s < 30 ||
       Math.abs(portalDistance(r, s)) < 45 ||
-      r.exits.some((e) => Math.abs(e.at - 170 - s) < 150)
+      openEdges(r, s) ||
+      exits.some((e) => Math.abs(e.at - 170 - s) < 150)
     )
       continue
     gantry(root, a, r, s)
   }
   for (let i = Math.ceil((start - 44) / 425); i * 425 + 44 < end; i++) {
     const s = i * 425 + 44
-    if (Math.abs(portalDistance(r, s)) > 14) speedBoard(root, a, r, s, r.span(s).speed)
+    if (!openEdges(r, s) && Math.abs(portalDistance(r, s)) > 14) speedBoard(root, a, r, s, r.span(s).speed)
   }
   for (let s = Math.ceil(start / 12) * 12; s < end; s += 12) {
-    if (r.link?.mode === 'exit' && (s < 92 || r.length - s < 92)) continue
+    const mask = openEdges(r, s)
+    if (mask === 3) continue
     if (r.span(s).grade < 0) {
-      fittings(inner, r, s)
+      fittings(inner, r, s, mask)
       continue
     }
     const p = cross(r, s),
       yaw = r.point(s).yaw
-    if (s % 36 === 0) lamp(a, p, yaw, 1)
+    const post = p.w + 0.95
+    if (!open(mask, 1) && s % 36 === 0 && !occupied(p.x + p.c * post, p.z + p.s * post, p.y + 9))
+      lamp(a, p, yaw, 1)
     if (p.y > 5.6 && s % 36 === 0) {
       const h = p.y - 1.16
       a.box(0x87918e, p.x, h - 0.24, p.z, p.w * 1.63, 0.95, 1.6, -yaw)
       for (const side of [-1, 1]) {
         const off = side * p.w * 0.47
+        if (occupied(p.x + off * p.c, p.z + off * p.s, h)) continue
         a.box(0xa6a9a0, p.x + off * p.c, h * 0.5 - 0.21, p.z + off * p.s, 1.54, h + 0.44, 1.6, -yaw)
       }
     }
-    if (p.y < 0.2 && s % 24 === 0) {
+    if (!open(mask, 1) && p.y < 0.2 && s % 24 === 0) {
       const off = p.w + 1.22
       a.add(
         gem,
@@ -288,12 +323,14 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number) {
     const band = (color: number, offset: number, w: number, y: number, offset2 = offset) =>
       curve(art, p, q, color, offset - w / 2, offset + w / 2, y, y, offset2 - w / 2, offset2 + w / 2)
     curve(art, p, q, tunnel ? 0x46545e : 0x747e85, -p.w - 0.59, p.w + 0.59, 0, 0, -q.w - 0.59, q.w + 0.59)
-    if (tunnel) tube(inner, p, q, middle)
+    const mask = openEdges(r, middle)
+    if (tunnel) tube(inner, p, q, middle, mask)
     if (fly) {
       curve(a, p, q, 0x77807e, -p.w - 0.97, p.w + 0.97, -0.92, -0.92, -q.w - 0.97, q.w + 0.97)
-      for (const side of [-1, 1]) structure(a, p, q, side)
+      for (const side of [-1, 1]) if (!open(mask, side)) structure(a, p, q, side)
     }
     for (const side of [-1, 1]) {
+      if (open(mask, side)) continue
       const edge = (sign: number, w: number) => sign * (w - 0.25)
       band(white, edge(side, p.w), 0.142, 0.027, edge(side, q.w))
       band(tunnel ? 0x34444b : 0x555f65, (p.w + 0.2) * side, 0.59, 0.018, (q.w + 0.2) * side)
@@ -307,7 +344,7 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number) {
         }
       }
     }
-    if (middle % 9 < 3) {
+    if (mask !== 3 && middle % 9 < 3) {
       for (let lane = 1; lane < span.lanes; lane++) {
         const factor = (lane * 2) / span.lanes - 1
         band(tunnel ? 0xfffbe4 : white, p.w * factor, 0.155, 0.033, q.w * factor)
@@ -400,7 +437,7 @@ export class ExpressView {
               const root = new T.Group()
               root.renderOrder = 2
               block = { road, start: a, end: b, root }
-              deck(root, road, a, b)
+              deck(root, road, a, b, this.data)
               this.root.add(root)
             }
             selected.set(key, block)
@@ -424,7 +461,22 @@ export class ExpressView {
       this.patches = selected
     }
     const active = g.carriage
+    const trunk = active?.road.link
+    const shared = (road: Carriageway, at: number, other: Carriageway) =>
+      road.forks.some((f) => f.other === other && Math.abs(at - f.at) < f.length + 310)
     for (const { root, road, start, end } of this.patches.values()) {
+      // On tightly stacked slip roads only the bore containing
+      // the camera is visible. Keep the street behind the portal.
+      if (
+        g.tunnel &&
+        active &&
+        active.road !== road &&
+        ((stacked(active.road) && active.road.link?.from?.road === road) ||
+          (stacked(road) && road.link?.from && road.span(start).grade < 0))
+      ) {
+        root.visible = false
+        continue
+      }
       const connected =
         active &&
         (active.road === road ||
@@ -432,7 +484,10 @@ export class ExpressView {
           active.road.prev === road ||
           active.road.merge?.road === road ||
           active.road.link?.from?.road === road ||
-          g.turnOff?.road === road)
+          g.turnOff?.road === road ||
+          shared(active.road, active.at, road) ||
+          (trunk?.from && shared(trunk.from.road, trunk.from.at + active.at, road)) ||
+          (trunk?.into && shared(trunk.into.road, trunk.into.at + active.at - active.road.length, road)))
       const tube = portalDistance(road, (start + end) * 0.5) > (end - start) * 0.5 + 2
       root.visible =
         (!tube ||
