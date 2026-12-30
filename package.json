@@ -17,6 +17,7 @@
     "test-passages": "node --import tsx passage-test.ts",
     "test-malls": "node --import tsx mall-test.ts",
     "test-worker": "node --import tsx worker-test.ts",
+    "test-fleet": "node --import tsx fleet-test.ts",
     "test-buses": "node --import tsx bus-test.ts",
     "test-audio": "node --import tsx audio-test.ts",
     "test-combo": "node --import tsx combo-test.ts",

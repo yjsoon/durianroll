@@ -18,11 +18,23 @@ and Prius. The roof display, yellow stripe and SH series plate are drawn
 as geometry. Fares and driver identities are not part of the simulation.
 https://www.cdgtaxi.com.sg/fares/
 
-Bus proportions take cues from the single-deck Mercedes-Benz Citaro and
-double-deck MAN A95. Both use the common SG Bus Lush Green livery.
-The bus model is chosen per service using a few characteristic examples
-and a stable fallback. Airport basement routes use single-deckers. The
-mix is illustrative. Actual vehicle allocations and timetables change.
+Our single-deck, double-deck and three-door electric miniatures take
+cues from the Citaro, MAN A95 and BYD BC12A04. All use SG Bus Lush Green.
+The front door folds, the exit leaves slide apart and the bus dips at
+the kerb. Window panels, passenger placement, accessible entrances,
+simulated licence plates, operators' marks and roof equipment are
+original illustrations. No source images are embedded in these models.
+
+LTA named services 86, 107 and 159 for the new electric buses in 2024.
+The illustrative electric set includes 15, 66, 300, 307 and 372, with
+letters grouped under the main number. Airport basement services use
+single-deckers. Most routes use a deterministic mix. A vehicle model,
+departure, route variant or destination may differ from a real trip.
+References consulted 30 December 2026
+https://www.lta.gov.sg/content/ltagov/en/who_we_are/our_work/public_transport_system/bus/upgrading_bus_fleets.html
+https://www.lta.gov.sg/content/ltagov/en/newsroom/2024/10/news-releases/new-electric-bus-features-for-safer-and-inclusive-journeys.html
+https://www.lta.gov.sg/content/dam/ltagov/news/press/2024/241023-new-electric-bus.pdf
+https://landtransportguru.net/byd-bc12a04/
 https://landtransportguru.net/mercedes-benz-citaro/
 https://landtransportguru.net/man-a95/
 https://landtransportguru.net/bus33/

@@ -1,4 +1,4 @@
-import { singleDeck } from './fleet'
+import { batteryBus, singleDeck } from './fleet'
 import { bridgeSite } from './bridge-sites'
 import { bridgeModel } from './crossings'
 import { malls } from './malls'
@@ -269,7 +269,11 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       key,
       name: 'Bus ' + number,
       description:
-        (singleDeck(number) ? 'Single-decker' : 'Double-decker') +
+        (batteryBus(number)
+          ? 'Three-door electric bus'
+          : singleDeck(number)
+            ? 'Single-decker'
+            : 'Double-decker') +
         ' bound for ' +
         to +
         '. The number and destination come from the route you picked up.',

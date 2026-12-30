@@ -8,6 +8,7 @@ import { crossing, signal, overhead } from './wayfinding'
 import { household, householdModel } from './estate'
 import { signGeometry } from './signs'
 import { hawkerFood } from './kopitiam'
+import { busBody } from './bus-body'
 import { vehicle, roadModel } from './vehicles'
 import { moreCars, roadVehicle } from './fleet'
 import { snack } from './snacks'
@@ -387,9 +388,9 @@ export function model(k: number) {
 }
 
 const liveries = new Map<string, T.BufferGeometry>()
-export function bus(route: string, dest: string) {
-  const key = route + ' ' + dest
-  const geometry = liveries.get(key) ?? vehicle(19, route, dest)
+export function bus(route: string, dest: string, open = false) {
+  const key = route + ' ' + dest + (open ? '*' : '')
+  const geometry = liveries.get(key) ?? busBody(route, dest, open)
   liveries.delete(key)
   liveries.set(key, geometry)
   if (liveries.size > 36) {

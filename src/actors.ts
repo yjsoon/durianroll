@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { stacked } from './road-level'
-import { bodyVariant, singleDeck, roadVehicle, vehicleDimensions } from './fleet'
+import { batteryBus, bodyVariant, singleDeck, roadVehicle, vehicleDimensions } from './fleet'
 import { roadModel } from './vehicles'
+import { BusDoors, doorFraction } from './bus-body'
 import { Passengers } from './passengers'
 import { walker } from './people'
 import { animal } from './animals'
@@ -51,6 +52,8 @@ export function vehicleBlocksView(it: Item, x: number, z: number, d: number, flo
 export class Actors {
   root = new T.Group()
   passengers = new Passengers()
+  private docked: Item[] = []
+  doors = new BusDoors()
   groups = new Map<string, T.InstancedMesh>()
   private routes = new Map<string, T.InstancedMesh>()
   active = new Set<T.InstancedMesh>()
@@ -63,10 +66,11 @@ export class Actors {
   constructor() {
     this.shades.frustumCulled = false
     this.shades.count = 0
-    this.root.add(this.shades, this.passengers.root)
+    this.root.add(this.shades, this.passengers.root, this.doors.mesh)
   }
   update(g: Game, cam: T.Vector3, floor = g.roof) {
-    this.passengers.update(g, cam)
+    this.docked.length = 0
+    this.doors.begin()
     for (const o of this.active) {
       o.visible = false
       o.count = 0
@@ -119,26 +123,28 @@ export class Actors {
         it.s + 0.1 + floorAt(it) > g.d * 0.16 + (behind * cam.y) / len
       )
         continue
-      const simple = r > (car ? it.s * 10 : pet ? 12 : 21)
+      const simple = r > (it.k === 19 ? 69 : car ? it.s * 10 : pet ? 12 : 21)
       if (person && simple) continue
       const frames = person ? 16 : 12
       const frame = Math.floor(((m.phase / tau) % 1) * frames + 0.5) % frames
       const trim = car ? bodyVariant(it.k, it.id) : 0
       const single = it.k === 19 && it.route && singleDeck(it.route)
+      const electric = single && batteryBus(it.route!)
+      const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
       const key = simple
-        ? 'far' + it.k + '/' + (single ? 'single' : trim)
+        ? 'far' + it.k + '/' + (electric ? 'electric' : single ? 'single' : trim)
         : person
           ? 'p' + m.walk + '/' + frame
           : pet
             ? 'a' + it.k + '/' + frame
             : it.route
-              ? it.route + it.dest
+              ? it.route + '/' + it.dest + (atStop ? '*' : '')
               : 'v' + it.k + '/' + trim
       let mesh = this.groups.get(key)
       if (!mesh) {
         const geo =
           roadVehicle(it.k) && (!it.route || simple)
-            ? roadModel(it.k, trim, simple, !!single)
+            ? roadModel(it.k, trim, simple, !!single, !!electric)
             : simple
               ? smallModel(it.k)
               : person
@@ -146,7 +152,7 @@ export class Actors {
                 : pet
                   ? animal(it.k, (frame * tau) / frames)
                   : it.route
-                    ? bus(it.route, it.dest!)
+                    ? bus(it.route, it.dest!, atStop)
                     : model(it.k)
         mesh = new T.InstancedMesh(geo, mat, car && !it.route ? 256 : 32)
         mesh.castShadow = !simple
@@ -167,10 +173,17 @@ export class Actors {
         s = it.s * clamp(m.fade * 1.45, 0, 1)
       ob.position.set(it.x, y, it.z)
       ob.rotation.set(0, it.yaw, m.highway?.angle ?? 0, 'YXZ')
+      if (atStop) {
+        // Let the air suspension dip slightly towards the kerb.
+        ob.rotation.x = -0.019 * doorFraction(m.boarding!)
+        this.docked.push(it)
+      }
       ob.scale.setScalar(s)
       ob.updateMatrix()
       mesh.setMatrixAt(mesh.count++, ob.matrix)
+      if (atStop) this.doors.place(ob.matrix, it.route!, m.boarding!)
       if (this.shades.count >= 1024) continue
+      ob.rotation.x = 0
       ob.position.y += 0.012
       ob.position.x += 0.031 * s
       ob.scale.set(
@@ -192,6 +205,8 @@ export class Actors {
         this.routes.delete(key)
         if (this.routes.size <= 14) break
       }
+    this.doors.end()
+    this.passengers.update(g, cam, this.docked)
     this.shades.visible = this.shades.count > 0
     this.shades.instanceMatrix.clearUpdateRanges()
     if (this.shades.count) this.shades.instanceMatrix.addUpdateRange(0, this.shades.count * 16)

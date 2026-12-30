@@ -4,13 +4,12 @@
  * so all traffic of a given kind can use the same instanced draw call.
  */
 import * as T from 'three'
-import { sgBus, singleDeck, paints, carDimensions, passengerCar } from './fleet'
-import { Art, cream, white, ink, gold, red, teal } from './art'
+import { paints, carDimensions, passengerCar } from './fleet'
+import { cream, white, ink, gold, red, teal } from './art'
 
-type P = [number, number, number]
-type Face = (u: number, y: number, offset?: number) => P
-type Section = [rear: number, front: number, y: number, halfWidth: number, bevel: number]
-const { cos, hypot, PI, sin } = Math
+import { Body, front, side, wheel, plate, reflection, type Face, type P } from './coachwork'
+import { busBody, distantBus } from './bus-body'
+const { cos, PI, sin } = Math
 const directions = [-1, 1]
 const tyre = 0x18273a,
   shadow = 0x24394c,
@@ -21,172 +20,8 @@ const chrome = 0xd8ebec,
   rubber = 0x344057,
   rim = 0xb4cbd8
 const glass = 0x26587b,
-  sky = 0x73bbd5,
-  shine = 0xafeaf0,
   night = 0x142238,
   rose = 0xf33248
-const front =
-  (sign: number, x: number): Face =>
-  (u, h, e = 0) => [sign * (x + e), h, -sign * u]
-const side =
-  (sign: number, z: number): Face =>
-  (u, h, e = 0) => [u, h, sign * (z + e)]
-function outline([l, r, y, w, d]: Section): P[] {
-  return [
-    [l + d, y, -w],
-    [r - d, y, -w],
-    [r, y, -w + d],
-    [r, y, w - d],
-    [r - d, y, w],
-    [l + d, y, w],
-    [l, y, w - d],
-    [l, y, -w + d],
-  ]
-}
-
-import { strokes, segments } from './stencil'
-class Body extends Art {
-  private color = new T.Color()
-  private u = new T.Vector3()
-  private v = new T.Vector3()
-  private normal = new T.Vector3()
-
-  face(color: number, ...points: P[]) {
-    const index = this.p.length / 3
-    this.normal.subVectors(this.u.fromArray(points[1]), this.v.fromArray(points[0]))
-    this.u.fromArray(points[2]).sub(this.v)
-    this.normal.cross(this.u).normalize()
-    this.color.setHex(color)
-    for (const p of points) {
-      this.p.push(...p)
-      this.c.push(this.color.r, this.color.g, this.color.b)
-      this.n.push(this.normal.x, this.normal.y, this.normal.z)
-    }
-    for (let i = 1; i < points.length - 1; i++) this.i.push(index, index + i, index + i + 1)
-  }
-  rect(f: Face, color: number, x: number, y: number, w: number, h: number, e = 0) {
-    this.face(
-      color,
-      f(x - w / 2, y - h / 2, e),
-      f(x + w / 2, y - h / 2, e),
-      f(x + w / 2, y + h / 2, e),
-      f(x - w / 2, y + h / 2, e),
-    )
-  }
-  stroke(f: Face, color: number, x: number, y: number, u: number, v: number, w: number, e = 0) {
-    const d = w / (2 * hypot(u - x, v - y)),
-      a = (u - x) * d,
-      b = (v - y) * d
-    this.face(color, f(x - b, y + a, e), f(x + b, y - a, e), f(u + b, v - a, e), f(u - b, v + a, e))
-  }
-  text(f: Face, col: number, text: string, x: number, y: number, width: number, h: number, e = 0.0005) {
-    const step = width / text.length
-    for (let i = 0; i < text.length; i++) {
-      const left = x - width / 2 + (i + 0.18) * step
-      for (const key of strokes[text[i].toUpperCase()] || '') {
-        const [a, b, c, d] = segments[key]
-        this.stroke(
-          f,
-          col,
-          left + a * step * 0.64,
-          y + (b - 0.5) * h,
-          left + c * step * 0.64,
-          y + (d - 0.5) * h,
-          Math.min(0.2 * step, 0.135 * h),
-          e,
-        )
-      }
-    }
-  }
-  connect(a: P[], b: P[], color: number | number[]) {
-    for (let i = 0; i < a.length; i++) {
-      const j = (i + 1) % a.length
-      this.face(typeof color === 'number' ? color : color[i % color.length], a[i], b[i], b[j], a[j])
-    }
-  }
-  shell(bottom: Section, layers: [Section, number | number[]][], roof: number) {
-    let low = outline(bottom)
-    this.face(shadow, ...[...low].reverse())
-    for (const [top, tint] of layers) {
-      const next = outline(top)
-      this.connect(low, next, tint)
-      low = next
-    }
-    this.face(roof, ...low)
-  }
-  tube(a: P, b: P, r: number, color: number, n = 5, caps = false) {
-    const axis = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()
-    const dir = Math.abs(axis.y) < 0.94 ? new T.Vector3(0, 1, 0) : new T.Vector3(1, 0, 0)
-    const across = dir.cross(axis).normalize().multiplyScalar(r)
-    const up = new T.Vector3().crossVectors(axis, across)
-    const ring = (p: P) =>
-      Array.from({ length: n }, (_, i): P => {
-        const u = cos((2 * PI * i) / n),
-          v = sin((2 * PI * i) / n)
-        return [
-          p[0] + u * across.x + v * up.x,
-          p[1] + u * across.y + v * up.y,
-          p[2] + u * across.z + v * up.z,
-        ]
-      })
-    const low = ring(a),
-      high = ring(b)
-    this.connect(low, high, color)
-    if (caps) {
-      this.face(color, ...low.reverse())
-      this.face(color, ...high)
-    }
-  }
-}
-
-// Ribbed alloy rims and deep sidewalls, with ground contact at the bottom vertex.
-function wheel(b: Body, x: number, s: number, z: number, r: number, n = 12) {
-  const f = side(s, z)
-  const ring = (rad: number, e: number) =>
-    Array.from({ length: n }, (_, i): P => {
-      const a = (i * 2 * PI) / n
-      return f(x + sin(a) * rad, r + cos(a) * rad, e)
-    })
-  const inner = ring(r, -r * 0.72),
-    outer = ring(r, 0),
-    lip = ring(r * 0.69, 0.004),
-    hub = ring(r * 0.21, 0.007)
-  b.connect(inner, outer, tyre)
-  b.face(tyre, ...inner)
-  b.connect(outer, lip, rubber)
-  b.connect(lip, hub, [chrome, steel])
-  b.face(shadow, ...hub)
-  if (n === 12) {
-    for (let i = 0; i < n; i += 2) {
-      const a = ((i + 0.5) * 2 * PI) / n
-      const p = (t: number, u: number) =>
-        f(x + sin(a) * t * r + cos(a) * u * r, r + cos(a) * t * r - sin(a) * u * r, 0.008)
-      b.face(tyre, p(0.59, -0.11), p(0.29, 0), p(0.59, 0.11))
-    }
-  }
-}
-function plate(b: Body, f: Face, value: string, y: number, w: number, rear = false) {
-  const h = w * 0.245
-  b.rect(f, tyre, 0, y, w * 1.06, h * 1.21, 0.0003)
-  b.rect(f, rear ? 0xffd02f : white, 0, y, w, h, 0.00065)
-  b.text(f, night, value, 0, y, w * 0.94, h * 0.68, 0.001)
-}
-function reflection(b: Body, f: Face, x: number, y: number, w: number, h: number, offset = 0.0005) {
-  b.face(
-    sky,
-    f(x - w * 0.46, y + h * 0.44, offset),
-    f(x + w * 0.14, y + h * 0.44, offset),
-    f(x + w * 0.45, y - h * 0.44, offset),
-    f(x - w * 0.19, y - h * 0.44, offset),
-  )
-  b.face(
-    shine,
-    f(x - w * 0.37, y + h * 0.44, offset * 1.3),
-    f(x - w * 0.27, y + h * 0.44, offset * 1.3),
-    f(x + w * 0.04, y - h * 0.44, offset * 1.3),
-    f(x - w * 0.06, y - h * 0.44, offset * 1.3),
-  )
-}
 function mirrors(b: Body, x: number, y: number, z: number, tint: number) {
   for (const s of directions) {
     b.tube([x, y - 0.009, s * (z - 0.026)], [x - 0.011, y, s * (z + 0.019)], 0.0055, ink, 4)
@@ -412,127 +247,6 @@ function car(b: Body, k: number, trim: number) {
   }
 }
 
-function doubleDecker(b: Body, route: string, dest: string) {
-  const w = 0.106,
-    lime = sgBus,
-    shade = 0x6eaf0a,
-    edge = 0xb7e934
-  b.shell(
-    [-0.482, 0.477, 0.014, w - 0.014, 0.012],
-    [
-      [[-0.495, 0.496, 0.031, w, 0.012], shade],
-      [[-0.495, 0.496, 0.093, w, 0.012], lime],
-      [[-0.495, 0.496, 0.185, w, 0.012], ink],
-      [[-0.495, 0.496, 0.221, w, 0.012], lime],
-      [[-0.495, 0.496, 0.322, w, 0.012], night],
-      [[-0.487, 0.487, 0.342, w - 0.005, 0.014], edge],
-      [[-0.477, 0.476, 0.35, w - 0.011, 0.014], lime],
-    ],
-    lime,
-  )
-  b.box(chrome, -0.203, 0.354, 0, 0.264, 0.015, 0.156)
-  for (let i = 0; i < 7; i++)
-    b.rect((u, y, e = 0) => [u, 0.362 + e, y], steel, -0.306 + 0.034 * i, 0, 0.009, 0.124, 0.0002)
-  for (const s of directions) {
-    const f = side(s, w)
-    const letter: Face = (u, y, e = 0) => f(s * u, y, e)
-    for (const x of [-0.358, -0.251, 0.275]) wheel(b, x, s, w + 0.002, 0.043, 10)
-    for (const y of [0.139, 0.273]) {
-      for (let i = 0; i < 10; i++) {
-        const x = -0.422 + i * 0.093
-        b.rect(f, glass, x, y, 0.088, 0.079, 0.00045)
-        // Paired headrests and handrails behind the blue reflections.
-        for (const dx of [-0.022, 0.018]) {
-          b.rect(f, ink, x + dx, y - 0.028, 0.025, 0.021, 0.00085)
-          b.rect(f, 0x367090, x + dx, y - 0.019, 0.024, 0.006, 0.0011)
-        }
-        if (i % 2 === 0) b.rect(f, 0x81a7a1, x - 0.032, y, 0.002, 0.073, 0.0012)
-        if (i % 3 !== 1) reflection(b, f, x + 0.006, y, 0.053, 0.08, 0.0015)
-      }
-      b.rect(f, sky, 0, y + 0.037, 0.934, 0.002, 0.0012)
-    }
-    b.rect(f, shade, 0, 0.03, 0.939, 0.007, 0.0005)
-    b.rect(f, edge, 0, 0.218, 0.94, 0.005, 0.0005)
-    for (const x of [-0.438, -0.18, 0.21, 0.469]) b.rect(f, amber, x, 0.041, 0.012, 0.006, 0.001)
-    for (let i = 0; i < 5; i++) b.rect(f, ink, -0.447, 0.052 + i * 0.007, 0.054, 0.003, 0.001)
-    // Entrance and exit doors are on the left in Singapore.
-    if (s === -1) {
-      for (const x of [0.411, -0.087]) {
-        b.rect(f, night, x, 0.107, 0.116, 0.164, 0.0023)
-        for (const d of directions) {
-          b.rect(f, glass, x + 0.027 * d, 0.111, 0.046, 0.144, 0.0026)
-          b.stroke(f, sky, x + 0.027 * d - 0.016, 0.161, x + 0.027 * d + 0.016, 0.103, 0.009, 0.0028)
-          b.rect(f, gold, x + 0.044 * d, 0.095, 0.0035, 0.122, 0.003)
-          b.rect(f, amber, x + 0.027 * d, 0.074, 0.046, 0.006, 0.003)
-        }
-        b.rect(f, chrome, x, 0.025, 0.112, 0.005, 0.003)
-      }
-      b.rect(f, night, 0.203, 0.202, 0.135, 0.031, 0.0013)
-      b.text(letter, gold, route + ' ' + dest, -0.203, 0.202, 0.118, 0.019, 0.0018)
-    }
-    b.text(letter, ink, 'SG', -0.07, 0.201, 0.038, 0.022, 0.0013)
-    // A small red heart in the livery.
-    for (const d of directions) {
-      b.face(
-        red,
-        letter(-0.035, 0.189, 0.0014),
-        letter(-0.035 + 0.014 * d, 0.205, 0.0014),
-        letter(-0.035 + 0.008 * d, 0.213, 0.0014),
-        letter(-0.035, 0.207, 0.0014),
-      )
-    }
-    b.text(letter, ink, 'BUS', 0.021, 0.201, 0.073, 0.021, 0.0014)
-    b.rect(f, edge, 0.08, 0.074, 0.273, 0.008, 0.0011)
-    b.rect(f, white, 0.08, 0.049, 0.088, 0.025, 0.0011)
-    b.text(letter, 0x17608e, 'SG', s * 0.08, 0.049, 0.067, 0.017, 0.0015)
-    b.rect(f, teal, 0.12, 0.06, 0.191, 0.007, 0.0012)
-    b.tube([0.453, 0.194, s * 0.102], [0.506, 0.194, s * 0.121], 0.003, ink, 4)
-    b.tube([0.506, 0.194, s * 0.121], [0.506, 0.17, s * 0.121], 0.003, ink, 4)
-    b.box(ink, 0.506, 0.159, s * 0.121, 0.009, 0.031, 0.015)
-    b.box(chrome, 0.501, 0.159, s * 0.121, 0.001, 0.024, 0.011)
-  }
-  const nose = front(1, 0.496),
-    tail = front(-1, 0.495)
-  b.rect(nose, night, 0, 0.194, 0.19, 0.264, 0.00045)
-  b.rect(nose, glass, 0, 0.272, 0.18, 0.087, 0.00085)
-  b.rect(nose, glass, 0, 0.127, 0.18, 0.108, 0.00085)
-  b.rect(nose, ink, 0, 0.083, 0.18, 0.019, 0.001)
-  b.rect(nose, ink, -0.052, 0.104, 0.033, 0.035, 0.0012)
-  b.rect(nose, gold, 0.042, 0.125, 0.003, 0.104, 0.0011)
-  for (const s of directions) {
-    b.rect(nose, ink, 0.055 * s, 0.244, 0.029, 0.027, 0.001)
-    b.stroke(nose, steel, 0.019 * s, 0.093, 0.078 * s, 0.142, 0.002, 0.0028)
-    b.rect(nose, night, 0.069 * s, 0.052, 0.044, 0.019, 0.0012)
-    b.rect(nose, white, 0.065 * s, 0.052, 0.031, 0.012, 0.0015)
-    b.rect(nose, amber, 0.086 * s, 0.052, 0.008, 0.012, 0.0016)
-    b.rect(tail, rose, 0.084 * s, 0.078, 0.014, 0.074, 0.0011)
-    b.rect(tail, amber, 0.084 * s, 0.075, 0.013, 0.012, 0.0016)
-    b.rect(tail, white, 0.084 * s, 0.056, 0.013, 0.011, 0.0016)
-  }
-  reflection(b, nose, 0.014, 0.271, 0.106, 0.089, 0.0018)
-  reflection(b, nose, -0.013, 0.131, 0.091, 0.101, 0.0018)
-  b.text(nose, 0xffb424, route, -0.06, 0.203, 0.049, 0.029, 0.0015)
-  const split = Array.from(dest.matchAll(/[ /]/g), (m) => m.index!).sort(
-    (a, b) => Math.abs(a - dest.length * 0.5) - Math.abs(b - dest.length * 0.5),
-  )[0]
-  if (dest.length > 13 && split) {
-    b.text(nose, 0xffb424, dest.slice(0, split), 0.027, 0.211, 0.102, 0.0127, 0.0015)
-    b.text(nose, 0xffb424, dest.slice(split + 1), 0.027, 0.195, 0.102, 0.0127, 0.0015)
-  } else b.text(nose, 0xffb424, dest, 0.027, 0.203, 0.1, 0.021, 0.0015)
-  b.rect(nose, edge, 0, 0.068, 0.179, 0.007, 0.0014)
-  b.rect(nose, chrome, 0, 0.062, 0.071, 0.003, 0.0017)
-  b.rect(nose, steel, 0, 0.06, 0.014, 0.01, 0.002)
-  b.rect(nose, ink, 0, 0.049, 0.105, 0.012, 0.0014)
-  b.rect(tail, glass, 0, 0.271, 0.179, 0.085, 0.0012)
-  reflection(b, tail, 0.022, 0.268, 0.092, 0.079, 0.0019)
-  b.rect(tail, night, 0, 0.267, 0.05, 0.035, 0.0028)
-  b.text(tail, 0xffaf2a, route, 0, 0.267, 0.041, 0.023, 0.0031)
-  b.rect(tail, lime, 0, 0.151, 0.19, 0.12, 0.0013)
-  for (let i = 0; i < 8; i++) b.rect(tail, ink, 0, 0.083 + 0.01 * i, 0.138, 0.005, 0.0018)
-  plate(b, nose, 'SG5783D', 0.032, 0.046)
-  plate(b, tail, 'SG5783D', 0.052, 0.046, true)
-}
-
 function deliveryVan(b: Body) {
   const w = 0.193,
     orange = 0xff8737,
@@ -736,108 +450,11 @@ function bicycle(b: Body) {
   b.box(white, 0.453, 0.479, 0, 0.004, 0.021, 0.047)
 }
 
-// Two doors, one high bank of windows and a pair of axles. Keep the
-// destination display and entrance in the same position on each bus so
-// the queue of passengers can board either type on the kerb side.
-function singleDecker(b: Body, route: string, dest: string) {
-  const w = 0.106,
-    edge = 0xb9e949
-  b.shell(
-    [-0.482, 0.475, 0.017, w - 0.006, 0.009],
-    [
-      [[-0.496, 0.496, 0.032, w, 0.012], 0x70ac15],
-      [[-0.496, 0.496, 0.097, w, 0.012], sgBus],
-      [[-0.496, 0.496, 0.202, w, 0.012], night],
-      [[-0.491, 0.49, 0.242, w - 0.002, 0.012], sgBus],
-      [[-0.485, 0.483, 0.252, w - 0.009, 0.011], edge],
-    ],
-    sgBus,
-  )
-  b.box(chrome, -0.176, 0.259, 0, 0.42, 0.018, 0.151)
-  for (const side of directions) {
-    b.box(steel, -0.14, 0.268, side * 0.036, 0.27, 0.003, 0.046)
-    const f = (
-      (s: number) =>
-      (u: number, h: number, e = 0): P => [u, h, s * (w + e)]
-    )(side)
-    for (const x of [-0.236, 0.27]) wheel(b, x, side, w + 0.001, 0.043, 10)
-    for (let i = 0; i < 9; i++) {
-      const x = -0.423 + 0.098 * i
-      b.rect(f, glass, x, 0.15, 0.091, 0.092, 0.0005)
-      b.rect(f, ink, x, 0.176, 0.091, 0.004, 0.0008)
-      b.rect(f, shadow, x - 0.016, 0.119, 0.042, 0.021, 0.0011)
-      b.rect(f, 0x536779, x - 0.016, 0.134, 0.026, 0.009, 0.0014)
-      if (i % 3 !== 1) reflection(b, f, x + 0.009, 0.153, 0.06, 0.078, 0.0015)
-      b.rect(f, chrome, x - 0.045, 0.13, 0.0024, 0.045, 0.0015)
-    }
-    b.rect(f, night, 0.407, 0.149, 0.143, 0.106, 0.0012)
-    b.rect(f, glass, 0.411, 0.149, 0.117, 0.093, 0.0018)
-    b.rect(f, edge, 0, 0.084, 0.93, 0.005, 0.0011)
-    const print: Face = (u, y, e = 0) => f(side * u, y, e)
-    b.text(print, night, 'SG', -0.021, 0.217, 0.043, 0.021, 0.0036)
-    for (const d of directions)
-      b.face(
-        red,
-        print(0.016, 0.207, 0.0037),
-        print(0.016 + d * 0.014, 0.221, 0.0037),
-        print(0.016 + d * 0.008, 0.227, 0.0037),
-        print(0.016, 0.223, 0.0037),
-      )
-    b.text(print, night, 'BUS', 0.075, 0.217, 0.071, 0.021, 0.0037)
-    for (let i = 0; i < 8; i++) b.rect(f, ink, -0.398, 0.045 + i * 0.005, 0.132, 0.0025, 0.0011)
-    b.rect(f, ink, 0.038, 0.054, 0.052, 0.041, 0.0008)
-    b.rect(f, white, 0.038, 0.054, 0.04, 0.03, 0.001)
-    b.rect(f, 0x004480, 0.038, 0.054, 0.034, 0.024, 0.0013)
-    if (side < 0) {
-      for (const x of [0.411, -0.072]) {
-        b.rect(f, night, x, 0.118, 0.123, 0.193, 0.0023)
-        for (const d of directions) {
-          b.rect(f, glass, x + 0.028 * d, 0.129, 0.049, 0.143, 0.0026)
-          b.rect(f, gold, x + 0.047 * d, 0.113, 0.003, 0.131, 0.0029)
-          b.rect(f, amber, x + 0.027 * d, 0.087, 0.048, 0.005, 0.003)
-          b.stroke(f, sky, x + 0.028 * d - 0.02, 0.171, x + 0.028 * d + 0.018, 0.117, 0.011, 0.0032)
-        }
-        b.rect(f, chrome, x, 0.028, 0.111, 0.007, 0.003)
-      }
-      b.rect(f, night, 0.226, 0.207, 0.135, 0.031, 0.0016)
-      b.text(print, 0xffb924, route + ' ' + dest, -0.226, 0.207, 0.124, 0.019, 0.0021)
-    }
-    b.tube([0.448, 0.211, side * 0.095], [0.509, 0.201, side * 0.12], 0.003, ink)
-    b.box(ink, 0.509, 0.18, side * 0.12, 0.011, 0.042, 0.015)
-    for (const x of [-0.444, -0.357, 0.214, 0.451]) b.rect(f, amber, x, 0.041, 0.012, 0.006, 0.001)
-  }
-  const nose = front(1, 0.496),
-    tail = front(-1, 0.496)
-  b.rect(nose, night, 0, 0.14, 0.19, 0.163, 0.001)
-  b.rect(nose, glass, 0, 0.133, 0.181, 0.104, 0.0014)
-  b.rect(nose, shadow, 0.046, 0.103, 0.052, 0.04, 0.0016)
-  b.rect(nose, chrome, 0, 0.084, 0.184, 0.003, 0.002)
-  b.rect(nose, 0x181f2e, 0, 0.202, 0.187, 0.038, 0.0021)
-  b.text(nose, 0xffb429, route, -0.059, 0.202, 0.055, 0.029, 0.0023)
-  b.text(nose, 0xffb429, dest, 0.032, 0.202, 0.108, 0.02, 0.0023)
-  reflection(b, nose, 0.025, 0.137, 0.097, 0.092, 0.0019)
-  b.rect(tail, glass, 0, 0.155, 0.18, 0.087, 0.0014)
-  b.rect(tail, night, 0, 0.172, 0.065, 0.039, 0.002)
-  b.text(tail, 0xffae13, route, 0, 0.172, 0.05, 0.029, 0.0024)
-  for (let i = 0; i < 6; i++) b.rect(tail, ink, -0.032, 0.044 + i * 0.009, 0.081, 0.004, 0.0013)
-  for (const d of directions) {
-    b.stroke(nose, night, d * 0.01, 0.097, d * 0.074, 0.139, 0.003, 0.0033)
-    b.rect(nose, night, d * 0.067, 0.052, 0.048, 0.019, 0.001)
-    b.rect(nose, white, d * 0.069, 0.053, 0.032, 0.011, 0.0013)
-    b.rect(nose, amber, d * 0.085, 0.052, 0.007, 0.013, 0.0015)
-    b.rect(tail, ink, d * 0.085, 0.082, 0.014, 0.064, 0.0012)
-    b.rect(tail, rose, d * 0.085, 0.087, 0.01, 0.047, 0.0015)
-  }
-  b.rect(nose, chrome, 0, 0.063, 0.077, 0.004, 0.0013)
-  plate(b, nose, 'SG1098A', 0.036, 0.047)
-  plate(b, tail, 'SG1098A', 0.042, 0.047, true)
-}
-
 export function vehicle(k: number, route = '80', dest = 'SENGKANG', trim = 0): T.BufferGeometry {
   const b = new Body()
   if (k === 13) bicycle(b)
   else if (passengerCar(k)) car(b, k, trim)
-  else if (k === 19) (singleDeck(route) ? singleDecker : doubleDecker)(b, route, dest)
+  else if (k === 19) return busBody(route, dest)
   else if (k === 21) deliveryVan(b)
   else throw new RangeError('Unsupported vehicle kind ' + k)
   return b.geo()
@@ -847,8 +464,8 @@ export function vehicle(k: number, route = '80', dest = 'SENGKANG', trim = 0): T
 // roof light. These low-poly profiles also keep the same visual proportions
 // as the detailed model after it has shrunk into the landscape.
 const simple = new Map<string, T.BufferGeometry>()
-export function roadModel(k: number, trim = 0, far = false, single = false) {
-  const key = k + '/' + trim + '/' + Number(far) + '/' + Number(single)
+export function roadModel(k: number, trim = 0, far = false, single = false, electric = false) {
+  const key = k + '/' + trim + '/' + Number(far) + '/' + Number(single) + '/' + Number(electric)
   const old = simple.get(key)
   if (old) return old
   if (!far) {
@@ -856,26 +473,14 @@ export function roadModel(k: number, trim = 0, far = false, single = false) {
     simple.set(key, mesh)
     return mesh
   }
-  const b = new Body()
-  let w = 0.106,
-    r = 0.043,
-    axles = [-0.358, -0.251, 0.275]
   if (k === 19) {
-    const h = single ? 0.252 : 0.35
-    if (single) axles = [-0.236, 0.27]
-    b.box(sgBus, 0, h * 0.5 + 0.009, 0, 0.993, h - 0.019, w * 2)
-    for (const y of single ? [0.147] : [0.139, 0.273]) {
-      b.box(night, 0, y, 0, 0.998, 0.099, w * 2 + 0.002)
-      b.box(glass, 0, y, 0, 1, 0.083, w * 2 + 0.004)
-      for (let j = -4; j <= 4; j++) b.box(night, j * 0.107, y, 0, 0.008, 0.094, w * 2 + 0.005)
-    }
-    b.box(sgBus, 0, h - 0.012, 0, 0.978, 0.023, w * 2)
-    b.box(white, -0.2, h + 0.005, 0, 0.313, 0.011, 0.154)
-    for (const x of [0.411, -0.087]) b.box(ink, x, 0.107, -0.107, 0.105, 0.15, 0.009)
-    b.box(night, 0.5, 0.202, 0, 0.005, 0.032, 0.173)
-    b.box(amber, 0.504, 0.202, 0.056, 0.004, 0.02, 0.04)
-    b.box(amber, 0.504, 0.202, -0.029, 0.004, 0.006, 0.1)
-  } else if (k === 21) {
+    const mesh = distantBus(single || electric, electric)
+    simple.set(key, mesh)
+    return mesh
+  }
+  const b = new Body()
+  let w, r, axles
+  if (k === 21) {
     w = 0.193
     r = 0.071
     axles = [-0.321, 0.309]
@@ -908,8 +513,8 @@ export function roadModel(k: number, trim = 0, far = false, single = false) {
   }
   for (const sign of directions) {
     for (const x of axles) b.box(tyre, x, r, w * sign, r * 1.68, r * 1.83, r * 0.43)
-    b.box(white, 0.498, k === 19 ? 0.051 : 0.14, w * 0.694 * sign, 0.015, 0.023, w * 0.306)
-    b.box(rose, -0.498, k === 19 ? 0.068 : 0.14, w * 0.69 * sign, 0.015, 0.033, w * 0.318)
+    b.box(white, 0.498, 0.14, w * 0.694 * sign, 0.015, 0.023, w * 0.306)
+    b.box(rose, -0.498, 0.14, w * 0.69 * sign, 0.015, 0.033, w * 0.318)
   }
   const geo = b.geo()
   simple.set(key, geo)

@@ -63,13 +63,19 @@ const double = new Set([
   '502',
   '960',
 ])
+// Examples informed by LTA's original Sengkang deployments and
+// subsequent sightings. A route keeps its silhouette across tile reloads.
+const electricServices = new Set(['15', '66', '86', '107', '159', '300', '307', '372'])
+export function batteryBus(route: string) {
+  return electricServices.has(route.replace(/[A-Za-z]+$/, ''))
+}
 export function singleDeck(route: string) {
   const number = route.toUpperCase().replace(/[A-Z]+$/, '')
-  if (airport.has(number) || single.has(number)) return true
+  if (electricServices.has(number) || airport.has(number) || single.has(number)) return true
   if (double.has(number)) return false
   return hash(number) % 11 < 5
 }
-export const sgBus = 0x95d600,
+export const sgBus = 0x89d526,
   comfort = 0x0064cd,
   nightBlue = 0x0042a6
 // These families take cues from common local silhouettes. We don't assign
@@ -117,7 +123,8 @@ export const bodyVariant = (k: number, id: string) =>
 // Width and roof height in metres. Camera clearance and collision
 // must agree when a boosted durian rolls over a car or a bus.
 export function vehicleDimensions(k: number, route?: string) {
-  if (k === 19) return [2.54, route && singleDeck(route) ? 3.24 : 4.38]
+  if (k === 19)
+    return route && batteryBus(route) ? [2.55, 3.25] : [2.54, route && singleDeck(route) ? 3.24 : 4.38]
   if (k === 21) return [2.05, 2.28]
   return carDimensions(k)
 }

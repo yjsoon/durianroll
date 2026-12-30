@@ -134,6 +134,7 @@ for (const target of ways.filter((d) => d.pin)) {
   )
   const camera = new T.Vector3(g.x - Math.sin(yaw) * 2.2, 1, g.z + Math.cos(yaw) * 2.2)
   let opening = false,
+    alighted = false,
     boarded = false,
     closed = false
   for (let i = 0; i < 310; i++) {
@@ -142,12 +143,17 @@ for (const target of ways.filter((d) => d.pin)) {
     map.actors.update(g, camera)
     const q = map.actors.passengers.active.get('stop' + target.code)
     assert(q, 'Missing bus shelter ' + target.code)
-    if (q.door.visible) {
+    if (q.boarding) {
       opening = true
+      alighted ||= q.exit.visible && q.exit.position.z > 0.35
+      assert(map.actors.doors.mesh.count >= 4, 'missing animated leaves')
       if (!q.line.visible && q.left > g.streetTime) boarded = true
     } else if (boarded) closed = true
   }
-  assert(opening && boarded && closed, 'Stop ' + target.code + ' doors ' + [opening, boarded, closed])
+  assert(
+    opening && boarded && alighted && closed,
+    'Stop ' + target.code + ' doors ' + [opening, boarded, closed],
+  )
   console.log('Stopped, boarded and departed', route, dest, target.code)
   assert.equal(g.elapsed, 0)
 }

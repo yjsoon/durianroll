@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { walker } from './people'
-import { Art, gold, ink, mat } from './art'
+import { mat } from './art'
 import { clamp, hash, smooth } from './geo'
 import type { Game, Item } from './game'
+import { doorFraction, exitDoor } from './bus-body'
 import { tau } from './motion'
 
 const waiting = new Map<number, T.BufferGeometry>()
@@ -13,25 +14,12 @@ function commuter(style: number) {
   return mesh
 }
 const footsteps = new Map<number, T.BufferGeometry>()
-function walking(metres: number) {
+function walking(metres: number, style = 5) {
   const frame = Math.floor(metres * 14) % 16
-  if (!footsteps.has(frame)) footsteps.set(frame, walker(5, (tau * frame) / 16))
-  return footsteps.get(frame)!
+  const key = style * 16 + frame
+  if (!footsteps.has(key)) footsteps.set(key, walker(style, (tau * frame) / 16))
+  return footsteps.get(key)!
 }
-function doorway() {
-  const a = new Art()
-  // Front entrance on the left, with a bright step and two grab rails.
-  a.box(0x132334, 0, 1.21, 0, 1.29, 1.88, 0.018)
-  a.box(0x69828a, 0, 0.41, -0.03, 1.26, 0.27, 0.024)
-  a.box(gold, 0, 0.36, -0.11, 1.26, 0.047, 0.21)
-  for (const sign of [-1, 1]) {
-    a.box(ink, sign * 0.57, 1.26, -0.036, 0.17, 1.72, 0.03)
-    a.box(gold, sign * 0.49, 1.19, -0.056, 0.032, 1.48, 0.023)
-  }
-  return a.geo()
-}
-let door: T.BufferGeometry | undefined
-
 // Passengers are scenery. They only step towards an actual, stationary
 // matching vehicle on the kerb side of a shelter, never into through traffic.
 class Queue {
@@ -39,7 +27,9 @@ class Queue {
   line = commuter(5)
   other: T.Mesh
   friend?: T.Mesh
-  door = new T.Mesh((door ??= doorway()), mat)
+  exit = commuter(2)
+  boarding = false
+  arrived = -Infinity
   salt: number
   left = -Infinity
   constructor(public item: Item) {
@@ -55,7 +45,8 @@ class Queue {
       this.friend.scale.setScalar(1.64)
       this.root.add(this.friend)
     }
-    this.root.add(this.other, this.line, this.door)
+    this.exit.scale.setScalar(1.59)
+    this.root.add(this.other, this.line, this.exit)
     this.root.position.set(item.x, 0, item.z)
     this.root.rotation.y = item.yaw
   }
@@ -72,7 +63,18 @@ class Queue {
     m.rotation.y = -2.25 + 0.25 * Math.sin(shift * 1.7)
     m.geometry = waiting.get(5)!
     m.visible = this.left < t
-    this.door.visible = false
+    this.boarding = false
+    // A commuter alights at the centre door while the next one boards.
+    // Leave the alighter beside the bench for the departure, then let
+    // her walk away along the platform, clear of the waiting line.
+    const held = t - this.arrived
+    const off = clamp((held - 2.1) / 2.55, 0, 1)
+    const depart = this.exit
+    depart.visible = held < 4.65
+    depart.position.set(-0.34 + off * 3.48, 0.14, 0.07)
+    depart.geometry = off ? walking(off * 3.48, 2) : waiting.get(2)!
+    depart.rotation.y = off ? 0 : -1.02
+    depart.scale.setScalar(1.59 * (1 - smooth(0.865, 1, off)))
     for (const bus of parked) {
       if (this.item.placard?.[2] !== bus.route || Math.cos(bus.yaw - this.item.yaw) < 0.9) continue
       const x = bus.x - this.item.x,
@@ -83,10 +85,23 @@ class Queue {
       const phase = bus.motion!.boarding!
       const tx = behind + bus.s * 0.411,
         tz = across - bus.s * 0.113
-      const open = smooth(0, 0.11, phase) * (1 - smooth(0.86, 0.99, phase))
-      this.door.visible = open > 0.01
-      this.door.scale.x = Math.max(0.01, open)
-      this.door.position.set(tx, 0.039, tz)
+      const open = doorFraction(phase)
+      this.boarding = open > 0.01
+      if (phase > 0.11) {
+        const p = clamp((phase - 0.11) / 0.608, 0, 1)
+        const x0 = behind + exitDoor(bus.route!)
+        const z0 = tz + 0.053
+        depart.visible = true
+        depart.scale.setScalar(1.59)
+        depart.position.set(
+          x0 + (-0.34 - x0) * p * p,
+          0.14 + 0.231 * (1 - smooth(0, 0.26, p)),
+          z0 + (0.07 - z0) * p,
+        )
+        depart.geometry = p < 1 ? walking(p * z0, 2) : waiting.get(2)!
+        depart.rotation.y = p < 1 ? Math.atan2(z0, (-0.34 - x0) * 2 * p) : -1.02
+        this.arrived = t
+      }
       if (!m.visible) break
       if (phase >= 0.84) {
         this.left = t + 9
@@ -99,7 +114,7 @@ class Queue {
       m.rotation.y = -Math.atan2(deltaZ, deltaX)
       if (p > 0) {
         m.position.x += deltaX * p
-        m.position.z += deltaZ * smooth(0, 0.78, p)
+        m.position.z += deltaZ * smooth(0, 0.92, p) + 0.094 * smooth(0.9, 1, p)
         m.position.y -= 0.055 * smooth(0, 0.14, p)
         m.position.y += 0.29 * smooth(0.8, 1, p)
         m.geometry = walking(Math.hypot(deltaX, deltaZ) * p)
@@ -111,12 +126,9 @@ class Queue {
 export class Passengers {
   root = new T.Group()
   active = new Map<string, Queue>()
-  update(g: Game, cam: T.Vector3) {
+  update(g: Game, cam: T.Vector3, parked: Item[]) {
     for (const q of this.active.values()) q.root.visible = false
     if (!g.indoors && !g.tunnel && g.d < 13) {
-      const parked = g.actors.filter(
-        (a) => a.k === 19 && a.motion?.boarding !== undefined && !g.taken.has(a.id),
-      )
       for (const it of g.items) {
         if (it.k !== 35 || g.taken.has(it.id) || Math.hypot(it.x - g.x, it.z - g.z) > 42) continue
         let q = this.active.get(it.id)
@@ -130,12 +142,11 @@ export class Passengers {
         q.tick(g, parked)
         // Keep the lens clear when the player ducks under a shelter.
         for (const b of q.root.children) {
-          if (b === q.door) continue
           const { x, z } = b.position,
             c = Math.cos(it.yaw),
             s = Math.sin(it.yaw)
           const visible = Math.hypot(cam.x - it.x - c * x - s * z, cam.z - it.z + s * x - c * z) > 1.31
-          b.visible = visible && (b !== q.line || b.visible)
+          b.visible = visible && ((b !== q.line && b !== q.exit) || b.visible)
         }
       }
     }
