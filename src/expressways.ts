@@ -11,6 +11,7 @@ export type Motorway = {
   line: number[]
   spans: Section[]
   exits: Exit[]
+  buses: [start: number, end: number, service: string, to: string, relation: number][]
   divider: number[]
 }
 export type ExpressData = {

@@ -29,6 +29,14 @@ Exits list vertex index, signed exit reference if available, junction
 name, destination strings and the OSM node ID. Four shared branch nodes
 are assigned once to the approach. Three of 211 points lack a number.
 
+Buses lists the first and last vertex, service number, destination and
+source relation ID for each run of adjacent ways in an OSM bus route.
+Only service numbers also in life.bin and forward or unqualified route
+members are included. The snapshot has 488 runs from 227 relations
+covering 142 service numbers. Some destinations are shortened for the
+display. The game simulates the timing, lane and vehicle assignments.
+These are through segments, not a journey planner or a live feed.
+
 The two full through roads per route use connected endpoints. No new
 road is drawn between two vertices solely because they are nearby.
 A short PIE feeder overlapping the through line near Tuas (way

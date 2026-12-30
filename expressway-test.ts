@@ -12,6 +12,10 @@ assert.equal(express.roads.length, 20)
 assert.equal(directory.main.length, 10)
 assert.equal(directory.interchanges.length, 211)
 assert.equal(directory.streets.length, 3917)
+const trips = express.roads.flatMap((r) => r.data.buses)
+assert.equal(trips.length, 488)
+assert.equal(new Set(trips.map((b) => b[2])).size, 142)
+assert.equal(new Set(trips.map((b) => b[4])).size, 227)
 const counts = new Set<number>()
 let bridges = 0,
   tunnels = 0,
@@ -23,6 +27,10 @@ for (const r of express.roads) {
   assert.equal(r.line.length, r.distance.length * 2)
   assert.equal(r.length, r.sections.at(-1)!.end)
   assert(r.length > 5000)
+  for (const [first, last, service, to, relation] of r.data.buses) {
+    assert(first >= 0 && first < last && last < r.distance.length)
+    assert(service && to && relation > 0)
+  }
   for (const s of r.sections) {
     assert(s.start < s.end)
     if (s.grade > 0) bridges += s.end - s.start

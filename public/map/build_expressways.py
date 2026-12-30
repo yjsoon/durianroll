@@ -7,6 +7,7 @@ Needs osmium and Shapely 2. See EXPRESSWAYS.txt for data attribution.
 import gzip
 import json
 import math
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -34,6 +35,14 @@ def road_length(p):
 class Highways(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
+        self.mainline = set()
+        self.services = defaultdict(list)
+        self.numbers = {
+            r[0]
+            for r in json.loads(gzip.decompress((out / "life.bin").read_bytes()))[
+                "panels"
+            ]
+        }
         self.junctions = {}
         self.ramps = defaultdict(list)
         self.roads = defaultdict(list)
@@ -56,6 +65,7 @@ class Highways(osmium.SimpleHandler):
         if k == "motorway_link":
             self.ramps[nodes[0][0]].append(t)
         if k == "motorway" and t.get("ref") in CODES:
+            self.mainline.add(w.id)
             self.roads[t["ref"]].append((w.id, t, nodes))
         if k in {"trunk", "primary"} and t.get("name"):
             x, z = nodes[len(nodes) // 2][1:]
@@ -63,6 +73,22 @@ class Highways(osmium.SimpleHandler):
                 self.arteries[t["name"], t.get("tunnel") == "yes"].append(
                     sh.LineString([(x / 10, z / 10) for _, x, z in nodes])
                 )
+
+    def relation(self, r):
+        # Route members are directed OSM ways. Do not place a service on
+        # the opposite carriageway or extend it past its mapped junction.
+        if r.tags.get("route") != "bus":
+            return
+        ref = r.tags.get("ref", "").upper()
+        to = r.tags.get("to", "").strip()
+        if ref not in self.numbers or not to:
+            return
+        to = re.sub(r"(?i) (bus )?(interchange|terminal)$", "", to)
+        to = to.replace("Changi Airport Terminal ", "Changi Airport T")
+        to = re.sub(r"^AFTER\s*TAI SENG", "AFT TAI SENG", to.upper())
+        for m in r.members:
+            if m.type == "w" and m.ref in self.mainline and m.role != "backward":
+                self.services[m.ref].append((ref, to.upper(), r.id))
 
 
 data = Highways()
@@ -136,7 +162,14 @@ def chains(ways):
 
 def stretch(code, ways):
     line, spans, exits = [], [], []
+    runs = defaultdict(list)
     for way, t, p in ways:
+        start = len(line) // 2
+        for key in sorted(set(data.services[way])):
+            if runs[key] and runs[key][-1][1] == start:
+                runs[key][-1][1] += len(p) - 1
+            else:
+                runs[key].append([start, start + len(p) - 1])
         grade = (
             -1
             if t.get("tunnel") == "yes"
@@ -164,6 +197,7 @@ def stretch(code, ways):
         line=line,
         spans=spans,
         exits=exits,
+        buses=[[a, b, *key] for key, pieces in sorted(runs.items()) for a, b in pieces],
     )
 
 
