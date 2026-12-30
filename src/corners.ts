@@ -1,5 +1,6 @@
 /** Mapped street names and amenities. Read the optional corner layer
  * independently of the kerbs. Late arrivals never replace loaded paths. */
+import { blade } from './street-name'
 import type { Item } from './items'
 import { makeProp } from './items'
 export type Corner = [number, number, number, number, number, string?, number?, number?, number?]
@@ -35,6 +36,28 @@ export class Corners {
           if (!this.cells.has(key)) this.cells.set(key, [])
           this.cells.get(key)!.push(t)
         }
+  }
+  find(query: string) {
+    const name = query.toLowerCase().trim().replace(/\s+/g, ' ')
+    if (!name) return
+    let best = Infinity
+    let found
+    for (const t of this.signs) {
+      const [kind, x, z, h, , text, style, bx, bz] = t
+      if (kind !== 63 || !text || bx === undefined || bz === undefined) continue
+      const b = blade(text, style)
+      if (text.toLowerCase() !== name && b.name.toLowerCase() !== name) continue
+      const yaw = Math.atan2(x - bx, bz - z)
+      const cost =
+        Math.abs(Math.hypot(x - bx, z - bz) - 4.7) +
+        2 * (1 - Math.abs(Math.cos(h + yaw))) +
+        (b.arrow ? 10 : 0)
+      if (cost < best) {
+        best = cost
+        found = { x: bx, z: bz, yaw, d: 0.81, hall: false, sign: streetItem(t) }
+      }
+    }
+    return found
   }
   around(x: number, z: number, d: number) {
     const items: Item[] = []

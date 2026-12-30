@@ -68,6 +68,12 @@ https://www.lta.gov.sg/content/dam/ltagov/industry_innovations/industry_matters/
 https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/road_safety_and_vehicle_rules/driving-rules.html
 https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/road_safety_and_vehicle_rules/road-safety.html
 
+We drew the signs with simplified profiles and abbreviations. Letter
+and plate height are exaggerated for readability. Directional arrows
+are drawn in world space. The reverse of a straight-ahead sign carries
+only the name, to avoid reversing the instruction. The on-screen taxi
+points show a general cab symbol regardless of rank capacity.
+
 The database is gzip JSON. Each key in poles and corners is a 2,048 m
 cell. Coordinates are metres east and south from 103.856 E, 1.285 N.
 Pole fields are x, z, bearing in degrees clockwise from north, type

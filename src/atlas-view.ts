@@ -1,6 +1,7 @@
 import { blockId, flatName, type Flat } from './housing'
 import { ionVisit } from './orchard'
 import { malls } from './malls'
+import { blade } from './street-name'
 import { cornerId, type Corner } from './corners'
 import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
@@ -413,7 +414,20 @@ export class AtlasView {
         const taxi = k === 64
         const name = taxi ? street + ' · ' + (g.traffic?.nearest(x, z, 36) || area) : street
         const kindName = taxi ? 'Taxi sign' : style ? 'Heritage sign' : 'Street sign'
-        if (!matches((name + ' ' + kindName + ' ' + area).toLowerCase())) continue
+        if (
+          !matches(
+            (
+              name +
+              ' ' +
+              kindName +
+              ' ' +
+              area +
+              ' ' +
+              (taxi ? '' : blade(street, style).name)
+            ).toLowerCase(),
+          )
+        )
+          continue
         const old = closest.get(name)
         if (old && Math.hypot(old.x - g.x, old.z - g.z) <= Math.hypot(x - g.x, z - g.z)) continue
         const id = cornerId(k, x, z)
@@ -425,6 +439,7 @@ export class AtlasView {
           id,
           kind: 'sign',
           landing: [bx, bz],
+          pitch: -0.05,
           note:
             kindName +
             (mapped && !taxi ? ' · Estimated label' : '') +

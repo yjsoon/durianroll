@@ -313,5 +313,10 @@ export function opening() {
     [50, -2728, -93, -1.38],
   ].entries())
     p.push(makeProp('estate' + i, k, x, z, yaw))
+  // Keep this last so existing numbered stall and street IDs survive.
+  const marketSign = put(63, 4.55, 1.59, -Math.PI / 2)
+  marketSign.stop = 'Seng Poh Road'
+  marketSign.idx = 0
+  marketSign.r = 0.18
   return p
 }

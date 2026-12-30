@@ -37,6 +37,7 @@ if (!mode) {
     'airport',
     'ferry',
     'port',
+    'streetBoard',
     'electric',
     'replay',
     'shenton',
@@ -92,6 +93,7 @@ if (
     'airport',
     'ferry',
     'port',
+    'streetBoard',
     'electric',
     'postal',
     'wrongPostal',
@@ -176,33 +178,35 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'electric'
-    ? '?bus=107&stop=03129'
-    : mode === 'port'
-      ? '?port=1'
-      : mode === 'erp'
-        ? '?road=ERP+ECP&cruise=1'
-        : mode === 'cruise'
-          ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
-          : mode === 'roads'
-            ? '?road=PIE'
-            : mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis'
-              ? '?watch=' + mode
-              : mode === 'postal'
-                ? '?postal=521619'
-                : mode === 'wrongPostal'
-                  ? '?postal=000000'
-                  : mode === 'shared'
-                    ? '?at=1.27850,103.84966&heading=30&d=2'
-                    : mode === 'airport'
-                      ? '?changi=1'
-                      : mode === 'replay'
-                        ? '?watch=mbs'
-                        : mode === 'trial'
-                          ? '?trial=0'
-                          : mode === 'freeRoll'
-                            ? '?pace=free'
-                            : ''
+  mode === 'streetBoard'
+    ? '?sign=Sennett+Ave'
+    : mode === 'electric'
+      ? '?bus=107&stop=03129'
+      : mode === 'port'
+        ? '?port=1'
+        : mode === 'erp'
+          ? '?road=ERP+ECP&cruise=1'
+          : mode === 'cruise'
+            ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
+            : mode === 'roads'
+              ? '?road=PIE'
+              : mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis'
+                ? '?watch=' + mode
+                : mode === 'postal'
+                  ? '?postal=521619'
+                  : mode === 'wrongPostal'
+                    ? '?postal=000000'
+                    : mode === 'shared'
+                      ? '?at=1.27850,103.84966&heading=30&d=2'
+                      : mode === 'airport'
+                        ? '?changi=1'
+                        : mode === 'replay'
+                          ? '?watch=mbs'
+                          : mode === 'trial'
+                            ? '?trial=0'
+                            : mode === 'freeRoll'
+                              ? '?pace=free'
+                              : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -687,6 +691,18 @@ if (mode === 'countdown') {
   assert.equal(count, g.count)
   await step(20, 60)
   assert(g.elapsed > 241 && $('clock').textContent === '4:01')
+}
+if (mode === 'streetBoard') {
+  const g = game!
+  assert(g.outing && !g.countdown && !g.indoors)
+  assert.equal(g.d, 0.81)
+  const s = g.items.find((t) => t.stop === 'Sennett Avenue' && Math.hypot(t.x - g.x, t.z - g.z) < 7)!
+  assert(s && Math.cos(g.yaw - Math.atan2(s.x - g.x, g.z - s.z)) > 0.999)
+  assert(g.corners?.find('Sennett Avenue')?.sign.id === s.id)
+  assert.equal(g.corners?.find('Unknown blank sign'), undefined)
+  assert($('firstTip').textContent?.includes('Sennett Avenue'))
+  await step(33)
+  assert.equal(data.get('sgMarketSave'), existing)
 }
 if (mode === 'electric') {
   const g = game!

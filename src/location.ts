@@ -1,5 +1,6 @@
 import { passageContacts } from './passages'
 import { deckLimit, deckContacts } from './void-deck'
+import { crossesBox, segDist } from './geo'
 import { box, surfaces, type Contact } from './contact'
 import type { Item } from './items'
 import type { Game } from './game'
@@ -56,7 +57,7 @@ export function rollLink(url: string, g: Game) {
 /** A coordinate copied from another map can land inside an outer wall.
  * Keep exact points when clear. Resolve a blocked street-level start
  * against the same walls as the game without collecting or running time. */
-export function clearViewpoint(g: Game) {
+export function clearViewpoint(g: Game, sign?: { x: number; z: number; id?: string }) {
   if (g.indoors || g.d >= 10) return
   const { x, z, d } = g
   const margin = d * 0.5 + 0.035
@@ -123,6 +124,74 @@ export function clearViewpoint(g: Game) {
       margin,
     )
     return closest
+  }
+  // Recheck a named street against the actual props streamed here.
+  // Trees, railings, street lamps and other signs may be closer than
+  // the nominal sightline suggested by the static name layer.
+  if (sign && d <= 2 && !g.taken.has(sign.id ?? '')) {
+    const length = Math.hypot(x - sign.x, z - sign.z)
+    const subject = g.items.find((t) => t.id === sign.id)
+    if (subject && length > 1) {
+      const nearby = g.items.filter(
+        (t) =>
+          !t.indoor &&
+          !t.motion &&
+          t.id !== subject.id &&
+          !g.taken.has(t.id) &&
+          t.s > 0.56 &&
+          Math.hypot(t.x - x, t.z - z) < 16,
+      )
+      const width = (p: Item) => {
+        if (p.k === 18 || p.k === 17 || p.k === 65 || p.k === 62)
+          return p.crown ? p.crown[0] * 0.13 : p.s * (p.k === 18 ? 0.117 : 0.067)
+        if (p.k === 63) return 0.68
+        if (p.k === 41) return p.s * 0.41
+        return p.r
+      }
+      const heading = Math.atan2(sign.x - x, z - sign.z)
+      let best = Infinity,
+        bx = x,
+        bz = z
+      for (const side of [0, 0.62, -0.62, 1.18, -1.18, 1.72, -1.72, 2.34, -2.34]) {
+        for (const near of [0, 0.83, -0.83]) {
+          const yaw = heading + Math.atan2(side, length)
+          const u = sign.x - Math.sin(yaw) * (length - near),
+            v = sign.z + Math.cos(yaw) * (length - near)
+          const cost = Math.abs(side) + Math.abs(near)
+          if (cost >= best || length - near < 2.75 || Math.abs(Math.cos(yaw + subject.yaw)) < 0.44) continue
+          if (g.traffic && !g.traffic.verge.allows({ x: u, z: v, s: d })) continue
+          if (nearest(u, v)) continue
+          const ax = u - Math.sin(yaw) * 3.7 * d,
+            az = v + Math.cos(yaw) * 3.7 * d
+          let loss = cost
+          for (const t of nearby) {
+            if (Math.hypot(t.x - u, t.z - v) < width(t) + margin + 0.09) {
+              loss = Infinity
+              break
+            }
+            if (t.s < 0.95) continue
+            if (t.k === 41) {
+              if (crossesBox(u, v, ax, az, t.x, t.z, t.yaw, t.rail ?? t.s, 0.098, d * 0.28)) loss += 7
+              continue
+            }
+            const across = segDist(t.x, t.z, [ax, az], [sign.x, sign.z])
+            if (across < width(t) + 0.23) loss += t.s > 2.3 ? 5 : 1.1
+          }
+          if (loss < best) {
+            best = loss
+            bx = u
+            bz = v
+          }
+        }
+        if (best === 0) break
+      }
+      if (Number.isFinite(best)) {
+        g.x = bx
+        g.z = bz
+        g.yaw = Math.atan2(sign.x - bx, bz - sign.z)
+        return
+      }
+    }
   }
   let u = x,
     v = z

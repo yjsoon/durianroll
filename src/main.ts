@@ -46,9 +46,11 @@ async function launch() {
     here = { x, z, yaw: mall.yaw, d: 2, hall: false }
   }
   const busRequest = !watching && !game.spotting && !here && !route && !postal && params.has('bus')
+  const signRequest =
+    !watching && !game.spotting && !here && !route && !postal && !busRequest ? params.get('sign') : null
   game.outing = !!here
   const trial =
-    watching || game.spotting || here || route || postal || busRequest
+    watching || game.spotting || here || route || postal || busRequest || signRequest
       ? null
       : (params.get('trial') ?? session.getItem('sgTrial'))
   // The first street edition saved a position on the old ground plane.
@@ -118,6 +120,13 @@ async function launch() {
     here = { x, z, yaw, d: 1.15, hall: false }
     game.outing = true
   }
+  if (signRequest) await map.signsReady
+  const street = signRequest ? game.corners?.find(signRequest) : undefined
+  if (street) {
+    here = street
+    game.outing = true
+    el('firstTip').textContent = street.sign.stop + ' · Roll up the sign at 12.64 m.'
+  }
   if (here) {
     const key = Math.floor(here.x / 2048) + '_' + Math.floor(here.z / 2048)
     if (data.chunks.includes(key)) {
@@ -127,9 +136,11 @@ async function launch() {
       await map.jump(here.x, here.z, true)
       game.onDeck = here.hall
       const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)
-      if (expressId === undefined || !joinRoad(game, expressId, road?.metres)) clearViewpoint(game)
+      if (expressId === undefined || !joinRoad(game, expressId, road?.metres))
+        clearViewpoint(game, street?.sign)
       map.dirty = true
       view.arrive()
+      if (street) view.tilt = -0.05
       if (mall) view.tilt = -0.21
       if (road?.pitch !== undefined) view.tilt = road.pitch
       if (road && game.carriage && !game.countdown && params.get('cruise') === '1') {
@@ -224,6 +235,7 @@ async function launch() {
         'deck',
         'd',
         'postal',
+        'sign',
         'mall',
         'road',
         'carriage',

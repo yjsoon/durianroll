@@ -6,6 +6,8 @@ import { gunzipSync } from 'node:zlib'
 import { createCanvas } from '@napi-rs/canvas'
 import * as T from 'three'
 import { Corners, streetItem, type CornerLayer } from './src/corners'
+import { blade } from './src/street-name'
+import { signKeepsake, streetBlade } from './src/street-art'
 import { specs, model, smallModel } from './src/props'
 import { canTake, Game } from './src/game'
 import { Expressways } from './src/expressways'
@@ -18,7 +20,9 @@ import { AtlasView } from './src/atlas-view'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 const data: CornerLayer = read('corners')
 const all = Object.values(data).flat()
-const layer = new Corners(data)
+const extra: CornerLayer = read('junctions').corners
+all.push(...Object.values(extra).flat())
+const layer = new Corners(data, extra)
 const traffic = new Traffic(read('life'))
 const g = new Game()
 g.corners = layer
@@ -45,10 +49,18 @@ for (const row of all) {
       if (it.idx) heritage++
     } else taxis++
     assert(label(it).includes(it.stop!))
-    const x = it.x + 1.25 * Math.cos(it.yaw),
-      z = it.z - 1.25 * Math.sin(it.yaw)
-    assert(surfaces(it, x, z, 0.6)[0].distance > 1)
-    if (it.k === 63) assert(surfaces(it, x, z, 3.2)[0].distance <= 0)
+    const b = blade(it.stop, it.idx)
+    const point = (at: number, height: number) =>
+      surfaces(it, it.x + at * Math.cos(it.yaw), it.z - at * Math.sin(it.yaw), height)
+    assert(point(1.25, 0.6).every((t) => t.distance > 0.44))
+    if (it.k === 63) {
+      for (const side of [-1, 1]) {
+        assert(point(side * b.post, 0.6).some((t) => t.distance < 0))
+        assert(point(side * (b.width * 0.5 - 0.14), 3.2)[0].distance < 0)
+        assert(point(side * (b.width * 0.5 + 0.11), 3.2)[0].distance > 0)
+      }
+      if (b.post) assert(point(0, 0.6).every((t) => t.distance > 0.45))
+    }
     assert(!canTake(it.s * 4 - 0.01, it.s))
     assert(canTake(it.s * 4, it.s))
     if (row[7] !== undefined) {
@@ -58,7 +70,25 @@ for (const row of all) {
     }
   }
 }
-assert(names > 3000 && taxis > 100 && heritage > 40 && snacks > 2300)
+for (const word of [
+  'Seng Poh Road',
+  '→ Bukit Timah Road',
+  '↑ Changi Airport',
+  '↔ Serangoon Road',
+  'Lorong 2 Toa Payoh',
+  '← Woodlands Industrial Park D Street 1',
+]) {
+  const s = streetItem([63, 0, 0, 0, 3.16, word, 0])
+  const b = blade(word)
+  assert(!b.name.includes('Road') && !b.name.includes('Lorong'))
+  for (const m of [signKeepsake(s), streetBlade(b), streetBlade(b, true)]) {
+    m.computeBoundingBox()
+    assert(m.attributes.position.array.every(Number.isFinite))
+    const d = m.boundingBox!.getSize(new T.Vector3())
+    assert(Math.abs(d.y - 1) < 0.006 && Math.abs(d.x * 3.16 - b.width) < 0.01)
+  }
+}
+assert(names > 9000 && taxis > 100 && heritage > 40 && snacks > 2300)
 assert(layer.signs.length > 1450)
 const near = layer.around(-705.59, 718.73, 0.6)
 assert(near.filter((t) => t.s <= 0.15 && Math.hypot(t.x + 705.59, t.z - 718.73) < 15).length >= 6)
@@ -111,6 +141,7 @@ assert.equal(search('PIE Changi', 'all')[0], directory.find('PIE Changi'))
 assert.equal(search('Chin Swee Tunnel', 'all')[0], directory.find('Chin Swee Tunnel'))
 const roads = search('', 'sign')
 assert.equal(new Set(roads.map((t) => t.name)).size, roads.length)
+assert(search('Lor 2 Toa Payoh', 'sign').some((t) => t.name === 'Lorong 2 Toa Payoh'))
 const shenton = search('shenton way street sign', 'all')
 assert(shenton.some((t) => t.name === 'Shenton Way' && t.landing))
 for (const t of roads) {

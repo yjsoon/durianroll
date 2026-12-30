@@ -11,6 +11,7 @@ import {
 import { erp, type Gantry } from './erp'
 // Signed distance, in metres, from the centre of the rolling body to a
 // footprint. Normals always point out of the solid, even on a bad spawn.
+import { blade } from './street-name'
 import { crossing, signal, beacon, overhead, overpasses, type Overpass } from './wayfinding'
 import { buoy, crane, ship, isPort, type PortItem } from './harbour'
 import { isAir, types } from './aviation'
@@ -380,11 +381,18 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 17:
     case 18:
       return [circle(dx, dz, reach < l * 0.54 ? Math.min(0.32, l * 0.043) : l * 0.24, l)]
-    case 63:
+    case 63: {
+      const { width, post, upper } = blade(t.stop, t.idx)
+      if (reach >= upper) return fixed(width, 0.084, l)
+      if (post) {
+        const u = post * Math.cos(t.yaw),
+          v = -post * Math.sin(t.yaw)
+        return [circle(dx - u, dz - v, 0.068, l), circle(dx + u, dz + v, 0.068, l)]
+      }
+      return [circle(dx, dz, 0.068, l)]
+    }
     case 64:
-      // Until the top of the durian reaches the enamel board the obstacle
-      // is the narrow post. Above it the sign spans the pavement.
-      if (reach > l * (t.k === 63 ? 0.864 : 0.71)) return fixed(l * (t.k === 63 ? 0.974 : 0.295), 0.14, l)
+      if (reach > l * 0.71) return fixed(l * 0.295, 0.14, l)
       return [circle(dx, dz, 0.069, l)]
     case 66:
       return fixed(0.42, 0.78, l)

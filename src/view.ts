@@ -38,6 +38,7 @@ import { Art, gold, mat } from './art'
 import { Game, type Item } from './game'
 import { IslandMap } from './map'
 import { mulberry, clamp, smooth, inPoly, polygonCuts } from './geo'
+import { signKeepsake } from './street-art'
 import { model, bus } from './props'
 import { heading, hallLocal, hallFloor } from './market'
 
@@ -244,12 +245,14 @@ export class View {
       if (previous >= 0) {
         const [old] = this.stickers.splice(previous, 1)
         old.removeFromParent()
+        if (old.userData.item.k === 63) (old.children[0] as T.Mesh).geometry.dispose()
       }
       this.last = g.elapsed
       this.pop = hero ? 0.061 : 0.038
     }
     let mesh: T.Object3D
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
+    else if (t.k === 63) mesh = new T.Mesh(signKeepsake(t), mat)
     else if (t.k === erp) mesh = new T.Mesh(erpModel(this.game.gantries[t.idx!]), mat)
     else if (t.k === overhead) mesh = new T.Mesh(bridgeModel(t, true), mat)
     else if (t.k === 35) mesh = new T.Mesh(shelter(t.platform?.[0], true), mat)

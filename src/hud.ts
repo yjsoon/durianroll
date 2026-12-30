@@ -694,7 +694,8 @@ export class Hud {
       this.directions.reset()
       g.yaw = landing?.yaw ?? yaw
       if (approach) {
-        if (approach.route === undefined || !joinRoad(g, approach.route, approach.metres)) clearViewpoint(g)
+        if (approach.route === undefined || !joinRoad(g, approach.route, approach.metres))
+          clearViewpoint(g, approach.kind === 'sign' ? approach : undefined)
         this.notify(approach.name)
       }
       this.arrive(g.d < 9 ? (approach?.kind === 'mall' ? -0.21 : approach?.pitch) : undefined)
@@ -832,7 +833,9 @@ export class Hud {
             (kind === 'block'
               ? 'HDB property data'
               : kind === 'sign'
-                ? 'SingaRide map'
+                ? place.source.includes('data.gov.sg')
+                  ? 'LTA sign data'
+                  : 'SingaRide map'
                 : kind === 'monument'
                   ? 'NHB history'
                   : kind === 'tree'

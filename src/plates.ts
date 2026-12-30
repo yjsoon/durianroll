@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { blade } from './street-name'
 import type { Item } from './items'
 
 // A block of text is painted once and reused on both sides. Retain slots
@@ -42,7 +43,7 @@ export class StreetPlates {
     for (let n = 0; n < capacity * 8; n += 4) indices.push(n, n + 1, n + 2, n + 2, n + 1, n + 3)
     geo.setIndex(indices)
     geo.computeVertexNormals()
-    this.mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map: this.map }))
+    this.mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map: this.map, alphaTest: 0.36 }))
     this.mesh.name = 'Street names'
     this.mesh.frustumCulled = false
     this.root.add(this.mesh)
@@ -61,25 +62,42 @@ export class StreetPlates {
     }
     this.pinned.add(slot)
     this.slots.set(key, slot)
-    const x = (slot % 2) * 512,
-      y = Math.floor(slot / 2) * 32,
-      p = this.paint!
-    p.fillStyle = it.idx ? '#904620' : '#007750'
-    p.fillRect(x, y, 512, 32)
+    const x = (slot % 4) * 256,
+      y = Math.floor(slot / 4) * 64,
+      p = this.paint!,
+      b = blade(it.stop, it.idx)
+    p.clearRect(x, y, 256, 64)
     p.textAlign = 'center'
-    p.textBaseline = 'middle'
-    p.font = '900 25px Nunito, sans-serif'
-    p.fillStyle = '#ffffee'
-    p.fillText(it.stop!, x + 256, y + 16, 462)
+    p.textBaseline = 'alphabetic'
+    p.font = 'bold 42px Arial, sans-serif'
+    p.fillStyle = '#fffff5'
+    const measure = p.measureText(b.name)
+    const baseline = (measure.actualBoundingBoxAscent - measure.actualBoundingBoxDescent) * 0.5
+    // Optical spacing is near-constant in metres. Short names are not
+    // stretched across the whole board. Fit long names to the blank.
+    const natural = measure.width / 42
+    const span = Math.min(0.942, (natural * b.height * 0.752) / (2 * b.halfText))
+    const dest = Math.max(1, 244 * span)
+    p.save()
+    p.translate(x + 128, y + 32 + baseline)
+    p.scale(dest / Math.max(1, measure.width), 1)
+    p.fillText(b.name, 0, 0)
+    p.restore()
     this.refresh = true
     return slot
   }
   private placeLabel(i: number, matrix?: T.Matrix4) {
+    const t = this.labels[i]
+    const b = blade(t.stop, t.idx)
+    const y = b.y,
+      dx = b.halfText,
+      dy = b.height * (b.arrow ? 0.409 : 0.461)
     let j = i * 8
     for (const side of [1, -1])
-      for (const h of [0.88, 0.99])
-        for (const u of [-0.475, 0.475]) {
-          const p = this.place.set(u * side, h, side * 0.0214)
+      for (const h of [y - dy, y + dy])
+        for (const u of [-dx, dx]) {
+          const centre = b.arrow === '↑' && side < 0 ? 0 : b.centre
+          const p = this.place.set((centre + u * side) / 3.16, h / 3.16, (side * 0.041) / 3.16)
           if (matrix) p.applyMatrix4(matrix)
           else p.setScalar(0)
           this.xyz.setXYZ(j++, p.x, p.y, p.z)
@@ -119,12 +137,10 @@ export class StreetPlates {
         .setPosition(it.x, this.levels.get(it)!, it.z)
       this.placeLabel(i, m)
       let j = i * 8
-      const margin = Math.max(6, Math.min(124, (22 - it.stop!.length) * 8))
       for (let k = 0; k < 2; k++)
-        for (const v of [31, 1])
-          for (const u of [margin, 512 - margin]) {
-            this.uv.setXY(j++, ((slot % 2) * 512 + u) / 1024, 1 - (Math.floor(slot / 2) * 32 + v) / 1024)
-          }
+        for (const v of [62, 2])
+          for (const u of [3, 253])
+            this.uv.setXY(j++, ((slot % 4) * 256 + u) / 1024, 1 - (Math.floor(slot / 4) * 64 + v) / 1024)
     }
     this.mesh!.geometry.boundingSphere = null
     this.mesh!.geometry.setDrawRange(0, labels.length * 12)

@@ -82,10 +82,6 @@ export function road(far = false) {
         s = 0.014 + r() * 0.047
       a.ground([0xa1a5aa, 0x858c92, 0x9a9fa1][j % 3], f, 0.0215, z, s, s * 0.52, j)
     }
-  // Direction sign
-  a.cyl(navy, 4.55, 1.46, 1.59, 0.071, 2.92)
-  a.box(white, 4.55, 2.68, 1.59, 0.126, 0.641, 3.32)
-  if (!far) label(g, 'Seng Poh Rd', 4.48, 2.68, 1.59, 3.21, 0.567, '#168058', '#fff', -Math.PI / 2)
   // Coloured pennants
   for (let f of [21, 72]) {
     for (let i = 0; i < 27; i++) {

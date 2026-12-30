@@ -9,7 +9,8 @@ import { GantryView } from './erp-art'
 import { deckArt, serviceBays } from './deck-art'
 import { soffit, type VoidDeck } from './void-deck'
 import { Housing, type Flat } from './housing'
-import { cornerArt } from './corner-art'
+import { streetBlade } from './street-art'
+import { blade } from './street-name'
 import { StreetPlates } from './plates'
 import type { JunctionData } from './junctions'
 import { Corners, type CornerLayer } from './corners'
@@ -42,7 +43,7 @@ import { RoadDirectory } from './road-directory'
 import { Traffic, type Network } from './traffic'
 import { Art, mat, polygon, cream, white } from './art'
 import { Game, ring, type Overview, type Chunk, type Sky, type Item, marketSites } from './game'
-import { inPoly, clamp } from './geo'
+import { crossesBox, inPoly, clamp } from './geo'
 import { StopSigns } from './stop-sign'
 import { marketFloor } from './market-shell'
 import { streetGroup, flats, market, road, world, local, start, hallLocal } from './market'
@@ -321,6 +322,7 @@ export class IslandMap {
   highway?: ExpressView
   housing?: Housing
   housingReady?: Promise<void>
+  signsReady?: Promise<void>
   private directory?: RoadDirectory
   get roads() {
     return (this.directory ??= new RoadDirectory(
@@ -652,7 +654,7 @@ export class IslandMap {
         this.dirty = true
       }
     })
-    void Promise.all([baseCorners, extra])
+    this.signsReady = Promise.all([baseCorners, extra])
       .then(([data, plus]) => {
         if (!plus) return
         this.game.corners = new Corners(data, plus)
@@ -1111,17 +1113,25 @@ export class IslandMap {
             ? 0.13
             : k === 17 || k === 18 || k === 65
               ? streetTreeWidth(s, h + edge)
-              : k === signal || k === crossing || k === beacon
-                ? h + edge > s.s * 0.68
-                  ? s.timer
-                    ? 0.219
-                    : 0.125
-                  : 0.046
-                : k === 20
-                  ? 0.042
-                  : k === 21
-                    ? 0.446
-                    : 0.31) * s.s
+              : k === 63
+                ? (h + edge > blade(s.stop, s.idx).upper
+                    ? blade(s.stop, s.idx).width * 0.5
+                    : blade(s.stop, s.idx).post + 0.083) / s.s
+                : k === 64
+                  ? h + edge > 2.1
+                    ? 0.144
+                    : 0.055
+                  : k === signal || k === crossing || k === beacon
+                    ? h + edge > s.s * 0.68
+                      ? s.timer
+                        ? 0.219
+                        : 0.125
+                      : 0.046
+                    : k === 20
+                      ? 0.042
+                      : k === 21
+                        ? 0.446
+                        : 0.31) * s.s
       // A railing and a bike can carry the durian. Their nominal length
       // isn't their height. Keep supports visible underneath the ball.
       const top =
@@ -1147,7 +1157,25 @@ export class IslandMap {
               cam.y - target.y,
               d * 0.48,
             )
-          : f > 0 && f < dist + w && h - edge < top && lateral < edge + w)
+          : k === 41
+            ? f > -1.5 &&
+              f < dist + 1.5 &&
+              lateral < 1.6 + d * 0.5 &&
+              target.y - 0.39 * d < top &&
+              crossesBox(
+                target.x,
+                target.z,
+                cam.x,
+                cam.z,
+                s.x,
+                s.z,
+                s.yaw,
+                (s.rail ?? s.s) * 1.02,
+                0.095,
+                d * 0.33,
+                Math.min(1, (top - target.y + 0.39 * d) / Math.max(0.01, cam.y - target.y + 0.39 * d)),
+              )
+            : f > 0 && f < dist + w && h - edge < top && lateral < edge + w)
       if (hide && (k === signal || k === crossing || k === beacon)) this.lamps.hidden.add(s.id)
       if (k === 35) {
         const plate = this.stopSigns.signs.get(s.id)
@@ -1282,8 +1310,10 @@ export class IslandMap {
         Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
         Math.max(s.s * ([17, 18, 62, 65].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
       const pad = s.platform?.[0] ?? 9
-      const key =
-        s.k === 35
+      const board = s.k === 63 ? blade(s.stop, s.idx) : undefined
+      const key = board
+        ? -2000 - board.shape - (coarse ? 16 : 0)
+        : s.k === 35
           ? -1000 - pad - (coarse ? 100 : 0)
           : !coarse && (s.k === signal || s.k === crossing || s.k === beacon) && (s.timer || s.school)
             ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
@@ -1298,15 +1328,15 @@ export class IslandMap {
             : new T.InstancedMesh(
                 s.k === 35
                   ? shelter(pad, coarse)
-                  : s.k === 63
-                    ? cornerArt(63, coarse)
+                  : board
+                    ? streetBlade(board, coarse)
                     : s.k === signal || s.k === crossing || s.k === beacon
                       ? poleModel(s.k, false, s.timer, s.school, coarse)
                       : coarse
                         ? smallModel(s.k)
                         : model(s.k),
                 mat,
-                s.k === 35 ? 64 : 2600,
+                s.k === 35 ? 64 : board ? 212 : 2600,
               )
         m.count = 0
         m.castShadow = !coarse

@@ -34,6 +34,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?watch=ferry` | Chase a fast ferry with a 9 m durian. Take over the controls at any point during the 24-second ride |
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
 | `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
+| `/?sign=Sennett+Ave`, `/?sign=Seng+Poh+Road` | Face a street name with an 81 cm durian. Full names and local abbreviations both work. Your saved roll stays separate |
 | `/?road=PIE`, `/?road=Orchard+Rd` | Start a separate roll on an expressway or a named road |
 | `/?road=Benjamin+Sheares+Bridge&cruise=1` | Head towards Marina Bay. Add `+Changi` to the name to face east |
 | `/?road=PIE+Exit+12+Tuas&cruise=1&exit=1` | Take the slip road towards KPE |
@@ -203,7 +204,9 @@ The [bus stop directory](public/map/TRANSPORT.txt) lists 5,208 stops. There are 
 
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
-Look for the green man counting down or the striped amber beacons at a zebra crossing. Roll up a red light and the waiting cars can go. The [extra LTA layer](public/map/JUNCTIONS.txt) adds 11,531 collectible poles and 6,446 signs from four data.gov.sg datasets. Street names inferred from the road network are marked **Estimated label** in the map. You can still search the full street name.
+Look for the green man counting down or the striped amber beacons at a zebra crossing. Roll up a red light and the waiting cars can go. The [extra LTA layer](public/map/JUNCTIONS.txt) adds 11,531 collectible poles and 6,446 signs from four data.gov.sg datasets. Street names inferred from the road network are marked **Estimated label** in the map. Search the printed abbreviation or the full street name. The green and brown boards have curved ends, a pair of supports for the widest names and turn arrows that keep the same direction on both sides. The name stays on the sign as it rolls with you.
+
+![Sennett Ave street name and a fruit van](docs/images/sennett.webp)
 
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
 

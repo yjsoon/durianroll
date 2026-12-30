@@ -1,3 +1,5 @@
+import { signKeepsake, streetBlade } from './street-art'
+import { blade } from './street-name'
 import * as T from 'three'
 import { Art, gem, pipe, ink, white, cream, gold } from './art'
 import { Batch } from './landmarks'
@@ -20,8 +22,12 @@ export function cornerArt(k: number, simple = false, display = false) {
   const a = new Art(),
     steel = 0xaabcc1,
     slate = 0x586c73
-  if (k === 63 || k === 64) {
-    const cab = k === 64
+  if (k === 63) {
+    result = display ? signKeepsake() : streetBlade(blade(), simple)
+    cache.set(tag, result)
+    return result
+  }
+  if (k === 64) {
     a.cyl(slate, 0, 0.45, 0, 0.025, 0.9)
     if (!simple) {
       a.cyl(steel, 0, 0.462, 0, 0.029, 0.924)
@@ -30,34 +36,22 @@ export function cornerArt(k: number, simple = false, display = false) {
       a.cyl(cream, 0, 0.131, 0, 0.045, 0.02)
       for (const height of [0.32, 0.39]) a.cyl(gold, 0, height, 0, 0.033, 0.024)
     }
-    if (cab) {
-      const blue = 0x0050a1
-      a.box(white, 0, 0.859, 0, 0.295, 0.282, 0.032)
-      a.box(blue, 0, 0.859, 0, 0.275, 0.26, 0.034)
-      for (const s of [-1, 1]) {
-        a.box(white, 0, 0.858, s * 0.019, 0.204, 0.042, 0.006)
-        a.box(white, 0, 0.891, s * 0.019, 0.124, 0.029, 0.006)
-        a.box(blue, 0, 0.891, s * 0.023, 0.091, 0.021, 0.004)
-        a.box(white, 0, 0.911, s * 0.019, 0.037, 0.019, 0.005)
-        for (const j of [-1, 1]) a.box(ink, j * 0.066, 0.839, s * 0.019, 0.034, 0.032, 0.008)
-      }
-      if (!simple) {
-        const b = new Batch()
-        for (const s of [-1, 1])
-          stencil(b, 'TAXI', (u, v) => [s * u, 0.779 + v, s * 0.0185], 0.219, 0.056, 0xfff7ce, 0.175)
-        a.add((b.build('Taxi').children[0] as T.Mesh).geometry, 0xffffff, 0, 0, 0, 1)
-      }
-    } else {
-      // The survey supplies the two-sided lettering. The turntable and
-      // rolling model have their own enamel plate, independent of the atlas.
-      a.box(cream, 0, 0.935, 0, 0.974, 0.13, 0.039)
-      a.box(0x04764c, 0, 0.935, 0, 0.959, 0.117, 0.04)
-      if (display) {
-        const b = new Batch()
-        for (const s of [-1, 1])
-          stencil(b, 'SHENTON WAY', (u, v) => [s * u, 0.935 + v, s * 0.0215], 0.834, 0.062, 0xfff6d8, 0.162)
-        a.add((b.build('Street').children[0] as T.Mesh).geometry, 0xffffff, 0, 0, 0, 1)
-      }
+
+    const blue = 0x0050a1
+    a.box(white, 0, 0.859, 0, 0.295, 0.282, 0.032)
+    a.box(blue, 0, 0.859, 0, 0.275, 0.26, 0.034)
+    for (const s of [-1, 1]) {
+      a.box(white, 0, 0.858, s * 0.019, 0.204, 0.042, 0.006)
+      a.box(white, 0, 0.891, s * 0.019, 0.124, 0.029, 0.006)
+      a.box(blue, 0, 0.891, s * 0.023, 0.091, 0.021, 0.004)
+      a.box(white, 0, 0.911, s * 0.019, 0.037, 0.019, 0.005)
+      for (const j of [-1, 1]) a.box(ink, j * 0.066, 0.839, s * 0.019, 0.034, 0.032, 0.008)
+    }
+    if (!simple) {
+      const b = new Batch()
+      for (const s of [-1, 1])
+        stencil(b, 'TAXI', (u, v) => [s * u, 0.779 + v, s * 0.0185], 0.219, 0.056, 0xfff7ce, 0.175)
+      a.add((b.build('Taxi').children[0] as T.Mesh).geometry, 0xffffff, 0, 0, 0, 1)
     }
   } else if (k === 65) {
     const rng = mulberry(5185)
