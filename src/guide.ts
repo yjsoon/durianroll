@@ -162,6 +162,10 @@ export function caption(t: Item) {
   if (t.k === 61) return bridgeSite(t)?.caption ?? specs[t.k][2]
   if (t.id === 'i0') return 'Win liao lor!'
   if (t.id === 'LMarina Bay Sands') return 'Got the whole SkyPark!'
+  if (t.k === -12) return t.name === 'Fast ferry' ? 'Last boat to Batam!' : 'All aboard, lah!'
+  if (t.k === -13) return 'Who’s lifting who?'
+  if (t.k === -14) return 'Steady, buoy!'
+  if (t.k === -15) return 'Special delivery!'
   if (t.k === -9) return 'Last call for boarding!'
   if (t.k === -10) return 'Next stop, Jewel!'
   if (t.k === -11) return 'Where’s my luggage?'

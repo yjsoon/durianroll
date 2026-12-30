@@ -10,6 +10,7 @@ import type { Shopfronts } from './shopfronts'
 import { overhead, overpasses } from './wayfinding'
 import type { TrialGhost } from './ghost'
 import { canPull, goldenKopi, kopiDuration, Streak, pullRadius } from './combo'
+import { type Harbour, ship } from './harbour'
 import { AirTraffic, isAir } from './aviation'
 import { SetProgress } from './sets'
 import { fillFraction } from './estate'
@@ -133,9 +134,12 @@ const gridKey = (x: number, z: number) => Math.floor(x / 256) * 1e5 + Math.floor
 // Use numeric lookups in the physics and camera loops. Keep the original
 // string IDs for saves, tests and the collection, with one source of truth.
 class Inventory extends Set<string> {
+  portRevision = 0
+  restored = 0
   buildings = new Uint8Array(0)
   private mark(id: string, value: number) {
-    if (/^b(0|[1-9]\d*)$/.test(id)) this.buildings[Number(id.slice(1))] = value
+    if (id[0] === 'b' && /^b(0|[1-9]\d*)$/.test(id)) this.buildings[Number(id.slice(1))] = value
+    if (id[0] === 'i' || (id[0] === 'h' && /^h[msucf]\d/.test(id))) this.portRevision++
   }
   indexBuildings(count: number) {
     this.buildings = new Uint8Array(count)
@@ -146,10 +150,13 @@ class Inventory extends Set<string> {
     return super.add(id)
   }
   override delete(id: string) {
+    this.restored++
     this.mark(id, 0)
     return super.delete(id)
   }
   override clear() {
+    this.restored++
+    this.portRevision++
     this.buildings.fill(0)
     super.clear()
   }
@@ -347,6 +354,41 @@ export class Game {
     this.z = p.z
   }
   blocks = new Map<number, number[]>()
+  // A separate, shrinking contact index at district scale. Map queries
+  // still see all footprints. The order within each cell matches nearby.
+  private activeBlocks = new Map<number, number[]>()
+  private rebuiltAt = -1
+  private visitLargeArea(x: number, z: number, reach: number) {
+    if (this.rebuiltAt !== this.taken.restored) {
+      this.activeBlocks.clear()
+      this.rebuiltAt = this.taken.restored
+    }
+    const u0 = Math.floor((x - reach) / 256),
+      u1 = Math.floor((x + reach) / 256)
+    const v0 = Math.floor((z - reach) / 256),
+      v1 = Math.floor((z + reach) / 256)
+    const gone = this.taken.buildings
+    for (let u = u0; u <= u1; u++) {
+      const base = u * 1e5
+      for (let v = v0; v <= v1; v++) {
+        const key = base + v
+        let list = this.activeBlocks.get(key)
+        if (!list) {
+          const source = this.blocks.get(key)
+          if (!source) continue
+          this.activeBlocks.set(key, (list = source.slice()))
+        }
+        let active = 0
+        for (let n = 0; n < list.length; n++) {
+          const t = list[n]
+          if (gone[t]) continue
+          this.blockHit(t)
+          if (!gone[t]) list[active++] = t
+        }
+        if (list.length !== active) list.length = active
+      }
+    }
+  }
   sky: Sky[] = []
   footprints = new Map<number, Pt[]>()
   names = new Map<number, string>()
@@ -442,6 +484,7 @@ export class Game {
   get fast() {
     return this.quick || !!this.trial
   }
+  port?: Harbour
   air?: AirTraffic
   mrt?: MRT
   omitted = new Set<number>()
@@ -504,6 +547,7 @@ export class Game {
       this.special.push(...sites.filter((s) => !provided.has(s.id)))
     this.taken.indexBuildings(sky.length)
     this.blocks.clear()
+    this.activeBlocks.clear()
     this.blockRadius = new Float64Array(sky.length)
     this.large = []
     sky.forEach(([x, z, w, b, , l, depth], i) => {
@@ -618,7 +662,7 @@ export class Game {
     if (distance > r * 1.58 || this.baseHeight + d <= (hit.bottom || 0)) return
     const step = top - this.baseHeight
     const small = t.k >= 0
-    const mobile = isAir(t) || (t.motion && t.k !== 9 && t.k !== 10)
+    const mobile = isAir(t) || (t.k === ship && 'moving' in t) || (t.motion && t.k !== 9 && t.k !== 10)
     // The fixed seats are close enough to the table to form a wedge.
     // A durian tall enough to reach the seat can roll up it. It must
     // still grow past 1.8 metres before the seat actually comes away.
@@ -809,10 +853,11 @@ export class Game {
     }
   }
   private touchDoor = (t: Item, hit: Contact) => this.resolve(t, hit)
-  private touchAir = (t: Item) => this.contact(t)
+  private touchVehicle = (t: Item) => this.contact(t)
   private streets() {
     const d = this.visual
-    this.air?.near(this.x, this.z, d * 0.74 + 80, this.touchAir)
+    this.air?.near(this.x, this.z, d * 0.74 + 80, this.touchVehicle)
+    this.port?.nearMoving(this.x, this.z, d * 0.56, this.taken, this.touchVehicle)
     // Avoid searching an entire city every 1/60 second in strait view.
     if (this.sea) {
       if (Math.hypot(this.x - this.seaX, this.z - this.seaZ) < d * 0.045 && this.d < this.seaD * 1.035) return
@@ -820,6 +865,7 @@ export class Game {
       this.seaZ = this.z
       this.seaD = this.d
     }
+    this.port?.near(this.x, this.z, d * 0.56, this.taken, this.touchVehicle)
     for (const t of this.special) {
       this.contact(t)
       if (this.showcase > 0) return
@@ -838,7 +884,8 @@ export class Game {
     }
     const reach = d * 0.78 + 180
     const { x, z } = this
-    this.nearby(x, z, reach, this.blockHit)
+    if (this.sea || d >= 500) this.visitLargeArea(x, z, reach)
+    else this.nearby(x, z, reach, this.blockHit)
     for (const i of this.large) {
       const [u, v] = this.sky[i]
       if (
@@ -880,6 +927,7 @@ export class Game {
     if (!this.indoors) {
       this.mrt?.schedule(this.streetTime, this.taken)
       this.air?.update(this.streetTime, this.taken)
+      this.port?.update(this.streetTime)
     }
     if (this.d < 150) this.moveActors(dt)
     if (this.cruise && (!this.carriage || this.d > 3.9 || forward < -0.3)) {

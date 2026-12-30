@@ -1,0 +1,180 @@
+/** Real port payload. Check physics, renderer, storage and the independent
+ * path evaluator, including the mouth of a berth and a moved camera. */
+import * as T from 'three'
+import assert from 'node:assert/strict'
+import { gunzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
+import { Harbour, ship, crane, stack, type PortItem, harbourTypes } from './src/harbour'
+import { HarbourView } from './src/harbour-view'
+import { portGeometry, portModel } from './src/ships'
+import { Game } from './src/game'
+import { surfaces } from './src/contact'
+import { keepsake } from './src/districts'
+import { inventory, readRoll, saves } from './src/saves'
+import { mulberry } from './src/geo'
+
+const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
+const g = new Game()
+g.port = new Harbour(read('harbour'))
+const p = g.port,
+  all = [...p.byId.values()]
+const any = (idx: number) => all.find((t) => t.idx === idx)!
+assert.equal(all.length, 7078)
+assert.equal(all.filter((it) => it.k === ship).length, 916)
+assert.equal(p.underway.length, 30)
+assert.equal(p.cells.size, 582)
+assert.equal(new Set(all.map((it) => it.name)).size, 22)
+assert.equal(all.filter((it) => it.k === crane).length, 506)
+assert.equal(all.filter((it) => it.k === stack).length, 5406)
+assert(all.every((t) => t.s === Math.max(t.length, t.width, t.height)))
+for (let idx = 0; idx < harbourTypes.length; idx++) {
+  const it = any(idx)
+  assert(it, idx + ' is present')
+  for (let detail = 0; detail < (idx < 16 || idx === 21 ? 4 : 2); detail++) {
+    const geom = portGeometry(idx, detail)
+    const sphere = geom.boundingSphere!
+    assert(sphere.radius > 0 && Number.isFinite(sphere.radius), it.name)
+    assert.equal(geom.attributes.position.count, geom.attributes.color.count)
+    assert.equal(portGeometry(idx, detail), geom)
+  }
+  const model = portModel(idx, it)
+  const span = new T.Box3().setFromObject(model).getSize(new T.Vector3())
+  assert(Math.max(span.x, span.y, span.z) < 1.34, it.name)
+  // Contact on the correct part of the loaded model, not on its AABB.
+  const a = idx === 12 ? 15 : idx === 13 ? 6 : it.k === crane ? it.length * 0.434 : 0
+  const b = it.k === crane ? it.width * 0.415 : 0
+  g.x = it.x + a * Math.cos(it.yaw) + b * Math.sin(it.yaw)
+  g.z = it.z - a * Math.sin(it.yaw) + b * Math.cos(it.yaw)
+  g.d = it.s * 4 - 0.01
+  g.contact(it)
+  assert(!g.taken.has(it.id), 'too small for ' + it.name)
+  g.d = it.s * 4
+  g.contact(it)
+  assert(g.taken.has(it.id), 'should collect ' + it.name)
+  const count = g.count
+  g.contact(it)
+  assert.equal(g.count, count)
+}
+assert(g.sets.count > 0)
+for (const it of [any(0), any(1), any(6), any(8), any(10)]) {
+  const x = it.length * 0.483,
+    z = it.width * 0.482,
+    c = Math.cos(it.yaw),
+    s = Math.sin(it.yaw)
+  const hits = surfaces(it, it.x + x * c + z * s, it.z - x * s + z * c, 2)
+  assert(
+    hits.every((hit) => hit.distance > 1),
+    'room beside ' + it.name,
+  )
+}
+for (const it of all.filter((a) => a.k === crane)) {
+  assert(
+    surfaces(it, it.x, it.z, 3).every((hit) => hit.distance > 2),
+    'open under ' + it.name,
+  )
+  assert(
+    surfaces(it, it.x, it.z, it.s).some((hit) => hit.bottom && hit.distance < 0),
+    'reach crossbeam',
+  )
+}
+const examples = g.finds
+const sticky = examples.map((it) => ({ p: [0, 0, 0.5], q: [0, 0, 0, 1], s: 0.2, d: 880, item: keepsake(it) }))
+saves.setItem(
+  'port-test',
+  JSON.stringify({
+    version: 4,
+    x: g.x,
+    z: g.z,
+    count: g.count,
+    elapsed: 602,
+    yaw: 0,
+    d: 1480,
+    ...inventory(g),
+    finds: g.finds,
+    sticky: [...sticky, { ...sticky[0], item: { ...sticky[0].item, idx: 1000 } }],
+  }),
+)
+const recovered = readRoll('port-test', g)!
+assert.equal(recovered.sticky.length, 22)
+assert.equal(recovered.finds.length, 22)
+assert.equal(recovered.taken.length, 22)
+const rnd = mulberry(611)
+const seen = new Set<string>()
+for (let i = 0; i < 140; i++) {
+  const t = all[Math.floor(rnd() * all.length)]
+  p.update(rnd() * 8400)
+  const x = t.x + rnd() * 70 - 35,
+    z = t.z + rnd() * 70 - 35,
+    r = rnd() ** 2 * 4200
+  const gone = new Set(i % 2 ? ['i10', 'i2', t.id] : [])
+  seen.clear()
+  const visit = (a: PortItem) => {
+    assert(!seen.has(a.id))
+    seen.add(a.id)
+  }
+  p.nearMoving(x, z, r, gone, visit)
+  p.near(x, z, r, gone, visit)
+  for (const a of all) {
+    if (gone.has(a.id) || (a.coast && gone.has(a.coast))) {
+      assert(!seen.has(a.id))
+      continue
+    }
+    if (Math.hypot(a.x - x, a.z - z) < a.r + r) assert(seen.has(a.id))
+  }
+}
+const at = (time: number) => {
+  p.update(time)
+  return p.underway.map(({ it }) => [it.x, it.z, it.yaw])
+}
+const first = at(0)
+assert.notDeepEqual(first, at(58))
+assert.deepEqual(first, at(0))
+for (const { it, path, offset, speed } of p.underway) {
+  const t = (path.length - offset) / speed
+  p.update(t + 0.01)
+  assert(Math.hypot(it.x - path.legs[0].x, it.z - path.legs[0].z) < 0.17)
+}
+// Stationary camera, hidden and restored port. Validate instance prefixes,
+// including the dynamic ferry, by comparing with a new view.
+const scene = new T.Scene()
+const layer = new HarbourView(scene, g, read('harbour'))
+const cam = new T.PerspectiveCamera(66, 1.8, 0.1, 5000)
+g.taken.clear()
+Object.assign(g, { onDeck: false, x: -720, z: 2580, d: 32 })
+cam.position.set(-640, 105, 2735)
+cam.lookAt(-870, 7, 2320)
+function draw(v = layer) {
+  v.update(cam, 1650, -0.4, () => 0)
+  assert(v.root.visible)
+  const matrices: string[] = []
+  v.root.traverseVisible((o) => {
+    if (!(o instanceof T.InstancedMesh)) return
+    assert(o.count <= o.instanceMatrix.count)
+    for (let j = 0; j < o.count; j++) {
+      const a = o.instanceMatrix.array
+      matrices.push([a[j * 16], a[j * 16 + 5], a[j * 16 + 12], a[j * 16 + 13], a[j * 16 + 14]].join(','))
+    }
+  })
+  assert(matrices.length)
+  return matrices.sort()
+}
+const original = draw()
+const versions = () =>
+  layer.root.children.filter((o) => o instanceof T.InstancedMesh).map((o) => o.instanceMatrix.version)
+const before = versions()
+assert.deepEqual(original, draw())
+assert.deepEqual(before, versions(), 'standing still should not upload the harbour twice')
+assert(all.some((t) => t.id === 'hs782'))
+g.taken.add('hs782')
+g.streetTime += 55
+const after = draw()
+assert(after.length < original.length)
+assert.deepEqual(after, draw(new HarbourView(new T.Scene(), g, read('harbour'))))
+g.streetTime = 0
+g.taken.delete('hs782')
+assert.deepEqual(original, draw())
+console.log(
+  'Port and shipping passed',
+  p.byId.size,
+  'items, 22 models, 30 moving hulls, 140 contact sweeps, save and renderer',
+)

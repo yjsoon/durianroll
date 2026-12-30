@@ -55,8 +55,8 @@ export class Batch {
       rgb = [Math.round(v.r * 255), Math.round(v.g * 255), Math.round(v.b * 255)]
       this.palette.set(color, rgb)
     }
-    this.pos.push(...a, ...b, ...c)
-    this.colors.push(...rgb, ...rgb, ...rgb)
+    this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
+    this.colors.push(rgb[0], rgb[1], rgb[2], rgb[0], rgb[1], rgb[2], rgb[0], rgb[1], rgb[2])
   }
   quad(a: V, b: V, c: V, d: V, color: number) {
     this.tri(a, b, c, color)

@@ -1,4 +1,5 @@
 import { bridgeSite } from './bridge-sites'
+import { isPort } from './harbour'
 import { isAir } from './aviation'
 import { terminals } from './terminals'
 import { civic } from './civic'
@@ -43,6 +44,7 @@ export const isSite = (it: Item) =>
   (it.k === 61 && !!bridgeSite(it)) ||
   (it.k === -1 && (cbd.has(it.idx!) || malls.has(it.idx!)))
 export const isFind = (it: Item) =>
+  isPort(it) ||
   isAir(it) ||
   it.k === -3 ||
   it.k >= 45 ||
@@ -62,7 +64,7 @@ export function shortName(t: Item) {
 }
 
 export function souvenirKey(t: Item) {
-  if (t.k === -7 || t.k === -8 || isAir(t)) return t.name
+  if (t.k === -7 || t.k === -8 || isAir(t) || isPort(t)) return t.name
   if (t.k === 19 && t.route) return 'bus/' + t.route + '/' + t.dest
   if (t.k === 61 && bridgeSite(t)) return t.id
   if (t.k >= 0) return 'p' + t.k

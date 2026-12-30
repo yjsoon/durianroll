@@ -3,6 +3,7 @@
 import './tiles-test'
 import * as T from 'three'
 import { createCanvas, type Canvas } from '@napi-rs/canvas'
+import { Harbour } from './src/harbour'
 import { Game } from './src/game'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -21,6 +22,7 @@ const { IslandMap } = await import('./src/map')
 const { collection, Turntable } = await import('./src/collection')
 const game = new Game()
 const map = new IslandMap(new T.Scene(), game, read('overview'), read('sky').sky)
+game.port = new Harbour(read('harbour'))
 for (const obj of map.specials.values()) obj.visible = false
 const original = [...map.specials.values()].map((obj) => obj.position.toArray())
 const { first, all, open, tickets } = collection(game, map, {

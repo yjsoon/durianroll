@@ -11,6 +11,8 @@ import { LiteRenderer } from './lite'
 import { signMaterial, postHeight } from './signs'
 import { mat } from './art'
 import { durian } from './durian'
+import { harbourTypes } from './harbour'
+import { portModel } from './ships'
 import { types, airSize } from './aviation'
 import { airModel } from './jets'
 import { specs, model, bus } from './props'
@@ -160,6 +162,18 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44].includes(k),
       [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k) ? -0.57 : 0.16,
     )
+  }
+  if (g.port) {
+    // A class may have several lengths and beams. Quote the smallest
+    // actual example, rather than promising the average will always fit.
+    const smallest = harbourTypes.map(() => Infinity)
+    for (const t of g.port.byId.values()) smallest[t.idx] = Math.min(smallest[t.idx], t.s)
+    harbourTypes.forEach((t, idx) => {
+      if (!Number.isFinite(smallest[idx])) return
+      add(t.name, smallest[idx], () => portModel(idx), t.story, false, -0.42)
+      const card = all[all.length - 1].exhibit
+      if (idx < 16 || idx === 21) card.measure = 'Smallest pickup at ' + requirement(smallest[idx] * 4)
+    })
   }
   types.forEach((t, idx) => add(t.name, airSize(idx), () => airModel({ idx }), t.story, idx < 3, -0.62))
   add(

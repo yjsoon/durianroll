@@ -10,6 +10,8 @@ import type { Item } from './items'
 // push them below a pixel. Buildings remain in scale before contact.
 export const maxCargo = 86
 export function rarity(t: Item) {
+  if (t.k === -12) return 6
+  if (t.k === -13) return 5
   if (t.k === -3) return 10
   if (t.id === 'LMarina Bay Sands') return 9
   if (t.k === -2 || t.k === -8 || t.k === -9) return 7
@@ -23,6 +25,8 @@ export function rarity(t: Item) {
 export function initialSize(t: Item, d: number) {
   if (t.id === 'LMarina Bay Sands') return 0.365
   if (t.k === -3) return 0.318
+  if (t.k === -12) return 0.335
+  if (t.k === -13) return 0.258
   if (t.k === -9) return 0.477
   if (t.k === -8 || t.k === -10) return 0.365
   if (t.k === -6 || t.k === -7) return 0.275
@@ -42,7 +46,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
     if (a.k === -2 || a.k === -3) return a.id
     // A full stand of short-haul planes mustn't cost the player their
     // first widebody or superjumbo.
-    if (a.k === -9) return souvenirKey(a)
+    if (a.k === -9 || a.k === -12) return souvenirKey(a)
     return a.k
   }
   const incoming = family(t)
@@ -67,7 +71,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
       if (first < 0) first = i
     }
   }
-  if (doubles >= cap) {
+  if (doubles >= (t.k === -12 || t.k === -15 ? 1 : cap)) {
     const data = list[first].userData
     if ((time - data.at < 4 || (favorite.has(t.k) && time - data.at < 11)) && !isSite(t)) return -2
     return first

@@ -14,6 +14,8 @@ import { civicByName, isSite, keepsake } from './districts'
 import { malls } from './malls'
 import { mallModel } from './mall-art'
 import { cbdSticker } from './cbd'
+import { isPort, ship } from './harbour'
+import { portModel } from './ships'
 import { isAir } from './aviation'
 import { airModel } from './jets'
 import { isMrt, mrtModel } from './mrt'
@@ -220,13 +222,20 @@ export class View {
   }
   attach(t: Item, restoring = false) {
     const g = this.game,
-      hero = t.k === goldenKopi || isSite(t) || isMrt(t) || isAir(t) || t.k === -3
+      hero =
+        (t.k === ship && g.lastFind === g.elapsed && g.finds[0]?.id === t.id) ||
+        t.k === goldenKopi ||
+        isSite(t) ||
+        isMrt(t) ||
+        isAir(t) ||
+        t.k === -3
     if (t.k === -1) this.map.removeBuilding(t.idx!)
     if (t.k >= 0 && !t.motion) this.map.propsDirty = true
     if (!restoring) {
       if (t.k === -4) return
       if (!hero && ((t.k === -1 && this.last > g.elapsed - 0.078) || t.s < g.visual * 0.024)) return
-      if (g.sea && t.k !== -3 && t.s < g.visual * 0.013 && t.k !== -8 && !isSite(t) && !isAir(t)) return
+      if (g.sea && t.k !== -3 && t.s < g.visual * 0.013 && t.k !== -8 && !hero && !isSite(t) && !isAir(t))
+        return
       const previous = trimCargo(this.stickers, t, g.elapsed)
       if (previous === -2) return
       if (previous >= 0) {
@@ -242,6 +251,7 @@ export class View {
     else if (t.k === overhead) mesh = new T.Mesh(bridgeModel(t, true), mat)
     else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
+    else if (isPort(t)) mesh = portModel(t.idx!, g.port!.byId.get(t.id))
     else if (isAir(t)) mesh = airModel(t, true, g.air?.byId.get(t.id)?.livery)
     else if (isMrt(t)) mesh = mrtModel(t, 'sticker')
     else if (t.k === -3) mesh = souvenir(this, t)
@@ -309,6 +319,7 @@ export class View {
             (t.k === -8
               ? g.elapsed - this.lastCarriage > 4
               : (isSite(t) ||
+                  t.k === ship ||
                   t.k === 19 ||
                   t.k === -6 ||
                   t.k === -7 ||
@@ -674,6 +685,13 @@ export class View {
       }
     }
     this.gleam.update(g, cam, t)
+    this.map.harbour?.update(
+      cam,
+      this.fog.far,
+      this.map.seaPlane.position.y,
+      (x, z) => this.map.relief?.at(x, z) ?? 0,
+      cut ? this.sightline : undefined,
+    )
     this.map.cover(cam.position, this.shell.position, d, cut)
     this.map.actors.update(g, cam.position, this.crest)
     // Setting the drawing buffer size clears its contents. Commit any change

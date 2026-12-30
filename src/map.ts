@@ -15,6 +15,9 @@ import { Shopfronts, type Shop } from './shopfronts'
 import { Lamps, Overpasses, poleModel } from './crossings'
 import { ways, signal, crossing, fitFootbridges } from './wayfinding'
 import { Aerodrome } from './aerodrome'
+import { Strait } from './strait'
+import { HarbourView } from './harbour-view'
+import { Harbour, type HarbourData } from './harbour'
 import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
 import { signGeometry, signMaterial } from './signs'
@@ -298,6 +301,7 @@ function terrain(r: number[], y: number, color: number) {
   return m
 }
 export class IslandMap {
+  harbour?: HarbourView
   aerial?: AerialCity
   woodland?: Woodland
   highway?: ExpressView
@@ -321,10 +325,8 @@ export class IslandMap {
   plannedStreets = new Map<string, Promise<void>>()
   private defer = new Map<string, number>()
   terrain = new T.Group()
-  seaPlane = new T.Mesh(
-    new T.PlaneGeometry(1, 1, 16, 16),
-    new T.MeshBasicMaterial({ color: 0x39bed2, depthWrite: false }),
-  )
+  private strait = new Strait()
+  seaPlane = this.strait.plane
   layers: T.Mesh[] = []
   land: T.Mesh[] = []
   specials = new Map<string, T.Group>()
@@ -609,13 +611,18 @@ export class IslandMap {
       .catch(() => {
         /* Keep flat terrain if the height layer is unavailable. */
       })
-    const [life, highways, passages] = await Promise.all([
+    const [life, highways, passages, port] = await Promise.all([
       network ?? load<Network>('life'),
       load<ExpressData>('expressways').catch(() => undefined),
       load<PassageRow[]>('passages').catch(() => []),
+      load<HarbourData>('harbour').catch(() => undefined),
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
+    if (port) {
+      this.game.port = new Harbour(port)
+      this.harbour = new HarbourView(this.scene, this.game, port)
+    }
     this.game.loadOpenings(passages)
     void load<CornerLayer>('corners')
       .then((data) => {
@@ -758,8 +765,7 @@ export class IslandMap {
       this.dirty = true
       this.skyD = 0
     }
-    this.seaPlane.position.set(x, -Math.max(0.26, Math.min(15, d * 0.018)), z)
-    this.seaPlane.scale.setScalar(Math.max(6900, d * 69))
+    this.strait.update(x, z, d, g.streetTime)
     this.relief?.setScale(d, g.sea, x, z)
     this.terrain.visible = !this.relief?.mesh.visible && !g.won
     if (d > 55) void g.trail.texture

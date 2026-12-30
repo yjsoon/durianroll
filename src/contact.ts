@@ -3,6 +3,7 @@ import { erp, type Gantry } from './erp'
 // Signed distance, in metres, from the centre of the rolling body to a
 // footprint. Normals always point out of the solid, even on a bad spawn.
 import { crossing, signal, overhead, overpasses, type Overpass } from './wayfinding'
+import { buoy, crane, ship, isPort, type PortItem } from './harbour'
 import { isAir, types } from './aviation'
 import { vehicleDimensions } from './fleet'
 import { area, clamp, inPoly, type Pt } from './geo'
@@ -211,6 +212,54 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
   if (t.k === -2) {
     const pieces = architecture(t, x, z, reach)
     if (pieces) return pieces
+  }
+  if (isPort(t)) {
+    const { length: l, width: w, height: h, idx, raised } = t as PortItem
+    if (t.k === buoy) return [circle(dx, dz, w * 0.46, h)]
+    const c = Math.cos(t.yaw),
+      sn = Math.sin(t.yaw)
+    const part = (a: number, b: number, len: number, beam: number, top: number, bottom = 0) => ({
+      ...box(x, z, t.x + a * c + b * sn, t.z - a * sn + b * c, t.yaw, len, beam, top),
+      bottom,
+    })
+    if (t.k === ship) {
+      // Follow the taper rather than pushing the player away from a
+      // rectangular volume of empty water either side of the bow.
+      const deck =
+        h * (idx === 5 || idx === 10 ? 0.81 : idx === 9 ? 0.91 : idx === 1 || idx === 0 ? 0.69 : 0.39)
+      const hits = [
+        part(-l * 0.055, 0, l * 0.84, w, deck),
+        part(l * 0.401, 0, l * 0.073, w * 0.77, deck),
+        part(l * 0.461, 0, l * 0.072, w * 0.43, deck),
+      ]
+      if (idx !== 9)
+        hits.push(
+          part(
+            l * (idx === 7 || idx === 8 ? 0.1 : idx === 11 || idx === 10 || idx === 5 ? 0.26 : -0.31),
+            0,
+            l * 0.15,
+            w * 0.8,
+            h,
+            deck,
+          ),
+        )
+      return hits
+    }
+    if (t.k === crane) {
+      const lift = idx === 12 ? 53 : h * 0.77
+      const hits: Contact[] = []
+      for (const side of [-1, 1])
+        for (const end of [-1, 1]) {
+          const leg = idx === 12 ? 3 : idx === 14 ? 4 : 1.7
+          hits.push(
+            part(end * (idx === 12 ? 15 : idx === 13 ? 6 : l * 0.434), side * w * 0.415, leg, leg, lift),
+          )
+        }
+      if (reach >= lift)
+        hits.push(part(idx === 12 ? (raised ? -9 : 19) : 0, 0, raised ? 57 : l, w * 0.49, h, lift))
+      return hits
+    }
+    return [part(0, 0, l, w, h)]
   }
   if (isAir(t)) {
     const { length, span, height } = types[t.idx!]

@@ -5,6 +5,7 @@ import type { Game, Item } from './game'
 import { specs } from './props'
 import { maxCargo } from './cargo'
 import { finalSize, islandGain } from './islands'
+import { isPort } from './harbour'
 import { isAir } from './aviation'
 import { isMrt } from './mrt-data'
 import type { Stroke } from './trail'
@@ -68,6 +69,7 @@ function validSticker(g: Game, value: Sticker) {
     return false
   if (it.k === erp) return g.gantries[it.idx!]?.id === it.id
   if (it.k === overhead) return overpasses[it.idx!]?.id === it.id
+  if (isPort(it)) return g.port?.byId.get(it.id)?.idx === it.idx && g.port?.byId.get(it.id)?.k === it.k
   if (isAir(it)) return g.air?.byId.get(it.id)?.idx === it.idx && g.air?.byId.get(it.id)?.k === it.k
   if (isMrt(it)) return g.mrt?.byId.get(it.id)?.k === it.k
   if (it.k === -1) return Number.isInteger(it.idx) && !!g.sky[it.idx!]

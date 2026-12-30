@@ -235,3 +235,8 @@ See MALLS.txt for the 29 sites, adapted data, sources and layout.
 Additional footbridges and cycle crossings
 See FOOTBRIDGES.txt for the OSM extract, measured paths, inferred
 supports, adapted database, builder and architecture references.
+
+Port and shipping
+See HARBOUR.txt for the Fly Around SG working port data, assumptions,
+licence and decoder. The adapted database is harbour.bin and the
+builder is build_harbour.py.

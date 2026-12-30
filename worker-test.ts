@@ -90,6 +90,11 @@ try {
     load<CornerLayer>('corners'),
     load<import('./src/housing').Flat[]>('housing'),
   ])
+  const port = await load<import('./src/harbour').HarbourData>('harbour')
+  assert.equal(port.movers.length, 30)
+  assert.equal(port.ships.length, 886)
+  assert.equal(port.quays.length, 28)
+  assert(port.movers.every((m) => port.routes[m[1]].length >= 2))
   const greenery = await load<import('./src/groves').Greenery>('greenery')
   assert(Object.keys(greenery).length > 1000)
   assert(Object.values(greenery).every((rows) => rows.length > 0 && rows.length % 5 === 0))

@@ -1,0 +1,55 @@
+Durian Roll | Shipping, berths and cargo
+
+Map © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Source and licence
+
+Adapted from Fly Around SG, garfield-oo7 and contributors, commit c8254746c3.
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+The working port database includes OpenStreetMap and Google Open Buildings
+industrial features. We distribute the adapted database under the Open
+Database Licence 1.0, including the ODbL option for Open Buildings.
+https://sites.research.google/gr/open-buildings/
+See CREDITS.txt, the upstream DATA_LICENSES.md and /FLY_LICENSE.txt.
+
+The source file public/island/working.bin carries the date 2026-12-21.
+The port layout, ship mix, routes, offsets, cranes, boxes, paint and sailing
+patterns include typical and simulated details. They are not a record of
+individual ships or an operational berth plan. No live AIS data is used.
+We kept the source positions at anchor, without random shifts. All 3D
+models, wakes and interactive collision shapes are built for Durian Roll.
+
+Rebuild and download
+
+Run python public/map/build_harbour.py PATH_TO_FLY_AROUND_SG in a checkout
+containing public/map/overview.bin. Only the standard library is needed.
+The script and database are also available at /map/build_harbour.py and
+/map/harbour.bin. To read a downloaded file in Python, use
+json.loads(gzip.decompress(pathlib.Path("harbour.bin").read_bytes())).
+
+Projection and fields
+
+The map uses local metres east and south from 1.285 N, 103.856 E. The
+coordinates below use dm where stated. Heading is clockwise from north
+in tenths of a degree. A coast number is the index into overview.land.
+Zero is the mainland or an unassigned piece of coast. Type order and
+reference dimensions for pickup scale are in src/harbour.ts.
+
+ships     type, x dm, z dm, heading, percent of reference length, paint, berthed
+movers    type, route number, starting thousandths, dm/s, length percent, paint
+routes    paths in metres as lists of x,z pairs
+cranes    type, x dm, z dm, heading, paint, raised flag or gantry span in m, coast
+rows      x dm, z dm, heading, bay count, tiers, paint, coast
+buoys     x m, z m, type
+quays     x dm, z dm, heading, length dm, terminal index
+yards     flat x,z rings in metres
+
+Rows combine the detailed terminal layout and outlying stacks from the
+source. At runtime the game divides each row into lifts of at most six bays.
+The smallest example determines the first pickup size in the collection.
+Every individual vessel still requires four times its actual longest
+dimension. Each moving hull follows the simulation clock independently of
+frame rate. Ferries at the end of a passage re-enter at the first waypoint.
+Buoy graphics are simplified game pieces. Do not use this map for navigation.
