@@ -3,10 +3,11 @@ import { cbd, cbdBase } from './cbd'
 import { cityItems } from './districts'
 import { railCode, type MRT } from './mrt-data'
 import type { Item } from './items'
+import type { Game } from './game'
 
 export const landingPlace = (l: Item): [number, number] =>
   doors.get(l.name) ?? [l.x, l.z + Math.max(20, l.r * 1.3)]
-export function downtownItems(): Item[] {
+export function downtownItems(g?: Game): Item[] {
   return [...cbd.values()].map((t) => {
     const points = cbdBase(t.index)!
     return {
@@ -14,7 +15,7 @@ export function downtownItems(): Item[] {
       id: 'b' + t.index,
       k: -1,
       idx: t.index,
-      s: t.height,
+      s: g?.sky[t.index] ? g.buildingSize(t.index) : t.height,
       x: t.x,
       z: t.z,
       r: Math.max(...points.map(([u, v]) => Math.hypot(t.x - u, t.z - v))),

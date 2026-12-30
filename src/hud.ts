@@ -1007,7 +1007,7 @@ export class Hud {
         const search = el('findExhibit') as HTMLInputElement
         const sections = this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')
         const list = Array.from(el('entries').children) as HTMLElement[]
-        const siteNames = new Set([...g.special, ...downtownItems()].map((t) => t.name))
+        const siteNames = new Set([...g.special, ...downtownItems(g)].map((t) => t.name))
         const railNames = new Set(g.mrt?.items.map((t) => t.name))
         const islandNames = new Set(g.islands.map((t) => t.name))
         let section = 'all'
@@ -1171,7 +1171,7 @@ export class Hud {
     } else if (which === 'rail' || which === 'towers') {
       const rail = which === 'rail'
       title = rail ? 'MRT stations' : 'Downtown towers'
-      const list = (rail && g.mrt ? stationVisits(g.mrt) : downtownItems()).sort(
+      const list = (rail && g.mrt ? stationVisits(g.mrt) : downtownItems(g)).sort(
         (a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z),
       )
       body =

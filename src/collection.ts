@@ -177,7 +177,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
   }
   for (const t of cbd.values())
     if (g.sky[t.index]) {
-      add(t.name, t.height, () => cbdModel(t.index), cbdStory(t.index), false, t.angle)
+      add(t.name, g.buildingSize(t.index), () => cbdModel(t.index), cbdStory(t.index), false, t.angle)
     }
   if (g.mrt) {
     const codes = new Set<string>()

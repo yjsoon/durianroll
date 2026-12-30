@@ -84,7 +84,7 @@ function destinations(g: Game): Destination[] {
       landing: home ? [start.x, start.z] : [x, z],
     })
   }
-  for (const t of [...downtownItems(), ...(g.mrt ? stationVisits(g.mrt) : [])]) {
+  for (const t of [...downtownItems(g), ...(g.mrt ? stationVisits(g.mrt) : [])]) {
     if (g.taken.has(t.id) || (t.k === -1 && !g.sky[t.idx!])) continue
     const name = ('code' in t ? t.code + ' · ' : '') + t.name
     pins.push({

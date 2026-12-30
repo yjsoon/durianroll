@@ -16,6 +16,7 @@ import {
   setCbdHeights,
 } from './src/cbd'
 import { Game } from './src/game'
+import { downtownItems } from './src/visits'
 import { Central } from './src/central'
 import { edge, clockwise } from './src/cbd-mesh'
 import { polygon } from './src/contact'
@@ -216,6 +217,7 @@ for (const [index, t] of cbd) {
     assert(tested, t.name + ' wall ' + height)
   }
   const item = game.building(index)
+  assert.equal(downtownItems(game).find((b) => b.idx === index)?.s, item.s)
   Object.assign(game, { x: t.x, z: t.z, d: item.s * 4 - 0.01, vx: 0, vz: 0, roof: 0, bank: 0 })
   game.step(1 / 60, 0, 1)
   assert(!game.taken.has(item.id), 'Early collection of ' + t.name)
