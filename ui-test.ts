@@ -400,7 +400,7 @@ if (mode === 'haul') {
   const d = g.d,
     count = g.count,
     time = g.elapsed
-  assert(count >= 3)
+  assert.equal(count, 4)
   $('pause').click()
   action('On my durian')
   assert.equal($('displayName').textContent, 'My durian')
@@ -408,7 +408,9 @@ if (mode === 'haul') {
   assert($('notes').textContent.includes('Tiong Bahru Market'))
   $('newer').click()
   assert($('card').hidden)
-  assert.equal($('displayName').textContent, 'Sweet wrapper')
+  const pickups = Array.from(document.querySelectorAll('[data-pile] b'), (b) => b.textContent)
+  assert.deepEqual(pickups, ['Curry puff', 'Sweet wrapper', 'Bandung', 'Chope tissue'])
+  assert.equal($('displayName').textContent, 'Curry puff')
   $('older').click()
   $('older').click()
   assert.equal($('displayName').textContent, 'Chope tissue')
