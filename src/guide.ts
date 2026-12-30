@@ -3,6 +3,7 @@ import { spots, canTake, requirement, type Game, type Item } from './game'
 import { aisle, hallLocal } from './market'
 import { isSite, shortName } from './districts'
 import { inPoly } from './geo'
+import { bridgeSite } from './bridge-sites'
 import { malls } from './malls'
 import { isMrt } from './mrt-data'
 import { specs } from './props'
@@ -158,6 +159,7 @@ export function pickupTone(t: Item, g: Game) {
   return 575 + variation * 184 - Math.min(337, Math.log2(t.s + 1) * 95)
 }
 export function caption(t: Item) {
+  if (t.k === 61) return bridgeSite(t)?.caption ?? specs[t.k][2]
   if (t.id === 'i0') return 'Win liao lor!'
   if (t.id === 'LMarina Bay Sands') return 'Got the whole SkyPark!'
   if (t.k === -9) return 'Last call for boarding!'

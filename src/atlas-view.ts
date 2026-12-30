@@ -37,6 +37,7 @@ export type Destination = {
   route?: number
   ramp?: number
   metres?: number
+  pitch?: number
   id?: string
   note?: string
   source?: string

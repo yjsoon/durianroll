@@ -112,6 +112,7 @@ async function launch() {
       map.dirty = true
       view.arrive()
       if (mall) view.tilt = -0.21
+      if (road?.pitch !== undefined) view.tilt = road.pitch
       if (road && game.carriage && !game.countdown && params.get('cruise') === '1') {
         cruiseControl(game)
         if (params.get('exit') === '1') takeExit(game)

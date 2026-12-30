@@ -380,6 +380,11 @@ if (mode === 'roads') {
     ['Fort Canning Tunnel', 'Fort Canning Link'],
     ['West Coast Hwy East', 'West Coast Highway Viaduct'],
     ['ERP BKE', 'ERP · BKE'],
+    ['Bedok arch', 'Bedok Town Park Bridge'],
+    ['Orchard Gateway link', 'Orchard Gateway Bridge'],
+    ['Helix', 'Helix Bridge'],
+    ['Henderson Waves', 'Henderson Waves'],
+    ['J-Walk', 'J-Walk at Boon Lay Way'],
     ['Orchard Rd', 'Orchard Road'],
   ]) {
     const input = $('atlasSearch')
@@ -414,6 +419,15 @@ if (mode === 'roads') {
     if (q === 'Orchard Rd') {
       assert.equal(g.traffic!.nearest(g.x, g.z, 12), 'Orchard Road')
       assert(Math.hypot(g.x + 2026.4, g.z + 1856.6) < 4)
+    } else if (q === 'Bedok arch') {
+      assert.equal(g.carriage?.road.code, 'PIE')
+      assert.equal(g.carriage?.road.to, 'Tuas')
+    } else if (['Orchard Gateway link', 'Helix', 'Henderson Waves', 'J-Walk'].includes(q)) {
+      const point = g.footbridges.find((o) => o.name === first)!
+      assert(point)
+      assert(Math.cos(g.yaw - Math.atan2(point.x - g.x, g.z - point.z)) > 0.98)
+      assert(Math.hypot(g.x - point.x, g.z - point.z) < 112)
+      assert(!g.carriage)
     } else if (q === 'ERP BKE') assert.equal(g.carriage?.road.code, 'BKE')
     else if (g.carriage?.road.arterial) {
       assert.equal(g.tunnel, q === 'Fort Canning Tunnel')

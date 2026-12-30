@@ -320,12 +320,21 @@ def build(paths):
         if style == "orchard":
             pass  # suspended between two buildings
         elif style in river:
+            # Mark the two abutments as well as the intermediate columns.
+            # Cavenagh is suspended between both quays over open water.
             if style != "cavenagh":
                 count = round(line.length / 46)
                 piers = [
                     line.interpolate(i / count, normalized=True)
                     for i in range(1, count)
                 ]
+            for u in [1.08, line.length - 1.08]:
+                pt, a, b = (line.interpolate(u + d) for d in [0, -0.5, 0.5])
+                for sign in (-1, 1):
+                    k = sign * (width * 0.5 - 0.94)
+                    end = sh.Point(pt.x + (a.y - b.y) * k, pt.y + (b.x - a.x) * k)
+                    if valid(end):
+                        piers.append(end)
         elif style == "jwalk":
             piers = [v for side in [0, 1] if (v := pier_at(side)) is not None]
         else:

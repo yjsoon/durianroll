@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { bridgeSite, crossings as bridgeSites } from './src/bridge-sites'
+import { isSite, souvenirKey } from './src/districts'
 import { MRT } from './src/mrt-data'
 import { boardSpace, boardsFor } from './src/board-layout'
 import { Expressways } from './src/expressways'
@@ -98,7 +100,17 @@ for (const o of fitted) {
 for (const o of fitted) {
   const geo = bridgeModel(o)
   assert(geo.attributes.position.count >= 90 && geo.attributes.position.array.every(Number.isFinite))
-  assert.equal(specs[o.k][0], o.name)
+  const featured = bridgeSite(o)
+  assert.equal(featured?.name ?? specs[o.k][0], o.name)
+  assert.equal(isSite(o), !!featured)
+  assert.equal(souvenirKey(o), featured ? o.id : 'p61')
+  if (featured) {
+    assert(geo.attributes.color && geo.attributes.normal)
+    geo.computeBoundingBox()
+    assert(geo.boundingBox!.max.y <= o.height + 0.1, o.id + ' exceeds published height')
+    assert(geo.boundingBox!.max.y > o.height - 0.85, o.id + ' misses crest')
+    assert(geo.boundingBox!.min.y >= -0.21, o.id + ' below world')
+  }
   for (const [x, z] of o.piers) {
     assert(surfaces(o, x, z, 1).some((b) => b.distance < 0))
     assert(surfaces(o, x, z, 1).every((b) => !b.bottom))
@@ -208,6 +220,20 @@ assert(
 )
 console.log(panels, 'green signs, one advance board for each of', marked.length, 'exits')
 const roadList = new RoadDirectory(traffic.data, network, framesInGame)
+assert.equal(roadList.footbridges.length, bridgeSites.size)
+assert.equal(g.sets.count, 1)
+assert.equal(g.sets.awardAt(0)?.title, 'River crossings')
+for (const [way, site] of bridgeSites) {
+  for (const query of [site.name, ...site.aliases])
+    assert.equal(roadList.find(query)?.id, 'overpass/w' + way, query)
+  const pin = roadList.search(site.name)[0]
+  assert.equal(pin?.name, site.name)
+  const [x, z] = pin.landing!
+  const heading = Math.atan2(pin.x - x, z - pin.z)
+  assert(Math.cos(heading - pin.yaw!) > 0.97, site.name)
+  if (way === 41524384) assert.equal(network.roads[pin.route!].to, 'Tuas')
+}
+assert.equal(roadList.search('footbridge').length, bridgeSites.size)
 assert.equal(framesInGame.length, 60)
 assert.equal(specs[erp][0], 'ERP gantry')
 assert.equal(roadList.search('ERP')[0], roadList.find('ERP ECP'))

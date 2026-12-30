@@ -688,7 +688,7 @@ export class Hud {
         if (approach.route === undefined || !joinRoad(g, approach.route, approach.metres)) clearViewpoint(g)
         this.notify(approach.name)
       }
-      this.arrive(approach?.kind === 'mall' && g.d < 9 ? -0.21 : undefined)
+      this.arrive(g.d < 9 ? (approach?.kind === 'mall' ? -0.21 : approach?.pitch) : undefined)
       this.lastGrowth = g.elapsed
       if (!approach) this.lastMessage = 0
       this.ticker.until = -1

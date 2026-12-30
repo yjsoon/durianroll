@@ -1,3 +1,5 @@
+import { bridgeSite } from './bridge-sites'
+import { overpasses } from './wayfinding'
 import { clamp } from './geo'
 import type { Gantry } from './erp'
 import type { Destination } from './atlas-view'
@@ -156,6 +158,7 @@ export class RoadDirectory {
   interchanges: Entry[] = []
   streets: Entry[] = []
   gantries: Entry[] = []
+  footbridges: Entry[] = []
   private exact = new Map<string, Entry>()
   private big = new Set<string>()
   private streetGrid?: Map<number, Stroke[]>
@@ -312,6 +315,35 @@ export class RoadDirectory {
       this.streets.push(entry)
       if (!this.exact.has(entry.words)) this.exact.set(entry.words, entry)
     }
+    for (const span of overpasses) {
+      const site = bridgeSite(span)
+      if (!site) continue
+      const { name, x, z, s } = span
+      const [u, v] = site.landing
+      const onPIE =
+        span.design?.style === 'bedok'
+          ? express?.nearest(u, v, 22, (r) => r.code === 'PIE' && r.to === 'Tuas')
+          : undefined
+      const at = onPIE ? expressPin(onPIE.road, onPIE.at) : undefined
+      const aliases = [name, ...site.aliases]
+      const entry: Entry = {
+        ...at,
+        name,
+        x,
+        z,
+        kind: 'road',
+        id: span.id,
+        landing: at?.landing ?? site.landing,
+        pitch: site.pitch,
+        yaw: at?.yaw ?? Math.atan2(x - u, v - z),
+        words: roadWords([...aliases, 'footbridge bridge', ...(span.design?.roads ?? [])].join(' ')),
+        source: 'https://www.openstreetmap.org/way/' + span.design!.way,
+        note: 'Footbridge · Collect at ' + Math.ceil(s * 4) + ' m',
+      }
+      for (const alias of aliases)
+        if (!this.exact.has(roadWords(alias))) this.exact.set(roadWords(alias), entry)
+      this.footbridges.push(entry)
+    }
     this.streets.sort(
       (a, b) => Number(this.big.has(b.name)) - Number(this.big.has(a.name)) || a.name.localeCompare(b.name),
     )
@@ -420,7 +452,15 @@ export class RoadDirectory {
   }
   search(q: string) {
     const text = roadWords(q)
-    if (!text) return [...this.main, ...this.streets, ...this.crossings, ...this.elevated, ...this.gantries]
+    if (!text)
+      return [
+        ...this.main,
+        ...this.streets,
+        ...this.crossings,
+        ...this.elevated,
+        ...this.gantries,
+        ...this.footbridges,
+      ]
     const primary = this.exact.get(text)
     const parts = text.split(' ')
     const code = parts[0].toUpperCase()
@@ -440,6 +480,7 @@ export class RoadDirectory {
       ...this.directions.filter(matches),
       ...this.crossings.filter(matches),
       ...this.elevated.filter(matches),
+      ...this.footbridges.filter(matches),
     )
     if (primary?.route !== undefined || /\bexit\b|\b(?:pie|aye|cte|kpe|mce|bke|kje|sle|ecp|tpe)\b/.test(text))
       results.push(...this.interchanges.filter(matches))

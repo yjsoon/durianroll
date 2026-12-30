@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Art, cream, white, ink } from './art'
+import { featuredSpan } from './bridge-art'
 import { Batch } from './landmarks'
 import { stencil } from './stencil'
 import { crossing, lampState, overhead, overpasses, signal, type Overpass } from './wayfinding'
@@ -98,6 +99,8 @@ export class Lamps {
 }
 const bridgeCache = new Map<number, T.BufferGeometry>()
 function geometry(o: Overpass) {
+  const special = featuredSpan(o)
+  if (special) return special
   const b = new Batch(),
     deck = o.clearance,
     top = deck + 0.45
@@ -127,7 +130,7 @@ function geometry(o: Overpass) {
         z = a.y + ((u.y - a.y) * f) / n
       b.box(x, top, z, 0.063, o.roof && f % 4 === 0 ? 2.9 : 1.05, 0.063, 0x427672)
     }
-    if (length > 13) {
+    if (length > 13 && !o.design) {
       const dx = (u.x - a.x) / length,
         dz = (u.y - a.y) / length
       const x = (a.x + u.x) * 0.5,

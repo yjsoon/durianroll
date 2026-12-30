@@ -1,5 +1,6 @@
-// OpenStreetMap paths over arterial roads, plus eight distinct bridge designs.
+// OpenStreetMap paths over arterial roads, plus local bridge designs.
 // Conversion, coverage and site references in /map/FOOTBRIDGES.txt.
+import { crossings } from './bridge-sites'
 import source from './footbridges.json'
 import type { Pt } from './geo'
 import type { Item } from './items'
@@ -76,7 +77,7 @@ export function addFootbridges(list: Overpass[], k: number) {
       z,
       s,
       yaw: 0,
-      name: 'Overhead bridge',
+      name: crossings.get(way)?.name ?? 'Overhead bridge',
       r: Math.max(...points.map(([a, b]) => Math.hypot(x - a, z - b))),
       piers,
       points,

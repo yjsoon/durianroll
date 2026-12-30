@@ -67,6 +67,8 @@ export function clearViewpoint(g: Game) {
     if (!g.taken.buildings[i] && Math.abs(x - u) < w / 2 + 245 && Math.abs(z - v) < b / 2 + 245)
       obstacles.push(g.building(i))
   })
+  for (const t of g.footbridges)
+    if (Math.abs(x - t.x) < t.r + 60 && Math.abs(z - t.z) < t.r + 60 && !g.taken.has(t.id)) obstacles.push(t)
   for (const t of g.special)
     if (Math.hypot(t.x - x, t.z - z) < t.r + 250 && !g.taken.has(t.id)) obstacles.push(t)
 
