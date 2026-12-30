@@ -1,3 +1,4 @@
+import { deckLimit } from './void-deck'
 import { cbd, cbdBase, cbdTower, cbdWings } from './cbd'
 import { type Pt, polygonCuts, inPoly, clamp } from './geo'
 import type { Game } from './game'
@@ -89,7 +90,7 @@ export class Boom {
           for (const wing of cbdWings(i) ?? []) this.test(wing.points, wing.height)
         } else {
           const footprint = g.footprints.get(i)
-          if (footprint) this.test(footprint, height)
+          if (footprint && !(g.d <= deckLimit && g.deck(i))) this.test(footprint, height)
         }
       })
       for (const t of g.special)

@@ -12,6 +12,7 @@ import type { Game } from './game'
 import type { Item } from './items'
 import { clamp } from './geo'
 export function floorAt(it: Item) {
+  if (it.id.startsWith('vd')) return 0.082
   if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
   const { f, r } = local(it.x, it.z)
   if (f > -16 && f < 100) {

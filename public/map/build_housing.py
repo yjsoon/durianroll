@@ -1,6 +1,7 @@
 """Match HDB residential buildings and select playable, street-level views.
 
 node --import tsx arrivals.ts | python public/map/build_housing.py DATADIR Singapore.osm.pbf
+node --import tsx deck-approach-test.ts --apply
 See HDB.txt. Needs NumPy, Shapely 2.1+ and osmium.
 """
 
@@ -395,6 +396,7 @@ def run():
             assert sky[i][4] == height
             fixes.append([i, *sky[i][:2], height, storeys * 3 + 1.5])
     assert len(set(row[3] for row in table)) == len(table)
+    add_decks(table, {i: poly for i, *_, poly in homes}, structures)
     payload = json.dumps(table, ensure_ascii=False, separators=(",", ":")).encode()
     (root / "housing.bin").write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
     (output / "flat-heights.json").write_text(
@@ -413,4 +415,107 @@ def run():
             print(*entry)
 
 
-run()
+def add_decks(table, outlines, index):
+    # An open ground floor is an illustration. Retain the mapped perimeter
+    # above it. Avoid blocks where real ground-floor uses are documented.
+    with (source / "hdb.csv").open(encoding="utf-8-sig") as f:
+        allowed = {
+            (r["blk_no"].upper(), street(r["street"]))
+            for r in csv.DictReader(f)
+            if r["residential"] == "Y"
+            and all(
+                r[k] == "N"
+                for k in [
+                    "commercial",
+                    "market_hawker",
+                    "multistorey_carpark",
+                    "precinct_pavilion",
+                ]
+            )
+        }
+    shops = {r[0] for r in read("shops")}
+    mask = obstruction()
+    candidates = []
+    for row in table:
+        i, no, name, code, floors, year, x, z, bx, bz, a = row
+        if i in shops or year < 1971 or floors < 6 or (no, name) not in allowed:
+            continue
+        # In local coordinates +v runs from the plate to the rear exit.
+        c, s = math.cos(a), math.sin(a)
+
+        def world_pt(u, v):
+            return x + c * u - s * v, z - s * u - c * v
+
+        p = outlines[i]
+        if p.geom_type != "Polygon" or len(p.interiors):
+            continue
+        cross = p.intersection(sh.LineString([world_pt(0, -0.6), world_pt(0, 125)]))
+        lines = (
+            [cross]
+            if cross.geom_type == "LineString"
+            else [l for l in getattr(cross, "geoms", []) if l.geom_type == "LineString"]
+        )
+        if not lines or not 9.6 < lines[0].length < 92:
+            continue
+        d = round(lines[0].length, 1)
+        # Need space for a through aisle, two banks of pillars, a lift,
+        # and enough distance beyond the exit for the camera to follow.
+        body = sh.Polygon(
+            [
+                world_pt(u, v)
+                for u, v in [
+                    (-3.65, 0.52),
+                    (3.65, 0.52),
+                    (3.65, d - 0.52),
+                    (-3.65, d - 0.52),
+                ]
+            ]
+        )
+        if not p.contains(body):
+            continue
+        far = sh.LineString([world_pt(0, d + 0.9), world_pt(0, d + 4.8)])
+        route = sh.LineString([world_pt(0, -0.7), world_pt(0, d + 2.2)])
+        if len(index.query(far, predicate="dwithin", distance=0.62)):
+            continue
+        if len(mask.query(route, predicate="dwithin", distance=1.05)):
+            continue
+        if len(index.query(route, predicate="dwithin", distance=1.05)) > 1:
+            continue
+        candidates.append((row, d, route))
+    # Keep roads clear even when their OSM line runs under a structure.
+    # Include tiny estate service roads, cart paths are fine to walk along.
+    roads = []
+    obstacles = []
+    for key in read("overview")["chunks"]:
+        tile = read(key)
+        roads.extend(
+            sh.LineString(line(r)).buffer(w * 0.5, quad_segs=2)
+            for w, n, r in tile["r"]
+            if len(r) >= 4 and w >= 2.8
+        )
+        for f in ("l", "t"):
+            obstacles.extend(sh.Point(x, z) for x, z, *_ in tile[f])
+        if (root / "streets" / (key + ".bin")).exists():
+            survey = read("streets/" + key)
+            roads.extend(
+                shape(r[0], r[1:]) for r in survey["rd"] if r and len(r[0]) >= 6
+            )
+            obstacles.extend(sh.Point(x, z) for x, z, *_ in survey["bollard"])
+            obstacles.extend(
+                sh.LineString(line(r)) for r in survey["rail"] if len(r) >= 4
+            )
+    paths = [r[-1] for r in candidates]
+    reject = set(sh.STRtree(roads).query(paths, predicate="dwithin", distance=1.35)[0])
+    reject.update(
+        sh.STRtree(obstacles).query(paths, predicate="dwithin", distance=1.0)[0]
+    )
+    for j, (row, d, route) in enumerate(candidates):
+        if j not in reject:
+            row.append(d)
+    print(
+        "Decks", len(candidates) - len(reject), "of", len(candidates), "clear outlines"
+    )
+
+
+if __name__ == "__main__":
+    run()

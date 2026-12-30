@@ -15,6 +15,7 @@ export type Flat = [
   fromX: number,
   fromZ: number,
   outward: number,
+  through?: number,
 ]
 
 // Keep collision and selection deterministic even if the optional address

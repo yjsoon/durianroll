@@ -29,7 +29,11 @@ const localNames: [string, number, number, number][] = [
 ]
 export function place(g: Game) {
   if (g.won) return 'Singapore'
-  if (Math.hypot(g.x - 14893, g.z + 8314) < 3090 && !g.sea) return 'Changi Airport'
+  if (!g.sea && g.underBlock) return 'Blk ' + g.underBlock.home[1] + ' · Void deck'
+  // A radius around Jewel spills into residential Tampines and Pasir Ris.
+  // Use the URA subzone for the airport before choosing a street label.
+  if (!g.sea && g.x > 10500 && g.z < -3000 && neighbourhood(g.x, g.z)?.name === 'Changi Airport')
+    return 'Changi Airport'
   if (g.sea) {
     const nearest = g.islands.find(
       (i) =>

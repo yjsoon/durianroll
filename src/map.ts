@@ -1,3 +1,5 @@
+import { deckArt, serviceBays } from './deck-art'
+import { soffit, type VoidDeck } from './void-deck'
 import { Housing, type Flat } from './housing'
 import { cornerArt } from './corner-art'
 import { StreetPlates } from './plates'
@@ -86,6 +88,7 @@ function architecture(
   z: number,
   name: string,
   home?: Flat,
+  open?: VoidDeck,
 ) {
   const g = new T.Group(),
     a = new Art(),
@@ -117,6 +120,11 @@ function architecture(
     area += flat[n] * flat[(n + 3) % flat.length] - flat[n + 1] * flat[(n + 2) % flat.length]
   const face = area < 0 ? 1 : -1
   a.add(roof, roofTint ?? (s === 2 ? 0xd77548 : 0xeee6cf), 0, h, 0)
+  if (open) {
+    a.add(roof, 0xe3ded2, 0, soffit, 0)
+    a.add(roof, 0xc9c4b4, 0, 0.068, 0)
+  }
+  const lower = open ? soffit : 0
   roof.dispose()
   const details = new Art(),
     hdb = type.startsWith('hdb')
@@ -135,10 +143,10 @@ function architecture(
       wall,
       tint,
       (ax + bx) / 2,
-      h / 2,
+      (h + lower) / 2,
       (az + bz) / 2,
       Math.fround(width) || 1e-8,
-      Math.fround(h),
+      Math.fround(h - lower),
       1,
       angle,
     )
@@ -152,21 +160,24 @@ function architecture(
         expo(details, h, cx, cz, width, angle, face)
       } else if (hdb && !old) {
         // Painted stair cores, horizontal bands and recessed ground-floor arcades
-        details.box(0x55646b, cx, 1.454, cz, width, 2.871, 0.11, angle)
-        const count = Math.ceil(width / 5.2)
-        for (let j = 0; j <= count; j++)
-          details.box(
-            cream,
-            ax + ((bx - ax) * j) / count,
-            1.6,
-            az + ((bz - az) * j) / count,
-            0.531,
-            3.2,
-            0.51,
-            angle,
-          )
-        details.box(accent, cx, 3.111, cz, width + 0.24, 0.441, 1.97, angle)
-        details.box(accent, ax, h * 0.5, az, 0.55, h, 0.58, angle)
+        if (!open) {
+          details.box(0x55646b, cx, 1.454, cz, width, 2.871, 0.11, angle)
+          serviceBays(details, cx, cz, width, angle, face, accent, id)
+          const count = Math.ceil(width / 5.2)
+          for (let j = 0; j <= count; j++)
+            details.box(
+              cream,
+              ax + ((bx - ax) * j) / count,
+              1.6,
+              az + ((bz - az) * j) / count,
+              0.531,
+              3.2,
+              0.51,
+              angle,
+            )
+        }
+        details.box(accent, cx, open ? 3.24 : 3.111, cz, width + 0.24, open ? 0.32 : 0.441, 1.97, angle)
+        details.box(accent, ax, (h + lower) * 0.5, az, 0.55, h - lower, 0.58, angle)
         if (width > 12) {
           for (let k = 3; k < floors; k += 4)
             details.box(white, cx, (k * h) / floors, cz, width, 0.24, 0.619, angle)
@@ -196,7 +207,7 @@ function architecture(
       }
     }
     const cols = s >= 2 ? n / 4 : n,
-      rows = s >= 2 ? floors / 3 : floors
+      rows = s >= 2 ? (floors - (open ? 1 : 0)) / 3 : floors
     uvs.push(0, rows, cols, rows, 0, 0, cols, 0)
   }
   const top = a.p.length / 3 - uvs.length / 2
@@ -205,7 +216,9 @@ function architecture(
     details.box(0xb5c8c5, 0, h + 1.347, 0, 4.112, 0.19, 3.314)
     if (hdb) details.cyl(0x8fa9b4, 0, h + 2.401, 0, 2.385, 1.974)
   }
+  const cover = open && deckArt(details, open, x, z, accent, a.i.length)
   const geo = a.geo(details)
+  if (cover) g.userData.revealDeck = cover.reveal.bind(cover, geo)
   const coords = new Float32Array(geo.attributes.position.count * 2)
   coords.set(uvs, top * 2)
   geo.setAttribute('uv', new T.BufferAttribute(coords, 2))
@@ -331,7 +344,17 @@ export class IslandMap {
           [x, z] = this.game.sky[id]
         this.prepared.set(
           id,
-          architecture(this.game.sky[id][4], f, id, r, x, z, name, this.housing?.byIndex.get(id)),
+          architecture(
+            this.game.sky[id][4],
+            f,
+            id,
+            r,
+            x,
+            z,
+            name,
+            this.housing?.byIndex.get(id),
+            this.game.deck(id),
+          ),
         )
         return
       }
@@ -577,6 +600,21 @@ export class IslandMap {
     this.update(0)
     this.ready = true
   }
+  // A postcode's landing point can lie over the chunk boundary from
+  // the building's centre. Wait for these few neighbouring footprints
+  // before testing clearance or restoring a roll underneath a flat.
+  async prepareAddress(x: number, z: number) {
+    await Promise.all([this.doors, this.housingReady])
+    if (!this.housing) return
+    const keys = new Set<string>()
+    this.game.nearby(x, z, 190, (i) => {
+      if (!this.housing!.byIndex.has(i) || this.game.footprints.has(i) || this.game.taken.buildings[i]) return
+      const [u, v, w, l] = this.game.sky[i]
+      if (Math.abs(u - x) > w * 0.5 + 32 || Math.abs(v - z) > l * 0.5 + 32) return
+      keys.add(Math.floor(u / 2048) + '_' + Math.floor(v / 2048))
+    })
+    await Promise.allSettled(Array.from(keys, (key) => this.request(key)))
+  }
   async jump(x: number, z: number, exact = false) {
     const g = this.game
     const home = x === start.x && z === start.z
@@ -585,7 +623,7 @@ export class IslandMap {
       bz = landing?.z ?? z
     const key = Math.floor(bx / 2048) + '_' + Math.floor(bz / 2048)
     await this.request(key)
-    if (exact && g.d <= 4) await this.doors
+    if (exact && g.d <= 4) await this.prepareAddress(bx, bz)
     let best = Infinity
     if (!exact && !home && !landing && g.d < 10)
       for (const [, , p] of this.chunks.get(key)?.r || []) {
@@ -607,6 +645,7 @@ export class IslandMap {
     g.z = bz
     if (landing) g.yaw = landing.yaw
     g.roof = 0
+    g.underBlock = g.deckAt(bx, bz, g.d)
     g.vx = g.vz = 0
     g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
@@ -826,7 +865,17 @@ export class IslandMap {
           }
           const b =
             this.prepared.get(id) ??
-            architecture(g.sky[id][4], f, id, r, u, v, name, this.housing?.byIndex.get(id))
+            architecture(
+              g.sky[id][4],
+              f,
+              id,
+              r,
+              u,
+              v,
+              name,
+              this.housing?.byIndex.get(id),
+              this.game.deck(id),
+            )
           this.prepared.delete(id)
           this.scene.add(b)
           this.details.set(id, b)

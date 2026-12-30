@@ -270,6 +270,17 @@ if (mode === 'postal') {
   assert.equal(g.sky[118780][4], 49.5)
   assert.equal(g.d, 0.85)
   assert(Math.cos(g.yaw) < -0.99)
+  key('keydown', 'KeyW')
+  key('keydown', 'ShiftLeft')
+  await step(160)
+  assert.equal(g.underBlock?.home[3], '521619')
+  assert(g.count > 0)
+  assert(g.items.some((t) => t.motion && t.k === -4 && t.id.startsWith('vd118780')))
+  assert(g.items.some((t) => t.motion && t.k === 9 && t.id.startsWith('vd118780')))
+  await step(240)
+  assert(!g.underBlock && g.z > -8490)
+  key('keyup', 'KeyW')
+  key('keyup', 'ShiftLeft')
   $('pause').click()
   action('Back to my roll')
   assert(!changed.includes('postal=') && changed.length > 0)
@@ -315,7 +326,10 @@ if (mode === 'shared') {
     const result = $('placeMatches').querySelector('button')
     assert(result?.textContent.includes(entry), entry)
     result.click()
-    assert($('selection').querySelector('a').href.includes(url))
+    assert(
+      $('selection').querySelector('a').href.includes(url),
+      query + ' at ' + $('selection').querySelector('a').href,
+    )
     if (query === 'Blk 619A Tampines St 61') {
       $('goTo').click()
       await jump()
@@ -332,6 +346,21 @@ if (mode === 'shared') {
       assert.equal(g.elapsed, 0)
     } else close()
   }
+  key('keydown', 'KeyM')
+  action('Void decks')
+  const open = $('placeMatches').querySelectorAll('.atlas-result small')
+  assert(
+    open.length === 16 && [...open].every((e: any) => e.textContent.includes('Open void deck up to 2.5 m')),
+  )
+  $('atlasSearch').value = '570308'
+  $('atlasSearch').oninput()
+  $('placeMatches').querySelector('button').click()
+  $('goTo').click()
+  await jump()
+  const seam = g.housing!.byPostal.get('570308')!
+  assert(g.deck(seam[0]), 'missing adjacent footprint')
+  assert(Math.hypot(g.x - seam[8], g.z - seam[9]) < 0.25)
+  await step(2)
   const before = g.z
   key('keydown', 'KeyW')
   await step(100, 75)

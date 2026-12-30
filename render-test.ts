@@ -98,3 +98,46 @@ assert(r.w < originalWidth)
 assert.equal(r.w, Math.round(innerWidth * r.getPixelRatio()))
 assert.equal(r.h, Math.round(innerHeight * r.getPixelRatio()))
 console.log('Slow frames reduced the drawing width from', originalWidth, 'to', r.w, 'without a blank frame')
+
+// Approach a lift at body height and look back past its side wall.
+// Both the durian and the opposite bays should remain visible.
+game.sea = false
+game.d = 0.85
+game.roof = 0
+await map.housingReady
+const f = game.housing!.byPostal.get('521619')!
+await map.jump(f[8], f[9], true)
+await finishTiles()
+const deck = game.deck(f[0])!
+const [u, v] = deck.point(-0.57, 4.2)
+await map.jump(u, v, true)
+game.yaw = Math.PI / 2 - f[10]
+view.arrive()
+await finishTiles()
+map.update(time)
+assert(game.underBlock)
+frame('behind-lift')
+const front = map.details.get(f[0])!
+const mesh = front.children[0] as import('three').Mesh
+const panel = mesh.geometry.index!
+const clearedIndex = panel.array.slice()
+const stable = panel.version
+frame('behind-lift-hold')
+assert.equal(panel.version, stable, 'should not upload again on a still frame')
+game.yaw = -f[10]
+view.arrive()
+frame('along-aisle')
+assert(panel.version > stable, 'index not restored on turning')
+const visibleIndex = panel.array.slice()
+let changed = 0
+for (let i = 0; i < visibleIndex.length; i++) if (clearedIndex[i] !== visibleIndex[i]) changed++
+assert(changed > 60 && changed < visibleIndex.length * 0.3, 'unexpected mask size ' + changed)
+game.yaw = Math.PI / 2 - f[10]
+view.arrive()
+frame('behind-lift-return')
+assert.deepEqual(panel.array, clearedIndex)
+game.yaw = -f[10]
+view.arrive()
+frame('along-aisle-return')
+assert.deepEqual(panel.array, visibleIndex)
+console.log('Lift cutaway hid and restored', changed, 'of', panel.count, 'indices')

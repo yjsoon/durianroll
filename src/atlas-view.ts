@@ -53,6 +53,7 @@ export function blockDestination(flat: Flat, g: Game): Destination | undefined {
       postal,
       levels + ' storeys',
       String(year),
+      ...(flat[11] ? ['Open void deck up to 2.5 m'] : []),
       collected ? 'Collected' : 'Collect at ' + requirement(4 * size),
     ].join(' · '),
     landing: [bx, bz],
@@ -344,9 +345,12 @@ export class AtlasView {
     if (
       homes &&
       !g.sea &&
-      (kind === 'block' || (kind === 'all' && query.trim().length >= 2 && !/^\d{1,4}$/.test(query.trim())))
+      (kind === 'block' ||
+        kind === 'deck' ||
+        (kind === 'all' && query.trim().length >= 2 && !/^\d{1,4}$/.test(query.trim())))
     ) {
       for (const flat of homes.matches(query)) {
+        if (kind === 'deck' && (!flat[11] || g.taken.buildings[flat[0]])) continue
         const t = blockDestination(flat, g)
         if (t) found.push(t)
       }

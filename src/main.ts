@@ -1,3 +1,4 @@
+import { deckLimit } from './void-deck'
 import { flatName } from './housing'
 import { clearViewpoint, readLocation } from './location'
 import { TrialGhost } from './ghost'
@@ -212,6 +213,10 @@ async function launch() {
     view.homeYaw = game.yaw
     view.d = game.visual
     await map.request(Math.floor(game.x / 2048) + '_' + Math.floor(game.z / 2048))
+    if (!game.indoors && game.d <= deckLimit) {
+      await map.prepareAddress(game.x, game.z)
+      game.underBlock = game.deckAt(game.x, game.z, game.d)
+    }
     map.dirty = true
     if (rotation && sticky) {
       view.shell.quaternion.fromArray(rotation).normalize()

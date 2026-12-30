@@ -1,3 +1,4 @@
+import { deckLimit, soffit } from './void-deck'
 import { makeFlight, placeFlights, type Flight } from './flight'
 import { roadModel } from './vehicles'
 import { passengerCar, bodyVariant } from './fleet'
@@ -397,9 +398,20 @@ export class View {
       clamp(0.99 + this.tilt, 0.49, 1.32),
       this.seaBlend,
     )
-    const a = pitch + T.MathUtils.lerp(0.177 + portrait * 0.084, 0.065, this.seaBlend),
-      y = this.crest + 0.065 + d * 0.559 + radius * Math.sin(a),
+    const aimOffset = T.MathUtils.lerp(0.177 + portrait * 0.084, 0.065, this.seaBlend)
+    const a = pitch + aimOffset
+    let y = this.crest + 0.065 + d * 0.559 + radius * Math.sin(a),
       dist = radius * Math.cos(a)
+    // Keep the lens below a low ceiling. Preserve framing, especially
+    // when the durian reaches its largest diameter under a void deck.
+    if (g.d <= deckLimit && !indoor && this.crest < soffit) {
+      const low = g.underBlock ?? g.deckAt(x - s * dist, z + c * dist, g.d)
+      if (low && y > soffit - 0.36) {
+        dist = Math.max(dist, radius * 0.88)
+        y = soffit - 0.36
+        pitch = Math.atan2(y - this.crest - 0.065 - d * 0.559, dist) - aimOffset
+      }
+    }
     cam.position.set(x - s * dist, y, z + c * dist)
     cam.lookAt(
       cam.position.x + s * Math.cos(pitch),
@@ -487,6 +499,19 @@ export class View {
       const [u, v, w, l, h] = g.sky[i]
       const footprint = g.footprints.get(i)
       b.visible = true
+      if (b.userData.revealDeck) {
+        const near =
+          g.d <= deckLimit &&
+          y < soffit &&
+          !indoor &&
+          Math.abs(x - u) < w * 0.5 + dist + d &&
+          Math.abs(z - v) < l * 0.5 + dist + d
+        b.userData.revealDeck(x, z, cam.position.x, cam.position.z, near ? d : 0)
+        if (g.d <= deckLimit && y < soffit) {
+          if (cut) this.sightline.use(b)
+          continue
+        }
+      }
       if (cut) {
         this.sightline.use(b)
         if (footprint && y < h && inPoly(cam.position.x, cam.position.z, footprint)) b.visible = false

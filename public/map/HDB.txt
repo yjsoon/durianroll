@@ -40,9 +40,29 @@ colours and camera positions are illustrations. Signs do not identify
 actual entrances. Traffic and pedestrians can move through the view.
 Blocks 58 and 71 Seng Poh Road use the original market street models.
 
-Download the derived database and build script under ODbL 1.0
+Void decks
+
+The 3,232 through routes are a gameplay interpretation. Public data
+does not establish that any given ground floor is open to the public.
+The layouts, lifts, residents and signs are illustrations.
+
+A candidate must have six or more storeys and a completion year of
+1971 or later. Exclude blocks with mapped shops or HDB commercial,
+market, multistorey car park or precinct pavilion flags. Keep a 7.3 m
+wide rectangle inside the block between entrance and exit setbacks.
+The last field, when present, gives the depth of the route in metres.
+After generating housing.bin and the street and bus stop layers, run
+
+node --import tsx deck-approach-test.ts --apply
+
+This removes 52 routes blocked by street props from the original
+3,284 candidates while retaining each address in the directory. Run
+npm run audit-decks for a read-only check against the shipped data.
+
+Download the derived database and build scripts under ODbL 1.0
 https://github.com/yjsoon/durianroll/raw/main/public/map/housing.bin
 https://github.com/yjsoon/durianroll/raw/main/src/flat-heights.json
 https://github.com/yjsoon/durianroll/blob/main/public/map/build_housing.py
+https://github.com/yjsoon/durianroll/blob/main/deck-approach-test.ts
 
 No government agency endorses this project.

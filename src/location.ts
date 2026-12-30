@@ -1,3 +1,4 @@
+import { deckLimit, deckContacts } from './void-deck'
 import { box, surfaces, type Contact } from './contact'
 import { cbd } from './cbd'
 import type { Item } from './items'
@@ -71,6 +72,15 @@ export function clearViewpoint(g: Game) {
     let closest: Contact | undefined
     for (const t of obstacles) {
       if (Math.abs(u - t.x) > t.r + margin + 1 || Math.abs(v - t.z) > t.r + margin + 1) continue
+      if (t.k === -1 && d <= deckLimit && t.idx !== undefined) {
+        const deck = g.deck(t.idx)
+        if (deck) {
+          deckContacts(deck, u, v, margin, (hit) => {
+            if (!closest || hit.distance < closest.distance) closest = hit
+          })
+          continue
+        }
+      }
       if (t.k === -1 && t.points && !cbd.has(t.idx!) && d <= 3.6 && g.passages.has(u, v, t.points)) continue
       const hits =
         t.k === -1 && !t.points

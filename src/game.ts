@@ -1,3 +1,4 @@
+import { deckContacts, deckLimit, planDeck, type VoidDeck } from './void-deck'
 import { setFlatHeights, type Housing } from './housing'
 import type { Corners } from './corners'
 import { trees, byTrunk } from './heritage'
@@ -208,8 +209,24 @@ export class Game {
     }
     const { x, z, d } = this
     const traffic = this.traffic?.around(x, z, d, this.streetTime, this.taken) || []
+    const under: Item[] = []
+    if (d < 16 && this.housing) {
+      this.nearby(x, z, 184, (i) => {
+        if (this.taken.buildings[i]) return
+        const h = this.housing!.byIndex.get(i)
+        if (!h?.[11] || Math.hypot(x - h[6], z - h[7]) > 78 + h[11]) return
+        const floor = this.deck(i)
+        if (!floor) return
+        for (const item of floor.goods) {
+          if (!item.motion && Math.max(Math.abs(item.x - x), Math.abs(item.z - z)) > 65) continue
+          if (item.motion && d > 6) continue
+          under.push(item)
+        }
+      })
+    }
     this.items = this.stock.concat(
       extras(x, z, d, chunks),
+      under,
       this.pavements.around(x, z, d),
       this.corners?.around(x, z, d) ?? [],
       this.shops?.goods(this) ?? [],
@@ -238,6 +255,33 @@ export class Game {
   footprints = new Map<number, Pt[]>()
   names = new Map<number, string>()
   housing?: Housing
+  underBlock?: VoidDeck
+  deck(i: number) {
+    return planDeck(this.housing?.byIndex.get(i), this.footprints.get(i))
+  }
+  deckAt(x: number, z: number, d: number) {
+    if (d > deckLimit || !this.housing) return
+    let active: VoidDeck | undefined
+    this.nearby(x, z, 188, (i) => {
+      if (active || this.taken.buildings[i]) return
+      const [u, v, w, l] = this.sky[i]
+      if (Math.abs(x - u) > w * 0.5 + 2 || Math.abs(z - v) > l * 0.5 + 2) return
+      const plan = this.deck(i)
+      if (plan && polygon(x, z, this.footprints.get(i)!, 0).distance <= d * 0.5 + 0.16) active = plan
+    })
+    return active
+  }
+  private visitDeck(t: Item, d: number) {
+    if (d > deckLimit || this.baseHeight > 3 || t.idx === undefined || !t.points) return false
+    const plan = this.deck(t.idx)
+    if (!plan) return false
+    const reach = polygon(this.x, this.z, t.points, 0).distance
+    if (reach <= d * 0.5 + 0.16) {
+      this.underBlock = plan
+      deckContacts(plan, this.x, this.z, d * 0.5, (hit) => this.resolve(t, hit))
+    }
+    return true
+  }
   winTime = 0
   trial?: Goal
   ghost?: TrialGhost
@@ -464,7 +508,11 @@ export class Game {
     // The previous frame's grounded height lets the body travel from roof
     // to roof without treating its own lift up a wall as a fresh step.
     const fromSeat = t.k === 12 && this.baseHeight > 0.32 && step <= d * 0.59
-    const canMount = top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32)
+    // Don't let a boost climb the furniture through a block's soffit.
+    // Allow an already-supported sphere to roll down off a step.
+    const ceiling = d <= deckLimit && (this.underBlock || t.id.startsWith('vd'))
+    const headroom = !ceiling || top + d <= deckLimit || step <= 0
+    const canMount = headroom && (top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32))
     if (canMount) {
       // Growing into climbing range halfway through a contact must not
       // teleport the ball to the roof. While climbing, only advance as
@@ -485,7 +533,7 @@ export class Game {
     const force = Math.max(0, -(nx * this.vx + nz * this.vz))
     const speed = Math.max(1.6, Math.pow(d, 0.77) * 2.1)
     const power = force / speed
-    const soft = small && yields(t, d)
+    const soft = small && yields(t, d) && (!ceiling || d + pressedHeight(d, top) <= deckLimit)
     if (soft) {
       this.stepHeight = Math.max(this.stepHeight, support(distance, r, pressedHeight(d, top)))
       if (force > 0) {
@@ -544,6 +592,7 @@ export class Game {
       const { u, v } = hallLocal(this.x, this.z)
       if (u > 45.7 && Math.abs(v) < 2.48) return
     }
+    if (t.k === -1 && this.visitDeck(t, d)) return
     if (t.k === -1 && t.points && this.d <= 3.6 && this.passages.has(this.x, this.z, t.points)) return
     const hits = surfaces(t, this.x, this.z, d + this.baseHeight)
     if (canTake(this.d, t.s)) {
@@ -606,6 +655,7 @@ export class Game {
     const t = this.building(i)
     const tower = cbd.get(i)
     const top = block[4]
+    if (!tower && this.visitDeck(t, d)) return
     if (!tower && t.points && d <= 3.6 && this.passages.has(this.x, this.z, t.points)) return
     const body =
       t.points && (d <= 58 || tower)
@@ -667,7 +717,7 @@ export class Game {
     if (this.bank <= 0) return
     const rates = this.fast ? [0.102, 0.168, 0.048, 0.48] : [0.068, 0.085, 0.025, 0.25]
     const rate = rates[this.sea ? 3 : inside ? 0 : this.d < 22 ? 1 : 2]
-    const cap = inside ? 3.18 : this.sea ? finalSize : 1600
+    const cap = inside ? 3.18 : this.underBlock ? deckLimit - this.roof : this.sea ? finalSize : 1600
     const step = Math.min(this.bank, this.d * rate * dt, Math.max(0, cap - this.d))
     this.d += step
     this.bank -= step
@@ -724,6 +774,7 @@ export class Game {
     this.x = clamp(this.x + this.vx * dt, -29800, 27500)
     this.z = clamp(this.z + this.vz * dt, -21900, 15000)
     this.trail.stamp(this.x, this.z, d)
+    this.underBlock = undefined
     this.baseHeight = this.roof
     this.maxStep = this.baseHeight + dt * d * (this.boosting ? 3.85 : 2.16)
     this.stepHeight = 0

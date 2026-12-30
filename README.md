@@ -32,7 +32,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
 | `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
-| `/?postal=521619` | Face Block 619A, Tampines Street 61 in a separate Free Play session |
+| `/?postal=521619` | Start at Block 619A, Tampines Street 61. Hold W to roll through the void deck in a separate Free Play session |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
 | `/?watch=full` | Follow a guided roll to the very last island |
 | `/?watch=mbs` | Watch the short version with a close-up of the SkyPark |
@@ -42,6 +42,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
 - Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
 - Try **Flats** in the map. Search `Blk 71 Seng Poh Rd`, `174 Lor 1 TPY` or a six-digit postal code. Pick a result for its completion year, number of storeys and pickup size. **Jump** moves your current durian. Opening a postal link starts a separate 85 cm durian and keeps your main save intact.
+- Choose **Void decks** on the map to find a shortcut under a block. Jump there at 2.5 m or smaller and head for the tissue packets, drinks and snacks by the lift. Extra growth waits until you clear the opposite wall or roll back out. Try `/?postal=570308` in Bishan.
 - Search the map for a street sign, shop, monument or heritage tree. **Share my view** makes a link with coordinates, bearing and diameter up to 1,600 m. A shared view has its own Free Play session. It leaves the main save alone.
 - The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. The hawker directory searches 122 NEA centres by name.
 - A second pickup within two seconds starts a streak. Mix in something different after three of a kind. The multiplier goes up to ×12 and affects points only. A golden kopi pulls nearby small food and paper items towards the durian for six seconds.
@@ -56,6 +57,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | --- | --- |
 | ![The durian on Shenton Way among downtown office towers](docs/images/shenton.webp) | ![Jewel and the airport control tower](docs/images/changi.webp) |
 | [Follow the original street reference](docs/reference-ride.md) | Catch a passenger jet at 158 m, a wide-body at 267.2 m and a superjumbo at 319.2 m. Then head for the control tower and Jewel. |
+| **Tampines Street 61** | **Inside the void deck** |
+| ![A durian facing the number plate at Block 619A](docs/images/tampines.webp) | ![A resident and a cat passing between the lift and the letterboxes](docs/images/void-deck.webp) |
+| Look for the block number and the postal code above the opening. | Hold Shift and W to reach the far side. Look back with Q or E. |
 | **Marina Bay** | **Singapore Strait** |
 | ![The SkyPark being collected at Marina Bay](docs/images/bay.webp) | ![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp) |
 | A 1.36 km durian can pick up the hotel. Smaller ones can still pass between the towers. | Roll over each marker at the size shown. The gold compass leads to an eligible island. |
@@ -75,6 +79,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signal and bridge placement, overhead clearance, storefronts and traffic separation |
 | `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
+| `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |
 | `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
 | `npm run badges` | Render transparent thumbnails from the game meshes and update their manifest |
 | `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of seven junction and bus stop viewpoints |
@@ -101,6 +106,8 @@ The game adapts the MIT geometry and collision work in [Fly Around SG](https://g
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Streets stay level. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
 
 The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to game buildings. It uses HDB Existing Building, HDB Property Information and OpenStreetMap addresses. The storey counts inform window rows and 112 height corrections. The illustrated number plates face useful viewing spots, which can differ from the actual entrances.
+
+In 3,232 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 52 additional candidates closed where street fixtures would block the approach. The address search still includes them.
 
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
@@ -142,6 +149,8 @@ python public/map/build_corners.py "$RIDE"
 node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$TRANSIT/Singapore.osm.pbf"
 npm run curbs
 python public/map/build_stops.py
+node --import tsx deck-approach-test.ts --apply
+npm run audit-decks
 npm run audit-surfaces
 npm run badges
 ```

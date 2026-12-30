@@ -325,6 +325,7 @@ export class Hud {
       if (code) this.guide[code] = true
       this.lastModel = code ?? t.name
     }
+    if (this.course?.kind === 'block' && t.id === this.course.id) this.notify('Got ' + this.course.name + '!')
     const announce = this.ticker.add(t, g)
     if (announce || t === g.streak.item) this.beep(pickupTone(t, g))
     if (!announce) return
@@ -799,7 +800,7 @@ export class Hud {
         output.hidden = kind === 'all' && !input.value.trim()
         for (const b of buttons) b.setAttribute('aria-pressed', String(kind === b.dataset.places))
         if (output.hidden) return
-        if (kind === 'block' && !this.map.housing) {
+        if ((kind === 'block' || kind === 'deck') && !this.map.housing) {
           output.textContent = 'Loading block addresses…'
           return
         }
@@ -854,9 +855,9 @@ export class Hud {
           if (!input.isConnected) return
           if (this.map.housing) results()
           else {
-            const b = this.dialog.querySelector<HTMLButtonElement>('[data-places="block"]')
-            if (b) b.disabled = true
-            if (kind === 'block')
+            for (const b of buttons)
+              if (b.dataset.places === 'block' || b.dataset.places === 'deck') b.disabled = true
+            if (kind === 'block' || kind === 'deck')
               output.textContent = 'Block addresses are unavailable. Other places still work.'
           }
         })
@@ -1265,7 +1266,7 @@ export class Hud {
           ? ''
           : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span><span>Heritage tree</span><span>Monument</span></div>' +
             '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Place, block or postal code">' +
-            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="block">Flats</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="shop">Shops</button><button data-places="sign">Signs</button></div>' +
+            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="shop">Shops</button><button data-places="sign">Signs</button></div>' +
             '<div id="placeMatches" hidden></div>') +
         '<p class="mapHint">' +
         (disabled
