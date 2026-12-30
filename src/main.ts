@@ -1,3 +1,4 @@
+import { Turn } from './controller'
 import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
@@ -433,6 +434,18 @@ async function launch() {
   )
     hud.notify('Your earlier street roll is in the pause menu.')
   if (game.trial) hud.notify(game.trial.title + ' · Roll to start!')
+  const pad = hud.controller,
+    turn = new Turn()
+  let usingPad = false,
+    inMenu = false,
+    inFocus = true
+  function controllerMode(on: boolean) {
+    if (usingPad === on) return
+    usingPad = on
+    el('tips').classList.toggle('using-pad', on)
+    if (on) hud.enable()
+  }
+  pad.connect()
   let lost = false
   const keys = new Set<string>(),
     canvas = view.renderer.domElement
@@ -440,6 +453,9 @@ async function launch() {
     move: number | undefined,
     look: number | undefined,
     press = 0,
+    tapTime = -1,
+    tapX = 0,
+    tapY = 0,
     originX = 0,
     originY = 0,
     lx = 0,
@@ -451,6 +467,8 @@ async function launch() {
     move = look = undefined
     press = -1
     game.flick.cancel()
+    tapTime = -1
+    turn.cancel()
     touchBoost = false
     side = forward = 0
     el('stick').hidden = true
@@ -497,6 +515,7 @@ async function launch() {
   }
   addEventListener('keydown', (e) => {
     if (watch || lost || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return
+    controllerMode(false)
     if (e.code === 'Escape') {
       if (!hud.paused) {
         e.preventDefault()
@@ -531,16 +550,24 @@ async function launch() {
     hud.enable()
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
     keys.add(e.code)
-    if (e.code === 'KeyR') view.centreCamera()
+    if (e.code === 'KeyR') {
+      turn.cancel()
+      view.centreCamera()
+    }
+    if (e.code === 'KeyT' && !e.repeat && !game.cruise) turn.start(!keys.has('KeyQ'))
   })
   addEventListener('keyup', (e) => keys.delete(e.code))
-  addEventListener('pointerdown', () => hud.enable())
+  addEventListener('pointerdown', () => {
+    controllerMode(false)
+    hud.enable()
+  })
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
     if (watch || lost || hud.paused || game.showcase > 0) return
     canvas.setPointerCapture(e.pointerId)
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.55) {
       if (move !== undefined) return
+      tapTime = -1
       if (press < 0.235) press = -1
       move = e.pointerId
       originX = e.clientX
@@ -599,6 +626,16 @@ async function launch() {
       el('stick').hidden = true
     }
     if (look === e.pointerId) {
+      if (press >= 0 && press < 0.19 && !game.cruise && !hud.paused && move === undefined) {
+        if (t - tapTime <= 0.33 && Math.hypot(lx - tapX, ly - tapY) < 42) {
+          turn.start()
+          tapTime = -1
+        } else {
+          tapTime = t
+          tapX = lx
+          tapY = ly
+        }
+      } else tapTime = -1
       look = undefined
       press = -1
     }
@@ -608,11 +645,20 @@ async function launch() {
     if (watch || hud.paused) return
     view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.001), 0.66, 2.15)
   }
-  addEventListener('blur', clear)
+  addEventListener('blur', () => {
+    inFocus = false
+    pad.release()
+    if (usingPad && game.moving && !watch && !hud.paused) pause()
+    else clear()
+  })
+  addEventListener('focus', () => {
+    inFocus = true
+  })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hud.ambient?.quiet()
       clear()
+      pad.release()
       if (!watch && !hud.paused && game.moving) pause()
       if (!changing) save()
     }
@@ -633,20 +679,58 @@ async function launch() {
       requestAnimationFrame(frame)
       return
     }
+    if (!watch && !document.hidden && inFocus) {
+      pad.poll()
+      if (pad.dropped && usingPad) {
+        controllerMode(false)
+        game.flick.cancel()
+        if (!hud.paused && game.moving) pause()
+      }
+      if (pad.active) controllerMode(true)
+      if (hud.paused) {
+        inMenu = true
+        if (pad.edge(1) || pad.edge(9) || pad.edge(8) || pad.edge(3)) hud.close()
+        else if (pad.connected && usingPad) pad.menu(hud.dialog, dt)
+      } else if (!inMenu) {
+        if (pad.edge(9) || pad.edge(8) || pad.edge(3)) {
+          inMenu = true
+          toggle(pad.edge(9) ? 'pause' : pad.edge(8) ? 'book' : 'map')
+        }
+        if (pad.edge(4) || pad.edge(5)) {
+          if (pad.edge(4)) cruiseControl(game)
+          else takeExit(game)
+          hud.lastMap = -1
+        }
+        if (pad.edge(11)) {
+          turn.cancel()
+          view.centreCamera()
+        }
+        if (pad.edge(1) && !game.cruise) turn.start(pad.yaw >= 0)
+      }
+      if (inMenu && !hud.paused) {
+        pad.leaveMenu()
+        pad.release()
+        inMenu = false
+      }
+    }
     if (watch) watch.frame(dt, document.hidden ? 0 : realFrame)
     else if (!hud.paused) {
       t += dt
-      const a = side + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft')
-      const b = forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
-      game.yaw += (key('KeyE') - key('KeyQ')) * dt * 2
-      view.zoom = clamp(view.zoom + dt * (key('Minus') - key('Equal')), 0.66, 2.15)
+      const a = side + pad.side + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft')
+      const b = forward + pad.forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
+      game.yaw += (key('KeyE') - key('KeyQ') + pad.yaw * 1.27) * dt * 2 + turn.advance(dt, game.steady)
+      if (pad.pitch) view.tilt = clamp(view.tilt + dt * pad.pitch * 1.54, game.indoors ? -0.11 : -0.46, 0.74)
+      view.zoom = clamp(view.zoom + dt * (pad.zoom + key('Minus') - key('Equal')), 0.66, 2.15)
       if (look !== undefined && press >= 0) press += dt
-      game.flick.held = keys.has('KeyB') || (look !== undefined && press >= 0.235)
+      game.flick.held = pad.wind || keys.has('KeyB') || (look !== undefined && press >= 0.235)
       const x = game.x,
         z = game.z,
+        before = game.elapsed,
+        count = game.count,
         n = Math.ceil(dt * 90)
       for (let i = 0; i < n; i++)
-        game.step(dt / n, a, b, touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
+        game.step(dt / n, a, b, pad.boost || touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
+      if (usingPad && hud.rumble) pad.feedback(game, before, count)
       view.roll(game.x - x, game.z - z)
       view.draw(dt, t, document.hidden ? 0 : realFrame)
       hud.update(t)

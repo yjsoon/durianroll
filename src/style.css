@@ -64,6 +64,15 @@ button:active {
   transform: translateY(3px);
   box-shadow: 0 1px var(--navy);
 }
+#tips .pad, #tips.using-pad :is(.touch,.keys){
+  display: none;
+}
+#tips.using-pad .pad {
+  display: inline;
+  white-space: normal;
+  text-align: center;
+}
+.pad-focus,
 button:focus-visible {
   outline: 4px solid #fc803b;
   outline-offset: 4px;

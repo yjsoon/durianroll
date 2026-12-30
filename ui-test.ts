@@ -41,6 +41,7 @@ if (!mode) {
     'football',
     'slide',
     'flick',
+    'controller',
     'streetBoard',
     'electric',
     'replay',
@@ -266,6 +267,28 @@ Object.assign(globalThis, {
   requestAnimationFrame: (fn: (t: number) => void) => callbacks.push(fn),
   Worker,
 })
+const gp = {
+  index: 0,
+  connected: true,
+  mapping: 'standard',
+  axes: [0.09, 0.08, 0, 0],
+  buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+  vibrationActuator: {
+    async playEffect(type: string, opts: GamepadEffectParameters) {
+      assert.equal(type, 'dual-rumble')
+      pulses.push(opts)
+    },
+  },
+}
+let pulses: GamepadEffectParameters[] = []
+if (mode === 'controller') {
+  Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
+  Object.assign(window.HTMLElement.prototype, {
+    getClientRects() {
+      return [{}]
+    },
+  })
+}
 // Render paths are exercised by test-render / test-angles. This test runs
 // the update loop with an empty raster step so it can cover a full replay.
 let frames = 0
@@ -354,6 +377,90 @@ if (production) {
   process.exit(0)
 }
 await step(3)
+if (mode === 'controller') {
+  const g = game!,
+    yaw = g.yaw
+  const tap = async (button: number, frames = 1) => {
+    gp.buttons[button].pressed = true
+    await step(frames)
+    gp.buttons[button].pressed = false
+    await step(3)
+  }
+  await step(10)
+  assert(!g.moving)
+  gp.axes[2] = 0.8
+  await step(17)
+  assert(g.yaw > yaw + 0.68 && !g.moving)
+  gp.axes[2] = 0
+  await tap(11)
+  assert(Math.abs(g.yaw - yaw) < 1e-5)
+  await tap(1, 10)
+  assert(Math.abs(g.yaw - yaw - Math.PI) < 1e-5)
+  key('keydown', 'KeyT')
+  await step(11)
+  key('keyup', 'KeyT')
+  assert(Math.abs(g.yaw - yaw - Math.PI * 2) < 1e-5)
+  const palm = { pointerType: 'touch', pointerId: 76, clientX: 283, clientY: 380 }
+  for (let j = 0; j < 2; j++) {
+    $('view').onpointerdown(palm)
+    await step(2)
+    $('view').onlostpointercapture(palm)
+    await step(2)
+  }
+  await step(11)
+  assert(Math.abs(g.yaw - yaw - Math.PI * 3) < 1e-5)
+  await tap(11)
+  await tap(9)
+  assert($('menu').open)
+  const focus = () => document.querySelector('dialog .pad-focus')?.textContent || ''
+  assert.equal(focus(), 'Resume')
+  await tap(13)
+  assert(focus() !== 'Resume')
+  await tap(12)
+  assert.equal(focus(), 'Resume')
+  await tap(0)
+  assert(!$('menu').open)
+  await tap(3)
+  assert($('menu').open && $('atlas'))
+  await tap(1)
+  await tap(8)
+  assert($('menu').open)
+  await tap(1)
+  assert(!$('menu').open && !g.moving)
+  assert.equal(pulses.length, 0)
+  await tap(9)
+  action('Enable vibration')
+  await step(4)
+  await tap(2, 24)
+  assert(g.flick.running && pulses.length > 0 && g.flick.power === 1)
+  await step(10)
+  assert(g.flick.progress === 3)
+  gp.axes[1] = -1
+  gp.buttons[7].value = 0.7
+  await step(36)
+  assert(g.boosting && g.moving && g.count > 3)
+  gp.buttons[7].value = 0
+  gp.buttons[2].pressed = true
+  await step(12)
+  assert(g.flick.drawing)
+  gp.connected = false
+  const fired = g.flick.fired
+  await step(12)
+  assert(!g.flick.drawing && $('menu').open)
+  action('Resume')
+  await step(10)
+  assert.equal(g.flick.fired, fired)
+  assert(!g.boosting)
+  key('keydown', 'KeyB')
+  await step(25)
+  assert.equal(g.flick.fill, 1)
+  key('keyup', 'KeyB')
+  await step(2)
+  assert(g.flick.fired > fired)
+  console.log(
+    'Standard pad, turn, phone double tap, pause, menu, map, vibration, analog boost and disconnect passed',
+  )
+}
 if (mode === 'flick') {
   const g = game!,
     canvas = $('view'),
