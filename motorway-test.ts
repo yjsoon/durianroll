@@ -92,6 +92,62 @@ for (const it of tuas.items)
       true,
     )
 
+// Check the underside at five lateral offsets, including the outside
+// edges of the parapets. A ramp merging onto one of these roads is a
+// junction, not a second road passing underneath.
+const crossings = new Set<string>()
+let clearance = Infinity,
+  connections = 0
+for (const a of express.elevated) {
+  for (const { road: b } of a.approaches) {
+    const join = b.merge!
+    assert.equal(join.road.id, a.id)
+    const u = b.point(b.length),
+      v = a.point(join.at)
+    assert(Math.hypot(u.x - v.x, u.z - v.z) < 0.15)
+    assert(Math.abs(level(b, b.length) - level(a, join.at)) < 0.01)
+    connections++
+  }
+  if (!a.data.crown) continue
+  for (let s = 0; s < a.length; s += 0.8) {
+    const w = a.width(s)
+    for (const side of [-w - 0.9, -w * 0.5, 0, w * 0.5, w + 0.9]) {
+      const p = a.point(s, side)
+      express.around(
+        p.x,
+        p.z,
+        20,
+        ({ road: b }, at, _, gap) => {
+          if (b.arterial || b.span(at).grade < 0 || gap > b.width(at) + 0.5) return
+          if (b.merge?.road === a && at > b.length - 45) return
+          // The ends of Upper Changi Rd East and Clementi Rd meet
+          // the corresponding slip lanes on the surface.
+          if (b.length - at < 20 && Math.min(s, a.length - s) < 30 && a.name === b.name) return
+          if (Math.abs(Math.sin(b.point(at).yaw - p.yaw)) < 0.41) return
+          if (Math.min(at, b.length - at) < 0.6) return
+          const room = level(a, s) - level(b, at)
+          assert(
+            room > 6.45,
+            a.name + ' above ' + b.code + ' at ' + at + ' has ' + room + ' m between road surfaces',
+          )
+          clearance = Math.min(clearance, room)
+          crossings.add(a.id + '|' + b.id)
+        },
+        true,
+      )
+    }
+  }
+}
+assert(connections >= 17 && crossings.size >= 91)
+console.log(
+  connections,
+  'raised joins and',
+  crossings.size,
+  'crossing pairs. Minimum separation',
+  clearance.toFixed(2),
+  'm',
+)
+
 // Drive the entire centreline in simulated time, including changes
 // between expressways. Never skip a curve by advancing the pointer.
 let ticks = 0,
@@ -186,9 +242,13 @@ console.log('Level portals', mouths, 'peak model grade', peakGrade.toFixed(3))
 
 // Check that buses disappear at the end of the observed section,
 // including short runs which leave an exit before the ramp ends.
+const directed = express.all.flatMap((r) => r.data.buses)
+assert.equal(directed.length, 1503)
+assert.equal(new Set(directed.map((b) => b[2])).size, 264)
+assert.equal(new Set(directed.map((b) => b[4])).size, 408)
 const bridgeRuns = express.elevated.flatMap((r) => r.data.buses)
-assert.equal(bridgeRuns.length, 504)
-assert.equal(new Set(bridgeRuns.map((b) => b[2])).size, 192)
+assert.equal(bridgeRuns.length, 532)
+assert.equal(new Set(bridgeRuns.map((b) => b[2])).size, 195)
 const connectorRuns = express.all.filter((r) => r.link).flatMap((r) => r.data.buses)
 assert.equal(connectorRuns.length, 483)
 assert.equal(new Set(connectorRuns.map(([, , service]) => service)).size, 154)

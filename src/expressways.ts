@@ -10,6 +10,10 @@ export type Motorway = {
   crossing?: string
   heading?: string
   ways?: number[]
+  // First and last expressway centreline crossings in decimetres.
+  crown?: [number, number]
+  access?: number[]
+  joins?: [vertex: number, firstWayOfExit: number][]
   source: number
   start: number
   end: number
@@ -265,6 +269,20 @@ export class Expressways {
       const road = new Carriageway(this.all.length, extra, extra.code)
       this.elevated.push(road)
       this.all.push(road)
+    }
+    // A short flyover can have signalled entries on the incline.
+    // Only join at a shared OSM node. Don't use a proximity match.
+    const byWay = new Map(this.all.filter((r) => r.link).map((r) => [r.data.source, r]))
+    for (const road of this.elevated) {
+      for (const [i, way] of road.data.joins ?? []) {
+        const ramp = byWay.get(way)
+        const at = road.distance[i]
+        if (!ramp?.link || ramp.merge || road.length - at < 4) continue
+        const parent = { road, at }
+        ramp.merge = ramp.link.into = parent
+        road.approaches.push({ road: ramp, at })
+        fork(road, at, ramp, ramp.length, -1)
+      }
     }
     for (const road of roads) {
       for (const j of road.exits) if (j.choice) fork(road, j.at, j.choice.road, j.choice.at, 1)

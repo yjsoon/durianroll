@@ -57,11 +57,31 @@ function tunnelDepth(road: Carriageway, at: number, depth: number) {
   }
   return depth
 }
-export function level(road: Carriageway, at: number) {
+// Hold a level crown over every running lane. On the short approach at
+// Lower Delta the steepest cubic would exceed a 16% slope. Use a linear
+// grade with eased entry and exit there.
+function rise(d: number, space: number) {
+  const len = Math.min(84, space - 14)
+  if (len >= 74) return smooth(0, len, d)
+  const f = clamp(d / Math.max(1, len), 0, 1)
+  const t = Math.min(f, 1 - f)
+  const shoulder = 0.117
+  const fraction = (t < shoulder ? (t * t) / (2 * shoulder) : t - shoulder * 0.5) / (1 - shoulder)
+  return f < 0.5 ? fraction : 1 - fraction
+}
+export function level(road: Carriageway, at: number): number {
   if (road.arterial) {
     // Only the graded segment is part of this alignment. Join the local
     // surface at either end. Short river spans get a low crown and never
     // rise as steeply as a full-size flyover. Keep portals level.
+    const crown = road.data.crown
+    if (crown) {
+      const first = crown[0] * 0.1,
+        last = crown[1] * 0.1
+      return (
+        onRamp + 7.25 * Math.min(rise(at - 1, first - 1), rise(road.length - at - 1, road.length - last - 1))
+      )
+    }
     const gap = Math.min(at, road.length - at)
     const name = road.data.crossing || road.name
     const tunnel = road.segment[0].grade < 0
@@ -79,6 +99,19 @@ export function level(road: Carriageway, at: number) {
     if (s.tunnel) mouth = Math.max(mouth, dist)
     else {
       const ramp = Math.max(115, s.y * 13.2)
+      // At a three-level interchange a short top span (e.g. the
+      // Lentor Avenue turn) crosses two elevated carriageways. The
+      // climb has to finish before the higher layer tag begins.
+      if (
+        road.link &&
+        s.y >= 14 &&
+        s.end - s.start < 100 &&
+        road.span(s.start - 1).grade === 1 &&
+        road.span(s.end + 1).grade === 1
+      ) {
+        y = Math.max(y, s.y * smooth(-ramp - 18, -18, dist))
+        continue
+      }
       if (dist < -ramp) continue
       y = Math.max(y, s.y * smooth(-ramp * 0.62, ramp * 0.38, dist))
     }
@@ -111,6 +144,18 @@ export function level(road: Carriageway, at: number) {
     const d = direction > 0 ? at : road.length - at
     if (join && d < Math.min(320, bound)) {
       const shared = road.forks.find((f) => f.branch && f.direction === direction)
+      if (direction < 0 && join.road.arterial) {
+        const height = level(join.road, join.at) - onRamp
+        const blend = Math.min(bound, 123)
+        const separation = Math.min(
+          1,
+          Math.abs(Math.sin(road.point(road.length).yaw - join.road.point(join.at).yaw)),
+        )
+        const move = lerp(1, 0, smooth(0.22, 0.75, separation))
+        const target = level(join.road, join.at - move * Math.min(d, 45)) - onRamp
+        const hold = Math.min(18, join.road.width(join.at) + 7)
+        return onRamp + lerp(move ? target : height, y, smooth(hold, blend, d))
+      }
       const main = shared?.other ?? join.road
       const start = shared?.offset ?? join.at
       // Leave space to climb out of short tunnel exits by the mapped portal.
@@ -144,6 +189,13 @@ export function stacked(road: Carriageway) {
 // inside the parent carriageway. Keep both edges clear in that case.
 export function openEdges(road: Carriageway, at: number) {
   let mask = 0
+  // At an intersection clear both sides at the mouth. An adjoining
+  // road can meet the flyover at a right angle on either approach.
+  if (road.arterial) {
+    for (const entrance of road.approaches)
+      if (Math.abs(at - entrance.at) < entrance.road.width(entrance.road.length) + 3.75) return 3
+  } else if (road.merge?.road.arterial && road.length - at < road.merge.road.width(road.merge.at) + 3.75)
+    return 3
   for (const f of road.forks) {
     const d = (at - f.at) * f.direction
     if (d < 0 || d > f.length + 1) continue
@@ -265,7 +317,16 @@ export function drive(g: Game, side: number, boost: boolean, dt: number) {
   const pos = g.carriage!
   const section = pos.road.span(pos.at)
   const posted = (section.speed || 80) / 3.6
-  g.cruiseSpeed = lerp(g.cruiseSpeed, posted * (boost ? 1.24 : 0.92), 1 - Math.exp(-2.35 * dt))
+  let targetSpeed = posted * (boost ? 1.24 : 0.92)
+  const arrival = pos.road.merge
+  if (arrival?.road.arterial) {
+    const left = pos.road.length - pos.at
+    if (left < 49) {
+      const turn = Math.cos(arrival.road.point(arrival.at).yaw - pos.road.point(pos.road.length).yaw)
+      if (turn < 0.75) targetSpeed = lerp(4.5, targetSpeed, smooth(6, 49, left))
+    }
+  }
+  g.cruiseSpeed = lerp(g.cruiseSpeed, targetSpeed, 1 - Math.exp(-2.35 * dt))
   // Follow the car ahead around a bend instead of driving through
   // the tailgate. Steering into a free adjacent lane releases the cap.
   if (pos.road.link || pos.road.width(pos.at) < 6 || Math.abs(pos.lateral) + g.d / 2 > 1.15) {
@@ -310,7 +371,8 @@ export function drive(g: Game, side: number, boost: boolean, dt: number) {
     return
   }
   const limit = Math.max(0, next.road.width(next.at) - g.d * 0.5 - 0.12)
-  const s = side === 0 ? pos.lateral * Math.exp(-dt * 2.55) : pos.lateral + side * dt * 5.5
+  const steering = side === 0 ? pos.lateral * Math.exp(-dt * 2.55) : pos.lateral + side * dt * 5.5
+  const s = arrival?.road.arterial ? steering * smooth(1, 12, pos.road.length - pos.at) : steering
   const offset = clamp(s, -limit, limit)
   g.carriage = { ...next, lateral: offset }
   const p = next.road.point(next.at, offset)

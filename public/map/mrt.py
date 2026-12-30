@@ -275,11 +275,13 @@ def rail_height(label, at, xlen, start, end, last, x, z):
         west = -x
         upper = label == "EW02"
         gul = 23.1 if upper else 15.5
-        h = float(np.interp(
-            west,
-            [20500, 21110, 21370, 22150, 22500, 24240, 24500],
-            [10.5, 17.5, gul, gul, 19.2, 19.2, 15.0],
-        ))
+        h = float(
+            np.interp(
+                west,
+                [20500, 21110, 21370, 22150, 22500, 24240, 24500],
+                [10.5, 17.5, gul, gul, 19.2, 19.2, 15.0],
+            )
+        )
         # The line turns back east as it descends into Tuas Link.
         if z < -5350:
             h = float(np.interp(-z, [5350, 5900], [15.0, 10.5]))

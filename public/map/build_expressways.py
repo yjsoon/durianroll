@@ -36,6 +36,7 @@ class Highways(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.outbound = defaultdict(list)
+        self.secondary_bridges = defaultdict(list)
         self.inbound = defaultdict(list)
         self.directed = set()
         self.services = defaultdict(list)
@@ -56,7 +57,14 @@ class Highways(osmium.SimpleHandler):
 
     def way(self, w):
         k = w.tags.get("highway")
-        if k not in {"trunk_link", "motorway", "motorway_link", "trunk", "primary"}:
+        extra = k == "secondary" and w.tags.get("bridge")
+        if not extra and k not in {
+            "trunk_link",
+            "motorway",
+            "motorway_link",
+            "trunk",
+            "primary",
+        }:
             return
         t = dict(w.tags)
         if len(w.nodes) < 2 or any(not n.location.valid() for n in w.nodes):
@@ -64,6 +72,11 @@ class Highways(osmium.SimpleHandler):
         nodes = [(n.ref, *xy(n)) for n in w.nodes]
         if t.get("oneway") == "-1":
             nodes.reverse()
+        if extra:
+            if t.get("oneway") in {"yes", "1", "true"}:
+                self.secondary_bridges[nodes[0][0]].append((w.id, t, nodes))
+                self.directed.add(w.id)
+            return
         self.outbound[nodes[0][0]].append((w.id, t, nodes))
         self.inbound[nodes[-1][0]].append((w.id, t, nodes))
         if k in {"motorway", "motorway_link"} or t.get("oneway") in {
@@ -400,6 +413,22 @@ for rid, r in enumerate(routes):
             choices.append((cost, label, to, route))
         if choices:
             _, label, to, route = min(choices, key=lambda c: c[0])
+            # TPE 11 ends on top of a crossing over both through roads.
+            # Complete the same directed structure to the Seletar Link
+            # street join, where the highway class changes to secondary.
+            if to[0] < 0 and grade(route[-1][1]) > 0:
+                seen = {w for w, t, p in route}
+                while True:
+                    links = [
+                        a
+                        for a in data.secondary_bridges[route[-1][2][-1][0]]
+                        if a[0] not in seen and a[1].get("name") in targets
+                    ]
+                    if len(links) != 1:
+                        break
+                    route.append(links[0])
+                    seen.add(links[0][0])
+                    label = links[0][1]["name"]
             add(rid, at, label, route, to, ref)
     # Some expressways merge directly with a continuing expressway
     # partway along it. Don't move the starting point of the receiving one.
@@ -502,6 +531,68 @@ def arterial_structures():
         dx, dz = path[-1][1] - x, path[-1][2] - z
         return math.atan2(dx, -dz)
 
+    # In OSM, a bridge way often begins just inside the guard rails of
+    # the road below. A drivable ramp needs room outside that outline.
+    # Match the other road using its true centreline (decimetres).
+    offramps = defaultdict(list)
+    endpoints = {w: p[-1][0] for result in data.outbound.values() for w, _, p in result}
+    for result in data.secondary_bridges.values():
+        for w, _, p in result:
+            endpoints[w] = p[-1][0]
+    for c in connectors:
+        if c[5] and c[3] < 0 and c[9] == "exit":
+            offramps[endpoints[c[5][-1]]].append(c[5][0])
+    crossing_paths = []
+    for r in routes:
+        crossing_paths.append(sh.LineString(zip(r["line"][::2], r["line"][1::2])))
+    for c in connectors:
+        if c[6]:
+            crossing_paths.append(sh.LineString(zip(c[6][::2], c[6][1::2])))
+    highways = sh.STRtree(crossing_paths)
+
+    def approach(node, backwards, need):
+        # Use only directionally connected primary/trunk ways. Keep a
+        # clipped endpoint on the actual polyline. No straight extensions.
+        result = []
+        source = data.inbound if backwards else data.outbound
+        seen = set()
+        while need > 0.05:
+            options = [
+                w
+                for w in source[node]
+                if w[0] not in seen
+                and w[0] not in used
+                and w[1]["highway"] in ("trunk", "primary")
+                and not grade(w[1])
+                and w[0] in data.directed
+            ]
+            if len(options) != 1:
+                break
+            k, t, p = options[0]
+            seen.add(k)
+            ps = p[::-1] if backwards else p
+            pts = [ps[0]]
+            for v in ps[1:]:
+                _, x, z = pts[-1]
+                gap = math.hypot(v[1] - x, v[2] - z) * 0.1
+                if gap <= 0.01:
+                    continue
+                if need >= gap:
+                    pts.append(v)
+                    need -= gap
+                else:
+                    u = x + round((v[1] - x) * need / gap)
+                    w = z + round((v[2] - z) * need / gap)
+                    if (u, w) != (x, z):
+                        pts.append((-1, u, w))
+                    need = 0
+                    break
+            if len(pts) < 2:
+                break
+            result.append((k, t, pts[::-1] if backwards else pts))
+            node = pts[-1][0]
+        return result[::-1] if backwards else result
+
     groups = []
     for first in sorted(above.values()):
         if next_way(first, True):
@@ -555,7 +646,40 @@ def arterial_structures():
             "North-west",
         ]
         destination = compass[round(theta * 4 / math.pi) % 8]
-        run = stretch(city, parts)
+        path = sh.LineString(
+            [(x, z) for _, _, p in parts for _, x, z in p[:-1]] + [suffix[1:]]
+        )
+        cover = []
+        if not below:
+            for i in highways.query(path, predicate="crosses"):
+                for point in sh.get_parts(path.intersection(crossing_paths[i])):
+                    if point.geom_type == "Point":
+                        cover.append(sh.line_locate_point(path, point) * 0.1)
+        # The ramps occupy up to 84 m either side of the crown. Preserve
+        # enough level deck for even an oblique crossing of a wide road.
+        before, after = [], []
+        if cover:
+            before = approach(prefix[0], True, 115 - min(cover))
+            after = approach(suffix[0], False, 115 - length + max(cover))
+        full = before + parts + after
+        run = stretch(city, full)
+        if cover:
+            offset = sum(road_length(p) for _, _, p in before)
+            run["crown"] = [
+                round((min(cover) + offset) * 10),
+                round((max(cover) + offset) * 10),
+            ]
+            run["access"] = [w for w, t, p in before + after]
+            # Match only exact OSM node IDs at the end of an exit.
+            # Nearby lanes may cross in plan at entirely different levels.
+            joins = [
+                [i, ramp]
+                for i, node in enumerate(vertices[run["source"]])
+                for ramp in offramps.get(node, [])
+            ]
+            if joins:
+                run["joins"] = joins
+            run["source"] = first[0]
         run.update(
             exits=[], ways=[i for i, _, _ in parts], crossing=title, heading=destination
         )
