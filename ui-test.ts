@@ -264,10 +264,33 @@ if (mode === 'shared') {
   action('Share my view')
   assert($('spotLink').value.includes('heading=30.00&d=2'))
   close()
+  for (const [query, entry, url] of [
+    ['Tanamera Coffee', 'Tanamera Coffee', 'openstreetmap.org/node/11668402658'],
+    ['ht-2016-274', 'Mango', 'nparks.gov.sg'],
+    ['former telok ayer market', 'Lau Pa Sat', 'roots.gov.sg'],
+  ]) {
+    key('keydown', 'KeyM')
+    const search = $('atlasSearch')
+    search.value = query
+    search.oninput()
+    const result = $('placeMatches').querySelector('button')
+    assert(result?.textContent.includes(entry), entry)
+    result.click()
+    assert($('selection').querySelector('a').href.includes(url))
+    if (query === 'ht-2016-274') {
+      $('goTo').click()
+      await jump()
+      await step(3)
+      assert(Math.hypot(g.x + 2759.22, g.z - 268.41) < 7)
+      assert(g.items.some((t) => t.k === 62))
+      assert.equal(g.elapsed, 0)
+    } else close()
+  }
+  const before = g.z
   key('keydown', 'KeyW')
   await step(100, 75)
   key('keyup', 'KeyW')
-  assert(Math.abs(g.z - 718.73) > 0.01)
+  assert(Math.abs(g.z - before) > 0.01)
   $('pause').click()
   action('Back to my roll')
   assert(!changed.includes('at=') && changed.length > 0)

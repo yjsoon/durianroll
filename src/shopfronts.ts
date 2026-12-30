@@ -49,7 +49,10 @@ export class Shopfronts {
   private tiles = new Map<number, number>()
   private material?: T.MeshLambertMaterial
   private current = ''
-  constructor(rows: Shop[], scene: T.Scene) {
+  constructor(
+    readonly rows: Shop[],
+    scene: T.Scene,
+  ) {
     for (const shop of rows) {
       const k = shopCell(shop[1], shop[2])
       if (!this.cells.has(k)) this.cells.set(k, [])

@@ -1,3 +1,4 @@
+import { neighbourhood, treeName } from './heritage'
 import { spots, canTake, requirement, type Game, type Item } from './game'
 import { aisle, hallLocal } from './market'
 import { isSite, shortName } from './districts'
@@ -50,6 +51,8 @@ export function place(g: Game) {
       if (s.length < 25 && Math.hypot(u - x, v - z) < 50) return s
   }
   for (const [s, x1, z1, r] of localNames) if (Math.hypot(x - x1, z - z1) < r) return s
+  const zone = neighbourhood(x, z)
+  if (zone) return g.sea || g.d >= 430 || zone.name.length > 24 ? zone.area : zone.name
   let dist = Infinity,
     name = 'Singapore'
   for (const [s, u, v] of spots) {
@@ -82,6 +85,7 @@ export function nearbyBus(g: Game) {
   return found
 }
 export function label(t: Item) {
+  if (t.k === 62) return treeName(t) ?? t.name
   if (t.k === 19 && t.route) return 'Bus ' + t.route + ' · ' + t.dest
   if (t.k === 35 && t.stop) return 'Bus stop ' + t.stop
   return t.name

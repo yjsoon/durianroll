@@ -19,6 +19,7 @@ const density = [0.74, 0.25, 0.105, 0.28, 0.36, 0.17, 0.17, 0.23, 0.34]
 export function fillFraction(k: number) {
   if (k === 59 || k === 60) return 0.14
   if (k === 61) return 0.18
+  if (k === 62) return 0.26
   return density[k - 45] ?? 1
 }
 const steel = 0xa3b9bc,

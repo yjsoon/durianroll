@@ -280,6 +280,8 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 8:
     case 36:
       return [circle(dx, dz, 0.178, l)]
+    case 62:
+      return [circle(dx, dz, reach < l * 0.45 ? l * 0.034 : l * 0.32, l)]
     case 17:
     case 18:
       return [circle(dx, dz, reach < l * 0.54 ? Math.min(0.32, l * 0.043) : l * 0.24, l)]

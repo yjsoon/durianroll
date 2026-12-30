@@ -42,7 +42,9 @@ export const isFind = (it: Item) =>
   it.k >= 45 ||
   isSite(it) ||
   isMrt(it) ||
-  [1, 2, 3, 5, 6, 9, 10, 11, 13, 15, 16, 19, 21, 22, 23, 24, 25, 26, 27, 29, 42, 43, 44].includes(it.k)
+  [1, 2, 3, 5, 6, 9, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 42, 43, 44].includes(
+    it.k,
+  )
 export function shortName(t: Item) {
   if (t.k === -1) return cbd.get(t.idx!)?.short ?? t.name
   if (t.k === -2) return civicByName.get(t.name)?.short ?? t.name

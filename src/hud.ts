@@ -1,4 +1,5 @@
-import { rollLink } from './location'
+import { neighbourhood } from './heritage'
+import { clearViewpoint, rollLink } from './location'
 import { meter } from './combo'
 import { singleDeck } from './fleet'
 import { sets } from './sets'
@@ -339,6 +340,9 @@ export class Hud {
       : g.count.toLocaleString() + ' picked up'
     this.dist = place(g)
     el('district').textContent = this.dist
+    const area = neighbourhood(g.x, g.z)
+    el('district').title = area?.title ?? this.dist
+    el('location').setAttribute('aria-label', 'Map · ' + this.dist + (area ? ' · ' + area.title : ''))
     const service = nearbyBus(g)
     el('service').hidden = !service
     if (service) {
@@ -578,7 +582,7 @@ export class Hud {
     this.panel = ''
     this.paused = false
   }
-  async jump(x: number, z: number, yaw = heading, wait = 0, exact = false) {
+  async jump(x: number, z: number, yaw = heading, wait = 0, exact = false, approach?: Destination) {
     const g = this.g
     if (this.travelling || g.trial || g.sea || g.showcase > 0) return
     this.travelling = true
@@ -596,11 +600,15 @@ export class Hud {
         this.notify('Couldn’t reach that street. Try again in a moment.')
         return
       }
-      this.course = undefined
+      this.course = approach
       g.yaw = landing?.yaw ?? yaw
+      if (approach) {
+        clearViewpoint(g)
+        this.notify(approach.name)
+      }
       this.arrive()
       this.lastGrowth = g.elapsed
-      this.lastMessage = 0
+      if (!approach) this.lastMessage = 0
       this.ticker.until = -1
       this.lastMap = -1
     } finally {
@@ -708,7 +716,15 @@ export class Hud {
         '</strong><small>' +
         (note ? escapeHTML(note) + ' · ' : '') +
         distance +
-        ' away</small></div>' +
+        ' away</small>' +
+        (place.source
+          ? '<a target="_blank" rel="noopener noreferrer" href="' +
+            escapeHTML(place.source) +
+            '">' +
+            (kind === 'monument' ? 'NHB history' : kind === 'tree' ? 'NParks profile' : 'OSM listing') +
+            ' ↗</a>'
+          : '') +
+        '</div>' +
         (g.trial || place.locked
           ? ''
           : '<button id="track">' + (cancel ? 'Clear pin' : 'Track') + '</button>') +
@@ -728,7 +744,8 @@ export class Hud {
             const input = el('findStop') as HTMLInputElement
             input.value = code
             input.dispatchEvent(new Event('input'))
-          } else if (landing) void this.jump(...landing)
+          } else if (landing && place.yaw !== undefined) void this.jump(...landing, place.yaw, 0, true, place)
+          else if (landing) void this.jump(...landing)
           else void this.jump(x, z)
         }
     }
@@ -745,6 +762,71 @@ export class Hud {
     el('zoomOut').onclick = () => atlas.scale(0.5)
     el('nation').onclick = () => atlas.home()
     el('locate').onclick = () => atlas.here()
+    if (!g.sea) {
+      const input = el('atlasSearch') as HTMLInputElement
+      const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('[data-places]')
+      const output = el('placeMatches')
+      let kind = 'all'
+      const results = () => {
+        output.replaceChildren()
+        output.hidden = kind === 'all' && !input.value.trim()
+        for (const b of buttons) b.setAttribute('aria-pressed', String(kind === b.dataset.places))
+        if (output.hidden) return
+        const found = atlas.search(input.value, kind)
+        if (!found.length) {
+          output.textContent = 'No places found.'
+          return
+        }
+        let offset = 0
+        const more = () => {
+          for (const t of found.slice(offset, offset + 16)) {
+            const button = document.createElement('button')
+            button.className = 'atlas-result'
+            const detail =
+              t.kind === 'tree' || t.kind === 'monument'
+                ? t.note
+                : t.kind === 'shop'
+                  ? 'Shop · ' + t.note
+                  : t.note || t.kind
+            button.innerHTML =
+              '<b>' +
+              escapeHTML(t.name) +
+              '</b><span>' +
+              distanceLabel(Math.hypot(g.x - t.x, g.z - t.z)) +
+              '</span><small>' +
+              escapeHTML(detail ?? '') +
+              '</small>'
+            button.onclick = () => {
+              atlas.locate(t)
+              output.hidden = true
+              this.dialog.scrollTop = 0
+              el('atlas').focus({ preventScroll: true })
+            }
+            output.appendChild(button)
+          }
+          offset += 16
+          if (offset < found.length) {
+            const next = document.createElement('button')
+            next.className = 'atlas-result'
+            next.textContent = 'More places · ' + (found.length - offset) + ' left'
+            next.onclick = () => {
+              next.remove()
+              more()
+            }
+            output.appendChild(next)
+          }
+        }
+        more()
+      }
+      input.oninput = results
+      input.onfocus = results
+      for (const b of buttons)
+        b.onclick = () => {
+          kind = b.dataset.places!
+          results()
+        }
+      results()
+    }
   }
   show(which: string) {
     const g = this.g
@@ -1079,8 +1161,12 @@ export class Hud {
       }
     } else if (which === 'map') {
       title = 'Singapore'
+      const district = neighbourhood(g.x, g.z)
       const disabled = g.trial || g.sea || g.showcase > 0
       body =
+        (g.sea || !district
+          ? ''
+          : '<div class="atlas-here">' + icon('pin') + escapeHTML(district.title) + '</div>') +
         '<canvas id="atlas" width="950" height="640" tabindex="0" aria-label="Singapore map. Drag or use arrow keys to pan. Use plus and minus to zoom, then press Enter to select a place."></canvas>' +
         '<div class="mapTools"><button id="nation">' +
         icon('map') +
@@ -1090,7 +1176,10 @@ export class Hud {
         '<div id="selection" hidden></div>' +
         (g.sea
           ? ''
-          : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span></div>') +
+          : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span><span>Heritage tree</span><span>Monument</span></div>' +
+            '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Find a place, shop or tree">' +
+            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="shop">Shops</button></div>' +
+            '<div id="placeMatches" hidden></div>') +
         '<p class="mapHint">' +
         (disabled
           ? g.sea
@@ -1267,6 +1356,7 @@ export class Hud {
       body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
    <p>Contains LTA, HDB and <a href="https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view" target="_blank">NEA hawker centre data</a> under the Singapore Open Data Licence. Also uses Google Open Buildings heights, Meta and WRI canopy data, ESA WorldCover and GEDTM30 terrain.</p>
    <p>Additional road markings, signals, pedestrian bridges and building details use the <a href="https://singaride.com/map-data/" target="_blank">SingaRide map</a> by Rajiv Cheriyan, including LTA and Overture Maps contributors. Signal cycles are simulated. <a href="/map/RIDE.txt" target="_blank">Credits and adapted data under ODbL 1.0</a>.</p>
+   <p>Subzones from URA Master Plan 2025, Heritage Trees from NParks and Monuments from the National Heritage Board via data.gov.sg. <a href="/map/NEIGHBOURHOODS.txt" target="_blank">Sources and Singapore Open Data Licence</a>.</p>
    <p>Shop names and positions come from © OpenStreetMap contributors. The signs and displays are illustrative. <a href="/map/SHOPS.txt" target="_blank">Shopfront credits and data</a>.</p>
    <p>Selected stop and service information © Land Transport Authority, via <a href="https://github.com/cheeaun/sgbusdata" target="_blank">Chee Aun’s SG Bus Data</a>. Destination displays use abbreviated terminus names. Vehicle types, arrivals and journeys along local street segments are simulated. Stop name casing checked upstream with SimplyGo / TransitLink. <a href="/map/streets/CREDITS.txt" target="_blank">Island-wide street sources</a>.</p>
    <p>The upstairs food centre is an original interpretation of Tiong Bahru Market at 30 Seng Poh Road. The playable aisle represents part of its 83 cooked food stalls.</p>

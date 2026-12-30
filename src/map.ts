@@ -981,7 +981,7 @@ export class IslandMap {
         continue
       const coarse =
         Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
-        Math.max(s.s * ([17, 18].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
+        Math.max(s.s * ([17, 18, 62].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
       const key = s.sign !== undefined ? 200 + s.sign : s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {

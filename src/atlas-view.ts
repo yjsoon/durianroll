@@ -1,3 +1,4 @@
+import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
 import { landingPlace, downtownItems, stationVisits } from './visits'
 import { distanceLabel } from './finds'
@@ -6,7 +7,17 @@ import type { IslandMap } from './map'
 import { drawPaths } from './radar'
 import { start } from './market'
 
-type Kind = 'district' | 'food' | 'landmark' | 'island' | 'stop' | 'rail' | 'tower'
+type Kind =
+  | 'district'
+  | 'food'
+  | 'landmark'
+  | 'island'
+  | 'stop'
+  | 'rail'
+  | 'tower'
+  | 'tree'
+  | 'monument'
+  | 'shop'
 export type Destination = {
   name: string
   x: number
@@ -14,6 +25,9 @@ export type Destination = {
   kind: Kind
   id?: string
   note?: string
+  source?: string
+  yaw?: number
+  words?: string
   landing?: [number, number]
   code?: string
   locked?: boolean
@@ -32,6 +46,9 @@ const colors: Record<Kind, string> = {
   landmark: '#018575',
   tower: '#027465',
   rail: '#a44379',
+  tree: '#3f842b',
+  monument: '#954027',
+  shop: '#8754ae',
 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const contains = (r: Rect, p: Point) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h
@@ -95,6 +112,25 @@ function destinations(g: Game): Destination[] {
       kind: t.k === -1 ? 'tower' : 'rail',
       note: 'Collect at ' + requirement(t.s * 4),
       landing: landingPlace(t),
+    })
+  }
+  for (const p of heritage) {
+    const collected = p.id && g.taken.has(p.id)
+    const note =
+      p.kind === 'tree'
+        ? p.note + ' · ' + (collected ? 'Collected' : 'Collect at ' + requirement(heritageHeight * 4))
+        : 'National monument · ' + p.note
+    pins.push({
+      name: p.name,
+      kind: p.kind,
+      x: p.x,
+      z: p.z,
+      id: p.id,
+      note,
+      words: p.text,
+      landing: p.approach,
+      source: p.url,
+      yaw: p.yaw,
     })
   }
   return pins
@@ -217,6 +253,38 @@ export class AtlasView {
     this.zoom = g.sea ? 1.72 : clamp(3800 / g.d, 2, 32)
     this.select()
   }
+  search(query: string, kind: string) {
+    const words = query.trim().toLowerCase().split(/\s+/)
+    const { game: g } = this.map
+    const matches = (s: string) => words.every((w) => s.includes(w))
+    const found = this.anchors.filter(
+      (t) => (kind === 'all' || kind === t.kind) && matches(t.words ?? t.name.toLowerCase()),
+    )
+    if ((kind === 'shop' || (query.trim().length >= 2 && kind === 'all')) && g.shops) {
+      for (const [id, x, z, yaw, , name, style, num, gap] of g.shops.rows) {
+        if (g.omitted.has(id) || g.taken.buildings[id] || gap < 2.4) continue
+        if (!matches(name.toLowerCase() + ' ' + style)) continue
+        const dist = Math.min(5.15, gap - 0.54)
+        found.push({
+          x,
+          z,
+          name,
+          kind: 'shop',
+          note: neighbourhood(x, z)?.title ?? 'Shopfront',
+          landing: [x + Math.sin(yaw) * dist, z + Math.cos(yaw) * dist],
+          yaw: -yaw,
+          source: 'https://www.openstreetmap.org/node/' + num,
+        })
+      }
+    }
+    return found.sort((a, b) => Math.hypot(g.x - a.x, g.z - a.z) - Math.hypot(g.x - b.x, g.z - b.z))
+  }
+  locate(t: Destination) {
+    this.cx = t.x
+    this.cz = t.z
+    this.zoom = t.kind === 'district' ? 8 : t.kind === 'shop' || t.kind === 'tree' ? 60 : 35
+    this.select(t)
+  }
   showIsland(id: string) {
     const chosen = this.anchors.find((t) => t.id === id)
     if (!chosen) return
@@ -334,6 +402,7 @@ export class AtlasView {
     this.hits.length = this.captions.length = 0
     this.base()
     const pins = this.anchors.slice()
+    if (this.chosen?.kind === 'shop') pins.push(this.chosen)
     if (!g.sea && this.zoom >= 10 && g.traffic) {
       for (const [x, z, code, name] of g.traffic.stopsAround(this.cx, this.cz, (w * 0.53) / this.k)) {
         pins.push({ x, z, name, code, note: 'Bus stop ' + code, kind: 'stop' })
@@ -356,7 +425,13 @@ export class AtlasView {
     p.lineJoin = 'round'
     const selected = (t: Destination) => this.chosen?.name === t.name && this.chosen.x === t.x
     for (const t of pins) {
-      if (!selected(t) && ((t.kind === 'rail' && this.zoom < 4.2) || (t.kind === 'tower' && this.zoom < 11)))
+      if (
+        !selected(t) &&
+        ((t.kind === 'rail' && this.zoom < 4.2) ||
+          (t.kind === 'tower' && this.zoom < 11) ||
+          (t.kind === 'tree' && this.zoom < 18) ||
+          (t.kind === 'monument' && this.zoom < 13))
+      )
         continue
       const c = this.at(t.x, t.z),
         { x, y } = c

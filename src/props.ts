@@ -1,3 +1,5 @@
+import { oldTree } from './fig'
+import { heritageTree, heritageHeight } from './heritage'
 import { poleModel, bridgeModel, streetSpecs } from './crossings'
 import { crossing, signal, overhead } from './wayfinding'
 import { household, householdModel } from './estate'
@@ -60,6 +62,7 @@ export const specs = [
   ...moreCars,
   ['Golden kopi', 0.15, 'Six seconds of snack power!'],
   ...streetSpecs,
+  ['Heritage tree', heritageHeight, 'So old, still standing tall!'],
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -67,6 +70,11 @@ export function model(k: number) {
   const saved = cache.get(k)
   if (saved) return saved
   if (k === overhead) return bridgeModel(undefined, true)
+  if (k === heritageTree) {
+    const geo = oldTree()
+    cache.set(k, geo)
+    return geo
+  }
   if (k === crossing || k === signal) {
     const geo = poleModel(k, true)
     cache.set(k, geo)
@@ -388,6 +396,10 @@ export function bus(route: string, dest: string) {
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
   if (k === overhead) return bridgeModel(undefined, true)
+  if (k === heritageTree) {
+    if (!coarse.has(k)) coarse.set(k, oldTree(true))
+    return coarse.get(k)!
+  }
   if (k === crossing || k === signal) {
     const geo = poleModel(k, true)
     cache.set(k, geo)

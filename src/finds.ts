@@ -1,3 +1,5 @@
+import { treeName } from './heritage'
+import { cbd } from './cbd'
 import ids from './finds.json'
 import { isSite, shortName } from './districts'
 import { railCode } from './mrt-data'
@@ -32,7 +34,8 @@ export const badgeInfo = (t: Item) => {
   if (t.k === -5 || t.k === -6) return railCode(t) + ' · ' + format(t.s)
   if (t.k === -3) return distanceLabel(t.s) + ' across'
   if (t.k === 19 && t.dest) return t.dest
-  if (t.k === -1) return format(t.s) + ' tall'
+  if (t.k === 62) return treeName(t) ?? 'NParks'
+  if (t.k === -1) return format(t.s) + ((cbd.get(t.idx!)?.height ?? t.s) < t.s ? ' across' : ' tall')
   if (isSite(t)) return 'Landmark'
   return format(t.s)
 }

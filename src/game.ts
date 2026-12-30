@@ -1,3 +1,4 @@
+import { trees, byTrunk } from './heritage'
 import type { Shopfronts } from './shopfronts'
 import { overhead, overpasses } from './wayfinding'
 import type { TrialGhost } from './ghost'
@@ -615,6 +616,9 @@ export class Game {
       for (const br of overpasses)
         if (Math.abs(br.x - this.x) < d + br.r && Math.abs(br.z - this.z) < d + br.r) this.contact(br)
     if (!this.sea) this.shops?.contact(this, this.touchDoor)
+    if (d >= 150)
+      for (const tree of trees)
+        if (Math.abs(tree.x - this.x) < d * 0.61 && Math.abs(tree.z - this.z) < d * 0.61) this.contact(tree)
     const rail = this.mrt?.near(this.x, this.z, d * 0.78 + 90)
     if (rail) {
       for (const t of rail) if (t.k === -8) this.contact(t)
@@ -747,6 +751,7 @@ export function extras(x: number, z: number, diam: number, chunks: Chunk[]) {
     return f < -14 || f > 100 || r < -70 || r > 11
   }
   const near = (u: number, v: number, d = range) => Math.abs(x - u) < d && Math.abs(z - v) < d
+  for (const tree of trees) if (near(tree.x, tree.z, Math.max(range, 168))) p.push(tree)
   for (const chunk of chunks) {
     if (diam < 74)
       for (const [u, v, bearing, kind] of chunk.sign || []) {
@@ -766,7 +771,7 @@ export function extras(x: number, z: number, diam: number, chunks: Chunk[]) {
         p.push(sign)
       }
     for (const [u, v, h] of chunk.t || [])
-      if (near(u, v, Math.max(range, 120)) && outskirts(u, v))
+      if (near(u, v, Math.max(range, 120)) && outskirts(u, v) && !byTrunk(u, v))
         p.push(makeProp('t' + u + '/' + v, h < 8 ? 17 : 18, u, v, 0, clamp(h, 5, 21)))
     for (const [u, v] of chunk.l || [])
       if (near(u, v, Math.max(range, 100)) && outskirts(u, v)) p.push(makeProp('l' + u + '/' + v, 20, u, v))

@@ -1,0 +1,40 @@
+Roll Lah! Singapore | Neighbourhoods and heritage
+
+Contains information from the following datasets accessed on
+30 December 2026 via data.gov.sg. Made available under the terms of
+the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+Urban Redevelopment Authority
+Master Plan 2025 Subzone Boundary (No Sea), 11 December 2026
+https://data.gov.sg/datasets/d_704b5fbe9ee060fee8c73287ea023668/view
+
+National Parks Board
+Heritage Trees, 29 October 2026
+https://data.gov.sg/datasets/d_644ff187b6d14d6316f47284a4a6c81f/view
+
+National Heritage Board
+Monuments, 16 April 2026
+https://data.gov.sg/datasets/d_b29c230ec6b609e29ed42f71ca9a8767/view
+
+We use the 332 subzones as game labels. Their edges have been simplified
+and may differ by several metres from the official boundaries. Street names
+and familiar districts around the market take precedence in the HUD.
+
+The map shows 255 NParks trees and 77 NHB monuments. Its pins use the
+source point coordinates. Each detail card links to the government entry.
+Monuments mark places to visit. Some have a separate collectible building
+model. The game uses a representative 22 m tree with a small green plaque.
+Individual heights are illustrative. Twenty-eight trunks were moved
+by up to 10.1 m so they clear buildings, traffic and water in the game.
+Jump locations are nearby open areas with estimated lines of approach.
+They are for playing the game. They do not establish real-world access.
+
+The approach coordinates are derived using the street and building
+database described in CREDITS.txt and streets/CREDITS.txt.
+© OpenStreetMap contributors. The adapted database can be downloaded
+under ODbL 1.0. Coordinates are metres east and south of 103.856 E, 1.285 N.
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/raw/main/src/neighbourhoods.json
+https://github.com/yjsoon/durianroll/raw/main/src/heritage.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_neighbourhoods.py
