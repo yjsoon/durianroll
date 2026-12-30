@@ -1,7 +1,7 @@
 import { Directions } from './directions'
 import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
-import { cruiseControl, joinRoad } from './road-level'
+import { cruiseControl, joinRoad, takeExit, continuation } from './road-level'
 import { clearViewpoint, rollLink } from './location'
 import { meter } from './combo'
 import { singleDeck } from './fleet'
@@ -22,6 +22,7 @@ import {
   Ticker,
   impact,
   knockTone,
+  cruiseCue,
   place,
   nearbyBus,
   label,
@@ -63,7 +64,7 @@ const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
- <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><button id="cruise" hidden></button><div id="service" hidden></div><div id="target" hidden></div></div>
+ <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
  <div id="impact" hidden></div>
@@ -141,6 +142,13 @@ export class Hud {
       this.enable()
       cruiseControl(g)
       el('cruise').blur()
+      this.lastMap = -1
+    }
+    el('slip').onclick = () => {
+      if (this.paused || this.watching) return
+      this.enable()
+      takeExit(g)
+      el('slip').blur()
       this.lastMap = -1
     }
     g.bump = (t, power) => {
@@ -423,18 +431,16 @@ export class Hud {
       !this.watching && !g.cruise && (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
     if (g.spotting && g.air) g.air.focus = objective ? objective.id : undefined
     target.hidden = !objective
-    if (g.cruise && g.carriage) {
-      const { road, at } = g.carriage
-      const next = road.exits.find((e) => e.at > at && e.ref)
+    const cue = cruiseCue(g)
+    const exit = el('slip')
+    exit.hidden = !cue?.canTurn || cruise.hidden
+    if (cue && !exit.hidden) {
+      exit.setAttribute('aria-pressed', String(cue.armed))
+      exit.title = cue.armed ? 'Cancel this exit · Z' : 'Take this exit · Z'
+      exit.textContent = (cue.armed ? '✓ ' : '') + cue.text + '  ·  Z'
+    } else if (cue && !this.watching) {
       target.hidden = false
-      target.textContent = next
-        ? 'Exit ' +
-          next.ref +
-          ' · ' +
-          (next.towards[0] || next.name || road.to) +
-          ' · ' +
-          format(Math.round(next.at - at))
-        : 'Towards ' + road.to
+      target.textContent = cue.text
     }
     if (objective) {
       const dx = objective.x - g.x,
@@ -455,7 +461,7 @@ export class Hud {
       w = canvas.width,
       h = canvas.height
     const inside = g.indoors
-    const range = inside ? Math.max(7, 6 * g.d) : g.sea ? 22000 : Math.max(87, g.d * 7)
+    const range = inside ? Math.max(7, 6 * g.d) : g.sea ? 22000 : g.cruise ? 174 : Math.max(87, g.d * 7)
     const k = w / (2 * range)
     const cx = g.x,
       cz = g.z
@@ -496,6 +502,25 @@ export class Hud {
       }
     } else {
       this.radar.paint(p, this.map, range)
+      if (g.cruise && g.carriage) {
+        const { road, at } = g.carriage
+        p.save()
+        p.beginPath()
+        for (let i = 0; i <= range * 1.45; i += 5) {
+          const spot = continuation(road, at + i, g.turnOff)
+          const pos = spot.road.point(spot.at)
+          if (!i) p.moveTo(pos.x, pos.z)
+          else p.lineTo(pos.x, pos.z)
+        }
+        p.lineJoin = p.lineCap = 'round'
+        p.strokeStyle = '#084138'
+        p.lineWidth = 10 / k
+        p.stroke()
+        p.strokeStyle = g.turnOff || road.link ? '#ffda36' : '#63ffce'
+        p.lineWidth = 6 / k
+        p.stroke()
+        p.restore()
+      }
       if (g.sea || range >= 1400) {
         for (const s of g.sea ? g.islands : g.special) {
           if (g.taken.has(s.id)) continue
@@ -760,7 +785,7 @@ export class Hud {
       const { name, x, z, note, kind, landing, code } = place
       const distance = format(Math.hypot(g.x - x, g.z - z))
       const cancel = this.course?.name === name && this.course.x === x
-      const highway = place.route !== undefined ? g.express?.roads[place.route] : undefined
+      const highway = place.route !== undefined ? g.express?.all[place.route] : undefined
       const limit = highway && highway.span(place.metres ?? 0).grade < 0 ? 4.5 : 6.3
       const large = highway && g.d > limit
       const go = !large && !g.sea && !g.trial && g.showcase === 0
@@ -988,8 +1013,8 @@ export class Hud {
    <p class="status">${g.sets.count}/${sets.length} sets · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
-   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b></div>
-   <p>Try Map → Roads. On an expressway, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap again to stop.</p>
+   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b></div>
+   <p>Try Map → Roads. On an expressway, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
    <p>Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>

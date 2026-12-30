@@ -1,4 +1,4 @@
-import { cruiseControl, joinRoad } from './road-level'
+import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
 import { clearViewpoint, readLocation } from './location'
@@ -55,7 +55,7 @@ async function launch() {
   else if (route) {
     el('loadtext').textContent = 'Finding your road…'
     el('firstTip').textContent =
-      'On an expressway, tap Cruise or press X to follow traffic. Steer left or right and tap again to stop.'
+      'On an expressway, tap Cruise or press X to follow traffic. Tap an exit or press Z to take it.'
   }
   const dataLoading = Promise.all([
     load<Overview>('overview'),
@@ -397,8 +397,14 @@ async function launch() {
       return
     }
     if (hud.paused) return
+    if (!e.repeat && e.code === 'KeyZ') {
+      if (!watch) takeExit(game)
+      hud.lastMap = -1
+      return
+    }
     if (!e.repeat && e.code === 'KeyX') {
       if (!watch) cruiseControl(game)
+      hud.lastMap = -1
       return
     }
     if (!e.repeat && e.code === 'KeyF') {

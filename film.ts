@@ -7,6 +7,7 @@ import { format, type Game, type Item } from './src/game'
 import {
   impact,
   knockTone,
+  cruiseCue,
   place,
   nearbyBus,
   Ticker,
@@ -194,20 +195,13 @@ export async function filmHud() {
         box(20, 184, len(speed) + 28, 27, 14, '#006b52')
         p.fillStyle = paper
         p.fillText(speed, 34, 198)
-        const { road, at } = g.carriage
-        const next = road.exits.find((e) => e.at > at && e.ref)
-        if (next) {
-          const txt =
-            'Exit ' +
-            next.ref +
-            '   ·   ' +
-            (next.towards[0] || next.name || road.to) +
-            '   ·   ' +
-            format(Math.round(next.at - at))
+        const cue = cruiseCue(g)
+        if (cue) {
+          const txt = (cue.armed ? 'Taking ' : '') + cue.text
           font(16)
           const length = len(txt) + 32
-          box((1024 - length) / 2, h - 54, length, 33, 17, pill)
-          p.fillStyle = paper
+          box((1024 - length) / 2, h - 54, length, 33, 17, cue.armed ? '#ffda52' : pill)
+          p.fillStyle = cue.armed ? '#163649' : paper
           p.fillText(txt, (1024 - length) / 2 + 16, h - 38)
         }
       }

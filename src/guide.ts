@@ -5,6 +5,37 @@ import { isSite, shortName } from './districts'
 import { inPoly } from './geo'
 import { isMrt } from './mrt-data'
 import { specs } from './props'
+import { upcoming } from './road-level'
+
+export function cruiseCue(g: Game) {
+  if (!g.cruise || !g.carriage) return
+  const { road, at } = g.carriage
+  const distance = (metres: number) =>
+    metres >= 1000 ? (metres / 1000).toFixed(1) + ' km' : Math.max(1, Math.round(metres)) + ' m'
+  const next = upcoming(g)
+  if (next) {
+    const choice = next.choice
+    const name = choice?.name || next.towards[0] || next.name || road.to
+    const prefix = next.ref ? 'Exit ' + next.ref + ' · ' : ''
+    const armed = !!choice && g.turnOff === choice
+    const arrow = !choice ? '' : choice.side > 0 ? '↗ ' : '↖ '
+    return {
+      text: arrow + prefix + name + ' · ' + distance(next.at - at),
+      canTurn: !!choice,
+      armed,
+    }
+  }
+  const nextRoad = road.merge?.road ?? road.next
+  const target = nextRoad ? 'Join ' + (nextRoad.link?.label ?? nextRoad.code) : 'Free steering'
+  return {
+    text:
+      !road.link && road.length - at > 1000
+        ? 'Towards ' + road.to
+        : target + ' · ' + distance(road.length - at),
+    canTurn: false,
+    armed: false,
+  }
+}
 
 export const stages = [
   0.42, 1, 2, 4, 8, 16, 35, 48, 100, 250, 500, 1000, 1600, 4000, 10000, 20000, 38560, 51176, 203024, 210000,

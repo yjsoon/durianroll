@@ -1,7 +1,7 @@
 /** Run the real scene and fixed-step demo, reading the map worker's payloads
  * locally. No position, pickup or diameter overrides. Use --frames to record
  * selected seconds or --video to stream full-resolution frames to ffmpeg. */
-import { joinRoad, cruiseControl } from './src/road-level'
+import { joinRoad, cruiseControl, takeExit } from './src/road-level'
 import { finishTiles } from './tiles-test'
 import { filmHud } from './film'
 import { createCanvas } from '@napi-rs/canvas'
@@ -139,7 +139,7 @@ const roadName = option('--road', '')
 if (roadName) {
   const pin = map.roads.find(roadName)
   if (pin?.route === undefined || !pin.landing) throw new Error('Choose an expressway, e.g. --road ECP')
-  const road = g.express!.roads[pin.route]
+  const road = g.express!.all[pin.route]
   const at = Number(option('--metres', String(pin.metres)))
   assert(Number.isFinite(at) && at >= 0 && at < road.length)
   const p = road.point(at)
@@ -152,6 +152,10 @@ if (roadName) {
   view.arrive()
   await finishTiles()
   cruiseControl(g)
+  if (process.argv.includes('--take-exit')) {
+    takeExit(g)
+    assert(g.turnOff, 'No connected exit ahead')
+  }
 }
 const pickLog: any[] = []
 g.pickup = (it) => {

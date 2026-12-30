@@ -1925,6 +1925,7 @@ button.geocard {
   }
 }
 
+#slip,
 #cruise {
   font:
     700 15px Fredoka,
@@ -1938,11 +1939,26 @@ button.geocard {
   pointer-events: auto;
   box-shadow: 0 2px var(--navy);
 }
+#slip {
+  background: var(--paper);
+  white-space: normal;
+  max-width: min(46vw, 395px);
+  line-height: 1.18;
+}
+#slip[aria-pressed='true'] {
+  background: #ffda52;
+}
+@media (max-width: 640px) and (min-height: 436px) {
+  #slip {
+    max-width: 64vw;
+  }
+}
 #cruise[aria-pressed='true'] {
   background: #006b52;
   color: white;
 }
 @media (max-width: 650px) {
+  #slip,
   #cruise {
     font-size: 13px;
     padding: 5px 9px;
