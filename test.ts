@@ -62,6 +62,7 @@ const get = (key: string) => {
 function setup() {
   const g = new Game()
   g.configure(overview, sky, [...marketSites(), ...specials])
+  g.loadOpenings(read('passages'))
   const chunks = [get('-2_0'), get('-2_-1')]
   for (const c of chunks) {
     g.passages.add(c.r)

@@ -135,6 +135,22 @@ for (const [i, x, z] of drives) {
   assert(contact(i, x, z, plan.limit + 0.012) > 0.2, 'headroom ' + i)
 }
 console.log(drives.length + ' secondary passages and CBD drop-offs, both sides of the height gate')
+// A road ending on a continuous wall is not an entrance. Even if the
+// line overlaps the wall, it cannot disable its collision.
+const blank = g.sky.findIndex(
+  (_, i) => !g.omitted.has(i) && !g.opening(i) && !cbd.has(i) && !g.housing?.byIndex.has(i),
+)
+const [u, v] = g.sky[blank]
+g.footprints.set(blank, [
+  [u, v - 1],
+  [u + 1, v - 1],
+  [u + 1, v + 1],
+  [u, v + 1],
+])
+g.passages.add([[5, 'dead end', [u - 8, v, u, v]]], 'door')
+assert(g.passages.has(u, v))
+assert(contact(blank, u - 0.03, v, 0.6) > 0.23, 'garage wall must stay solid')
+g.passages.remove('door')
 const link = g.openings.get(74185)!
 const a: Pt = [-155.9, -1577.85]
 assert.equal(contact(74185, ...a, 4.48), 0)

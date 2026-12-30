@@ -37,6 +37,7 @@ import { Boom } from './src/boom'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 const street = new Game()
 street.configure(read('overview'), read('sky').sky, [])
+street.loadOpenings(read('passages'))
 const tile = read('-1_0')
 street.passages.add(tile.r)
 for (const [, , , p, i] of tile.b)
@@ -53,13 +54,23 @@ const boom = new Boom()
 const cast = (dt = 0) => boom.measure(street, street.d, street.d * 3.81, 0.1, 0, dt, 0)
 assert.deepEqual(cast(), { radius: street.d * 3.81, lift: 0 })
 for (const [idx, t] of cbd) {
-  const plan = cbdBase(idx)!
-  // Start at an actual wall. Some sites cover more than one building part.
-  const [x, z] = plan[0]
-  Object.assign(street, { x, z, d: 1 })
-  clearViewpoint(street)
-  assert(polygon(street.x, street.z, plan, t.height).distance >= 0.49, t.name)
-  assert(Math.hypot(street.x - x, street.z - z) < 47, t.name)
+  // At street level, test every lobby wall independently. Also check
+  // the original podium footprint with a ball too big to fit underneath.
+  const floors = t.arcade
+    ? ([
+        [1, t.arcade.parts.map((p) => p.wall)],
+        [4.2, [cbdBase(idx)!]],
+      ] as const)
+    : ([[1, [cbdBase(idx)!]]] as const)
+  for (const [d, faces] of floors)
+    for (const face of faces) {
+      const [x, z] = face[0]
+      Object.assign(street, { x, z, d })
+      clearViewpoint(street)
+      for (const plan of faces)
+        assert(polygon(street.x, street.z, plan, t.height).distance >= d * 0.49, t.name + ' ' + d)
+      assert(Math.hypot(street.x - x, street.z - z) < 47, t.name)
+    }
 }
 Object.assign(street, { x: -717.6, z: 707, d: 1, yaw: 2.09 })
 const close = cast()

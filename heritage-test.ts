@@ -12,6 +12,7 @@ const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' +
 const overview = read('overview'),
   g = new Game()
 g.configure(overview, read('sky').sky, cityItems())
+g.loadOpenings(read('passages'))
 g.onDeck = false
 assert.equal(trees.length, 255)
 assert.equal(new Set(trees.map((t) => t.id)).size, trees.length)

@@ -1,5 +1,5 @@
 import { lowerFloor, upperTrim } from './passage-art'
-import { Passages, type Passage, type PassageRow } from './passages'
+import type { Passage, PassageRow } from './passages'
 import { placeGantries } from './erp'
 import { GantryView } from './erp-art'
 import { deckArt, serviceBays } from './deck-art'
@@ -594,10 +594,7 @@ export class IslandMap {
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
-    this.game.openings = new Passages(
-      passages.filter(([i]) => !cbd.has(i) && !this.game.omitted.has(i)),
-      this.game.sky,
-    )
+    this.game.loadOpenings(passages)
     void load<CornerLayer>('corners')
       .then((data) => {
         this.game.corners = new Corners(data)

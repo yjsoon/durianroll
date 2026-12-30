@@ -131,6 +131,16 @@ def posts(shape, mask, shops):
 # mapped in the source. Keep the surveyed pier edges on the main lane.
 secondary = {5128, 34546, 27152, 77640}
 
+# Driveways can pass *between* two walls without intersecting the footprint,
+# even if the gap is narrower than the durian. Recess these walls along
+# the existing alignments at Amtech (157/159 Sin Ming Rd), the northern
+# industrial estate and the bend where Hokien and China Streets meet.
+narrow = {59186, 59187, 37498, 37499, 71280}
+# Parking entrances at PIXEL (10 Central Exchange Green), 434 Fernvale
+# Road and the shared driveway at 8 Club Street. The last driveway ends
+# at the edge of two overlapping building records.
+narrow.update([34585, 89006, 67979, 67987])
+
 # The custom tower mesh has a different footprint at street level in
 # several cases. Cut the road through that actual lobby perimeter.
 lobbies = {68359, 68415, 71018, 71092, 71373, 71404, 71484, 71489, 74477, 74495}
@@ -236,6 +246,7 @@ def build():
         if (
             not exact
             and i not in lobbies
+            and i not in narrow
             and minimum < 2.2
             and not canopy
             and sum(d for _, d in features) < 0.32
@@ -315,6 +326,8 @@ def build():
                 lower = min(h - 0.4, 6.08 if tall else 5.05 if through else 3.88)
                 indices = [j for j in indices if lanes[j].distance(shape) < 0.7]
                 mask = sh.union_all([roadmask(roads[j]) for j in indices])
+                if i in narrow:
+                    assert mask.intersects(shape)
                 foot = shape - mask
                 # Keep courtyards open at street level. Tiny slivers from almost
                 # coincident driveways yield zero-area triangles when quantised.

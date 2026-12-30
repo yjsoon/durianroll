@@ -47,6 +47,12 @@ w1253208514, Frasers Tower w1253902992 and w1253902993, The Sail
 w824503645, Marina Bay Residences w1090373248. Some lanes are private.
 The game makes no claims about real vehicle access or permissions.
 
+At 157 and 159 Sin Ming Road, the Amtech buildings have a mapped gap
+of only 27 cm across a one-way service road. Ground floors are set back
+along that road (w464772303), the industrial parking aisle w707024397,
+China Street at Hokien Street, and the entrances at PIXEL, 434 Fernvale
+Road and 8 Club Street (w203584191, w929545434 and w1547718960).
+
 Rebuild after generating the map, malls, shops and housing, including the deck
 approach check. Use Python 3.11+, NumPy and Shapely 2.1+.
 python -B public/map/build_passages.py /path/to/fly-around-sg

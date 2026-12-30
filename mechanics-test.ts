@@ -29,6 +29,7 @@ const traffic = read('life')
 function setup() {
   const g = new Game()
   g.configure(data, sky, [...marketSites(), ...cityItems()])
+  g.loadOpenings(read('passages'))
   for (const c of chunks) {
     g.passages.add(c.r)
     for (const [, , name, p, i] of c.b) {

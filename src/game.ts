@@ -1,5 +1,5 @@
 import { erp, frames, crossedERP, type Gantry } from './erp'
-import { Passages, passageContacts, type Passage } from './passages'
+import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
 import { deckContacts, deckLimit, planDeck, type VoidDeck } from './void-deck'
 import { setFlatHeights, type Housing } from './housing'
 import type { Corners } from './corners'
@@ -363,6 +363,12 @@ export class Game {
     })
     return active
   }
+  loadOpenings(rows: PassageRow[]) {
+    this.openings = new Passages(
+      rows.filter(([i]) => !this.omitted.has(i) && !cbd.has(i)),
+      this.sky,
+    )
+  }
   opening(i: number) {
     const site = cbd.get(i)
     return site ? site.arcade : this.openings.get(i)
@@ -372,7 +378,9 @@ export class Game {
   private visitPassage(t: Item, d: number) {
     if (t.idx === undefined || !t.points) return false
     const plan = this.opening(t.idx)
-    if (!plan) return !cbd.has(t.idx) && d <= 3.6 && this.passages.has(this.x, this.z, t.points)
+    // Some road endpoints are flush with a wall. Only an actual portal
+    // or void deck lets the ball pass into the footprint.
+    if (!plan) return false
     if (d + this.baseHeight > plan.limit + 1e-7) return false
     if (polygon(this.x, this.z, t.points, 0).distance <= d * 0.5 + 0.16) {
       if (!this.underLink || plan.limit < this.underLink.limit) this.underLink = plan
@@ -1049,8 +1057,8 @@ export const marketSites = (): Item[] => [
   worldItem('Block 58', 84.2, 24.3, 57, 25, '58'),
 ]
 
-// OSM roads can run through concourses, car parks, checkpoints and void decks.
-// Preserve a navigable corridor under the roof instead of sealing the road.
+// Roads over water mask the wake. Walkable openings have their own
+// geometry so an adjacent road never disables a building collision.
 export class PassageIndex {
   cells = new Map<number, [number, Pt, Pt, string][]>()
   private sources = new Map<string, Set<number>>()
@@ -1088,7 +1096,7 @@ export class PassageIndex {
       }
     }
   }
-  has(x: number, z: number, facade?: Pt[]) {
+  has(x: number, z: number) {
     const list = this.cells.get(Math.floor(x / 16) * 1e4 + Math.floor(z / 16))
     if (!list) return false
     for (const [w, a, b] of list) {
@@ -1097,10 +1105,7 @@ export class PassageIndex {
       const f = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1)
       const u = a[0] + dx * f,
         v = a[1] + dz * f
-      if ((x - u) ** 2 + (z - v) ** 2 >= w * w) continue
-      // An underpass only cuts the building that actually intersects
-      // the road. Nearby parallel facades keep their solid walls.
-      if (!facade || polygon(u, v, facade, 0).distance < 0.35) return true
+      if ((x - u) ** 2 + (z - v) ** 2 < w * w) return true
     }
     return false
   }
