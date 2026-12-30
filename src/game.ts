@@ -1,3 +1,4 @@
+import { SlideRide } from './slide-ride'
 import { Scramble } from './scramble'
 import { SecondHelping, returnBonus } from './second-helping'
 import { cargoManifest, type PortRun } from './port-run'
@@ -514,6 +515,7 @@ export class Game {
   hitSide = 0
   hitX = 0
   hitZ = 0
+  slide = new SlideRide()
   scramble = new Scramble()
   second = new SecondHelping()
   streak = new Streak()
@@ -530,6 +532,7 @@ export class Game {
   private seaX = Infinity
   private seaZ = Infinity
   private seaD = 0
+  private tick = 0
   private baseHeight = 0
   private stepHeight = 0
   private maxStep = Infinity
@@ -806,6 +809,13 @@ export class Game {
       return
     }
     if (t.table) return
+    if (t.k === 72 && this.d <= 0.718) {
+      const height = this.slide.support(t, this, this.tick)
+      if (height !== undefined) {
+        this.stepHeight = Math.max(this.stepHeight, height)
+        return
+      }
+    }
     if (t.id === 'market' && this.d < 5) {
       const { u, v } = hallLocal(this.x, this.z)
       if (u > 45.7 && Math.abs(v) < 2.48) return
@@ -996,6 +1006,8 @@ export class Game {
     const d = this.visual
     const oldX = this.x,
       oldZ = this.z
+    this.tick = dt
+    this.slide.begin(this.elapsed, dt)
     this.climb *= Math.exp(-dt * 5)
     const sp =
       ((this.sea
@@ -1014,6 +1026,7 @@ export class Game {
     else {
       this.vx += ((side * c + forward * s) * sp - this.vx) * f
       this.vz += ((side * s - forward * c) * sp - this.vz) * f
+      this.slide.push(this, dt, forward < -0.2)
       this.x = clamp(this.x + this.vx * dt, -29800, 27500)
       this.z = clamp(this.z + this.vz * dt, -21900, 15000)
       if (this.express && this.d <= 6.3) roadContact(this)
@@ -1071,7 +1084,7 @@ export class Game {
     }
     if (this.stepHeight > this.roof + 0.0001)
       this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
-    this.roof = Math.max(this.stepHeight, this.roof - d * dt * 1.48)
+    this.roof = this.slide.supported ? this.stepHeight : Math.max(this.stepHeight, this.roof - d * dt * 1.48)
     this.grow(dt, hall)
     if (this.second.target) this.second.update(this)
     if (this.sea) {

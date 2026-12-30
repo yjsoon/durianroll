@@ -26,6 +26,12 @@ export const sets = [
   { title: 'Port call', items: cargoManifest },
   { title: 'Strait traffic', items: ['Tugboat', 'Oil tanker', 'Cruise liner', 'Container ship'] },
   { title: 'Island hopper', items: ['Sentosa', 'Pulau Ubin', 'Jurong Island', 'Pulau Tekong'] },
+  { title: 'After school', items: ['Shuttlecock', 'Water bottle', 'Basketball', 'Football'] },
+  {
+    title: 'Down at the park',
+    items: ['Drinking fountain', 'Barbecue pit', 'Picnic table', 'Park pavilion'],
+  },
+  { title: 'One more turn', items: ['Spring rider', 'Playground slide', 'Air walker'] },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))
 export type CollectionSet = (typeof sets)[number]

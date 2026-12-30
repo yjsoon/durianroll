@@ -349,7 +349,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 30:
       return fixed(l, l * 0.71, l * 0.6)
     case 32:
-      return fixed(0.56, 0.56, 1.09)
+      return fixed(1.081, 0.82, 1.1)
     case 41:
       return fixed(t.rail ?? l, 0.085, 1.05)
     case 12:
@@ -398,6 +398,92 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
       return fixed(0.42, 0.78, l)
     case 67:
       return [circle(dx, dz, 0.254, l)]
+    case 70:
+      return fixed(0.448, 0.481, 1.1)
+    case 71:
+      return fixed(1.366, 0.8, 1.086)
+    case 72:
+    case 74:
+    case 75:
+    case 81:
+    case 84:
+    case 85:
+    case 86: {
+      const c = Math.cos(t.yaw),
+        s = Math.sin(t.yaw)
+      // Local X along the long edge, Z across. Keep the air under
+      // canopies, goals and the backboard open to a small roller.
+      const solid = (
+        u: number,
+        v: number,
+        length: number,
+        width: number,
+        top: number,
+        bottom?: number,
+      ): Contact => {
+        const b = box(x, z, t.x + u * c + v * s, t.z - u * s + v * c, t.yaw, length, width, top)
+        if (bottom !== undefined) b.bottom = bottom
+        return b
+      }
+      if (t.k === 72) {
+        const steps = [solid(-0.36, 0, 0.78, 1.008, 1.225)]
+        for (let i = 0; i < 6; i++) steps.push(solid(-1.518 + i * 0.138, 0, 0.145, 0.78, 0.196 + i * 0.182))
+        for (let i = 0; i < 9; i++) steps.push(solid(0.106 + 0.177 * i, 0, 0.19, 0.733, 1.202 - 0.126 * i))
+        for (const f of [-1, 1]) steps.push(solid(-0.36, f * 0.432, 0.75, 0.096, 1.832))
+        if (reach > 2.01) steps.push(solid(-0.36, 0, 1.45, 1.45, 2.69, 2.01))
+        return steps
+      }
+      if (t.k === 74)
+        return [
+          solid(0, 0, l, 0.781, 0.856),
+          solid(0, -0.684, 2.52, 0.333, 0.502),
+          solid(0, 0.684, 2.52, 0.333, 0.502),
+        ]
+      if (t.k === 75) {
+        const hits = [solid(0, -0.608, 0.298, 0.31, 3.089)]
+        if (reach > 2.84)
+          hits.push(solid(0, 0.2, 1.83, 0.102, 3.95, 2.84), solid(0, -0.21, 0.159, 0.875, 3.12, 2.91))
+        if (reach > 2.66) hits.push(solid(0, 0.559, 0.456, 0.454, 3.1, 2.66))
+        return hits
+      }
+      if (t.k === 81) {
+        const hits = [solid(0, 0, 3.42, 3.42, 0.156)]
+        for (const i of [-1, 1])
+          for (const j of [-1, 1]) hits.push(solid(i * 1.322, j * 1.322, 0.217, 0.217, 2.436))
+        if (reach > 2.118) hits.push(solid(0, 0, l, l, 3.51, 2.118))
+        return hits
+      }
+      if (t.k === 84) {
+        // The net slopes from the grass at the back towards the
+        // crossbar. Approximate it with four overlapping fabric panels.
+        const hits: Contact[] = []
+        for (let i = 0; i < 4 && reach > i * 0.592; i++)
+          hits.push(solid(0, -0.53 + i * 0.334, l, 0.359, (i + 1) * 0.592, i * 0.592))
+        for (const f of [-1, 1]) hits.push(solid(f * 3.593, 0, 0.116, 1.42, 2.47))
+        if (reach > 2.37) hits.push(solid(0, 0.65, l, 0.124, 2.49, 2.37))
+        return hits
+      }
+      const tennis = t.k === 85,
+        y = tennis ? 1.09 : 1.585
+      const hits = [solid(0.5 * l - 0.05, 0, 0.123, 0.154, y), solid(-0.5 * l + 0.05, 0, 0.123, 0.154, y)]
+      if (tennis || reach > 0.82) hits.push(solid(0, 0, l, 0.05, y, tennis ? 0.137 : 0.82))
+      return hits
+    }
+    case 73:
+      return fixed(1.83, 0.793, 1.428)
+    case 76:
+      return reach > 1.633 ? fixed(1.296, 0.124, l) : [circle(dx, dz, 0.083, l)]
+    case 77:
+      return fixed(1.311, 0.116, l)
+    case 78:
+    case 82:
+      return [circle(dx, dz, l * 0.494, l)]
+    case 79:
+      return [circle(dx, dz, 0.032, l)]
+    case 80:
+      return fixed(1.22, 0.68, 1.1)
+    case 83:
+      return [circle(dx, dz, 0.052, l)]
     case 14:
     case 20:
     case 39:

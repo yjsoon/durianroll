@@ -1,6 +1,7 @@
 /** Street-scale roadside trees. Spend geometry on the first rows the
  * player drives past. Beyond those, vary the tint and width of two simple
  * volumes. Both passes are instanced and share the same ground position. */
+import type { VisibleRows } from './visible-rows'
 import * as T from 'three'
 import { Art, mat } from './art'
 import { smooth } from './geo'
@@ -103,7 +104,7 @@ export class Woodland {
     const maxDistance = 268 + Math.min(100, d * 1.84)
     const fade = (1 - smooth(maxDistance - 91, maxDistance, distance)) * (1 - smooth(90, 150, d))
     if (fade < 0.045) return
-    const seed = Math.abs(it.x * 17 + it.z * 37)
+    const seed = Math.abs(Math.round(it.x * 17 + it.z * 37))
     const form =
       distance > 92 + (seed % 49) + d * 0.8 || d > 65 ? 4 : kind === 6 ? 3 : dense ? 1 + ((seed >> 2) % 2) : 0
     let mesh = this.models.get(form)
@@ -125,14 +126,15 @@ export class Woodland {
     mesh.setColorAt(mesh.count, hues[seed % hues.length])
     mesh.setMatrixAt(mesh.count++, ob.matrix)
     if (this.shade.count < this.shade.instanceMatrix.count) {
-      ob.position.set(it.x + 0.19 * radius, -0.054, it.z + 0.13 * radius)
+      ob.position.set(it.x + 0.19 * radius, 0.026, it.z + 0.13 * radius)
       ob.scale.set(1.41 * radius * fade, 1, 1.19 * radius * fade)
       ob.updateMatrix()
       this.shade.setMatrixAt(this.shade.count++, ob.matrix)
     }
   }
-  finish() {
+  finish(batch?: VisibleRows) {
     for (const m of [...this.models.values(), this.shade]) {
+      batch?.record(m)
       m.visible = !!m.count
       if (m.visible)
         for (const a of [m.instanceMatrix, m.instanceColor])

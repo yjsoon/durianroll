@@ -1,3 +1,4 @@
+import { outside, yardModel } from './playground'
 import { erp } from './erp'
 import { erpModel } from './erp-art'
 import { cornerArt, cornerSpecs } from './corner-art'
@@ -71,9 +72,11 @@ export const specs = [
   ...cornerSpecs,
   ['ERP gantry', 16, 'Now everybody pass free!'],
   ['Zebra beacon', 3.18, 'Bright like the sun!'],
+  ...outside,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
+  if (k === 32 || (k >= 70 && k < 70 + outside.length)) return yardModel(k, false, k === 76)
   if (k === 35) return shelter()
   if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, false, true)
   if (k === 39) return signGeometry(2)
@@ -206,16 +209,6 @@ export function model(k: number) {
           a.box(i % 2 ? 0xff7356 : cream, 0, yy + 0.084 + v * 0.021, 0, 0.49, 0.014, 0.319)
       }
       a.box(ink, 0, 0.911, 0, 0.66, 0.031, 0.39)
-      break
-    case 32:
-      a.box(0x157abc, 0, 0.421, 0, 0.56, 0.806, 0.55)
-      a.box(0x226499, 0, 0.875, 0, 0.618, 0.134, 0.59)
-      for (const side of [-1, 1]) {
-        wheel(-0.18, 0.081, side * 0.24, 0.155)
-        a.box(cream, 0, 0.61, side * 0.278, 0.334, 0.23, 0.016)
-        a.box(0x2f9955, 0.02, 0.59, side * 0.29, 0.122, 0.117, 0.01, 0.2, 0.56)
-      }
-      a.box(ink, 0, 0.95, 0, 0.331, 0.024, 0.19)
       break
     case 33:
       for (let i = 0; i < 5; i++) {
@@ -357,6 +350,7 @@ const beaker = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
 const top = new T.CylinderGeometry(0.5, 0.5, 1, 8)
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (k === 32 || (k >= 70 && k < 70 + outside.length)) return yardModel(k, true)
   if (k === 35) return shelter(9, true)
   if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, true)
   if (k === erp) return erpModel()

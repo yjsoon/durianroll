@@ -39,6 +39,7 @@ import { Art, gold, mat } from './art'
 import { Game, type Item } from './game'
 import { IslandMap } from './map'
 import { mulberry, clamp, smooth, inPoly, polygonCuts } from './geo'
+import { parkingSouvenir } from './playground'
 import { signKeepsake } from './street-art'
 import { model, bus } from './props'
 import { deck, heading, hallLocal, hallFloor, outsideGate } from './market'
@@ -251,7 +252,8 @@ export class View {
       if (previous >= 0) {
         const [old] = this.stickers.splice(previous, 1)
         old.removeFromParent()
-        if (old.userData.item.k === 63) (old.children[0] as T.Mesh).geometry.dispose()
+        if (old.userData.item.k === 63 || old.userData.item.k === 76)
+          (old.children[0] as T.Mesh).geometry.dispose()
       }
       this.last = g.elapsed
       this.pop = reclaim
@@ -262,6 +264,7 @@ export class View {
     }
     let mesh: T.Object3D
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
+    else if (t.k === 76) mesh = new T.Mesh(parkingSouvenir(t.stop ?? 'P'), mat)
     else if (t.k === 63) mesh = new T.Mesh(signKeepsake(t), mat)
     else if (t.k === erp) mesh = new T.Mesh(erpModel(this.game.gantries[t.idx!]), mat)
     else if (t.k === overhead) mesh = new T.Mesh(bridgeModel(t, true), mat)
@@ -367,7 +370,7 @@ export class View {
     this.pop *= Math.exp(-8 * dt)
     if (g.won && !this.victory) this.victory = new Finale(this)
     const ground = this.floorHeight() + (this.map.relief?.at(x, z) || 0)
-    if (g.carriage || g.indoors || !dt || ground > this.crest) this.crest = ground
+    if (g.carriage || g.indoors || g.slide.supported || !dt || ground > this.crest) this.crest = ground
     else this.crest += (ground - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)
     if (!this.wake) {
@@ -729,6 +732,8 @@ export class View {
       cut ? this.sightline : undefined,
     )
     this.map.cover(cam.position, this.shell.position, d, cut)
+    if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
+    this.map.rows.select(cam, shadows)
     this.map.actors.update(g, cam.position, this.crest)
     // Setting the drawing buffer size clears its contents. Commit any change
     // immediately before the next render so a slow tablet never shows a blank frame.

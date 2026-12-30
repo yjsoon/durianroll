@@ -32,9 +32,16 @@ import { addBlockPlate } from './block-plate'
 import { frontage, walkUp, windows, expo } from './frontage'
 import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
+import grounds from './grounds.json'
+import type { Grounds } from './grounds'
+import { passengerCar, bodyVariant } from './fleet'
+import { yardModel } from './playground'
+import { roadModel } from './vehicles'
 import measured from './street-files.json'
 import { Hall } from './hall'
-import { Actors, floorAt } from './actors'
+import { GroundPaint } from './ground-paint'
+import { VisibleRows } from './visible-rows'
+import { Actors, floorAt, vehicleBlocksView } from './actors'
 import { arrival } from './outings'
 import { ExpressView } from './express-art'
 import { ExpressTraffic } from './express-traffic'
@@ -59,6 +66,7 @@ import { MRTView } from './mrt'
 import { load } from './map-loader'
 export { load }
 const walkKeys = new Set(walks)
+const groundKeys = new Set(grounds)
 // Use the projected trunk, low roots or crown, whichever intersects
 // the shot. A tree on the far side of the ball must stay visible.
 function streetTreeWidth(s: Item, height: number) {
@@ -318,7 +326,7 @@ export class IslandMap {
   terrain = new T.Group()
   private strait = new Strait()
   seaPlane = this.strait.plane
-  layers: T.Mesh[] = []
+  groundPaint: GroundPaint
   land: T.Mesh[] = []
   specials = new Map<string, T.Group>()
   // IDs and dimensions are immediately available for collisions and
@@ -392,6 +400,7 @@ export class IslandMap {
   }
   sample = new T.Object3D()
   horizon = skylineBatch()
+  rows = new VisibleRows()
   props = new Map<number, T.InstancedMesh>()
   street = road()
   // The carpark, conserved shop bays and rounded corner staircases
@@ -444,6 +453,7 @@ export class IslandMap {
     this.slots = new Int32Array(sky.length).fill(-1)
     this.startup = game.stock
     this.survey = new Survey(game)
+    this.woodland = new Woodland(this.scene)
     this.lamps = new Lamps(scene)
     this.overpasses = new Overpasses(scene)
     this.gantries = new GantryView(scene)
@@ -480,20 +490,8 @@ export class IslandMap {
       this.land.push(m)
       this.terrain.add(m)
     }
-    for (const [rs, y, c] of [
-      [data.green, -0.09, 0x70c368],
-      [data.water, -0.072, 0x4ecad6],
-    ] as const) {
-      const a = new Art()
-      for (const r of rs) {
-        const p = polygon(r)
-        a.add(p, c, 0, y, 0)
-        p.dispose()
-      }
-      const layer = a.mesh(false)
-      this.layers.push(layer)
-      this.terrain.add(layer)
-    }
+    this.groundPaint = new GroundPaint(data.green, data.water)
+    this.terrain.add(this.groundPaint.mesh)
     const sea = this.seaPlane
     sea.geometry.userData.ground = true
     // Draw water between the sky and the terrain without writing depth.
@@ -509,11 +507,13 @@ export class IslandMap {
   }
   private async surveyTile(key: string) {
     try {
-      const [data, paths] = await Promise.all([
+      const [data, paths, yard] = await Promise.all([
         load<SurveyData>('streets/' + key),
         walkKeys.has(key) ? load<Walkway[]>('footways/' + key).catch(() => undefined) : undefined,
+        groundKeys.has(key) ? load<Grounds>('grounds/' + key).catch(() => undefined) : undefined,
       ])
       if (paths) data.walks = paths
+      if (yard) data.grounds = yard
       this.survey.add(key, data)
       this.oldx = Infinity
       this.dirty = true
@@ -670,7 +670,6 @@ export class IslandMap {
     void load<Greenery>('greenery')
       .then((data) => {
         this.game.groves = new Groves(data)
-        this.woodland = new Woodland(this.scene)
         this.dirty = true
       })
       .catch(() => {
@@ -741,6 +740,7 @@ export class IslandMap {
     g.moving = false
     g.second.clear()
     g.scramble.clear()
+    g.slide.clear()
     g.lastImpact = undefined
     g.lastHit = -10
     g.x = bx
@@ -844,7 +844,7 @@ export class IslandMap {
     if (g.sea) {
       this.horizon.visible = false
       this.terrain.visible = !g.won
-      for (const l of this.layers) l.visible = false
+      this.groundPaint.mesh.visible = false
     }
     this.terrain.scale.y = g.sea ? 1 : Math.max(1, d * 0.02)
     if (
@@ -1122,40 +1122,45 @@ export class IslandMap {
             : ([12, 19, 21, 15, 16, 35].includes(k) ? 0.46 : 1) * s.s) + floorAt(s)
       const hide =
         !lean &&
-        (k === 35
-          ? f > -s.r &&
-            f < dist + s.r &&
-            lateral < s.r + d * 0.48 &&
-            obscuresStop(
-              s.platform?.[0] ?? 9,
-              s.yaw,
-              -x,
-              -z,
-              target.y - floorAt(s),
-              ax,
-              az,
-              cam.y - target.y,
-              d * 0.48,
-            )
-          : k === 41
-            ? f > -1.5 &&
-              f < dist + 1.5 &&
-              lateral < 1.6 + d * 0.5 &&
-              target.y - 0.39 * d < top &&
-              crossesBox(
-                target.x,
-                target.z,
-                cam.x,
-                cam.z,
-                s.x,
-                s.z,
+        (passengerCar(k)
+          ? f > -s.s &&
+            f < dist + s.s &&
+            lateral < s.s * 0.58 + d * 0.48 &&
+            vehicleBlocksView(s, target.x, target.z, d, target.y - 0.537 * d - 0.065, cam)
+          : k === 35
+            ? f > -s.r &&
+              f < dist + s.r &&
+              lateral < s.r + d * 0.48 &&
+              obscuresStop(
+                s.platform?.[0] ?? 9,
                 s.yaw,
-                (s.rail ?? s.s) * 1.02,
-                0.095,
-                d * 0.33,
-                Math.min(1, (top - target.y + 0.39 * d) / Math.max(0.01, cam.y - target.y + 0.39 * d)),
+                -x,
+                -z,
+                target.y - floorAt(s),
+                ax,
+                az,
+                cam.y - target.y,
+                d * 0.48,
               )
-            : f > 0 && f < dist + w && h - edge < top && lateral < edge + w)
+            : k === 41
+              ? f > -1.5 &&
+                f < dist + 1.5 &&
+                lateral < 1.6 + d * 0.5 &&
+                target.y - 0.39 * d < top &&
+                crossesBox(
+                  target.x,
+                  target.z,
+                  cam.x,
+                  cam.z,
+                  s.x,
+                  s.z,
+                  s.yaw,
+                  (s.rail ?? s.s) * 1.02,
+                  0.095,
+                  d * 0.33,
+                  Math.min(1, (top - target.y + 0.39 * d) / Math.max(0.01, cam.y - target.y + 0.39 * d)),
+                )
+              : f > 0 && f < dist + w && h - edge < top && lateral < edge + w)
       if (hide && (k === signal || k === crossing || k === beacon)) this.lamps.hidden.add(s.id)
       if (k === 35) {
         const plate = this.stopSigns.signs.get(s.id)
@@ -1164,20 +1169,18 @@ export class IslandMap {
       if (hide || lean) {
         if (!o.stored) {
           o.stored = new T.Matrix4()
-          m.getMatrixAt(slot, o.stored)
+          this.rows.original(m, slot, o.stored)
         } else if (hide && !o.bent) continue
         o.bent = !!lean
         const current = lean ? bend.transform(o.stored, lean, s) : this.hidden
-        m.setMatrixAt(slot, current)
-        if (k === 63) this.plates.setMatrix(s, current)
+        this.rows.set(m, slot, current)
+        if (k === 63 || k === 76) this.plates.setMatrix(s, current)
       } else if (o.stored) {
-        m.setMatrixAt(slot, o.stored)
-        if (k === 63) this.plates.setMatrix(s, o.stored)
+        this.rows.set(m, slot, o.stored)
+        if (k === 63 || k === 76) this.plates.setMatrix(s, o.stored)
         o.stored = undefined
         o.bent = false
       } else continue
-      m.instanceMatrix.addUpdateRange(slot * 16, 16)
-      m.instanceMatrix.needsUpdate = true
     }
     bend.end()
   }
@@ -1288,41 +1291,58 @@ export class IslandMap {
         continue
       // A drink under 20 screen pixels keeps its lid and straw, but not
       // every ice cube. Use the full model for the inventory and husk.
+      const car = passengerCar(s.k)
       const coarse = s.indoor
         ? Math.max(Math.hypot(s.x - g.x, s.z - g.z), 2.38 * d) > Math.max(s.s * 18, 3.18)
         : Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
           Math.max(
-            s.s * ([17, 18, 62, 65].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18),
+            s.s *
+              ([17, 18, 62, 65].includes(s.k)
+                ? 5
+                : car
+                  ? 5
+                  : [13, 19, 21].includes(s.k)
+                    ? 7
+                    : s.k >= 70
+                      ? 10
+                      : 18),
             9,
           )
       const pad = s.platform?.[0] ?? 9
       const board = s.k === 63 ? blade(s.stop, s.idx) : undefined
-      const key = board
-        ? -2000 - board.shape - (coarse ? 16 : 0)
-        : s.k === 35
-          ? -1000 - pad - (coarse ? 100 : 0)
-          : !coarse && (s.k === signal || s.k === crossing || s.k === beacon) && (s.timer || s.school)
-            ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
-            : s.sign !== undefined
-              ? 200 + s.sign
-              : s.k + (coarse ? 100 : 0)
+      const trim = car ? bodyVariant(s.k, s.id) : 0
+      const key = car
+        ? 1100 + 8 * s.k + trim + (coarse ? 4 : 0)
+        : board
+          ? -2000 - board.shape - (coarse ? 16 : 0)
+          : s.k === 35
+            ? -1000 - pad - (coarse ? 100 : 0)
+            : !coarse && (s.k === signal || s.k === crossing || s.k === beacon) && (s.timer || s.school)
+              ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
+              : s.sign !== undefined
+                ? 200 + s.sign
+                : s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {
         m =
           s.sign !== undefined
             ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 320)
             : new T.InstancedMesh(
-                s.k === 35
-                  ? shelter(pad, coarse)
-                  : board
-                    ? streetBlade(board, coarse)
-                    : s.k === signal || s.k === crossing || s.k === beacon
-                      ? poleModel(s.k, false, s.timer, s.school, coarse)
-                      : coarse
-                        ? smallModel(s.k)
-                        : model(s.k),
+                car
+                  ? roadModel(s.k, trim, coarse)
+                  : s.k === 76
+                    ? yardModel(76, coarse)
+                    : s.k === 35
+                      ? shelter(pad, coarse)
+                      : board
+                        ? streetBlade(board, coarse)
+                        : s.k === signal || s.k === crossing || s.k === beacon
+                          ? poleModel(s.k, false, s.timer, s.school, coarse)
+                          : coarse
+                            ? smallModel(s.k)
+                            : model(s.k),
                 mat,
-                s.k === 35 ? 64 : board ? 212 : 2600,
+                s.k === 35 ? 64 : board ? 212 : car || s.k >= 70 ? 256 : 2600,
               )
         m.count = 0
         m.castShadow = !coarse
@@ -1333,7 +1353,7 @@ export class IslandMap {
       }
       if (m.count >= m.instanceMatrix.count) continue
       const floor = floorAt(s)
-      if (s.k === 63 && d < 24 && near(s.x, s.z, g.x, g.z, 72)) this.plates.show(s, floor)
+      if ((s.k === 63 || s.k === 76) && d < 24 && near(s.x, s.z, g.x, g.z, 72)) this.plates.show(s, floor)
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
       ob.position.set(s.x, floor + (s.lift || 0), s.z)
       ob.rotation.set(0, s.yaw, 0)
@@ -1353,7 +1373,7 @@ export class IslandMap {
         blobs.count < 1600 &&
         d < 95
       ) {
-        const vehicle = [13, 15, 16, 19, 21].includes(s.k),
+        const vehicle = car || [13, 19, 21].includes(s.k),
           shade = [17, 18, 65].includes(s.k)
         ob.position.set(
           s.x + s.s * (shade ? 0.205 : 0.08),
@@ -1369,7 +1389,9 @@ export class IslandMap {
         blobs.setMatrixAt(blobs.count++, ob.matrix)
       }
     }
-    this.woodland?.finish()
+    this.rows.begin()
+    this.woodland?.finish(this.rows)
+    this.rows.record(blobs)
     this.plates.finish(g.x, g.z)
     this.stopSigns.finish()
     blobs.instanceMatrix.clearUpdateRanges()
@@ -1383,6 +1405,7 @@ export class IslandMap {
         m.instanceMatrix.needsUpdate = true
       }
       m.visible = !!m.count
+      this.rows.record(m)
     }
   }
 }

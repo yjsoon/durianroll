@@ -1,3 +1,4 @@
+import { groundsPaint, type Grounds } from './grounds'
 import { paintUnderpasses } from './covered-roads'
 import * as T from 'three'
 import { ways } from './wayfinding'
@@ -14,6 +15,7 @@ import type { Game } from './game'
 export type Walkway = [3 | 4 | 5 | 8, ...number[][]]
 export type SurveyData = {
   walks?: Walkway[]
+  grounds?: Grounds
   rd: number[][][]
   foot: number[][]
   kerb: number[][]
@@ -328,6 +330,10 @@ class SurveyTile {
         h = (bottom - top) * 0.5
       if (compact || (w < 70 && h < 70)) group(x, z, f)
       else this.broad.push({ x, z, w, h, parts: [f] })
+    }
+    if (data.grounds) {
+      this.paved = true
+      groundsPaint(key, data.grounds, group, span, fill)
     }
     if (data.walks?.length) {
       this.paved = true

@@ -16,7 +16,11 @@ export const household = [
 // The outline governs eligibility. A rack full of air, a small plant and
 // a slab of terrazzo don't contribute the same amount of material.
 const density = [0.74, 0.25, 0.105, 0.28, 0.36, 0.17, 0.17, 0.23, 0.34]
+const yardFraction = [
+  0.46, 0.65, 0.19, 0.23, 0.19, 0.067, 0.109, 0.115, 0.88, 0.4, 0.31, 0.12, 0.8, 0.6, 0.04, 0.014, 0.024,
+]
 export function fillFraction(k: number) {
+  if (k >= 70) return yardFraction[k - 70] ?? 1
   if (k === -12) return 0.52
   if (k === -13 || k === -14) return 0.15
   if (k === -15) return 0.38

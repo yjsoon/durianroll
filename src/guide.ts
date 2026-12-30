@@ -141,6 +141,7 @@ export function nearbyBus(g: Game) {
 export function label(t: Item) {
   if (t.k === 63 && t.stop) return t.stop + ' sign'
   if (t.k === 64 && t.stop) return t.stop
+  if (t.k === 76 && t.stop) return 'Car park ' + t.stop + ' sign'
   if (t.k === 62) return treeName(t) ?? t.name
   if (t.k === 19 && t.route) return 'Bus ' + t.route + ' · ' + t.dest
   if (t.k === 35 && t.stop) return 'Bus stop ' + t.stop

@@ -303,6 +303,7 @@ export function mood(g: Game, time: number): Mood {
     find = g.elapsed - g.lastFind
   if (g.won || g.showcase > 0) return 'star'
   if (hit < 0.29) return 'ouch'
+  if (g.elapsed - g.slide.thrill < 0.87) return 'laugh'
   if (hit < 0.98 && g.hitPower > 0.51) return 'dizzy'
   if (g.elapsed - g.second.won < 1) return 'star'
   if (g.kopiLeft > 5.15) return 'star'

@@ -1,3 +1,4 @@
+import { addFixtures } from './grounds'
 import { Junctions, type JunctionData } from './junctions'
 import { poles } from './wayfinding'
 import { makeProp, type Item } from './items'
@@ -45,7 +46,10 @@ export class Pavements {
     this.tiles.delete(id)
     this.junctions.remove(id)
   }
-  add(key: string, { bollard, rail, foot }: Pick<SurveyData, 'bollard' | 'rail' | 'foot'>) {
+  add(
+    key: string,
+    { bollard, rail, foot, grounds }: Pick<SurveyData, 'bollard' | 'rail' | 'foot' | 'grounds'>,
+  ) {
     const cells = new Map<number, Bucket>()
     this.tiles.set(key, cells)
     const add = (x: number, z: number, make: Feature) => {
@@ -53,6 +57,7 @@ export class Pavements {
       if (!cells.has(i)) cells.set(i, { features: [] })
       cells.get(i)!.features.push(make)
     }
+    if (grounds) addFixtures(key, grounds, add)
     for (const p of poles(key)) add(p.x, p.z, () => [p])
     this.addHeads(key)
     for (const [i, [x, z]] of bollard.entries()) add(x, z, () => [makeProp('post' + key + '/' + i, 40, x, z)])

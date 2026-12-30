@@ -5,6 +5,12 @@ import type { Item } from './items'
 // A block of text is painted once and reused on both sides. Retain slots
 // until they are needed, so a change of viewing direction is cheap.
 const capacity = 64
+// Reuse a slot and the same moving label geometry on both street
+// blades and car park number plates. Heights here are metres.
+const label = (it: Item) =>
+  it.k === 76
+    ? { name: it.stop ?? '', arrow: '', height: 0.299, halfText: 0.534, centre: 0, y: 1.835 }
+    : blade(it.stop, it.idx)
 export class StreetPlates {
   readonly root = new T.Group()
   private labels: Item[] = []
@@ -65,7 +71,7 @@ export class StreetPlates {
     const x = (slot % 4) * 256,
       y = Math.floor(slot / 4) * 64,
       p = this.paint!,
-      b = blade(it.stop, it.idx)
+      b = label(it)
     p.clearRect(x, y, 256, 64)
     p.textAlign = 'center'
     p.textBaseline = 'alphabetic'
@@ -88,7 +94,7 @@ export class StreetPlates {
   }
   private placeLabel(i: number, matrix?: T.Matrix4) {
     const t = this.labels[i]
-    const b = blade(t.stop, t.idx)
+    const b = label(t)
     const y = b.y,
       dx = b.halfText,
       dy = b.height * (b.arrow ? 0.409 : 0.461)
@@ -97,7 +103,11 @@ export class StreetPlates {
       for (const h of [y - dy, y + dy])
         for (const u of [-dx, dx]) {
           const centre = b.arrow === '↑' && side < 0 ? 0 : b.centre
-          const p = this.place.set((centre + u * side) / 3.16, h / 3.16, (side * 0.041) / 3.16)
+          const p = this.place.set(
+            (centre + u * side) / t.s,
+            h / t.s,
+            (side * (t.k === 76 ? 0.052 : 0.041)) / t.s,
+          )
           if (matrix) p.applyMatrix4(matrix)
           else p.setScalar(0)
           this.xyz.setXYZ(j++, p.x, p.y, p.z)
@@ -121,7 +131,7 @@ export class StreetPlates {
       labels.sort((a, b) => gap(a) - gap(b))
       labels.length = capacity
     }
-    const keys = labels.map((it) => it.idx + '/' + it.stop)
+    const keys = labels.map((it) => it.k + '/' + it.idx + '/' + it.stop)
     this.pinned.clear()
     for (const key of keys) {
       const slot = this.slots.get(key)
