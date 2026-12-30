@@ -51,6 +51,7 @@ export class LiteRenderer {
   shadowMap = { enabled: false, type: 0 as number }
   ratio = 1
   backdrop?: number
+  private cleared?: (x: number, z: number) => number
   pane = new Float32Array(48)
   w = 0
   h = 0
@@ -103,13 +104,13 @@ export class LiteRenderer {
     const pitch = Math.asin(camera.matrixWorld.elements[9])
     for (let y = 0; y < h; y++) {
       const elevation = Math.atan2(1 - y / (h * 0.5), camera.projectionMatrix.elements[5]) - pitch
-      const f = Math.max(0, Math.min(1, 1 - elevation * 2.5))
+      const f = Math.max(0, Math.min(1, 1 - (elevation + 0.052) * 3.61))
       const a = f * f * (3 - 2 * f)
       this.buf.fill(
         this.backdrop ??
           (scene.background
             ? 0xffd2be39
-            : 0xff000000 | ((255 - 9 * a) << 16) | ((183 + 55 * a) << 8) | (57 + 136 * a)),
+            : 0xff000000 | ((255 - 9 * a) << 16) | ((169 + 56 * a) << 8) | (46 + 137 * a)),
         y * w,
         y * w + w,
       )
@@ -174,6 +175,7 @@ export class LiteRenderer {
       out[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]
       out[i + 2] = e[3] * x + e[7] * y + e[11] * z + e[15]
     }
+    this.cleared = material.userData.cleared
     const tex = texture(material.map || undefined),
       toon = !!(material as unknown as T.MeshToonMaterial).isMeshToonMaterial,
       lit = !!material.isMeshLambertMaterial || toon,
@@ -187,8 +189,7 @@ export class LiteRenderer {
       const az = out[j + 2],
         bz = out[k + 2],
         cz = out[l + 2]
-      if ((az < near && bz < near && cz < near) || (az > this.far && bz > this.far && cz > this.far))
-        continue
+      if ((az < near && bz < near && cz < near) || (az > this.far && bz > this.far && cz > this.far)) continue
       const ax = out[j],
         ay = out[j + 1],
         bx = out[k],
@@ -236,10 +237,7 @@ export class LiteRenderer {
       const ground = !!g.userData.ground && material.fog
       const mist =
         material.fog && !ground
-          ? Math.max(
-              0,
-              Math.min(1, ((az + bz + cz) * 0.333 - this.fogStart) / (this.fogEnd - this.fogStart)),
-            )
+          ? Math.max(0, Math.min(1, ((az + bz + cz) * 0.333 - this.fogStart) / (this.fogEnd - this.fogStart)))
           : 0
       const mix = tex ? 0 : mist
       const fac = intensity * 800
@@ -417,6 +415,18 @@ export class LiteRenderer {
             (((rgba[n + 2] * blue + fog * 246 * 256) >>> 16) << 16) |
             (((rgba[n + 1] * green + fog * 238 * 256) >>> 16) << 8) |
             ((rgba[n] * red + fog * 193 * 256) >>> 16)
+          if (this.cleared && rgba[n + 1] > rgba[n + 2] * 0.963) {
+            const gain = this.cleared(A, B) * 0.0032
+            if (gain > 0) {
+              const org = pixels[off],
+                mix = 1 - gain
+              pixels[off] =
+                0xff000000 |
+                ((((org >> 16) & 255) * mix + 147 * gain) << 16) |
+                ((((org >> 8) & 255) * mix + 208 * gain) << 8) |
+                (((org & 255) * mix + 251 * gain) | 0)
+            }
+          }
         } else if (opacity < 1) {
           const base = pixels[off]
           const r = 1 - opacity

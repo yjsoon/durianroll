@@ -136,7 +136,7 @@ export class RadarBase {
       for (const a of map.data.water) path(a, '#65c7de')
       for (const chunk of this.chunks) {
         for (const [, , , line, i] of chunk.b) {
-          if (!g.taken.buildings[i] && path(line, '#eed9b3')) this.buildings.push(i)
+          if (!g.taken.buildings[i] && !g.omitted.has(i) && path(line, '#eed9b3')) this.buildings.push(i)
         }
         for (const [b, , line] of chunk.r) path(line, '#fffbea', Math.max(b, 2))
       }

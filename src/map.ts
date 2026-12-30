@@ -1,3 +1,5 @@
+import { Aerodrome } from './aerodrome'
+import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
 import { signGeometry, signMaterial } from './signs'
 import { lettering } from './road-paint'
@@ -18,7 +20,10 @@ import { marketFloor } from './market-shell'
 import { streetGroup, flats, market, road, world, local, start, hallLocal } from './market'
 import { model, smallModel } from './props'
 import { Relief } from './relief'
-import { landmarks } from './landmarks'
+import { attractions, cityItems } from './districts'
+import { Central } from './central'
+import { cbd } from './cbd'
+import { MRTView } from './mrt'
 import { load } from './map-loader'
 export { load }
 const near = (x: number, z: number, x1: number, z1: number, r: number) =>
@@ -232,6 +237,11 @@ function terrain(r: number[], y: number, color: number) {
   return m
 }
 export class IslandMap {
+  aerial?: AerialCity
+  central: Central
+  airport: Aerodrome
+  railway: MRTView
+  private floor = (x: number, z: number) => this.relief?.at(x, z) ?? 0
   relief?: Relief
   chunks = new Map<string, Chunk>()
   pending = new Map<string, Promise<void>>()
@@ -273,6 +283,7 @@ export class IslandMap {
       for (const l of this.game.special) {
         if (
           !this.pendingLandmarks.has(l.id) ||
+          (l.name.startsWith('Changi Terminal') && (d > 440 || !near(x, z, l.x, l.z, 1690))) ||
           this.game.taken.has(l.id) ||
           !near(x, z, l.x, l.z, Math.max(2100, d * 16))
         )
@@ -334,19 +345,21 @@ export class IslandMap {
     this.startup = game.stock
     this.survey = new Survey(game)
     scene.add(this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
-    const things = marketSites()
+    const things = marketSites().concat(cityItems())
     this.specials.set('market', market())
     this.specials.set('71', flats(71))
     this.specials.set('58', flats(58))
-    for (const l of landmarks) {
+    for (const l of attractions) {
       const id = 'L' + l.name
-      things.push({ id, k: -2, x: l.x, z: l.z, s: l.size, r: l.radius, name: l.name, yaw: 0 })
       const g = new T.Group()
       g.position.set(l.x, 0, l.z)
       this.pendingLandmarks.set(id, l.make)
       this.specials.set(id, g)
     }
     game.configure(data, sky, things)
+    this.central = new Central(scene)
+    this.airport = new Aerodrome(scene)
+    this.railway = new MRTView(scene, game.mrt!)
     this.plinth.add(marketFloor())
     scene.add(this.plinth, this.street, this.terrain, this.horizon, ...this.specials.values())
     this.horizon.count = 0
@@ -432,6 +445,7 @@ export class IslandMap {
     this.dirty = true
     this.game.passages.add(c.r, key)
     for (const [h, f, n, r, i] of c.b) {
+      if (this.game.omitted.has(i) || cbd.has(i)) continue
       this.game.footprints.set(i, ring(r))
       this.game.names.set(
         i,
@@ -462,7 +476,7 @@ export class IslandMap {
   async init(network?: Network) {
     void load<{ h: number[][] }>('relief')
       .then((data) => {
-        this.relief = new Relief(data.h)
+        this.relief = new Relief(data.h, this.game.trail)
         this.scene.add(this.relief.mesh)
       })
       .catch(() => {
@@ -473,6 +487,13 @@ export class IslandMap {
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
+    void load<Forest>('canopy')
+      .then((data) => {
+        this.aerial = new AerialCity(this.scene, this.game, data)
+      })
+      .catch(() => {
+        /* Individual trees are still part of each street tile. */
+      })
     this.game.traffic = new Traffic(life)
     this.update(0)
     this.ready = true
@@ -505,6 +526,7 @@ export class IslandMap {
     g.x = bx
     g.z = bz
     if (landing) g.yaw = landing.yaw
+    g.roof = 0
     g.vx = g.vz = 0
     g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
@@ -533,6 +555,12 @@ export class IslandMap {
     this.seaPlane.scale.setScalar(Math.max(6900, d * 69))
     this.relief?.setScale(d, g.sea, x, z)
     this.terrain.visible = !this.relief?.mesh.visible && !g.won
+    if (d > 55) void g.trail.texture
+    this.aerial?.update(this.floor)
+    this.central.update(g, this.floor)
+    this.airport.update(g, this.floor)
+    this.railway.root.visible = !this.inAisle && !g.won && d < 2500
+    if (this.railway.root.visible) this.railway.update(x, z, d, g.streetTime, g.taken, this.floor)
     if (g.sea && this.relief?.overview && !this.land[0].userData.atlas) {
       // The coastline polygons are individually removable in the finale.
       for (const m of this.land) {
@@ -543,6 +571,7 @@ export class IslandMap {
         uv.needsUpdate = true
         ;(m.material as T.Material).dispose()
         m.material = new T.MeshBasicMaterial({ map: this.relief.overview, side: T.DoubleSide, fog: false })
+        g.trail.paint(m.material as T.MeshBasicMaterial)
         m.userData.atlas = true
       }
     }
@@ -554,10 +583,18 @@ export class IslandMap {
         !this.inAisle &&
         !(this.indoor && s.id === 'market') &&
         !g.taken.has(s.id) &&
-        near(x, z, s.x, s.z, Math.max(1500, d * 12)) &&
-        !g.sea
-      const obj = visible ? this.landmark(s.id) : this.specials.get(s.id)!
-      obj.visible = visible
+        near(x, z, s.x, s.z, Math.max(1640, d * 11)) &&
+        !g.won
+      const far = this.central.replaceCivic(
+        s.name,
+        visible,
+        s.name.startsWith('Changi Terminal')
+          ? d <= 440 && near(x, z, s.x, s.z, 1350)
+          : d < 280 && near(x, z, s.x, s.z, 620),
+        this.floor(s.x, s.z),
+      )
+      const obj = visible && !far ? this.landmark(s.id) : this.specials.get(s.id)!
+      obj.visible = visible && !far
     }
     for (const a of g.islands) this.land[a.idx!].visible = !g.taken.has(a.id)
     for (const [i, b] of this.details)
@@ -694,8 +731,8 @@ export class IslandMap {
           const [h, f, name, r, id] = entry
           const [u, v] = g.sky[id]
           if (
-            id === 57235 ||
-            id === 57247 ||
+            g.omitted.has(id) ||
+            cbd.has(id) ||
             this.details.has(id) ||
             !within(id, reach) ||
             g.taken.buildings[id]
@@ -719,7 +756,7 @@ export class IslandMap {
     this.slots.fill(-1)
     this.cut.clear()
     g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
-      if (this.details.has(i) || g.taken.buildings[i]) return
+      if (this.details.has(i) || g.taken.buildings[i] || cbd.has(i)) return
       const [u, v, w, b, h, width, depth, angle] = g.sky[i]
       if (d < 175 && h < 34 && Math.max(Math.abs(x - u), Math.abs(z - v)) > Math.max(780, d * 8)) return
       if (d > 350 && Math.max(w, b, h) < 0.026 * d && Math.hypot(x - u, z - v) > d * 3) return
@@ -824,11 +861,14 @@ export class IslandMap {
       m.instanceMatrix.needsUpdate = true
     }
   }
-  cover(cam: T.Vector3, target: T.Vector3, d: number) {
+  cover(cam: T.Vector3, target: T.Vector3, d: number, shader = false) {
     const m = this.horizon,
       g = this.game
     this.hall.cover(g, cam)
+    if (!shader) this.central.cover(cam, target, d)
+    if (this.railway.root.visible) this.railway.cover(cam, target, d)
     if (d < 60) this.cutProps(cam, target, d)
+    if (shader) return
     if (!this.cut.size && (d < 24 || d > 780 || g.sea)) return
     const dx = cam.x - target.x,
       dz = cam.z - target.z,

@@ -1,3 +1,5 @@
+import { onApron } from './changi'
+import type { Trail } from './trail'
 import * as T from 'three'
 import { clamp } from './geo'
 import squares from './atlas-files.json'
@@ -46,8 +48,14 @@ export class Relief {
   private retryAt = 0
   nextX = Infinity
   nextZ = Infinity
-  constructor(public h: number[][]) {
+  constructor(
+    public h: number[][],
+    trail?: Trail,
+  ) {
     this.mesh.visible = false
+    // Runway markings, axles and the collision surface share one datum.
+    // Constrain DEM noise only within the low, level reclaimed airfield.
+    this.h = h = h.map((row, j) => row.map((v, i) => (onApron(ox + i * 120, oz + j * 120) ? 0 : v)))
     for (const id of squares) {
       const [i, j] = id.split('_').map(Number)
       const p: number[] = [],
@@ -71,12 +79,14 @@ export class Relief {
       geo.computeVertexNormals()
       geo.userData.ground = true
       const m = new T.Mesh(geo, new T.MeshBasicMaterial())
+      trail?.paint(m.material, [i, j])
       this.patches.push({ id, i, j, mesh: m, pending: false })
       this.mesh.add(m)
     }
   }
   private apply(s: Patch, detail?: T.Texture) {
     s.detail = detail
+    s.mesh.material.userData.detail = !!detail
     s.mesh.material.map = detail || this.overview || null
     const uv = s.mesh.geometry.attributes.uv
     for (let a = 0; a < uv.count; a++) {
