@@ -90,6 +90,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
 | `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
+| `npm run test-motorways` | Drive 20 directed through routes, block and release a lane, verify bus assignments and run all ten suggested starts |
 | `npm run test-expressways` | Check all ten alignments in both directions, signed exits, shared endpoints and road destinations |
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
 | `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |

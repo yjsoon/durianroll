@@ -4,6 +4,7 @@ import type { Pt } from './geo'
 export type Path = { line: number[]; distance: number[]; length: number; offset: number }
 export type Motion = {
   path: Path
+  highway?: import('./express-traffic').HighwayCar
   offset: number
   speed: number
   pace: number

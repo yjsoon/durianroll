@@ -113,7 +113,7 @@ export class Passengers {
   active = new Map<string, Queue>()
   update(g: Game, cam: T.Vector3) {
     for (const q of this.active.values()) q.root.visible = false
-    if (!g.indoors && g.d < 13) {
+    if (!g.indoors && !g.tunnel && g.d < 13) {
       const parked = g.actors.filter(
         (a) => a.k === 19 && a.motion?.boarding !== undefined && !g.taken.has(a.id),
       )

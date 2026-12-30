@@ -1,0 +1,142 @@
+import { gunzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { Game } from './src/game'
+import { Expressways } from './src/expressways'
+import { drive, roadContact, level, joinRoad, cruiseControl, onRamp } from './src/road-level'
+import { ExpressTraffic, laneOffset } from './src/express-traffic'
+
+const express = new Expressways(JSON.parse(gunzipSync(readFileSync('public/map/expressways.bin')).toString()))
+const roads = express.roads
+
+function start(id: number, at: number, side = 0) {
+  const road = roads[id],
+    g = new Game()
+  g.express = express
+  g.motorwayTraffic = new ExpressTraffic(express)
+  g.onDeck = g.countdown = false
+  g.d = 2
+  Object.assign(g, road.point(at, side))
+  assert(joinRoad(g, id, at))
+  return g
+}
+
+// Drive the entire centreline in simulated time, including changes
+// between expressways. Never skip a curve by advancing the pointer.
+let ticks = 0
+for (const r of roads) {
+  const g = start(r.id, 0)
+  cruiseControl(g)
+  let prev = 0
+  for (let i = 0; i < 100000 && g.cruise && g.carriage?.road === r; i++) {
+    drive(g, 0, false, 1 / 30)
+    if (g.cruise) roadContact(g)
+    ticks++
+    if (g.carriage?.road === r) {
+      const at = g.carriage.at
+      assert(at > prev && at - prev < 1.1 && Math.abs(g.carriage.lateral) < 0.04, r.code + ' lost at ' + prev)
+      assert(Math.abs(level(r, at) - level(r, prev)) < 0.2)
+      prev = at
+    }
+  }
+  assert(r.length - prev < 1.1, r.code + ' stopped at ' + prev)
+  assert.equal(g.carriage?.road?.id, r.next?.id)
+  assert.equal(g.cruise, !!r.next)
+  assert(Math.abs(level(r, r.length) - (r.next ? level(r.next, 0) : onRamp)) < 0.05)
+}
+
+// A stationary durian can stop a lane. A tile refresh must not
+// teleport queued cars or swap displays on a bus already in sight.
+const r = roads[0],
+  stop = 12026,
+  side = laneOffset(r, stop, 1)
+const g = start(r.id, stop, side)
+g.items = g.motorwayTraffic!.around(g)
+let arrived = 0,
+  longest = 0,
+  passed = 0,
+  minGap = Infinity
+const seen = new Set<string>(),
+  services = new Set<string>()
+for (let i = 0; i < 90 * 30; i++) {
+  if (i % 13 === 0) {
+    const before = new Map(g.actors.map((a) => [a.id, [a.x, a.z]]))
+    g.items = g.motorwayTraffic!.around(g)
+    for (const a of g.actors) if (before.has(a.id)) assert.deepEqual(before.get(a.id), [a.x, a.z])
+  }
+  if (i === 45 * 30) {
+    Object.assign(g, r.point(stop))
+    assert(joinRoad(g, r.id, stop))
+  }
+  g.step(1 / 30, 0, 0)
+  let stopped = 0
+  for (const car of g.actors) {
+    const m = car.motion!,
+      h = m.highway!
+    assert(m.velocity >= 0 && m.velocity < 34, car.id + ' speed ' + m.velocity)
+    if (h.route !== r || m.fade < 0.27) continue
+    if (car.route) {
+      services.add(car.route)
+      assert(
+        r.data.buses.some(
+          ([a, b, ref, to]) =>
+            ref === car.route && to === car.dest && h.at >= r.distance[a] && h.at <= r.distance[b],
+        ),
+      )
+    }
+    if (h.leader) {
+      const gap = h.leader.at - h.at - h.gap + 2.6
+      minGap = Math.min(minGap, gap)
+      assert(gap > 2.59, car.id + ' gap ' + gap)
+    }
+    if (h.at < stop && h.lane === 1 && m.velocity < 0.1) stopped++
+    if (h.at >= stop && h.at < stop + 1.25 && !seen.has(car.id)) {
+      seen.add(car.id)
+      if (h.lane === 0) arrived++
+      else if (i < 45 * 30) assert.fail('Drove through the player')
+      else passed++
+    }
+  }
+  longest = Math.max(longest, stopped)
+}
+assert(longest >= 8 && arrived >= 12 && passed >= 8)
+assert(services.size > 0)
+console.log(
+  'All 20 carriageways in',
+  ticks,
+  'steps. Peak queue',
+  longest,
+  'minimum gap',
+  minGap.toFixed(2),
+  'm,',
+  passed,
+  'passed after release,',
+  arrived,
+  'in the other lane.',
+)
+
+// Exercise the full contact loop on moving roads, including a portal
+// from either direction and both ends of a viaduct.
+let buses = 0
+for (const pin of Object.keys(express.data.names)) {
+  const { road, at } = express.start(pin)
+  const g = start(road.id, at)
+  g.items = g.motorwayTraffic!.around(g)
+  cruiseControl(g)
+  const seen = new Set<string>()
+  for (let i = 0; i < 34 * 45; i++) {
+    g.step(1 / 45, 0, 0, i > 800)
+    assert(g.cruise && g.carriage?.road === road)
+    assert(
+      Math.abs(g.carriage.lateral) < 0.25,
+      pin + ' offset ' + g.carriage.lateral + ' at ' + g.carriage.at,
+    )
+    for (const it of g.actors)
+      if (it.route && Math.hypot(it.x - g.x, it.z - g.z) < 88 && g.reachable(it)) seen.add(it.id)
+  }
+  assert(g.carriage!.at > at + 450)
+  buses += seen.size
+  g.step(1 / 45, 0, -1)
+  assert(!g.cruise)
+}
+console.log('Cruised from all 10 starts with live controls, saw', buses, 'bus trips.')

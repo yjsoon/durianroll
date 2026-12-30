@@ -22,7 +22,9 @@ import { clamp, segDist, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { opening } from './stock'
 import { moveTraffic, giveWay } from './lanes'
-import type { Expressways } from './expressways'
+import { drive, roadContact, level, separated, portalDistance } from './road-level'
+import type { ExpressTraffic } from './express-traffic'
+import type { Expressways, RoadPoint } from './expressways'
 import type { Traffic } from './traffic'
 export { opening, makeProp, type Item }
 import { marketOutline } from './market-shell'
@@ -169,6 +171,28 @@ export class Game {
   special: Item[] = []
   traffic?: Traffic
   express?: Expressways
+  motorwayTraffic?: ExpressTraffic
+  carriage?: RoadPoint
+  cruise = false
+  cruiseSpeed = 0
+  get highwayY() {
+    const r = this.carriage
+    return r ? level(r.road, r.at) : 0
+  }
+  get tunnel() {
+    const r = this.carriage
+    return !!r && r.road.span(r.at).grade < 0
+  }
+  // A bridge crosses another road without putting the two streams of
+  // traffic in contact. The same applies to the tube under the river.
+  reachable(t: Item) {
+    const car = t.motion?.highway
+    if (car) {
+      if (car.route.span(car.at).grade < 0 || this.tunnel) return this.carriage?.road === car.route
+      return Math.abs(car.y - this.highwayY) < Math.max(0.82, this.d * 0.56)
+    }
+    return !this.carriage || !separated(this.carriage)
+  }
   actors: Item[] = []
   stock: Item[] = opening()
   private objects: Item[] = []
@@ -194,10 +218,18 @@ export class Game {
   moveActors(dt: number) {
     const inside = this.indoors
     const exiting = inside && hallLocal(this.x, this.z).u >= 23
+    // Streaming a fresh set of vehicles must also work when the ball
+    // has stopped rolling and the map itself can stay unchanged.
+    if (dt && !inside && this.motorwayTraffic && this.streetTime >= this.motorwayTraffic.next) {
+      const stream = this.motorwayTraffic.around(this)
+      this.objects = this.objects.filter((t) => !t.motion?.highway).concat(stream)
+      this.actors = this.actors.filter((t) => !t.motion?.highway).concat(stream)
+    }
     if (dt && this.d < 4.5 && (!inside || exiting)) giveWay(this.actors, this)
     for (const it of this.actors) {
       if ((!!it.indoor !== inside && !exiting) || this.taken.has(it.id)) continue
-      moveTraffic(it, this.streetTime, dt, this)
+      if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
+      else moveTraffic(it, this.streetTime, dt, this)
     }
   }
   refresh(chunks: Chunk[]) {
@@ -227,7 +259,17 @@ export class Game {
       })
     }
     this.items = this.stock.concat(
-      extras(x, z, d, chunks),
+      extras(x, z, d, chunks).filter((t) => {
+        if (!this.express || (t.k !== 17 && t.k !== 18 && t.k !== 20 && t.k !== 39)) return true
+        const canopy = t.k === 17 || t.k === 18
+        const spot = this.express.nearest(t.x, t.z, 16, (r, at) =>
+          r.span(at).grade >= 0 ? level(r, at) < (canopy ? t.s + 1 : 1.5) : portalDistance(r, at) < 98,
+        )
+        return (
+          !spot || Math.abs(spot.lateral) > spot.road.width(spot.at) + (canopy ? Math.min(4, t.s * 0.3) : 0.3)
+        )
+      }),
+      this.motorwayTraffic?.around(this) ?? [],
       under,
       this.pavements.around(x, z, d),
       this.corners?.around(x, z, d) ?? [],
@@ -719,7 +761,15 @@ export class Game {
     if (this.bank <= 0) return
     const rates = this.fast ? [0.102, 0.168, 0.048, 0.48] : [0.068, 0.085, 0.025, 0.25]
     const rate = rates[this.sea ? 3 : inside ? 0 : this.d < 22 ? 1 : 2]
-    const cap = inside ? 3.18 : this.underBlock ? deckLimit - this.roof : this.sea ? finalSize : 1600
+    const cap = inside
+      ? 3.18
+      : this.tunnel
+        ? 4.5 - this.roof
+        : this.underBlock
+          ? deckLimit - this.roof
+          : this.sea
+            ? finalSize
+            : 1600
     const step = Math.min(this.bank, this.d * rate * dt, Math.max(0, cap - this.d))
     this.d += step
     this.bank -= step
@@ -742,7 +792,11 @@ export class Game {
       this.air?.update(this.streetTime, this.taken)
     }
     if (this.d < 150) this.moveActors(dt)
-    this.boosting = !!(boost && (side || forward))
+    if (this.cruise && (!this.carriage || this.d > 3.9 || forward < -0.3)) {
+      this.cruise = false
+      this.vx = this.vz = 0
+    }
+    this.boosting = !!(boost && (side || forward || this.cruise))
     if (side || forward) this.moving = true
     if (!this.moving) return
     this.elapsed += dt
@@ -771,10 +825,15 @@ export class Game {
     const f = 1 - Math.exp(-dt * 8),
       c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
-    this.vx += ((side * c + forward * s) * sp - this.vx) * f
-    this.vz += ((side * s - forward * c) * sp - this.vz) * f
-    this.x = clamp(this.x + this.vx * dt, -29800, 27500)
-    this.z = clamp(this.z + this.vz * dt, -21900, 15000)
+    if (this.cruise && this.carriage) drive(this, side, boost, dt)
+    else {
+      this.vx += ((side * c + forward * s) * sp - this.vx) * f
+      this.vz += ((side * s - forward * c) * sp - this.vz) * f
+      this.x = clamp(this.x + this.vx * dt, -29800, 27500)
+      this.z = clamp(this.z + this.vz * dt, -21900, 15000)
+      if (this.express && this.d <= 6.3) roadContact(this)
+      else this.carriage = undefined
+    }
     this.trail.stamp(this.x, this.z, d)
     this.underBlock = undefined
     this.baseHeight = this.roof
@@ -784,6 +843,7 @@ export class Game {
     if (!this.onDeck && !this.taken.has('market') && this.d < 5 && u < 48.6 && u > 45 && Math.abs(v) < 2.34)
       this.onDeck = true
     const hall = this.indoors
+    const highway = this.carriage && (this.cruise || separated(this.carriage))
     const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
     if (d < 150)
       for (const t of this.items) {
@@ -794,12 +854,13 @@ export class Game {
           Math.abs(t.z - this.z) > t.r * 1.6 + extent
         )
           continue
-        this.contact(t)
+        if ((!highway || t.motion?.highway) && this.reachable(t)) this.contact(t)
       }
     if (hall) this.constrainHall()
     else {
       this.onDeck = false
-      this.streets()
+      if (!highway) this.streets()
+      if (this.carriage) roadContact(this)
       if (this.showcase > 0) return
     }
     if (this.stepHeight > this.roof + 0.0001)

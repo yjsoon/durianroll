@@ -223,14 +223,14 @@ export class Expressways {
   }
 }
 const starts: Record<string, [string, number]> = {
-  PIE: ['Tuas', 11854],
-  AYE: ['MCE', 20375],
-  CTE: ['AYE', 10230],
-  ECP: ['City', 14322],
-  KPE: ['MCE', 2905],
-  MCE: ['KPE', 678],
-  BKE: ['Woodlands', 4106],
-  KJE: ['PIE', 3335],
-  SLE: ['CTE', 3952],
-  TPE: ['SLE', 3197],
+  PIE: ['Tuas', 11978],
+  AYE: ['MCE', 20486],
+  CTE: ['Seletar', 2302],
+  ECP: ['City', 14312],
+  KPE: ['MCE', 2969],
+  MCE: ['KPE', 772],
+  BKE: ['Woodlands', 4202],
+  KJE: ['PIE', 3465],
+  SLE: ['CTE', 4238],
+  TPE: ['SLE', 3307],
 }

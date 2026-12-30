@@ -46,6 +46,12 @@ export function place(g: Game) {
     if (!main || !inPoly(g.x, g.z, main.points)) return g.z < -8200 ? 'Straits of Johor' : 'Singapore Strait'
   }
   if (g.indoors) return 'Tiong Bahru'
+  if (g.carriage && g.d <= 6.3) {
+    const { road, at } = g.carriage
+    const section = road.span(at)
+    const label = section.name || (section.grade < 0 ? 'Tunnel' : road.to)
+    return road.code + ' · ' + label
+  }
   if (g.showcase > 0) return 'Marina Bay'
   const { x, z } = g
   if (g.traffic && g.d < 55) {
@@ -79,6 +85,7 @@ export function nearbyBus(g: Game) {
   let found: Item | undefined,
     minimum = Math.max(36, Math.min(66, g.d * 3.1))
   for (const it of g.actors) {
+    if (it.motion?.highway && !g.reachable(it)) continue
     if (it.k !== 19 || !it.route || g.taken.has(it.id) || !it.motion || it.motion.fade < 0.6) continue
     const dx = it.x - g.x,
       dz = it.z - g.z

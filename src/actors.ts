@@ -12,6 +12,7 @@ import type { Game } from './game'
 import type { Item } from './items'
 import { clamp, crossesBox } from './geo'
 export function floorAt(it: Item) {
+  if (it.motion?.highway) return it.motion.highway.y + 0.022
   if (it.id.startsWith('vd')) return 0.082
   if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
   const { f, r } = local(it.x, it.z)
@@ -88,6 +89,18 @@ export class Actors {
       const rx = it.x - g.x,
         rz = it.z - g.z,
         r = Math.hypot(rx, rz)
+      if (m.highway) {
+        const { route, at } = m.highway
+        const active = g.carriage
+        const bore = route.span(at).grade < 0
+        if (
+          (bore || g.tunnel) &&
+          active?.road !== route &&
+          active?.road.next !== route &&
+          active?.road.prev !== route
+        )
+          continue
+      } else if (g.tunnel) continue
       if (r > (car ? Math.max(155, g.d * 5) : indoors ? 23 : 43)) continue
       const behind = rx * cx + rz * cz,
         offset = Math.abs(rx * cz - rz * cx)
@@ -149,7 +162,7 @@ export class Actors {
       const y = floorAt(it),
         s = it.s * clamp(m.fade * 1.45, 0, 1)
       ob.position.set(it.x, y, it.z)
-      ob.rotation.set(0, it.yaw, 0)
+      ob.rotation.set(0, it.yaw, m.highway?.angle ?? 0, 'YXZ')
       ob.scale.setScalar(s)
       ob.updateMatrix()
       mesh.setMatrixAt(mesh.count++, ob.matrix)
