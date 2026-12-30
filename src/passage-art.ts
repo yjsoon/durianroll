@@ -7,7 +7,7 @@ import { DeckView } from './deck-art'
 // Segments run clockwise around the floor, with +z facing outside in
 // edge-local space. Keep both the model and the collision in survey metres.
 const sheet = new T.PlaneGeometry()
-function edge(a: Art, x: number, z: number, u: number, v: number, face = 1) {
+export function edge(a: Art, x: number, z: number, u: number, v: number, face = 1) {
   const yaw = Math.atan2(z - v, u - x),
     w = Math.hypot(u - x, v - z),
     c = Math.cos(yaw),
@@ -32,7 +32,7 @@ function edge(a: Art, x: number, z: number, u: number, v: number, face = 1) {
   }
   return { x, z, yaw, w, c, s, bar, strip }
 }
-type Edge = ReturnType<typeof edge>
+export type Edge = ReturnType<typeof edge>
 const graphite = 0x384953
 const ice = 0xc3e7e7
 const shade = 0x5b797e
@@ -262,6 +262,7 @@ export function lowerFloor(
   tint: number,
   offset: number,
   footprint: Pt[],
+  retail = false,
 ) {
   const view = new DeckView(offset)
   g.userData.passage = plan
@@ -290,6 +291,35 @@ export function lowerFloor(
         e.strip(cream, 0, -0.05, e.w, h + 0.05)
         e.strip(ink, 0, 0, e.w, 0.33, 0.018)
         for (let k = 0; k < 5; k++) e.strip(k % 2 ? ink : gold, 0, 0.33 + k * 0.264, e.w, 0.264, 0.021)
+      } else if (retail && e.w > 1.24) {
+        // Alternating lit windows and sliding doors. Keep the sill flush
+        // with the contact plane, including on both sides of a driveway.
+        const { w, strip, bar } = e
+        strip(0x1d3c4d, 0, -0.06, w, h + 0.06)
+        const bays = Math.ceil(w / 3.95),
+          span = w / bays
+        for (let j = 0; j < bays; j++) {
+          const off = j * span,
+            door = j % 5 === 1 || j % 5 === 2
+          const lit = j % 7 === 4 || j % 7 === 0
+          strip(door ? 0x325d70 : lit ? 0x9d7555 : 0x325568, off + 0.061, 0.04, span - 0.13, h - 0.5, 0.04)
+          strip(door ? 0x4f93ab : lit ? 0xf9ce89 : 0x74a9b6, off + 0.084, 1.22, span - 0.17, h - 1.71, 0.056)
+          strip(door ? 0xa2d6db : lit ? 0xffedbb : 0x9cdadb, off + 0.083, h - 1.17, span - 0.17, 0.25, 0.067)
+          strip(0xe5ddd0, off + 0.09, 1.26, span - 0.17, 0.072, 0.078)
+          strip(0xd2cec1, off, 0, 0.12, h, 0.051)
+          if (door) {
+            strip(0xc0d6db, off + span * 0.5 - 0.051, 0, 0.102, h - 0.53, 0.084)
+            strip(0x283f43, off + 0.08, 2.81, span - 0.14, 0.14, 0.084)
+            for (const v of [-0.17, 0.17])
+              bar(0xffeaaf, off + span * 0.5 + v - 0.022, 0.93, 0.052, 0.68, 0.07, 0.107)
+          } else {
+            strip(0x263647, off, 0, span, 0.31, 0.07)
+            strip(0xffc171, off + 0.29, h - 0.79, span - 0.58, 0.078, 0.079)
+          }
+          if (j % 5 === 0) bar(tone, off - 0.06, 0, 0.23, h, 0.22)
+        }
+        strip(0x304d5e, 0, h - 0.46, w, 0.45, 0.09)
+        strip(0xffda93, 0, h - 0.17, w, 0.084, 0.1)
       } else tiledWall(e, h, plan.kind, tone)
     }
     if (pier)

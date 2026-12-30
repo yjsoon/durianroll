@@ -13,6 +13,7 @@ import { SetProgress } from './sets'
 import { fillFraction } from './estate'
 import { Trail } from './trail'
 import { box, polygon, support, surfaces, yields, pressedHeight, type Contact } from './contact'
+import { malls, mallSkip, setMallHeights } from './malls'
 import { cbdWings, cbd, cbdBase, cbdTower, cbdSkip, setCbdHeights } from './cbd'
 import { cityItems, cityReplacements, keepsake, isFind, souvenirKey, isSite } from './districts'
 import { isMrt, MRT } from './mrt-data'
@@ -474,11 +475,12 @@ export class Game {
   }
   configure(data: Overview, sky: Sky[], special: Item[]) {
     setCbdHeights(sky)
+    setMallHeights(sky)
     setFlatHeights(sky)
     this.sky = sky
     this.mrt = new MRT(sky)
     this.air = new AirTraffic()
-    this.omitted = new Set([57235, 57247, ...cbdSkip, ...cityReplacements, ...this.mrt.replaced])
+    this.omitted = new Set([57235, 57247, ...cbdSkip, ...mallSkip, ...cityReplacements, ...this.mrt.replaced])
     const sites = cityItems()
     const provided = new Set(special.map((t) => t.id))
     this.special = special.map((t) => sites.find((s) => s.id === t.id) ?? t)
@@ -496,7 +498,8 @@ export class Game {
       if (!this.blocks.has(k)) this.blocks.set(k, [])
       this.blocks.get(k)!.push(i)
     })
-    for (const tower of cbd.values()) if (sky[tower.index]) this.names.set(tower.index, tower.name)
+    for (const tower of [...cbd.values(), ...malls.values()])
+      if (sky[tower.index]) this.names.set(tower.index, tower.name)
     this.islands = []
     for (let i = 0; i < data.islands.length; i++) {
       if (data.islands[i]) this.islands.push(measureIsland(ring(data.land[i]), i, data.islands[i]))
@@ -703,6 +706,10 @@ export class Game {
       const { u, v } = hallLocal(this.x, this.z)
       if (u > 45.7 && Math.abs(v) < 2.48) return
     }
+    if (t.k === -1 && t.idx !== undefined && malls.has(t.idx)) {
+      this.blockHit(t.idx)
+      return
+    }
     if (t.k === -1 && (this.visitDeck(t, d) || this.visitPassage(t, d))) return
     const hits = surfaces(t, this.x, this.z, d + this.baseHeight)
     if (canTake(this.d, t.s)) {
@@ -740,10 +747,11 @@ export class Game {
       k: -1,
       id: 'b' + i,
       idx: i,
-      points: cbdBase(i) ?? this.footprints.get(i),
+      points: cbdBase(i) ?? malls.get(i)?.points ?? this.footprints.get(i),
       yaw: ((angle || 0) * Math.PI) / 180,
       name:
         cbd.get(i)?.name ??
+        malls.get(i)?.name ??
         (flat ? 'Blk ' + flat[1] : this.names.get(i) || (height > 35 ? 'Tower block' : 'Building')),
       address: flat ? flat[2] + ' · ' + flat[5] : undefined,
     }
@@ -763,18 +771,22 @@ export class Game {
       return
     }
     const t = this.building(i)
-    const tower = cbd.get(i)
+    const tower = cbd.get(i),
+      mall = malls.get(i)
     const top = block[4]
     if (!tower && (this.visitDeck(t, d) || this.visitPassage(t, d))) return
     const body =
-      t.points && (d <= 58 || tower)
-        ? polygon(this.x, this.z, t.points, tower?.podiumHeight || top)
+      t.points && (d <= 58 || tower || mall)
+        ? polygon(this.x, this.z, t.points, tower?.podiumHeight || mall?.podium || top)
         : box(this.x, this.z, t.x, t.z, t.yaw, block[5] || block[2], block[6] || block[3], top)
     if (canTake(this.d, size)) {
       if (body.distance <= d * 0.545) this.take(t)
       return
     }
     this.resolve(t, body)
+    if (mall && (d * 1.12 >= mall.podium || this.baseHeight > 0)) {
+      for (const part of mall.sections) this.resolve(t, polygon(this.x, this.z, part.points, part.height))
+    }
     if (tower?.podiumHeight) {
       this.resolve(t, polygon(this.x, this.z, cbdTower(i)!, top))
       for (const wing of cbdWings(i) ?? []) this.resolve(t, polygon(this.x, this.z, wing.points, wing.height))

@@ -42,6 +42,8 @@ import { model, smallModel } from './props'
 import { Relief } from './relief'
 import { attractions, cityItems } from './districts'
 import { Central } from './central'
+import { malls } from './malls'
+import { mallFacade } from './mall-art'
 import { cbd } from './cbd'
 import { MRTView } from './mrt'
 import { load } from './map-loader'
@@ -100,6 +102,8 @@ function architecture(
   open?: VoidDeck,
   passage?: Passage,
 ) {
+  const mall = malls.get(id)
+  if (mall) return mallFacade(mall, passage)
   const g = new T.Group(),
     a = new Art(),
     old = walkUp(x, z, height, type),
@@ -545,7 +549,8 @@ export class IslandMap {
       this.game.footprints.set(i, ring(r))
       this.game.names.set(
         i,
-        n ||
+        malls.get(i)?.name ||
+          n ||
           ways.names[i] ||
           (f.startsWith('hdb')
             ? 'HDB block'
@@ -731,7 +736,7 @@ export class IslandMap {
     this.terrain.visible = !this.relief?.mesh.visible && !g.won
     if (d > 55) void g.trail.texture
     this.aerial?.update(this.floor)
-    this.central.update(g, this.floor)
+    this.central.update(g, this.floor, this.details)
     this.airport.update(g, this.floor)
     this.overpasses.update(g, this.floor)
     this.gantries.update(g, this.floor)
@@ -938,6 +943,7 @@ export class IslandMap {
           this.details.set(id, b)
         }
     const proximity = (i: number) => Math.abs(g.sky[i][0] - x) + Math.abs(g.sky[i][1] - z)
+    this.central.updateMalls(g, this.floor, this.details)
     this.shopfronts?.update(g, this.details)
     this.nearbyFacades.sort((a, b) => proximity(a[4]) - proximity(b[4]))
     const m = this.horizon
@@ -947,7 +953,7 @@ export class IslandMap {
     this.slots.fill(-1)
     this.cut.clear()
     g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
-      if (this.details.has(i) || g.taken.buildings[i] || cbd.has(i)) return
+      if (this.details.has(i) || g.taken.buildings[i] || cbd.has(i) || malls.has(i)) return
       const [u, v, w, b, h, width, depth, angle] = g.sky[i]
       if (d < 175 && h < 34 && Math.max(Math.abs(x - u), Math.abs(z - v)) > Math.max(780, d * 8)) return
       if (d > 350 && Math.max(w, b, h) < 0.026 * d && Math.hypot(x - u, z - v) > d * 3) return
@@ -1119,6 +1125,7 @@ export class IslandMap {
     this.cut = next
   }
   removeBuilding(i: number) {
+    if (malls.has(i)) this.central.hideMall(i)
     if (this.game.sea) return
     const index = this.slots[i]
     if (index === undefined || index < 0) return

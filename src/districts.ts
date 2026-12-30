@@ -3,6 +3,8 @@ import { terminals } from './terminals'
 import { civic } from './civic'
 import { landmarks } from './landmarks'
 import type { Item } from './items'
+import { ionBase, ionRadius } from './orchard'
+import { malls } from './malls'
 import { cbd } from './cbd'
 import { isMrt } from './mrt-data'
 
@@ -27,15 +29,15 @@ export function cityItems(): Item[] {
       x: l.x,
       z: l.z,
       s: l.size,
-      r: detail?.radius ?? radius,
+      r: l.name === 'ION Orchard' ? ionRadius : (detail?.radius ?? radius),
       name: l.name,
       yaw: 0,
-      points: detail?.points,
-      height: detail?.height,
+      points: l.name === 'ION Orchard' ? ionBase.points : detail?.points,
+      height: l.name === 'ION Orchard' ? ionBase.high : detail?.height,
     }
   })
 }
-export const isSite = (it: Item) => it.k === -2 || (it.k === -1 && cbd.has(it.idx!))
+export const isSite = (it: Item) => it.k === -2 || (it.k === -1 && (cbd.has(it.idx!) || malls.has(it.idx!)))
 export const isFind = (it: Item) =>
   isAir(it) ||
   it.k === -3 ||
@@ -46,7 +48,7 @@ export const isFind = (it: Item) =>
     it.k,
   )
 export function shortName(t: Item) {
-  if (t.k === -1) return cbd.get(t.idx!)?.short ?? t.name
+  if (t.k === -1) return cbd.get(t.idx!)?.short ?? malls.get(t.idx!)?.short ?? t.name
   if (t.k === -2) return civicByName.get(t.name)?.short ?? t.name
   if (t.k === 19 && t.route) return 'Bus ' + t.route
   if (t.k === -5) return t.name.replace(' MRT · Exit ', ' ')

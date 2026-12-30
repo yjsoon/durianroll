@@ -1,5 +1,7 @@
 import { nearPart } from './passages'
 import { deckLimit } from './void-deck'
+import { ionLevels } from './orchard'
+import { malls } from './malls'
 import { cbd, cbdBase, cbdTower, cbdWings } from './cbd'
 import { type Pt, polygonCuts, inPoly, clamp } from './geo'
 import type { Game } from './game'
@@ -92,11 +94,13 @@ export class Boom {
           if (site.podiumHeight) this.test(cbdBase(i)!, site.podiumHeight)
           for (const wing of cbdWings(i) ?? []) this.test(wing.points, wing.height)
         } else {
-          const footprint = g.footprints.get(i)
+          const mall = malls.get(i)
+          const footprint = mall?.points ?? g.footprints.get(i)
           if (!footprint || (g.d <= deckLimit && g.deck(i))) return
           const plan = g.openings.get(i)
           if (!plan || g.d + g.roof > plan.limit + 1e-7) {
-            this.test(footprint, height)
+            this.test(footprint, mall?.podium ?? height)
+            if (mall) for (const part of mall.sections) this.test(part.points, part.height)
             return
           }
           // A low lintel above an empty driveway should lower the eye
@@ -115,8 +119,17 @@ export class Boom {
           !g.taken.has(t.id) &&
           Math.abs(t.x - x) < reach + t.r &&
           Math.abs(t.z - z) < reach + t.r
-        )
-          this.test(t.points, t.height ?? 11)
+        ) {
+          if (t.id === 'LION Orchard') {
+            for (const level of ionLevels) {
+              if (this.y < level.low && this.y + this.span * Math.tan(this.pitch) < level.low) {
+                if (inPoly(x, z, level.points)) this.clearance = Math.min(this.clearance, level.low)
+                continue
+              }
+              this.test(level.points, level.high)
+            }
+          } else this.test(t.points, t.height ?? 11)
+        }
     }
     // Move in quickly and give the road time to open up after a corner.
     this.ratio =

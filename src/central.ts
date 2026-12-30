@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { malls } from './malls'
+import { mallModel } from './mall-art'
 import { cbdWings, cbd, cbdModel, cbdBase, cbdTower } from './cbd'
 import { polygonCuts, inPoly, type Pt } from './geo'
 import type { Game } from './game'
@@ -21,7 +23,7 @@ export class Central {
     const id = far ? -index : index
     let m = this.buildings.get(id)
     if (!m) {
-      m = cbdModel(index, far)
+      m = malls.has(index) ? mallModel(index, far) : cbdModel(index, far)
       m.visible = false
       this.buildings.set(id, m)
       this.root.add(m)
@@ -44,13 +46,35 @@ export class Central {
     }
     return false
   }
-  update(g: Game, floor: (x: number, z: number) => number) {
+  // Reuse the same simplified mesh above 40 m, on cargo and behind
+  // streamed streets. A near facade has its own movable pier indices.
+  private shops = new Map<number, T.Mesh>()
+  hideMall(i: number) {
+    const m = this.shops.get(i)
+    if (m) m.visible = false
+    this.shops.delete(i)
+  }
+  updateMalls(g: Game, floor: (x: number, z: number) => number, details?: Map<number, T.Group>) {
+    if (!this.root.visible) return
+    for (const m of this.shops.values()) m.visible = false
+    this.shops.clear()
+    for (const b of malls.values()) {
+      if (details?.has(b.index) || !g.sky[b.index] || g.taken.buildings[b.index]) continue
+      if (Math.hypot(b.x - g.x, b.z - g.z) > Math.max(1250, g.visual * 9)) continue
+      const mesh = this.shell(b.index, true)
+      mesh.position.set(b.x, floor(b.x, b.z), b.z)
+      mesh.visible = true
+      this.shops.set(b.index, mesh)
+    }
+  }
+  update(g: Game, floor: (x: number, z: number) => number, details?: Map<number, T.Group>) {
     const { x, z } = g,
       d = g.visual
     this.root.visible = !g.indoors && !g.won
     if (!this.root.visible) return
     for (const m of this.visible.values()) m.visible = false
     this.visible.clear()
+    this.updateMalls(g, floor, details)
     for (const b of cbd.values()) {
       if (!g.sky[b.index] || g.taken.buildings[b.index]) continue
       const distance = Math.hypot(x - b.x, z - b.z)
@@ -110,6 +134,13 @@ export class Central {
         (b.podiumHeight > 0 && crosses(cbdBase(i)!, floor + b.podiumHeight)) ||
         cbdWings(i)?.some((w) => crosses(w.points, floor + w.height))
       )
+    }
+    for (const [id, m] of this.shops) {
+      const b = malls.get(id)!
+      if (Math.abs(target.x - b.x) > length + d + 260 || Math.abs(target.z - b.z) > length + d + 260) continue
+      m.visible =
+        !crosses(b.points, b.podium + m.position.y) &&
+        !b.sections.some((t) => crosses(t.points, t.height + m.position.y))
     }
     for (const [name, m] of this.civic) {
       if (!m.visible) continue

@@ -1,5 +1,6 @@
 // Heights and outlines in street metres. OpenStreetMap contributors and
 // Fly Around SG, ODbL 1.0. Sources and reconstruction notes in /map/MALLS.txt.
+import { ionVisit } from './orchard'
 import source from './mall-plans.json'
 import type { Pt } from './geo'
 import type { Sky } from './game'
@@ -70,7 +71,7 @@ const directory: Address[] = [
   ],
   [
     74137,
-    [-138, -1628],
+    [-120, -1596],
     'Bugis Arcade',
     'BUGIS JUNCTION',
     0xf5dfae,
@@ -126,7 +127,7 @@ const directory: Address[] = [
   ],
   [
     60540,
-    [-2512, -2119],
+    [-2540, -2134],
     'Wisma Atria',
     'WISMA ATRIA',
     0x2075c9,
@@ -148,7 +149,7 @@ const directory: Address[] = [
   ],
   [
     60538,
-    [-2312, -2014],
+    [-2332, -2024],
     'Paragon',
     'PARAGON',
     0xd3cdc6,
@@ -170,7 +171,7 @@ const directory: Address[] = [
   ],
   [
     64279,
-    [-1887, -1796],
+    [-1897, -1800],
     'Orchard Gateway',
     'ORCHARDGATEWAY',
     0xbacbce,
@@ -305,7 +306,7 @@ const directory: Address[] = [
   ],
   [
     15977,
-    [-12627, -5507],
+    [-12610, -5523],
     'Westgate',
     'WESTGATE',
     0xd6d9ce,
@@ -316,7 +317,7 @@ const directory: Address[] = [
   ],
   [
     9755,
-    [-16748, -6112],
+    [-16780, -6104],
     'Jurong Point',
     'JURONG POINT',
     0xf3dec2,
@@ -412,6 +413,19 @@ for (const [index, landing, short, sign, wall, accent, glass, story, aliases, ov
     sections,
     height: Math.max(base, ...sections.map((l) => l.height)),
   })
+}
+// An exact place name starts a separate outing. A partial or ambiguous
+// search should leave the player's main roll alone.
+export function findMall(query: string | null) {
+  if (!query?.trim()) return
+  const key = query.trim().toLowerCase()
+  if (key === 'ion orchard' || key === 'ion') return ionVisit
+  for (const m of malls.values()) if (m.name.toLowerCase() === key) return m
+  for (const m of malls.values()) {
+    if ([m.short, m.sign].some((n) => n.toLowerCase() === key)) return m
+  }
+  if (key === 'bugis plus') return malls.get(74091)
+  if (key === 'takashimaya') return malls.get(60677)
 }
 export function setMallHeights(sky: Sky[]) {
   for (const m of malls.values()) {

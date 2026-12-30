@@ -9,6 +9,8 @@ import { Boom, streetPitch } from './boom'
 import { Sightline } from './sightline'
 import { tradeWinds } from './tropics'
 import { civicByName, isSite, keepsake } from './districts'
+import { malls } from './malls'
+import { mallModel } from './mall-art'
 import { cbdSticker } from './cbd'
 import { isAir } from './aviation'
 import { airModel } from './jets'
@@ -240,7 +242,10 @@ export class View {
       mesh.position.set(0, 0, 0)
       mesh.scale.setScalar(1 / t.s)
     } else if (t.k === -2) mesh = new T.Mesh(homeModel(t.id === 'market'), mat)
-    else if (t.k === -1 && isSite(t)) mesh = cbdSticker(t.idx!)
+    else if (t.k === -1 && malls.has(t.idx!)) {
+      mesh = mallModel(t.idx!, true)
+      mesh.scale.setScalar(1 / t.s)
+    } else if (t.k === -1 && isSite(t)) mesh = cbdSticker(t.idx!)
     else if (t.k === -1) {
       mesh = stickyTower(g.sky[t.idx!])
       const [, , , , h, w, b] = g.sky[t.idx!]
@@ -591,8 +596,10 @@ export class View {
     sc.updateProjectionMatrix()
     // Keep the ball visible when reversing towards the market or a tall block.
     for (const [i, b] of this.map.details) {
-      const [u, v, w, l, h] = g.sky[i]
-      const footprint = g.footprints.get(i)
+      const [u, v, w, l, height] = g.sky[i]
+      const mall = malls.get(i)
+      const h = mall?.podium ?? height
+      const footprint = mall?.points ?? g.footprints.get(i)
       b.visible = true
       const open = b.userData.passage
       if (open) {
@@ -624,7 +631,11 @@ export class View {
       }
       if (cut) {
         this.sightline.use(b)
-        if (footprint && y < h && inPoly(cam.position.x, cam.position.z, footprint)) b.visible = false
+        if (
+          (footprint && y < h && inPoly(cam.position.x, cam.position.z, footprint)) ||
+          mall?.sections.some((t) => y < t.height && inPoly(cam.position.x, cam.position.z, t.points))
+        )
+          b.visible = false
         continue
       }
       if (!footprint || Math.abs(x - u) > w * 0.5 + dist + d || Math.abs(z - v) > l * 0.5 + dist + d) continue

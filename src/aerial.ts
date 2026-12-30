@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Game } from './game'
 import { Art, cube } from './art'
 import { smooth } from './geo'
+import { malls } from './malls'
 import { cbd } from './cbd'
 
 type Grove = [number, number, number, number, number, number]
@@ -162,7 +163,7 @@ export class AerialCity {
     }
     for (let i = 0; i < game.sky.length; i++) {
       const [x, z, w, b, h] = game.sky[i]
-      if (game.omitted.has(i) || cbd.has(i) || (h < 9 && w < 36 && b < 36)) continue
+      if (game.omitted.has(i) || cbd.has(i) || malls.has(i) || (h < 9 && w < 36 && b < 36)) continue
       const cell = Math.floor(x / 132) * 10000 + Math.floor(z / 132)
       const other = winners.get(cell)
       if (other === undefined || size(i) > size(other)) winners.set(cell, i)
