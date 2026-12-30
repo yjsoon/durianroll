@@ -260,6 +260,14 @@ if (mode === 'shared') {
   assert(g.outing && !g.indoors && !g.countdown && !g.trial)
   assert(Math.abs(g.x + 705.59) < 0.1 && Math.abs(g.z - 718.73) < 0.1)
   assert.equal(g.d, 2)
+  const launchHeading = g.yaw
+  key('keydown', 'KeyQ')
+  await step(7)
+  key('keyup', 'KeyQ')
+  assert.notEqual(g.yaw, launchHeading)
+  key('keydown', 'KeyR')
+  key('keyup', 'KeyR')
+  assert.equal(g.yaw, launchHeading)
   key('keydown', 'KeyM')
   action('Share my view')
   assert($('spotLink').value.includes('heading=30.00&d=2'))
@@ -310,6 +318,7 @@ if (mode === 'countdown') {
   $('pause').click()
   await step(45, 60)
   assert.equal(g.elapsed, elapsed)
+  assert($('menu').querySelector('details summary')?.textContent === 'How to play')
   action('Use steady camera')
   assert(g.steady)
   $('pace').click()
@@ -330,6 +339,12 @@ if (mode === 'airport') {
   const g = game!
   assert(g.spotting && !g.indoors && !g.trial && !g.countdown)
   assert.equal(g.d, 175)
+  const arrival = g.yaw
+  g.yaw -= 0.81
+  $('pause').click()
+  assert(!$('menu').textContent.includes('Marina Bay Sands'))
+  action('Reset view')
+  assert.equal(g.yaw, arrival)
   assert(g.air?.focus?.startsWith('air/stand/'))
   key('keydown', 'KeyW')
   await step(115, 60)

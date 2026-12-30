@@ -434,6 +434,26 @@ article {
   background: transparent;
   font: 900 16px Nunito;
 }
+#menu p.status {
+  background: #177e7a12;
+  color: #145962;
+  border-radius: 16px;
+  padding: 7px 6px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.instructions {
+  border-block: 2px solid #16364915;
+}
+.instructions summary {
+  padding: 14px 8px;
+  cursor: pointer;
+  font: 600 19px Fredoka;
+}
+.instructions p {
+  text-align: left;
+  font-size: 15px;
+}
 .manual,
 .list,
 .destinations {

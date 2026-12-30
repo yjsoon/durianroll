@@ -109,6 +109,7 @@ export class Hud {
     public guide: Record<string, boolean>,
     public streetSlot: boolean,
     public arrive: () => void,
+    public centre: () => void,
   ) {
     for (const id of ['pause', 'challenge', 'book', 'map', 'location'])
       el(id).onclick = () => this.show(id === 'location' ? 'map' : id)
@@ -861,12 +862,59 @@ export class Hud {
       fresh = () => this.restart()
     if (which === 'pause') {
       title = 'Take five, lah'
-      body = `<p>Collect things up to a quarter of your diameter. Right now that’s <b>${format(g.d / 4)}</b>.</p>
-   <p>${g.sea ? 'Follow the compass to the next island. Singapore comes last.' : g.taken.has('LMarina Bay Sands') ? 'Reach 1.6 km to start island hopping.' : 'At 1.36 km you can pick up Marina Bay Sands. Collect it and reach 1.6 km to unlock island hopping.'}</p>
-   <p>${g.sets.count} of ${sets.length} sets this roll · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
-   <p>Chain pickups within two seconds for up to 12× points. Switch things up after three of a kind. Look for a golden kopi in the market.</p>
-   <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right to look around.</p><div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Look around</span><b>Drag · Q / E</b><span>Boost</span><b>Shift</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
-   ${action('Resume', resume, 'primary')}
+      const goal = g.trial
+        ? 'Reach <b>' +
+          format(g.trial.target) +
+          '</b> in ' +
+          time(g.trial.time) +
+          '. Your main roll is saved.'
+        : g.spotting
+          ? g.jetCount < 3
+            ? 'Catch three kinds of plane. Start with the small jets. Follow the gold marker to your next one.'
+            : 'All three jets! Try the control tower at 324 m or Jewel at 832 m.'
+          : g.sea
+            ? 'Follow the compass to each island. Save the mainland for last.'
+            : g.taken.has('LMarina Bay Sands')
+              ? 'Reach 1.6 km to start island hopping.'
+              : g.indoors
+                ? 'Roll over food in the aisle, then go down the ramp to Seng Poh Road.'
+                : g.d < 16
+                  ? 'Try the footpaths for trolleys, shared bikes and ice cream carts.'
+                  : g.d < 48
+                    ? 'Look for cars and street lamps. Buses fit at 48 m.'
+                    : g.d < 220
+                      ? 'Roll towards Chinatown. Start with the shophouses and trains.'
+                      : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
+      const mode = g.trial
+        ? ''
+        : g.spotting
+          ? action('Back to my roll', () => this.switchMode('play'))
+          : action(
+              g.quick
+                ? 'Switch to Free Play'
+                : g.elapsed < rollLimit
+                  ? 'Switch to Countdown'
+                  : 'Switch to Quick Roll',
+              () => {
+                this.togglePace()
+                resume()
+              },
+            )
+      body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
+   <p>${goal}</p>
+   ${action('Resume', resume, 'primary')}${mode}
+   <p class="status">${g.sets.count}/${sets.length} sets · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
+   <details class="instructions"><summary>How to play</summary>
+   <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
+   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
+   <p>Roll over things up to a quarter of your diameter. Gold dots on the radar show nearby pickups. Boost against a low roof to climb it.</p>
+   ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
+   <p>Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
+   </details>
+   ${action('Reset view', () => {
+     this.centre()
+     resume()
+   })}
    ${action(g.steady ? 'Enable boost camera' : 'Use steady camera', () => {
      g.steady = !g.steady
      saves.setItem('sgSteady', g.steady ? 'on' : 'off')
@@ -882,26 +930,11 @@ export class Hud {
        : ''
    }
    ${
-     g.trial
+     g.trial || g.spotting
        ? ''
-       : g.spotting
-         ? '<p>Catch a passenger jet, a wide-body and a superjumbo. Follow the marker. Pick up smaller jets to grow until you can take a bigger one. Your usual roll is saved.</p>' +
-           action('Back to my roll', () => this.switchMode('play'))
-         : '<p>Countdown gives you four minutes from the first move. Free Play counts up at a relaxed pace. Switch with F and keep your pickups and elapsed time.</p>' +
-           action(
-             g.quick
-               ? 'Switch to Free Play'
-               : g.elapsed < rollLimit
-                 ? 'Switch to Countdown'
-                 : 'Switch to Quick Roll',
-             () => {
-               this.togglePace()
-               resume()
-             },
-           ) +
-           planeHunt() +
-           action('Watch the whole roll', () => this.switchMode('full')) +
-           action('Watch the MBS run', () => this.switchMode('watch'))
+       : planeHunt() +
+         action('Watch the whole roll', () => this.switchMode('full')) +
+         action('Watch the MBS run', () => this.switchMode('watch'))
    }
    ${g.outing ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
    ${!g.outing && !g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}

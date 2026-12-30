@@ -7,7 +7,6 @@ import { Hud, setup, el } from './hud'
 import { View } from './view'
 import { load, IslandMap } from './map'
 import { clamp } from './geo'
-import { heading } from './market'
 import type { Network } from './traffic'
 import { isSite } from './districts'
 import { Watch } from './watch'
@@ -161,7 +160,16 @@ async function launch() {
     if (mode === 'market') url.searchParams.delete('save')
     location.replace(url.href)
   }
-  const hud = new Hud(game, map, restart, switchMode, guide, streetSlot, () => view.arrive())
+  const hud = new Hud(
+    game,
+    map,
+    restart,
+    switchMode,
+    guide,
+    streetSlot,
+    () => view.arrive(),
+    () => view.centreCamera(),
+  )
   const watch = watching ? new Watch(hud, view, () => switchMode('play'), full) : undefined
   game.pickup = (t) => {
     if (!watching && (t.k !== -1 || isSite(t))) guide[t.name] = true
@@ -187,6 +195,7 @@ async function launch() {
     game.sets.clearAwards()
     game.lastFind = -10
     hud.lastGrowth = game.elapsed
+    view.homeYaw = game.yaw
     view.d = game.visual
     await map.request(Math.floor(game.x / 2048) + '_' + Math.floor(game.z / 2048))
     map.dirty = true
@@ -310,11 +319,7 @@ async function launch() {
     hud.enable()
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
     keys.add(e.code)
-    if (e.code === 'KeyR') {
-      game.yaw = heading
-      view.zoom = 1
-      view.tilt = 0
-    }
+    if (e.code === 'KeyR') view.centreCamera()
   })
   addEventListener('keyup', (e) => keys.delete(e.code))
   addEventListener('pointerdown', () => hud.enable())
@@ -353,7 +358,7 @@ async function launch() {
     }
     if (look === e.pointerId) {
       game.yaw += (e.clientX - lx) * 0.006
-      view.tilt = clamp(view.tilt + (e.clientY - ly) * 0.004, -0.11, 0.74)
+      view.tilt = clamp(view.tilt + (e.clientY - ly) * 0.004, game.indoors ? -0.11 : -0.46, 0.74)
       lx = e.clientX
       ly = e.clientY
     }

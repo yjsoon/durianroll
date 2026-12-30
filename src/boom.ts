@@ -2,6 +2,10 @@ import { cbd, cbdBase, cbdTower, cbdWings } from './cbd'
 import { type Pt, polygonCuts, inPoly, clamp } from './geo'
 import type { Game } from './game'
 
+// Looking up from the street, keep a small positive elevation on
+// the camera orbit (the lens sits 0.177 rad above its aim).
+export const streetPitch = -0.15
+
 /** Cast a centre ray and two shoulder rays for a third-person camera.
  * Keep looking towards the road, even when the player backs up to a
  * skyscraper. A low obstruction can clear the lens by lifting the boom.
@@ -63,7 +67,7 @@ export class Boom {
       const { x, z, yaw } = g
       this.dx = Math.cos(yaw)
       this.dz = Math.sin(yaw)
-      this.pitch = clamp(pitch, 0.03, 1.285) + 0.177 + portrait * 0.084
+      this.pitch = clamp(pitch, streetPitch, 1.285) + 0.177 + portrait * 0.084
       this.min = Math.min(1, ((2.28 - 0.31 * portrait) * d) / radius)
       this.span = radius * Math.cos(this.pitch)
       this.d = d

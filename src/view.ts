@@ -1,7 +1,7 @@
 import { makeFlight, placeFlights, type Flight } from './flight'
 import { roadModel } from './vehicles'
 import { passengerCar, bodyVariant } from './fleet'
-import { Boom } from './boom'
+import { Boom, streetPitch } from './boom'
 import { Sightline } from './sightline'
 import { tradeWinds } from './tropics'
 import { civicByName, isSite, keepsake } from './districts'
@@ -170,11 +170,17 @@ export class View {
     this.camera.fov = this.baseFov = this.camera.aspect < 0.9 ? clamp(52 / this.camera.aspect, 69, 98) : 62
     this.camera.updateProjectionMatrix()
   }
-  arrive() {
+  homeYaw = heading
+  centreCamera() {
+    this.game.yaw = this.homeYaw
     this.tilt = 0
     this.zoom = 1
     this.boom.reset()
     this.rise = 0
+  }
+  arrive() {
+    this.homeYaw = this.game.yaw
+    this.centreCamera()
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
     this.particles.forEach((p) => p.mesh.removeFromParent())
@@ -385,7 +391,7 @@ export class View {
       ? this.rise + (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 10 : 4.5)))
       : rise
     pitch = T.MathUtils.lerp(
-      clamp(pitch + this.rise, 0.03, 1.285),
+      clamp(pitch + this.rise, indoor ? 0.03 : streetPitch, 1.285),
       clamp(0.99 + this.tilt, 0.49, 1.32),
       this.seaBlend,
     )

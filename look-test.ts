@@ -150,6 +150,20 @@ for (const [i, [x, z, yaw, t, d]] of [
 
 const { directory, stopView } = await import('./src/bus-stops')
 const { default: assert } = await import('node:assert/strict')
+// A player can look up from the street and reset to the arrival view
+// without moving the ball or changing the spin of its pickups.
+at({ x: -705.59, z: 718.73 }, 2, Math.PI / 6, false, 6)
+view.arrive()
+view.tilt = -0.46
+frame(64)
+const look = view.camera.getWorldDirection(new T.Vector3())
+assert(look.y > 0.1 && view.camera.position.y > view.crest + 1)
+view.zoom = 1.5
+g.yaw += 1
+view.centreCamera()
+assert.equal(view.tilt, 0)
+assert.equal(view.zoom, 1)
+assert(Math.abs(g.yaw - Math.PI / 6) < 0.001)
 g.d = view.d = 0.6
 view.crest = 0
 view.rise = 0
