@@ -37,6 +37,7 @@ if (!mode) {
     'airport',
     'replay',
     'shenton',
+    'bugis',
     'deck',
     'restore',
     'reset',
@@ -77,6 +78,7 @@ if (
   [
     'replay',
     'shenton',
+    'bugis',
     'deck',
     'roads',
     'cruise',
@@ -174,7 +176,7 @@ const query =
       ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
       : mode === 'roads'
         ? '?road=PIE'
-        : mode === 'deck' || mode === 'shenton'
+        : mode === 'deck' || mode === 'shenton' || mode === 'bugis'
           ? '?watch=' + mode
           : mode === 'postal'
             ? '?postal=521619'
@@ -929,7 +931,7 @@ if (mode === 'freeRoll' || mode === 'onCourse') {
   for (const name of ['Marina Bay Sands', 'Kopi peng', 'Pulau Ubin', 'Singapore']) assert(guide[name], name)
   assert(!data.has('sgMarketSave'), 'winning should close the finished save')
 }
-if (mode === 'shenton' || mode === 'deck') {
+if (mode === 'shenton' || mode === 'deck' || mode === 'bugis') {
   const g = game!
   assert(g.outing && !g.quick && !g.countdown && !g.indoors)
   assert(!$('replay').hidden && $('location').hasAttribute('disabled'))
@@ -940,6 +942,14 @@ if (mode === 'shenton' || mode === 'deck') {
   assert($('stamp').textContent.includes('Paused'))
   if (mode === 'deck') {
     assert.equal(g.underBlock?.home[3], '521619')
+  } else if (mode === 'bugis') {
+    assert(g.x > -160 && g.z < -1575, 'under the Bugis link')
+    $('pause').click()
+    await step(330)
+    assert.equal($('stamp').textContent, 'Your turn!')
+    assert($('islandRun').hidden)
+    assert(g.z < -1595 && g.x > -141, [g.x, g.z].join(' '))
+    assert.equal(g.traffic!.nearest(g.x, g.z, 10), 'Victoria Street')
   } else {
     assert(g.count >= 3)
     $('pause').click()

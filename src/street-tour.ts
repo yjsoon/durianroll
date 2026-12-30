@@ -4,6 +4,7 @@ import { smooth } from './geo'
 export const streetStarts = {
   shenton: 'at=1.27850,103.84966&heading=30&d=2',
   deck: 'postal=521619',
+  bugis: 'at=1.29913299,103.85448147&heading=40.83987&d=2',
 }
 export type StreetName = keyof typeof streetStarts
 
@@ -23,13 +24,27 @@ export class StreetTour {
     public route: StreetName,
   ) {
     this.heading = g.yaw
-    this.label = route === 'deck' ? 'Blk 619A' : 'Shenton Way'
+    this.label = route === 'deck' ? 'Blk 619A' : route === 'bugis' ? 'Bugis' : 'Shenton Way'
     g.quick = g.cinematic = g.countdown = false
     this.controls(0)
   }
 
   private controls(t: number) {
     const { g, heading } = this
+    if (this.route === 'bugis') {
+      // Victoria Street passes underneath the glass link. Brake after
+      // clearing the second face and look across both shopping streets.
+      const pan = (a: number, b: number) => smooth(a, b, t)
+      g.yaw = heading - 1.77 * pan(10.22, 12.65) + 3.13 * pan(14.1, 17.67) - 1.36 * pan(19.18, 21.27)
+      this.tilt =
+        -0.093 -
+        0.086 * pan(0.18, 1.2) +
+        0.124 * pan(1.65, 3.12) -
+        0.206 * pan(10.2, 12.68) +
+        0.153 * pan(14.28, 16.87) +
+        0.06 * pan(19.22, 21.38)
+      return [0, Number(t > 0.35 && t < 10.04), true] as const
+    }
     if (this.route === 'deck') {
       const row = g.housing!.byPostal.get('521619')!
       const progress = (g.x - row[6]) * Math.sin(heading) - (g.z - row[7]) * Math.cos(heading)
@@ -51,6 +66,6 @@ export class StreetTour {
   tick(dt: number) {
     this.g.step(dt, ...this.controls(Math.floor(this.frame / 2) / 30))
     this.duration = ++this.frame / 60
-    this.done = this.duration >= (this.route === 'deck' ? 18 : 24)
+    this.done = this.duration >= (this.route === 'deck' ? 18 : this.route === 'bugis' ? 22 : 24)
   }
 }

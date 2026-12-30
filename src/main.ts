@@ -20,7 +20,8 @@ async function launch() {
   const game = new Game()
   const requested = new URLSearchParams(location.search)
   const film = requested.get('watch')
-  let tour: StreetName | undefined = film === 'shenton' || film === 'deck' ? film : undefined
+  let tour: StreetName | undefined =
+    film === 'shenton' || film === 'deck' || film === 'bugis' ? film : undefined
   const params = tour ? new URLSearchParams(streetStarts[tour]) : requested
   const preference = params.get('pace') ?? saves.getItem('sgPace')
   const full = params.get('watch') === 'full'
@@ -228,7 +229,8 @@ async function launch() {
       url.searchParams.delete('trial')
       url.searchParams.set('changi', '1')
     } else url.searchParams.delete('changi')
-    if (mode === 'full' || mode === 'deck' || mode === 'shenton') url.searchParams.set('watch', mode)
+    if (mode === 'full' || mode === 'deck' || mode === 'shenton' || mode === 'bugis')
+      url.searchParams.set('watch', mode)
     else if (mode === 'watch') url.searchParams.set('watch', 'mbs')
     else url.searchParams.delete('watch')
     if (mode === 'street') url.searchParams.set('save', 'street')

@@ -1055,6 +1055,7 @@ export class Hud {
          action('Watch the whole roll', () => this.switchMode('full')) +
          action('Watch the MBS run', () => this.switchMode('watch')) +
          action('Shenton Way · 24s', () => this.switchMode('shenton')) +
+         action('Bugis · 22s', () => this.switchMode('bugis')) +
          action('Void deck · 18s', () => this.switchMode('deck'))
    }
    ${g.outing ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
