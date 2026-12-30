@@ -3,6 +3,7 @@ import * as T from 'three'
 import { createCanvas, GlobalFonts, type Canvas } from '@napi-rs/canvas'
 import { MRT, MRTView, mrtBounds, mrtModel, mrtPier, mrtConcourse, type RailItem } from './src/mrt'
 import { Game } from './src/game'
+import { deckRise } from './src/mrt-data'
 import { LiteRenderer } from './src/lite'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -108,6 +109,17 @@ for (const { path } of m.trains) {
       Math.max(...samples) - Math.min(...samples) < 0.14,
       path.key + ' sloping platform ' + pause + ' ' + samples,
     )
+  }
+}
+// At the Tuas stations each platform must still be exactly beside its
+// train after raising the three halls above the road layer.
+for (const key of ['EW02', 'EW12']) {
+  const path = m.trains.find((t) => t.path.key === key)!.path
+  for (const [i, code] of ['EW30', 'EW31', 'EW32', 'EW33'].entries()) {
+    const at = path.pauses.at(i - 4)!
+    const n = path.dist.findIndex((d) => d > at) - 1
+    const y = 10.5 + deckRise(code) + (code === 'EW30' && key === 'EW02' ? 7.6 : 0)
+    assert(Math.abs(path.data[n * 4 + 2] * 0.1 - y) < 0.01, key + ' at ' + code)
   }
 }
 // The Tanah Merah shuttle stops on one track. Collect one of its cars

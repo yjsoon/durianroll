@@ -203,8 +203,8 @@ export class MRTView {
       if (a.k === -6) {
         const hall = mrtConcourse(a)
         blocked =
-          hit(hall.x, hall.z, a.yaw, hall.length, hall.width, base, 6.5) ||
-          hit(a.x, a.z, a.yaw, b.length, b.width, base + 6.5, b.height - 6.5)
+          hit(hall.x, hall.z, a.yaw, hall.length, hall.width, base, hall.height) ||
+          hit(a.x, a.z, a.yaw, b.length, b.width, base + hall.height, b.height - hall.height)
       } else {
         blocked = hit(a.x, a.z, a.yaw, b.length, b.width, base + b.bottom, b.height)
       }

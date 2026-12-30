@@ -619,7 +619,7 @@ export class IslandMap {
     if (highways) {
       this.game.express = new Expressways(highways)
       this.game.motorwayTraffic = new ExpressTraffic(this.game.express)
-      this.highway = new ExpressView(this.game.express, this.scene)
+      this.highway = new ExpressView(this.game.express, this.scene, this.game.mrt)
       this.game.footbridges = fitFootbridges(this.game.express, this.game.traffic)
     }
     this.game.gantries = placeGantries(this.game.traffic, this.game.express)

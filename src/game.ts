@@ -267,13 +267,30 @@ export class Game {
     this.items = this.stock.concat(
       extras(x, z, d, chunks).filter((t) => {
         if (!this.express || (t.k !== 17 && t.k !== 18 && t.k !== 20 && t.k !== 39)) return true
+        // A surveyed lamp at ground level may poke through a flyover.
+        // Allow for the cross arm as well as the post. Check all decks,
+        // since the nearest centre line could be on a different level.
+        if (t.k === 20) {
+          let clear = true
+          this.express.around(
+            t.x,
+            t.z,
+            18,
+            ({ road }, at, _, gap) => {
+              if (!clear || gap > road.width(at) + 2.43) return
+              if (road.span(at).grade < 0 ? portalDistance(road, at) < 98 : level(road, at) < t.s + 1.66)
+                clear = false
+            },
+            true,
+          )
+          return clear
+        }
         const canopy = t.k === 17 || t.k === 18
         const spot = this.express.nearest(
           t.x,
           t.z,
           16,
-          (r, at) =>
-            r.span(at).grade >= 0 ? level(r, at) < (canopy ? t.s + 1 : 1.5) : portalDistance(r, at) < 98,
+          (r, at) => (r.span(at).grade >= 0 ? level(r, at) < t.s + 1 : portalDistance(r, at) < 98),
           true,
         )
         return (

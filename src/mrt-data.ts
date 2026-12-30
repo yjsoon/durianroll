@@ -48,6 +48,9 @@ export type RailItem = Item & {
   visibleLength?: number
 }
 const widths: Record<string, number> = Object.fromEntries(data.platforms.map((s) => [s[0], s[4]]))
+// Additional platform height on the Tuas West Extension. Keep these
+// offsets synchronised with the rail heads in public/map/mrt.py.
+export const deckRise = (code: string) => (code === 'EW30' ? 5 : code === 'EW31' || code === 'EW32' ? 8.7 : 0)
 export function mrtBounds(it: Item): RailBox {
   if ('box' in it) return it.box as RailBox
   if (it.k === -5)
@@ -59,7 +62,7 @@ export function mrtBounds(it: Item): RailBox {
     return {
       length: 148,
       width: code === 'CG1' ? 40 : widths[code] || 21,
-      height: code === 'EW30' ? 27.5 : 21.5,
+      height: (code === 'EW30' ? 28 : 21.5) + deckRise(code),
       bottom: 0,
     }
   }
@@ -353,7 +356,7 @@ export class MRT {
     this.size = taken?.size ?? -1
     for (const t of this.trains) placeTrain(t, time, taken)
   }
-  near(x: number, z: number, r: number) {
+  near(x: number, z: number, r: number, includeTrains = true) {
     const out: RailItem[] = []
     const r2 = r * r
     for (let i = Math.floor((x - r) / cell); i <= Math.floor((x + r) / cell); i++)
@@ -361,6 +364,7 @@ export class MRT {
         const group = this.cells.get(key(i, j))
         if (group) for (const a of group) if ((a.x - x) ** 2 + (a.z - z) ** 2 <= r2) out.push(a)
       }
+    if (!includeTrains) return out
     for (const t of this.trains) {
       // Any two visible cars in a consist lie within 116 m of each other.
       const centre = t.cars[2]
@@ -399,6 +403,6 @@ export function mrtConcourse(it: Item) {
     length,
     width,
     bottom: 0,
-    height: 6.5,
+    height: 6.5 + deckRise(railCode(it)),
   }
 }

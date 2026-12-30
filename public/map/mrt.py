@@ -267,10 +267,22 @@ def rail_height(label, at, xlen, start, end, last, x, z):
         q = math.dist((x, z), FLYOVERS[line])
         # Level across all four Jurong East berths.
         h += 7.6 * max(0, min(1, (245 - q) / 151))
-    if line == "EW0" and x < -20900:
-        # The two tracks use separate floors at Gul Circle.
-        q = math.dist((x, z), (-21746, -3829))
-        h += 7.6 * max(0, min(1, (650 - q) / 320))
+    if label in ("EW02", "EW12") and x < -20500:
+        # Follow the stacked Tuas West Extension over the AYE and the
+        # Pioneer Road viaduct. The common flat road datum requires more
+        # space here than the estimated depths in the source network.
+        # Keep level berths through EW30, EW31 and EW32. See MRT.txt.
+        west = -x
+        upper = label == "EW02"
+        gul = 23.1 if upper else 15.5
+        h = float(np.interp(
+            west,
+            [20500, 21110, 21370, 22150, 22500, 24240, 24500],
+            [10.5, 17.5, gul, gul, 19.2, 19.2, 15.0],
+        ))
+        # The line turns back east as it descends into Tuas Link.
+        if z < -5350:
+            h = float(np.interp(-z, [5350, 5900], [15.0, 10.5]))
     base, slope = RAMPS.get(label, (0.2, 0.055))
     if start > 0:
         h = min(h, base + at * slope)

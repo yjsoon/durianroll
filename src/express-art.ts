@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { MRT } from './mrt-data'
 import { Art, white, ink, gem } from './art'
 import type { Carriageway, Expressways } from './expressways'
 import { gantry, speedBoard, portal } from './express-signs'
@@ -231,7 +232,24 @@ function fittings(a: Art, r: Carriageway, s: number, mask: number) {
   }
 }
 
-function deck(root: T.Group, r: Carriageway, start: number, end: number, data: Expressways) {
+function deck(root: T.Group, r: Carriageway, start: number, end: number, data: Expressways, mrt?: MRT) {
+  // Use the same plan and headroom as the rail collision boxes. Keep
+  // the arms of tall lamps clear of passing trains at shared viaducts.
+  const mid = r.point((start + end) * 0.5)
+  const rails =
+    mrt?.near(mid.x, mid.z, (end - start) * 0.5 + 100, false).filter((t) => t.k === -7 || t.k === -6) ?? []
+  const underRail = (x: number, z: number, y: number) => {
+    for (const a of rails) {
+      if (a.box.bottom > y + 11.6 || a.box.bottom + a.box.height < y) continue
+      const u = x - a.x,
+        v = z - a.z,
+        c = Math.cos(a.yaw),
+        s = Math.sin(a.yaw)
+      if (Math.abs(u * c - v * s) < a.s * 0.5 + 3 && Math.abs(u * s + v * c) < a.box.width * 0.5 + 3)
+        return true
+    }
+    return false
+  }
   // A portal, viaduct or adjacent main road can pass directly below
   // the span. Check the entire support footprint, including the slip roads.
   const occupied = (x: number, z: number, top: number) => {
@@ -312,7 +330,12 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
     const p = cross(r, s),
       yaw = r.point(s).yaw
     const post = p.w + 0.95
-    if (!open(mask, 1) && s % 36 === 0 && !occupied(p.x + p.c * post, p.z + p.s * post, p.y + 9))
+    if (
+      !open(mask, 1) &&
+      s % 36 === 0 &&
+      !occupied(p.x + p.c * post, p.z + p.s * post, p.y + 9) &&
+      !underRail(p.x + p.c * post, p.z + p.s * post, p.y)
+    )
       lamp(a, p, yaw, 1)
     if (p.y > 5.6 && s % 36 === 0) {
       const h = p.y - 1.16
@@ -405,6 +428,7 @@ export class ExpressView {
   constructor(
     private data: Expressways,
     scene: T.Scene,
+    private mrt?: MRT,
   ) {
     this.openings.renderOrder = 1
     this.root.add(this.openings)
@@ -471,7 +495,7 @@ export class ExpressView {
               const root = new T.Group()
               root.renderOrder = 2
               block = { road, start: a, end: b, root }
-              deck(root, road, a, b, this.data)
+              deck(root, road, a, b, this.data, this.mrt)
               this.root.add(root)
             }
             selected.set(key, block)

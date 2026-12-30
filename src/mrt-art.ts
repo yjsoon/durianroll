@@ -4,7 +4,17 @@
 import * as T from 'three'
 import { Art, mat } from './art'
 import type { Item } from './items'
-import { lobby, railCode, colonial, mrtBounds, mrtColours, mrtNames, trainCar, trainPaint } from './mrt-data'
+import {
+  lobby,
+  deckRise,
+  railCode,
+  colonial,
+  mrtBounds,
+  mrtColours,
+  mrtNames,
+  trainCar,
+  trainPaint,
+} from './mrt-data'
 
 export type RailLod = 'detail' | 'far' | 'sticker'
 const ink = 0x162d43,
@@ -618,11 +628,37 @@ function concourse(a: Art, code: string, accent: number, lod: RailLod) {
 function hall(a: Art, it: Item, lod: RailLod) {
   const code = railCode(it),
     w = code === 'CG1' ? 23 : mrtBounds(it).width
+  const accent = colours[code] || mrtColours[code.slice(0, 2)] || teal
+  concourse(a, code, accent, lod)
+  const extra = deckRise(code)
+  if (extra) {
+    // Leave the entrance and its platform code at eye level. A reinforced
+    // core carries the upper hall and the taller, arched roof over the road.
+    const [x, z, L, W] = lobby(code)
+    a.box(steel, x, 6.29 + extra / 2, z, L - 0.05, extra + 0.21, W - 0.13)
+    a.box(concrete, x, 5.84 + extra, z, L + 0.86, 0.63, W + 1.45)
+    for (const side of both) {
+      const face = z + side * W * 0.5
+      a.box(glass, x, 5.74 + extra * 0.5, face, L - 0.58, extra - 0.49, 0.16)
+      a.box(accent, x, 6.05 + extra * 0.5, face + side * 0.114, L, 0.32, 0.12)
+      if (lod === 'detail')
+        for (let j = 0; j <= 10; j++) {
+          const dx = x + (j * 0.1 - 0.5) * (L - 0.5)
+          a.box(ivory, dx, 5.72 + extra * 0.5, face + side * 0.19, 0.49, extra + 0.26, 0.41)
+        }
+    }
+    const start = a.p.length
+    platformHall(a, code, lod, w, accent)
+    for (let n = start + 1; n < a.p.length; n += 3) a.p[n] += extra
+    return
+  }
+  platformHall(a, code, lod, w, accent)
+}
+function platformHall(a: Art, code: string, lod: RailLod, w: number, accent: number) {
+  const thin = code === 'EW30',
+    y = thin ? 24.5 : 16.9
   const close = lod === 'detail',
     far = lod === 'far'
-  const accent = colours[code] || mrtColours[code.slice(0, 2)] || teal
-  const thin = code === 'EW30'
-  const y = thin ? 24.5 : 16.9
   const curved = [
     'EW1',
     'EW2',
@@ -637,9 +673,12 @@ function hall(a: Art, it: Item, lod: RailLod) {
     'NS9',
     'EW22',
     'NS12',
+    'EW30',
+    'EW31',
+    'EW32',
+    'EW33',
   ].includes(code)
   const sky = code === 'EW22' || code === 'NS12'
-  concourse(a, code, accent, lod)
   // Platforms sit 1.1 m above the rail head, with clear routes for the
   // trains. Support girders are lower to leave room for each viaduct.
   a.box(concrete, 0, 7.046, 0, 144.5, 1.099, w - 0.87)
@@ -828,7 +867,7 @@ export function wayfinding(it: Item) {
     if (it.k === -6) {
       const w = key === 'CG1' ? 23 : mrtBounds(it).width
       const [x, z, , depth] = lobby(key)
-      quads.push([0, 8.77, sign * (w / 2 + 0.02), 12.95, 1.24, sign > 0 ? 0 : Math.PI])
+      quads.push([0, 8.77 + deckRise(key), sign * (w / 2 + 0.02), 12.95, 1.24, sign > 0 ? 0 : Math.PI])
       quads.push([x, 4.21, z + sign * (depth / 2 + 0.48), 9.22, 1.11, sign > 0 ? 0 : Math.PI])
     } else if (colonial(it)) {
       quads.push([sign * 9.576, 3.395, 0, 7.61, 0.775, half * sign])

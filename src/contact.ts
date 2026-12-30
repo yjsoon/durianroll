@@ -244,8 +244,8 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     const b = mrtBounds(t),
       p = mrtPier(t)
     const out: Contact[] = []
-    if (t.k === -6 && reach < 6.5) {
-      const c = mrtConcourse(t)
+    const c = t.k === -6 ? mrtConcourse(t) : undefined
+    if (c && reach < c.height) {
       out.push(box(x, z, c.x, c.z, c.yaw, c.length, c.width, c.height))
     } else if (reach > b.bottom) {
       out.push({ ...box(x, z, t.x, t.z, t.yaw, b.length, b.width, b.bottom + b.height), bottom: b.bottom })

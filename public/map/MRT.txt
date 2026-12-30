@@ -69,6 +69,20 @@ a flat street layer. The bridges, trains, stations and signs are original
 stylised models. Train movements and turnbacks are simulated. At some
 interchanges the simulation changes berths during the scheduled pause.
 The data omits underground service and exact switching tracks.
+
+Tuas West Extension
+The tracks are split vertically near Gul Circle and cross the AYE
+above its Tuas Flyover. They run above the Pioneer Road viaduct in
+the vicinity of Tuas Crescent and towards Tuas West Road. Rail heads
+are set at 15.5 m and 23.1 m at Gul Circle and 19.2 m for EW31 and
+EW32 to fit the raised road profiles. The game preserves level platform
+berths while changing grades on approach. These dimensions are game
+estimates. Station layout and architectural references from Land
+Transport Guru
+https://landtransportguru.net/tuas-west-extension/
+https://landtransportguru.net/gul-circle-station/
+https://landtransportguru.net/tuas-crescent-station/
+https://landtransportguru.net/tuas-west-road-station/
 This map is for play and is unsuitable for navigation or engineering.
 
 The following references informed the vehicle dimensions, liveries,

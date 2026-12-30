@@ -2,6 +2,7 @@ import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { Game } from './src/game'
+import { MRT } from './src/mrt-data'
 import { Expressways } from './src/expressways'
 import {
   drive,
@@ -33,6 +34,63 @@ function start(id: number, at: number, side = 0) {
   assert(joinRoad(g, id, at))
   return g
 }
+
+// Check every 1.5 m of elevated railway. Both bogies take the same
+// vertical profile as the deck, including the pair over Tuas Flyover.
+const rail = new MRT([])
+let headroom = Infinity
+const overRoad = new Set<string>()
+for (const a of rail.items) {
+  if (a.k !== -7) continue
+  const count = Math.ceil(a.s / 1.5)
+  for (let j = 0; j <= count; j++) {
+    const d = a.s * (j / count - 0.5),
+      x = a.x + d * Math.cos(a.yaw),
+      z = a.z - d * Math.sin(a.yaw)
+    const beam = a.railY! + d * Math.tan(a.tilt) - 2.38
+    express.around(
+      x,
+      z,
+      22,
+      ({ road }, at, _, gap) => {
+        if (road.span(at).grade < 0 || gap > road.width(at) + 2.45) return
+        const room = beam - level(road, at)
+        headroom = Math.min(headroom, room)
+        assert(room >= 5.5, a.id + ' above ' + road.name + ' at ' + at + ' has ' + room + ' m')
+        overRoad.add(a.id + '|' + road.id)
+      },
+      true,
+    )
+  }
+  const p = a.pier
+  if (p)
+    express.around(
+      p.x,
+      p.z,
+      22,
+      ({ road }, at, _, gap) => {
+        if (road.span(at).grade < 0 || level(road, at) > p.height + 0.66) return
+        assert(gap >= road.width(at) + 1.1, a.id + ' pillar blocks ' + road.name)
+      },
+      true,
+    )
+}
+assert(overRoad.size >= 85)
+console.log(overRoad.size, 'rail span and road pairs. Minimum clearance', headroom.toFixed(2), 'm')
+const tuas = start(2, 22820)
+tuas.refresh([JSON.parse(gunzipSync(readFileSync('public/map/-11_-3.bin')).toString())])
+for (const it of tuas.items)
+  if (it.k === 20)
+    express.around(
+      it.x,
+      it.z,
+      18,
+      ({ road }, at, _, gap) => {
+        if (road.span(at).grade < 0 || level(road, at) > it.s + 1) return
+        assert(gap >= road.width(at) + 2.4, 'street lamp breaks through ' + road.code)
+      },
+      true,
+    )
 
 // Drive the entire centreline in simulated time, including changes
 // between expressways. Never skip a curve by advancing the pointer.
