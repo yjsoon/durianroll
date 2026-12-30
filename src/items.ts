@@ -34,6 +34,18 @@ export type Item = {
   yaw: number
   name: string
   r: number
+  openedAt?: number
+  toss?: {
+    ox: number
+    oz: number
+    x: number
+    z: number
+    yaw: number
+    start: number
+    duration: number
+    airborne: boolean
+    spin: number
+  }
   crown?: [radius: number, kind: number]
   points?: Pt[]
   height?: number

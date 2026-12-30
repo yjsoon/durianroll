@@ -1,3 +1,4 @@
+import { produce, pomelo, wholeFruit } from './fruit'
 import { outside, yardModel } from './playground'
 import { erp } from './erp'
 import { erpModel } from './erp-art'
@@ -73,6 +74,7 @@ export const specs = [
   ['ERP gantry', 16, 'Now everybody pass free!'],
   ['Zebra beacon', 3.18, 'Bright like the sun!'],
   ...outside,
+  ...produce,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -82,6 +84,11 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (k >= pomelo && k < pomelo + produce.length) {
+    const made = wholeFruit(k)
+    cache.set(k, made)
+    return made
+  }
   if (k === erp) return erpModel()
   if (k === overhead) return bridgeModel(undefined, true)
   if (k === heritageTree) {
@@ -173,27 +180,7 @@ export function model(k: number) {
       }
       break
     case 30:
-      a.box(0xe09847, 0, 0.075, 0, 1, 0.128, 0.72)
-      for (let n = 0; n < 3; n++) {
-        for (const side of [-1, 1]) {
-          a.box(n % 2 ? 0xe1a357 : 0xd88e41, 0, 0.115 + n * 0.135, 0.35 * side, 1, 0.095, 0.032)
-          a.box(0xb76c2b, 0.48 * side, 0.115 + n * 0.135, 0, 0.032, 0.095, 0.67)
-        }
-        for (let j = 0; j < 4; j++)
-          a.add(
-            gem,
-            [gold, 0xf79c19, 0x8ebf36][n],
-            j * 0.219 - 0.328,
-            0.382 + 0.04 * (j % 2),
-            n * 0.195 - 0.19,
-            0.227,
-            0.224,
-            0.214,
-            j,
-          )
-      }
-      for (const side of [-1, 1])
-        for (const s of [-1, 1]) a.box(0xffca80, 0.436 * side, 0.234, 0.333 * s, 0.072, 0.455, 0.069)
+      boxOfFruit(a, false)
       break
     case 31:
       for (const side of [-1, 1])
@@ -464,4 +451,45 @@ export function smallModel(k: number) {
   const geo = a.geo()
   coarse.set(k, geo)
   return geo
+}
+
+let tipped: T.BufferGeometry | undefined
+export function openBox() {
+  if (!tipped) {
+    const a = new Art()
+    boxOfFruit(a, true)
+    tipped = a.geo()
+  }
+  return tipped
+}
+function boxOfFruit(a: Art, opened: boolean) {
+  a.box(0xe09847, 0, 0.075, 0, 1, 0.128, 0.72)
+  for (let n = 0; n < 3; n++) {
+    for (const side of [-1, 1]) {
+      a.box(n % 2 ? 0xe1a357 : 0xd88e41, 0, 0.115 + n * 0.135, 0.35 * side, 1, 0.095, 0.032)
+      a.box(0xb76c2b, 0.48 * side, 0.115 + n * 0.135, 0, 0.032, 0.095, 0.67)
+    }
+    if (!opened || n === 0)
+      for (let j = 0; j < (opened ? 2 : 4); j++)
+        a.add(
+          gem,
+          [gold, 0xf79c19, 0x8ebf36][n],
+          j * 0.219 - 0.328,
+          opened ? 0.231 : 0.382 + 0.04 * (j % 2),
+          n * 0.195 - 0.19,
+          0.227,
+          0.224,
+          0.214,
+          j,
+        )
+  }
+  for (const side of [-1, 1])
+    for (const s of [-1, 1]) a.box(0xffca80, 0.436 * side, 0.234, 0.333 * s, 0.072, 0.455, 0.069)
+
+  for (const side of [-1, 1]) {
+    a.box(0xeae5ca, 0, 0.275, 0.371 * side, 0.54, 0.197, 0.027)
+    a.box(0x1c917c, 0.135, 0.284, 0.388 * side, 0.173, 0.073, 0.016)
+    a.box(0xef6c21, -0.135, 0.267, 0.394 * side, 0.16, 0.12, 0.01)
+    a.box(0x3d9f42, -0.092, 0.339, 0.395 * side, 0.095, 0.048, 0.016, 0.035, 0.4)
+  }
 }

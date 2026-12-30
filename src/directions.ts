@@ -1,5 +1,5 @@
 import { turns } from './drive'
-import { aisle, hallLocal } from './market'
+import { aisle, hallLocal, local, world } from './market'
 import type { GoalPoint } from './guide'
 import type { Game } from './game'
 
@@ -109,7 +109,11 @@ export class Directions {
   read(g: Game) {
     this.goal = this.next = undefined
     if (g.sea) return
-    if (g.trial || g.outing || g.spotting || !g.countdown || g.taken.has('LMarina Bay Sands')) {
+    if (g.trial || g.outing || g.spotting || g.taken.has('LMarina Bay Sands')) {
+      this.reset()
+      return
+    }
+    if (g.indoors && !g.countdown) {
       this.reset()
       return
     }
@@ -119,6 +123,30 @@ export class Directions {
       const exit = u < 22 ? 23 : u < 32 ? 34 : 51
       this.next = exit < 51 ? aisleGoal(exit === 23 ? 34 : 51) : undefined
       return (this.goal = { ...aisle(exit, 0), name: exit === 23 ? 'Food stalls' : 'Market exit' })
+    }
+    if (g.d < 4.08) {
+      const p = local(g.x, g.z)
+      if (p.f > 45 && p.f < 91.4 && p.r >= -9 && p.r < 1) {
+        // Keep the arrow ahead of the curb cut. Aim at the centre
+        // of the produce, then the first row of larger stalls. Aiming
+        // at the base of the wall blocks a fruit over a metre across.
+        const lead = Math.min(5, Math.max(1.6, g.d * 1.4))
+        const next = Math.min(95, p.f + lead)
+        const pavement = next > 65 ? -5.54 : next > 61 ? -5.95 : -6.5
+        const side = Math.max(pavement, -7.4 + g.d * 0.63)
+        this.at = next > 76 ? 2 : next > 64 ? 1 : 0
+        this.lastDistance = Infinity
+        this.lastApproach = g.elapsed
+        this.next = point(next > 64 ? 2 : 1)
+        return (this.goal = {
+          ...world(next, side),
+          name: g.d < 2.24 ? 'Fruit delivery' : 'Fruit crates',
+        })
+      }
+    }
+    if (!g.countdown) {
+      this.reset()
+      return
     }
     if (g.d >= 1360) {
       const sands = g.special.find((a) => a.id === 'LMarina Bay Sands')

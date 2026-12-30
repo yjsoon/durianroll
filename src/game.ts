@@ -1,3 +1,4 @@
+import { Delivery } from './spill'
 import { Flick } from './flick'
 import { Traction } from './traction'
 import { Play, isMatchBall } from './kick'
@@ -222,6 +223,7 @@ export class Game {
     }
     return !this.carriage || !separated(this.carriage)
   }
+  readonly delivery = new Delivery()
   readonly flick = new Flick()
   readonly traction = new Traction()
   readonly play = new Play()
@@ -360,7 +362,11 @@ export class Game {
     let { u, v } = hallLocal(this.x, this.z)
     if (u > 49.48 || this.d >= 9) {
       this.onDeck = false
-      this.message('Seng Poh Road · Turn left for Tiong Bahru Road')
+      this.message(
+        this.d < 2.24
+          ? 'Turn left · Bump the fruit crates!'
+          : 'Seng Poh Road · Turn left for Tiong Bahru Road',
+      )
       return
     }
     // The aisle opens into a broad descending travelator. Bevel the corners
@@ -605,7 +611,7 @@ export class Game {
       }
   }
   eligible(t: Item) {
-    if (t.k === -4 || this.taken.has(t.id)) return false
+    if (t.k === -4 || t.toss?.airborne || this.taken.has(t.id)) return false
     if (t.k !== -3) return canTake(this.d, t.s)
     const island = this.islands.find((i) => i.id === t.id)
     return (
@@ -701,6 +707,7 @@ export class Game {
       r = d * 0.49,
       { distance, nx, nz, top } = hit
     if (distance > r * 1.58 || this.baseHeight + d <= (hit.bottom || 0)) return
+    if (t.k === 30) this.delivery.strike(this, t, distance, nx, nz)
     const step = top - this.baseHeight
     const small = t.k >= 0
     const mobile = isAir(t) || (t.k === ship && 'moving' in t) || (t.motion && t.k !== 9 && t.k !== 10)
@@ -803,6 +810,7 @@ export class Game {
   contact(t: Item) {
     if (
       t.k === -4 ||
+      t.toss?.airborne ||
       (t.motion && t.motion.fade < 0.27) ||
       this.taken.has(t.id) ||
       (t.lift && t.lift > this.d + this.baseHeight + 0.042 && !isMrt(t)) ||
@@ -1039,6 +1047,7 @@ export class Game {
     const oldX = this.x,
       oldZ = this.z
     this.tick = dt
+    if (this.delivery.moving) this.delivery.advance(this)
     this.slide.begin(this.elapsed, dt)
     if (this.play.moving.size) this.play.step(this, dt)
     this.climb *= Math.exp(-dt * 5)

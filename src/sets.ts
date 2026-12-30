@@ -31,6 +31,7 @@ export const sets = [
     title: 'Down at the park',
     items: ['Drinking fountain', 'Barbecue pit', 'Picnic table', 'Park pavilion'],
   },
+  { title: 'Fruit basket', items: ['Pomelo', 'Watermelon', 'Pineapple', 'Mandarin orange'] },
   { title: 'One more turn', items: ['Spring rider', 'Playground slide', 'Air walker'] },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))

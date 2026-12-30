@@ -186,6 +186,7 @@ async function launch() {
       slot,
       JSON.stringify({
         version: 4,
+        deliveries: [...game.delivery.opened],
         countdown: game.countdown,
         quick: game.quick,
         finds: game.finds,
@@ -356,7 +357,7 @@ async function launch() {
   }
   const restored = !watching && !game.spotting && !game.outing && !game.trial && readRoll(slot, game)
   if (restored) {
-    const { taken, matchWins, rotation, sticky, trail, finds, carriage, ...state } = restored
+    const { taken, matchWins, rotation, sticky, trail, finds, carriage, deliveries, ...state } = restored
     // Keep the restored diameter and inventory stable until the player
     // gives the first input. Street and hall animation can still run.
     Object.assign(game, state, { moving: false })
@@ -368,6 +369,7 @@ async function launch() {
     if (game.countdown && !game.remaining) game.result = 'Time’s up!'
     hud.setPace()
     for (const id of taken) game.taken.add(id)
+    game.delivery.restore(game, deliveries)
     for (const id of matchWins) game.play.wins.add(id)
     for (const stroke of trail) game.trail.write(stroke)
     for (const item of finds.reverse()) game.remember(item)

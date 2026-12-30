@@ -167,6 +167,7 @@ export class Hud {
     g.bump = (t, power) => {
       if (power > 0.32) this.beep(knockTone(power))
     }
+    g.delivery.sound = () => this.beep(279)
     g.play.sound = (id) => this.beep({ kick: 212, rim: 355, bounce: 145, goal: 1410 }[id])
     g.message = (s) => this.notify(s)
     g.toll = () => {
@@ -1126,7 +1127,7 @@ export class Hud {
    <p>${goal}</p>
    ${action('Resume', resume, 'primary')}${g.afterSchool ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${mode}
    ${
-     g.countdown && !g.outing && !g.sea
+     !g.trial && !g.spotting && !g.outing && !g.sea
        ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {
            this.showRoute = !this.showRoute
            saves.setItem('sgDirections', this.showRoute ? 'on' : 'off')

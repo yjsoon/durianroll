@@ -115,7 +115,8 @@ export function radarPickups(g: Game, range: number) {
   const selected: Item[] = []
   if (g.sea || g.d >= 70) return selected
   for (const it of g.items) {
-    if (it.k < 0 || !!it.indoor !== inside || g.taken.has(it.id) || !canTake(g.d, it.s)) continue
+    if (it.k < 0 || it.toss?.airborne || !!it.indoor !== inside || g.taken.has(it.id) || !canTake(g.d, it.s))
+      continue
     if (it.s < g.d * 0.033 || (it.lift && it.lift > g.d + 0.042) || (it.table && g.taken.has(it.table)))
       continue
     if (it.motion && it.motion.fade < 0.52) continue

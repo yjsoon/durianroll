@@ -1,3 +1,4 @@
+import { mandarin, pomelo, melon, pineapple } from './fruit'
 import { aisle, world, hallYaw, theta } from './market'
 import { makeProp, type Item } from './items'
 import { mulberry } from './geo'
@@ -328,5 +329,52 @@ export function opening() {
   // rounded edge and slides left. The drinks then let the player come
   // back and pluck it off the ground on the way to the larger tables.
   at(8, 2.095, 0.235, 0.185, 'kopistool')
+  // Yesterday's small fruit must have a way to grow past a 2.24 m crate.
+  // This is the strip of paving on the stall side of the parallel bays.
+  for (const [i, [k, f, r, angle]] of [
+    [mandarin, 49.48, -6.43, 0.7],
+    [mandarin, 49.33, -6.63, 0.3],
+    [5, 49.72, -6.62, 1.9],
+    [pomelo, 50.41, -6.36, 0],
+    [pineapple, 50.12, -6.64, 0.8],
+    [mandarin, 50.42, -6.64, 1.4],
+    [6, 50.94, -6.71, 0],
+    [melon, 51.32, -6.47, -0.13],
+    [5, 51.06, -6.36, 0.6],
+    [pineapple, 52.11, -6.94, 1.87],
+    [melon, 52.22, -6.52, 0.31],
+    [pomelo, 52.59, -6.4, 0.66],
+    [29, 53.22, -6.88, -0.72],
+    [6, 55.07, -6.89, 0.2],
+    [melon, 55.51, -6.65, 0.1],
+    [29, 55.95, -6.48, 0.33],
+    [30, 56.77, -6.67, 0.04],
+    [30, 57.18, -6.11, 0],
+    [8, 57.81, -6.33, -0.2],
+    [8, 59.15, -5.61, 0.3],
+    [30, 59.52, -6.16, 0.1],
+    [30, 59.51, -5.57, -0.16],
+    [30, 60.18, -6.24, 0],
+    [30, 60.26, -5.74, -0.1],
+    [8, 60.82, -6.47, -0.53],
+    [6, 63.12, -6.01, 0.52],
+    [pomelo, 63.51, -6.07, 0.2],
+    [29, 63.82, -5.69, 0.53],
+    [8, 64.86, -5.68, -0.29],
+    [30, 65.47, -5.43, 0.15],
+    [30, 65.53, -6.02, 0.13],
+    [29, 69.58, -5.49, -0.19],
+    [8, 70.04, -5.36, -0.13],
+    [30, 71.12, -6.15, 0.33],
+    [30, 72.42, -6.36, -0.26],
+    [30, 72.94, -6.31, 0.07],
+    [8, 74.03, -6.16, 0.43],
+    [30, 86.4, -5.39, 0.39],
+    [30, 86.72, -5.99, 0.22],
+    [8, 87.14, -5.34, 0.24],
+  ].entries()) {
+    const q = world(f, r)
+    p.push(makeProp('produce/' + i, k, q.x, q.z, theta + angle))
+  }
   return p
 }

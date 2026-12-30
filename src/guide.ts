@@ -333,7 +333,7 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
   let best: GoalPoint | undefined,
     score = Infinity
   const consider = (item: Item) => {
-    if (g.taken.has(item.id) || !canTake(g.d, item.s)) return
+    if (item.toss?.airborne || g.taken.has(item.id) || !canTake(g.d, item.s)) return
     if ((item.lift && item.lift > g.d + 0.042) || (item.table && g.taken.has(item.table))) return
     const worth = Math.min(1, (4 * item.s) / g.d)
     const s = Math.hypot(g.x - item.x, g.z - item.z) / (0.4 + worth)

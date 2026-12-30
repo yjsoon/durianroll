@@ -56,7 +56,7 @@ import { crossesBox, inPoly, clamp } from './geo'
 import { StopSigns } from './stop-sign'
 import { marketFloor } from './market-shell'
 import { streetGroup, flats, market, road, world, local, start, hallLocal } from './market'
-import { model, smallModel } from './props'
+import { model, smallModel, openBox } from './props'
 import { Relief } from './relief'
 import { attractions, cityItems } from './districts'
 import { Central } from './central'
@@ -1314,7 +1314,12 @@ export class IslandMap {
           this.woodland?.draw(s, Math.hypot(s.x - g.x, s.z - g.z), d, this.obstacles)
         continue
       }
-      if (s.motion || isMatchBall(s.k) || (!!s.indoor !== this.indoor && (!exiting || s.s < 0.4))) continue
+      if (
+        s.motion ||
+        isMatchBall(s.k) ||
+        (!!s.indoor !== this.indoor && (!exiting || (s.s < 0.4 && !(d < 3.8 && s.id.startsWith('produce/')))))
+      )
+        continue
       if (
         (s.s < 0.6 && Math.hypot(g.x - s.x, g.z - s.z) > Math.max(12, d * 4) && s.id.startsWith('a')) ||
         s.s < d * 0.02 ||
@@ -1351,17 +1356,20 @@ export class IslandMap {
       const pad = s.platform?.[0] ?? 9
       const board = s.k === 63 ? blade(s.stop, s.idx) : undefined
       const trim = car ? bodyVariant(s.k, s.id) : 0
-      const key = car
-        ? 1100 + 8 * s.k + trim + (coarse ? 4 : 0)
-        : board
-          ? -2000 - board.shape - (coarse ? 16 : 0)
-          : s.k === 35
-            ? -1000 - pad - (coarse ? 100 : 0)
-            : !coarse && (s.k === signal || s.k === crossing || s.k === beacon) && (s.timer || s.school)
-              ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
-              : s.sign !== undefined
-                ? 200 + s.sign
-                : s.k + (coarse ? 100 : 0)
+      const key =
+        s.openedAt !== undefined
+          ? -5100
+          : car
+            ? 1100 + 8 * s.k + trim + (coarse ? 4 : 0)
+            : board
+              ? -2000 - board.shape - (coarse ? 16 : 0)
+              : s.k === 35
+                ? -1000 - pad - (coarse ? 100 : 0)
+                : !coarse && (s.k === signal || s.k === crossing || s.k === beacon) && (s.timer || s.school)
+                  ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
+                  : s.sign !== undefined
+                    ? 200 + s.sign
+                    : s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {
         m =
@@ -1370,19 +1378,21 @@ export class IslandMap {
             : new T.InstancedMesh(
                 car
                   ? roadModel(s.k, trim, coarse)
-                  : s.k === 72 && !coarse
-                    ? slideSection(false)
-                    : s.k === 76
-                      ? yardModel(76, coarse)
-                      : s.k === 35
-                        ? shelter(pad, coarse)
-                        : board
-                          ? streetBlade(board, coarse)
-                          : s.k === signal || s.k === crossing || s.k === beacon
-                            ? poleModel(s.k, false, s.timer, s.school, coarse)
-                            : coarse
-                              ? smallModel(s.k)
-                              : model(s.k),
+                  : s.openedAt !== undefined
+                    ? openBox()
+                    : s.k === 72 && !coarse
+                      ? slideSection(false)
+                      : s.k === 76
+                        ? yardModel(76, coarse)
+                        : s.k === 35
+                          ? shelter(pad, coarse)
+                          : board
+                            ? streetBlade(board, coarse)
+                            : s.k === signal || s.k === crossing || s.k === beacon
+                              ? poleModel(s.k, false, s.timer, s.school, coarse)
+                              : coarse
+                                ? smallModel(s.k)
+                                : model(s.k),
                 mat,
                 s.k === 35 ? 64 : board ? 212 : car || s.k >= 70 ? 256 : 2600,
               )
@@ -1402,7 +1412,10 @@ export class IslandMap {
       if ((s.k === 63 || s.k === 76) && d < 24 && near(s.x, s.z, g.x, g.z, 72)) this.plates.show(s, floor)
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
       ob.position.set(s.x, floor + (s.lift || 0), s.z)
-      ob.rotation.set(0, s.yaw, 0)
+      const thud = s.openedAt === undefined ? 1 : Math.min(1, (g.elapsed - s.openedAt) * 2.4)
+      const tip = thud < 1 ? 0.34 * Math.sin(thud * 11) * (1 - thud) : 0
+      if (tip) ob.position.y += 0.255 * Math.abs(tip)
+      ob.rotation.set(s.toss?.spin || 0, s.yaw, tip)
       if (s.rail !== undefined) ob.scale.set(s.rail, 2.6, 2.6)
       else ob.scale.setScalar(s.s)
       ob.updateMatrix()
