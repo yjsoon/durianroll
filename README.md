@@ -105,6 +105,8 @@ Tests substitute disk access, a software renderer or a DOM without page layout w
 
 `npm run capture -- --out /tmp/roll --hud --frames 0,3,15,21,45,78,133,136,139` saves sample frames with the portable renderer. With FFmpeg available, `--video --step 2` records at 30 fps. Add `--full` for the island stage. The capture writes a simplified scoreboard, a raw 48 kHz mono track of pickup effects, timing data for environmental effects and a route and pickup log. Use `--measure --frames none --end 150` for CPU update timings without rasterisation.
 
+To capture a road, try `npm run capture -- --road KPE --hud --step 2 --frames 0,3,7,12 --out /tmp/kpe`. Use `--metres` for a distance from the start of the chosen carriageway. A quoted name such as `--road "PIE Exit 12"` selects the approach to that junction.
+
 ## World and limitations
 
 The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 46 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles run on simulated schedules. The four terminals use mapped footprints. Terminal 5 is shown under construction. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). Its ten illustrated stalls represent part of the centre. Interiors, businesses, prices, furniture and the exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.

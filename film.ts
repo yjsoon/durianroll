@@ -188,6 +188,29 @@ export async function filmHud() {
       p.arc(0, -2, 2.7, 0, 2 * Math.PI)
       p.fill()
       p.restore()
+      if (g.cruise && g.carriage) {
+        font(15)
+        const speed = 'Cruise   ' + Math.round(g.cruiseSpeed * 3.6) + ' km/h'
+        box(20, 184, len(speed) + 28, 27, 14, '#006b52')
+        p.fillStyle = paper
+        p.fillText(speed, 34, 198)
+        const { road, at } = g.carriage
+        const next = road.exits.find((e) => e.at > at && e.ref)
+        if (next) {
+          const txt =
+            'Exit ' +
+            next.ref +
+            '   ·   ' +
+            (next.towards[0] || next.name || road.to) +
+            '   ·   ' +
+            format(Math.round(next.at - at))
+          font(16)
+          const length = len(txt) + 32
+          box((1024 - length) / 2, h - 54, length, 33, 17, pill)
+          p.fillStyle = paper
+          p.fillText(txt, (1024 - length) / 2 + 16, h - 38)
+        }
+      }
       const service = nearbyBus(g)
       if (service) {
         font(14, false)

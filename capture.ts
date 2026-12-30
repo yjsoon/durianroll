@@ -1,6 +1,7 @@
 /** Run the real scene and fixed-step demo, reading the map worker's payloads
  * locally. No position, pickup or diameter overrides. Use --frames to record
  * selected seconds or --video to stream full-resolution frames to ffmpeg. */
+import { joinRoad, cruiseControl } from './src/road-level'
 import { finishTiles } from './tiles-test'
 import { filmHud } from './film'
 import { createCanvas } from '@napi-rs/canvas'
@@ -134,6 +135,24 @@ const g = new Game(),
 const map = new IslandMap(view.scene, g, read('overview'), read('sky').sky)
 view.map = map
 await map.init()
+const roadName = option('--road', '')
+if (roadName) {
+  const pin = map.roads.find(roadName)
+  if (pin?.route === undefined || !pin.landing) throw new Error('Choose an expressway, e.g. --road ECP')
+  const road = g.express!.roads[pin.route]
+  const at = Number(option('--metres', String(pin.metres)))
+  assert(Number.isFinite(at) && at >= 0 && at < road.length)
+  const p = road.point(at)
+  g.d = view.d = 2
+  g.countdown = g.quick = g.cinematic = false
+  g.outing = true
+  g.yaw = p.yaw
+  await map.jump(p.x, p.z, true)
+  assert(joinRoad(g, road.id, at))
+  view.arrive()
+  await finishTiles()
+  cruiseControl(g)
+}
 const pickLog: any[] = []
 g.pickup = (it) => {
   view.attach(it)
@@ -196,7 +215,7 @@ const timings: {
 while (n <= end * 60 && !driver.done) {
   const t = n / 60
   renderer.capture = video ? t >= start && t < end : range.some((sec) => sec > prev && sec <= t)
-  if (g.d > 27) await finishTiles()
+  if (roadName || g.d > 27) await finishTiles()
   const stamp = performance.now()
   view.draw(n === 0 ? 0 : step / 60, t)
   const drawn = measure ? performance.now() : 0
@@ -230,7 +249,10 @@ while (n <= end * 60 && !driver.done) {
   for (let i = 0; i < step; i++) {
     const x = g.x,
       z = g.z
-    driver.tick(1 / 60)
+    if (roadName) {
+      g.step(1 / 60, 0, 0)
+      driver.duration += 1 / 60
+    } else driver.tick(1 / 60)
     view.roll(g.x - x, g.z - z)
   }
   if (measure && !renderer.capture) {
@@ -283,6 +305,6 @@ console.log(
   g.taken.has('LMarina Bay Sands'),
   driver.duration,
 )
-if (end >= 200) assert(g.taken.has('LMarina Bay Sands') && (driver.done || full))
-if (full && end >= 330) assert(g.won && driver.done && g.result === 'Win liao lor!')
+if (!roadName && end >= 200) assert(g.taken.has('LMarina Bay Sands') && (driver.done || full))
+if (!roadName && full && end >= 330) assert(g.won && driver.done && g.result === 'Win liao lor!')
 if (full) console.log('Offshore', g.collectedIslands, g.result || 'Rolling')
