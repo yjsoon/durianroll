@@ -24,7 +24,7 @@ import { opening } from './stock'
 import { moveTraffic, giveWay } from './lanes'
 import { drive, roadContact, level, separated, portalDistance } from './road-level'
 import type { ExpressTraffic } from './express-traffic'
-import type { Expressways, RoadPoint } from './expressways'
+import type { Expressways, RoadPoint, Choice } from './expressways'
 import type { Traffic } from './traffic'
 export { opening, makeProp, type Item }
 import { marketOutline } from './market-shell'
@@ -175,6 +175,7 @@ export class Game {
   carriage?: RoadPoint
   cruise = false
   cruiseSpeed = 0
+  turnOff?: Choice
   get highwayY() {
     const r = this.carriage
     return r ? level(r.road, r.at) : 0
@@ -794,6 +795,7 @@ export class Game {
     if (this.d < 150) this.moveActors(dt)
     if (this.cruise && (!this.carriage || this.d > 3.9 || forward < -0.3)) {
       this.cruise = false
+      this.turnOff = undefined
       this.vx = this.vz = 0
     }
     this.boosting = !!(boost && (side || forward || this.cruise))

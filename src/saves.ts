@@ -178,7 +178,9 @@ export function readRoll(slot: string, g: Game) {
     sea: s.sea === true,
     onDeck: s.onDeck === true,
     carriage:
-      Number.isInteger(s.carriage) && s.carriage >= 0 && s.carriage < 20 ? (s.carriage as number) : undefined,
+      Number.isInteger(s.carriage) && s.carriage >= 0 && s.carriage < (g.express?.all.length ?? 20)
+        ? (s.carriage as number)
+        : undefined,
     collectedIslands: islands.length,
     taken,
     rotation: vector(s.rotation, 4) ? s.rotation : undefined,

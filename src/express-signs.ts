@@ -139,7 +139,7 @@ export function gantry(root: T.Group, art: Art, r: Carriageway, at: number, exit
       const towards = exit.towards.length ? exit.towards : [exit.name]
       words(t, short(towards[0]), 275, 148, 488, 77)
       if (towards[1]) words(t, short(towards[1]), 275, 224, 488, 65)
-      arrow(t, 132, 303, -Math.PI * 0.25, 0.69)
+      arrow(t, 132, 303, (exit.choice?.side ?? -1) * Math.PI * 0.25, 0.69)
       words(t, Math.round((exit.at - at) / 10) * 10 + ' m', 361, 313, 250, 52)
       words(t, r.code, 780, 97, 362, 113)
       words(t, '(' + city + ')', 783, 203, 415, 71)

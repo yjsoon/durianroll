@@ -97,7 +97,9 @@ export class Actors {
           (bore || g.tunnel) &&
           active?.road !== route &&
           active?.road.next !== route &&
-          active?.road.prev !== route
+          active?.road.prev !== route &&
+          active?.road.merge?.road !== route &&
+          active?.road.link?.from?.road !== route
         )
           continue
       } else if (g.tunnel) continue

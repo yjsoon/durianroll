@@ -14,7 +14,38 @@ export type Motorway = {
   buses: [start: number, end: number, service: string, to: string, relation: number][]
   divider: number[]
 }
+export type BranchData = [
+  road: number,
+  vertex: number,
+  label: string,
+  toRoad: number,
+  toVertex: number,
+  ways: number[],
+  line: number[],
+  spans: [number, number, number, number][],
+  ref: string,
+  mode: 'approach' | 'through' | 'exit',
+]
+export type RoadJoin = { road: Carriageway; at: number }
+export type Choice = RoadJoin & {
+  name: string
+  ref: string
+  node: number
+  on: number
+  from: number
+  side: number
+}
+export type Junction = {
+  at: number
+  ref: string
+  name: string
+  towards: string[]
+  node: number
+  choice?: Choice
+}
+export type Link = { from?: RoadJoin; into?: RoadJoin; label: string; ref: string; mode: BranchData[9] }
 export type ExpressData = {
+  connectors?: BranchData[]
   names: Record<string, string>
   routes: Motorway[]
   arteries: [string, number, number[]][]
@@ -60,7 +91,10 @@ export class Carriageway implements Path {
   prev?: Carriageway
   code: string
   to: string
-  exits: { at: number; ref: string; name: string; towards: string[]; node: number }[]
+  exits: Junction[]
+  link?: Link
+  merge?: RoadJoin
+  approaches: RoadJoin[] = []
   constructor(
     public id: number,
     public data: Motorway,
@@ -109,7 +143,9 @@ export class Carriageway implements Path {
     return this.segment[this.index(at)]
   }
   half(i: number) {
-    return Math.min(this.segment[i].lanes * 1.7 + 0.38, this.data.divider[i] * 0.1 - 0.25)
+    const half = this.segment[i].lanes * 1.7 + 0.38
+    if (this.link) return Math.max(2.53, half)
+    return Math.min(half, this.data.divider[i] * 0.1 - 0.25)
   }
   private widthAtVertex(i: number) {
     return Math.min(this.half(Math.max(0, i - 1)), this.half(Math.min(this.segment.length - 1, i)))
@@ -146,6 +182,7 @@ export class Carriageway implements Path {
 
 export class Expressways {
   roads: Carriageway[]
+  all: Carriageway[]
   private cells = new Map<number, Piece[]>()
   paints: { line: number[]; road: Carriageway; tunnel: boolean; width: number }[] = []
   constructor(public data: ExpressData) {
@@ -156,6 +193,10 @@ export class Expressways {
         road.next = next
         next.prev = road
       }
+    }
+    this.all = roads.slice()
+    for (const branch of data.connectors ?? []) this.connect(branch)
+    for (const road of this.all) {
       const { line, distance, segment } = road
       let start = 0
       for (let i = 0; i < segment.length; i++) {
@@ -183,6 +224,56 @@ export class Expressways {
       }
     }
   }
+  private connect([src, i, label, dst, j, ways, line, spans, ref, mode]: BranchData) {
+    const main = this.roads[src]
+    const at = main.distance[i]
+    const junction = main.exits.find((e) => e.at === at)
+    let join: RoadJoin | undefined =
+      dst >= 0 ? { road: this.roads[dst], at: this.roads[dst].distance[j] } : undefined
+    if (line.length) {
+      const approach = mode === 'approach'
+      const ramp = new Carriageway(
+        this.all.length,
+        {
+          code: main.code,
+          source: ways[0],
+          start: -1,
+          end: -1,
+          line,
+          spans: spans.map(([v, grade, lanes, speed]) => [v, grade, lanes, speed || 50, '']),
+          exits: [],
+          buses: [],
+          divider: [],
+        },
+        label,
+      )
+      this.all.push(ramp)
+      const node = { road: main, at }
+      ramp.to = label
+      ramp.link = { from: approach ? undefined : node, into: approach ? node : join, label, ref, mode }
+      if (ramp.link.into) {
+        const target = ramp.link.into
+        ramp.merge = target
+        target.road.approaches.push({ road: ramp, at: target.at })
+      }
+      if (approach) {
+        main.prev = ramp
+        ramp.next = main
+        return
+      }
+      join = { road: ramp, at: 0 }
+    }
+    if (!join) return
+    if (mode === 'through') {
+      main.merge = join
+      return
+    }
+    if (!junction) throw new Error('Unmatched exit ' + ref)
+    const a = main.point(at + 55),
+      b = join.road.point(join.at + 55)
+    const side = Math.sign((b.x - a.x) * Math.cos(a.yaw) + (b.z - a.z) * Math.sin(a.yaw)) || -1
+    junction.choice = { ...join, on: main.id, from: at, ref, name: label, node: junction.node, side }
+  }
   // One search covers both directions. An exact route filter matters where
   // two elevated roads cross or a tunnel passes below a surface carriageway.
   around(
@@ -190,12 +281,14 @@ export class Expressways {
     z: number,
     range: number,
     visit: (part: Piece, at: number, lateral: number, dist: number) => void,
+    links = false,
   ) {
     for (let a = Math.floor((x - range) / cell); a <= Math.floor((x + range) / cell); a++)
       for (let b = Math.floor((z - range) / cell); b <= Math.floor((z + range) / cell); b++) {
         const pieces = this.cells.get(key(a, b))
         if (!pieces) continue
         for (const p of pieces) {
+          if (!links && p.road.link) continue
           const u = x - p.x,
             v = z - p.z
           const s = clamp((p.dx * u + p.dz * v) / p.len, 0, p.len)
@@ -205,14 +298,26 @@ export class Expressways {
         }
       }
   }
-  nearest(x: number, z: number, range = 15, filter?: (road: Carriageway, at: number) => boolean) {
+  nearest(
+    x: number,
+    z: number,
+    range = 15,
+    filter?: (road: Carriageway, at: number) => boolean,
+    links = false,
+  ) {
     let best = Infinity,
       result: RoadPoint | undefined
-    this.around(x, z, range, ({ road }, at, lateral, d) => {
-      if (d >= best || (filter && !filter(road, at))) return
-      best = d
-      result = { road, at, lateral }
-    })
+    this.around(
+      x,
+      z,
+      range,
+      ({ road }, at, lateral, d) => {
+        if (d >= best || (filter && !filter(road, at))) return
+        best = d
+        result = { road, at, lateral }
+      },
+      links,
+    )
     return result
   }
   // The suggested starts face a recognisable feature, exit or portal.

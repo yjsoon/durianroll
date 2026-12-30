@@ -68,8 +68,10 @@ export function expressPin(road: Carriageway, at: number): Entry {
 }
 export function exitPin(road: Carriageway, exit: Carriageway['exits'][number]): Entry {
   // Land before the junction so the player can see the advance board.
-  const at = Math.max(0, exit.at - 230)
-  const pin = expressPin(road, at)
+  const before = road.exits[road.exits.indexOf(exit) - 1]
+  const at = Math.max(before ? before.at + 1 : 0, exit.at - 230)
+  const pin =
+    exit.at === 0 && road.prev ? expressPin(road.prev, road.prev.length - 230) : expressPin(road, at)
   const { x, z } = road.point(exit.at)
   const name = road.code + (exit.ref ? ' Exit ' + exit.ref : '') + (exit.name ? ' · ' + exit.name : '')
   const destinations = exit.towards.join(' · ')

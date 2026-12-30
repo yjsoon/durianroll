@@ -35,6 +35,8 @@ def road_length(p):
 class Highways(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
+        self.outbound = defaultdict(list)
+        self.inbound = defaultdict(list)
         self.mainline = set()
         self.services = defaultdict(list)
         self.numbers = {
@@ -54,7 +56,7 @@ class Highways(osmium.SimpleHandler):
 
     def way(self, w):
         k = w.tags.get("highway")
-        if k not in {"motorway", "motorway_link", "trunk", "primary"}:
+        if k not in {"trunk_link", "motorway", "motorway_link", "trunk", "primary"}:
             return
         t = dict(w.tags)
         if len(w.nodes) < 2 or any(not n.location.valid() for n in w.nodes):
@@ -62,6 +64,8 @@ class Highways(osmium.SimpleHandler):
         nodes = [(n.ref, *xy(n)) for n in w.nodes]
         if t.get("oneway") == "-1":
             nodes.reverse()
+        self.outbound[nodes[0][0]].append((w.id, t, nodes))
+        self.inbound[nodes[-1][0]].append((w.id, t, nodes))
         if k == "motorway_link":
             self.ramps[nodes[0][0]].append(t)
         if k == "motorway" and t.get("ref") in CODES:
@@ -160,7 +164,13 @@ def chains(ways):
         raise ValueError("Disconnected motorway cycle")
 
 
+vertices = {}
+
+
 def stretch(code, ways):
+    vertices[ways[0][0]] = [n for _, _, p in ways for n, _, _ in p[:-1]] + [
+        ways[-1][2][-1][0]
+    ]
     line, spans, exits = [], [], []
     runs = defaultdict(list)
     for way, t, p in ways:
@@ -255,7 +265,172 @@ for (name, tunnel), lines in sorted(data.arteries.items()):
             continue
         line = [round(v) for p in piece.simplify(1.7).coords for v in p]
         arteries.append([name, int(tunnel), line])
-database = dict(names=names, routes=routes, arteries=arteries)
+# Follow an actual directed exit. A junction may serve multiple destinations.
+# Prefer the posted connecting route, then a public through street. Choose
+# one complete path at the fork, never bridge a gap using nearest distance.
+index = defaultdict(list)
+for rid, r in enumerate(routes):
+    for j, nid in enumerate(vertices[r["source"]]):
+        index[nid].append((rid, j))
+
+
+def grade(t):
+    if t.get("tunnel") == "yes":
+        return -1
+    return max(1, int(t.get("layer", 1))) if t.get("bridge") else 0
+
+
+def walk(n, past=(), length=0):
+    if len(past) >= 18 or length > 4300:
+        return
+    for way, t, p in data.outbound[n]:
+        kind = t["highway"]
+        if (
+            kind not in ("motorway_link", "trunk_link", "primary", "trunk")
+            or way in past
+        ):
+            continue
+        end = p[-1][0]
+        if kind in ("primary", "trunk"):
+            if not past and road_length(p) > 30:
+                yield [(way, t, p)]
+            continue
+        if (
+            end in index
+            or not data.outbound[end]
+            or any(v[1]["highway"] in ("trunk", "primary") for v in data.outbound[end])
+        ):
+            yield [(way, t, p)]
+        else:
+            for rest in walk(end, past + (way,), length + road_length(p)):
+                yield [(way, t, p)] + rest
+
+
+connectors = []
+
+
+def add(rid, j, label, waylist, other=(-1, 0), ref="", mode="exit"):
+    line = []
+    spans = []
+    for wid, t, p in waylist:
+        lanes = int(t.get("lanes") or 1)
+        speed = int(t.get("maxspeed") or 50)
+        gi = grade(t)
+        info = [gi, lanes, speed]
+        if not spans or spans[-1][1:] != info:
+            spans.append([len(line) // 2, *info])
+        for n, x, z in p[:-1]:
+            line.extend([x, z])
+    if waylist:
+        line.extend(waylist[-1][-1][-1][1:])
+        start = vertices[routes[rid]["source"]][j]
+        assert start == (
+            waylist[0][2][0][0] if mode != "approach" else waylist[-1][2][-1][0]
+        )
+        assert not any(
+            line[i : i + 2] == line[i + 2 : i + 4] for i in range(0, len(line) - 2, 2)
+        )
+        if other[0] != -1:
+            assert (
+                waylist[-1][2][-1][0] == vertices[routes[other[0]]["source"]][other[1]]
+            )
+    connectors.append(
+        [rid, j, label, *other, [w[0] for w in waylist], line, spans, ref, mode]
+    )
+
+
+for rid, r in enumerate(routes):
+    for at, ref, name, targets, n in r["exits"]:
+        direct = [q for q in index[n] if q[0] != rid and q[1] == 0]
+        if direct:
+            q = direct[0]
+            add(rid, at, routes[q[0]]["code"], [], q, ref)
+            continue
+        choices = []
+        for route in walk(n):
+            end = route[-1][2][-1][0]
+            to = next(
+                (q for q in index[end] if q[1] < len(routes[q[0]]["line"]) // 2 - 1),
+                (-1, 0),
+            )
+            label = routes[to[0]]["code"] if to[0] >= 0 else ""
+            if not label:
+                words = [a for a in targets if a not in CODES]
+                outgoing = [
+                    tag["name"]
+                    for _, tag, p in data.outbound[end]
+                    if tag.get("name") and tag["highway"] != "motorway_link"
+                ]
+                label = (
+                    next((w for w in words if w in outgoing), None)
+                    or next(iter(words), None)
+                    or name
+                    or next(iter(outgoing), "Exit " + ref)
+                )
+            cost = (
+                0 if label in targets[:1] else 1 if label in targets else 2,
+                1 if to[0] == rid else 0,
+                0 if to[0] >= 0 else 1,
+                0 if data.outbound[end] else 1,
+                sum(road_length(p) for _, _, p in route),
+                route[0][0],
+            )
+            choices.append((cost, label, to, route))
+        if choices:
+            _, label, to, route = min(choices, key=lambda c: c[0])
+            add(rid, at, label, route, to, ref)
+    # Some expressways merge directly with a continuing expressway
+    # partway along it. Don't move the starting point of the receiving one.
+    for other in index[r["end"]]:
+        if other[0] != rid and other[1] > 0:
+            add(
+                rid,
+                len(r["line"]) // 2 - 1,
+                routes[other[0]]["code"],
+                [],
+                other,
+                mode="through",
+            )
+            break
+    if r["code"] == "ECP":
+        for reverse in [False, True]:
+            source = data.inbound if reverse else data.outbound
+            n = r["start" if reverse else "end"]
+            j = 0 if reverse else len(r["line"]) // 2 - 1
+            paths = []
+            length = 0
+            while length < 950:
+                seen = {w[0] for w in paths}
+                options = [
+                    o
+                    for o in source[n]
+                    if o[1].get("name") in ["Sheares Avenue", "Airport Boulevard"]
+                    and o[1]["highway"] in ["trunk", "primary"]
+                    and o[0] not in seen
+                ]
+                if len(options) != 1:
+                    break
+                way, t, p = options[0]
+                paths.append((way, t, p))
+                length += road_length(p)
+                n = p[0 if reverse else -1][0]
+            if paths:
+                label = paths[0][1]["name"]
+                add(
+                    rid,
+                    j,
+                    label,
+                    paths[::-1] if reverse else paths,
+                    mode="approach" if reverse else "through",
+                )
+print(
+    "Connectors",
+    Counter(c[-1] for c in connectors),
+    "direct",
+    sum(not c[5] for c in connectors),
+)
+
+database = dict(names=names, routes=routes, arteries=arteries, connectors=connectors)
 payload = json.dumps(database, ensure_ascii=False, separators=(",", ":")).encode()
 blob = gzip.compress(payload, compresslevel=9, mtime=0)
 (out / "expressways.bin").write_bytes(blob)

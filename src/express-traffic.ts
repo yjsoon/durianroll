@@ -85,13 +85,20 @@ export class ExpressTraffic {
     const ranges = this.ranges
     ranges.clear()
     const radius = Math.max(255, g.d * 5 + 80)
-    this.ex.around(g.x, g.z, radius, ({ road }, at) => {
-      const old = ranges.get(road)
-      if (old) {
-        old[0] = Math.min(at, old[0])
-        old[1] = Math.max(at, old[1])
-      } else ranges.set(road, [at, at])
-    })
+    this.ex.around(
+      g.x,
+      g.z,
+      radius,
+      ({ road }, at) => {
+        if (road.link?.mode === 'exit') return
+        const old = ranges.get(road)
+        if (old) {
+          old[0] = Math.min(at, old[0])
+          old[1] = Math.max(at, old[1])
+        } else ranges.set(road, [at, at])
+      },
+      true,
+    )
     this.next = ranges.size ? g.streetTime + 0.5 : Infinity
     // Keep a delayed car in its actual position even if its scheduled
     // slot is now off screen. A jump on the transport clock (e.g. looking

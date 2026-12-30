@@ -63,13 +63,14 @@ export function drawExpressways(
   p.save()
   p.lineJoin = 'round'
   p.lineCap = 'round'
-  const route = express.roads[target ?? -1]
+  const route = express.all[target ?? -1]
   for (const underground of [true, false]) {
     p.lineCap = underground ? 'butt' : 'round'
     p.setLineDash(underground ? [12 / k, 9 / k] : [])
     for (const border of [true, false]) {
       for (const { line, road, tunnel, width } of express.paints) {
         if (underground !== tunnel || (tunnel && (mini || k < 0.6) && road.id % 2)) continue
+        if (road.link && !mini && k < 0.3) continue
         const picked = road.code === route?.code
         const edge = border ? (mini ? 1.3 : 2.6) / k : 0
         const color = picked
@@ -83,7 +84,7 @@ export function drawExpressways(
             : border
               ? '#ac7843'
               : '#ffd45c'
-        path(line, color, Math.max(width, (mini ? 2.65 : picked ? 7 : 4.8) / k) + edge)
+        path(line, color, Math.max(width, (road.link ? 1.6 : mini ? 2.65 : picked ? 7 : 4.8) / k) + edge)
       }
     }
   }

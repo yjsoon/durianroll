@@ -230,7 +230,12 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number) {
   }
   for (let i = Math.ceil(start / 600); i * 600 < end; i++) {
     const s = i * 600
-    if (s < 30 || Math.abs(portalDistance(r, s)) < 45 || r.exits.some((e) => Math.abs(e.at - 170 - s) < 150))
+    if (
+      r.link ||
+      s < 30 ||
+      Math.abs(portalDistance(r, s)) < 45 ||
+      r.exits.some((e) => Math.abs(e.at - 170 - s) < 150)
+    )
       continue
     gantry(root, a, r, s)
   }
@@ -239,6 +244,7 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number) {
     if (Math.abs(portalDistance(r, s)) > 14) speedBoard(root, a, r, s, r.span(s).speed)
   }
   for (let s = Math.ceil(start / 12) * 12; s < end; s += 12) {
+    if (r.link?.mode === 'exit' && (s < 92 || r.length - s < 92)) continue
     if (r.span(s).grade < 0) {
       fittings(inner, r, s)
       continue
@@ -331,7 +337,7 @@ export class ExpressView {
   ) {
     this.openings.renderOrder = 1
     this.root.add(this.openings)
-    for (const road of data.roads)
+    for (const road of data.all)
       for (const span of structures(road)) {
         if (!span.tunnel) continue
         for (const sign of [1, -1]) {
@@ -358,6 +364,7 @@ export class ExpressView {
       const distance = active?.road === road ? (at - active.at) * sign : Infinity
       const beside =
         active &&
+        !road.link &&
         !g.tunnel &&
         road.code === active.road.code &&
         Math.hypot(g.x - mesh.position.x, g.z - mesh.position.z) < 155
@@ -374,27 +381,33 @@ export class ExpressView {
       this.z = z
       const selected = this.wanted
       selected.clear()
-      this.data.around(x, z, 414, ({ road }, at, _, dist) => {
-        const reach = Math.sqrt(414 ** 2 - dist ** 2) + 9
-        const start = Math.floor(Math.max(0, at - reach) / slice),
-          end = Math.floor(Math.min(road.length, at + reach) / slice)
-        for (let j = start; j <= end; j++) {
-          const key = road.id + ':' + j
-          if (selected.has(key)) continue
-          const a = slice * j,
-            b = Math.min(road.length, a + slice)
-          if (b - a < 0.01) continue
-          let block = this.patches.get(key)
-          if (!block) {
-            const root = new T.Group()
-            root.renderOrder = 2
-            block = { road, start: a, end: b, root }
-            deck(root, road, a, b)
-            this.root.add(root)
+      this.data.around(
+        x,
+        z,
+        414,
+        ({ road }, at, _, dist) => {
+          const reach = Math.sqrt(414 ** 2 - dist ** 2) + 9
+          const start = Math.floor(Math.max(0, at - reach) / slice),
+            end = Math.floor(Math.min(road.length, at + reach) / slice)
+          for (let j = start; j <= end; j++) {
+            const key = road.id + ':' + j
+            if (selected.has(key)) continue
+            const a = slice * j,
+              b = Math.min(road.length, a + slice)
+            if (b - a < 0.01) continue
+            let block = this.patches.get(key)
+            if (!block) {
+              const root = new T.Group()
+              root.renderOrder = 2
+              block = { road, start: a, end: b, root }
+              deck(root, road, a, b)
+              this.root.add(root)
+            }
+            selected.set(key, block)
           }
-          selected.set(key, block)
-        }
-      })
+        },
+        true,
+      )
       for (const [key, item] of this.patches)
         if (!selected.has(key)) {
           item.root.removeFromParent()
@@ -413,7 +426,13 @@ export class ExpressView {
     const active = g.carriage
     for (const { root, road, start, end } of this.patches.values()) {
       const connected =
-        active && (active.road === road || active.road.next === road || active.road.prev === road)
+        active &&
+        (active.road === road ||
+          active.road.next === road ||
+          active.road.prev === road ||
+          active.road.merge?.road === road ||
+          active.road.link?.from?.road === road ||
+          g.turnOff?.road === road)
       const tube = portalDistance(road, (start + end) * 0.5) > (end - start) * 0.5 + 2
       root.visible =
         (!tube ||

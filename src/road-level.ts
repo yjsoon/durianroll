@@ -1,5 +1,5 @@
 import { clamp, lerp, smooth } from './geo'
-import type { Carriageway, RoadPoint } from './expressways'
+import type { Carriageway, RoadPoint, Choice } from './expressways'
 import type { Game } from './game'
 
 // Approximate the vertical profile from the bridge/tunnel tags. The source
@@ -15,7 +15,7 @@ export function structures(road: Carriageway) {
     const y =
       s.grade < 0
         ? -12.5
-        : s.name === 'Benjamin Sheares Bridge'
+        : s.name === 'Benjamin Sheares Bridge' || (road.name === 'Sheares Avenue' && s.grade > 0)
           ? 20
           : s.name === 'Benjamin Sheares Flyover'
             ? 10
@@ -28,8 +28,14 @@ export function structures(road: Carriageway) {
   // Continuations at the join between AYE/MCE/KPE share the same level.
   const first = out[0],
     last = out.at(-1)
-  if (first?.start === 0 && road.prev?.segment.at(-1)?.grade === road.segment[0].grade) first.start = -500
-  if (last?.end === road.length && road.next?.segment[0].grade === road.segment.at(-1)?.grade) last.end += 500
+  const incoming = road.link?.from
+  const outgoing = road.merge
+  const before = incoming ? incoming.road.span(incoming.at) : road.prev?.segment.at(-1)
+  const after = outgoing ? outgoing.road.span(outgoing.at) : road.next?.segment[0]
+  if (first?.start === 0 && before && Math.sign(before.grade) === Math.sign(road.segment[0].grade))
+    first.start = -500
+  if (last?.end === road.length && after && Math.sign(after.grade) === Math.sign(road.segment.at(-1)!.grade))
+    last.end += 500
   profileCache.set(road, out)
   return out
 }
@@ -54,19 +60,40 @@ export function level(road: Carriageway, at: number) {
   // the same coordinate frame as the rest of the surface map.
   // Blend each free end back into the street network. Joined sections
   // retain their common height across the change of expressway code.
-  if (!road.prev || !road.segment[0].grade)
-    y *= smooth(2, !road.prev ? (road.code === 'ECP' ? 238 : 145) : 31, at)
-  if (!road.next || !road.segment.at(-1)!.grade)
-    y *= smooth(2, !road.next ? (road.code === 'ECP' ? 238 : 145) : 31, road.length - at)
+  const hasBefore = road.prev || road.link?.from
+  const hasAfter = road.next || road.merge
+  if (!hasBefore || !road.segment[0].grade) y *= smooth(2, !hasBefore ? 145 : 31, at)
+  if (!hasAfter || !road.segment.at(-1)!.grade) y *= smooth(2, !hasAfter ? 145 : 31, road.length - at)
   y *= 1 - smooth(-135, -6, mouth)
   y -= 12.5 * smooth(82, 292, mouth)
+  // Ramps can diverge from the middle of a flyover or tunnel. Match
+  // the parent surface exactly at both ends, then follow the ramp tags.
+  const link = road.link
+  if (link) {
+    const blend = Math.min(road.length * 0.49, 115)
+    if (link.from && at < blend) {
+      const { road: main, at: start } = link.from
+      y = lerp(level(main, start) - onRamp, y, smooth(0, blend, at))
+    }
+    if (link.into && road.length - at < blend) {
+      const { road: main, at: end } = link.into
+      y = lerp(level(main, end) - onRamp, y, smooth(0, blend, road.length - at))
+    }
+  }
   return onRamp + y
 }
 export const pitchAt = (r: Carriageway, at: number) => Math.atan((level(r, at + 3) - level(r, at - 3)) / 6)
 export function separated(point: RoadPoint) {
   return point.road.span(point.at).grade !== 0 || Math.abs(level(point.road, point.at) - onRamp) > 0.19
 }
-export function continuation(road: Carriageway, at: number) {
+export function continuation(road: Carriageway, at: number, exit?: Choice) {
+  if (exit) {
+    // Four forks coincide with a change of expressway name. Allow
+    // selection on the approach rather than requiring a frame-perfect tap.
+    const fork = exit.on === road.id ? exit.from : road.length
+    if (at >= fork) return { road: exit.road, at: exit.at + at - fork }
+  }
+  if (at > road.length && road.merge) return { road: road.merge.road, at: road.merge.at + at - road.length }
   if (at > road.length && road.next) return { road: road.next, at: at - road.length }
   if (at < 0 && road.prev) return { road: road.prev, at: road.prev.length + at }
   return { road, at }
@@ -75,11 +102,17 @@ export function joinRoad(g: Game, id?: number, at?: number) {
   const express = g.express
   g.carriage = undefined
   g.cruise = false
+  g.turnOff = undefined
   if (!express || g.sea || g.indoors || g.d > 6.3) return false
-  const found = express.nearest(g.x, g.z, 17, (r, s) =>
-    id !== undefined
-      ? r.id === id && (at === undefined || Math.abs(at - s) < 22)
-      : r.span(s).grade === 0 && level(r, s) < 0.45,
+  const found = express.nearest(
+    g.x,
+    g.z,
+    17,
+    (r, s) =>
+      id !== undefined
+        ? r.id === id && (at === undefined || Math.abs(at - s) < 22)
+        : r.span(s).grade === 0 && level(r, s) < 0.45,
+    id !== undefined,
   )
   if (!found || Math.abs(found.lateral) > found.road.width(found.at) + 0.62) return false
   if (found.road.span(found.at).grade < 0 && g.d > 4.6) return false
@@ -88,7 +121,21 @@ export function joinRoad(g: Game, id?: number, at?: number) {
   g.carriage = found
   return true
 }
+export function upcoming(g: Game) {
+  const p = g.carriage
+  if (!p || !g.cruise) return
+  const next = p.road.exits.find((e) => e.at > p.at || (p.at === 0 && e.at === 0))
+  if (next) return next
+  const first = p.road.next?.exits[0]
+  if (first?.at === 0) return { ...first, at: p.road.length }
+}
+export function takeExit(g: Game) {
+  const exit = upcoming(g)
+  if (!exit?.choice) return
+  g.turnOff = exit.choice === g.turnOff ? undefined : exit.choice
+}
 export function cruiseControl(g: Game) {
+  g.turnOff = undefined
   if (g.cruise) {
     g.cruise = false
     g.vx = g.vz = 0
@@ -106,14 +153,21 @@ export function drive(g: Game, side: number, boost: boolean, dt: number) {
   const posted = (section.speed || 80) / 3.6
   g.cruiseSpeed = lerp(g.cruiseSpeed, posted * (boost ? 1.24 : 0.92), 1 - Math.exp(-2.35 * dt))
   const travelled = g.cruiseSpeed * dt
-  const next = continuation(pos.road, pos.at + travelled)
+  const selected = g.turnOff
+  const next = continuation(pos.road, pos.at + travelled, selected)
+  if (next.road !== pos.road) {
+    g.turnOff = undefined
+    if (selected && next.road === selected.road)
+      g.message((selected.ref ? 'Exit ' + selected.ref + ' · ' : '') + selected.name)
+    else g.message(next.road.link?.label ?? next.road.code + ' · ' + next.road.to)
+  }
   if (next.at > next.road.length) {
     g.x = next.road.line.at(-2)!
     g.z = next.road.line.at(-1)!
     g.cruise = false
     g.carriage = undefined
     g.vx = g.vz = 0
-    g.message('End of ' + pos.road.code + ' · Free steering')
+    g.message((pos.road.link?.label ?? 'End of ' + pos.road.code) + ' · Free steering')
     return
   }
   const limit = Math.max(0, next.road.width(next.at) - g.d * 0.5 - 0.12)
@@ -125,7 +179,7 @@ export function drive(g: Game, side: number, boost: boolean, dt: number) {
   g.vz = (p.z - g.z) / dt
   g.x = p.x
   g.z = p.z
-  const ahead = continuation(next.road, next.at + 9)
+  const ahead = continuation(next.road, next.at + 9, g.turnOff)
   const target = ahead.road.point(ahead.at).yaw
   const diff = target - g.yaw
   g.yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * 8))
@@ -138,6 +192,7 @@ export function roadContact(g: Game) {
   if (!ex || g.indoors || g.sea || g.d > 6.3) {
     g.carriage = undefined
     g.cruise = false
+    g.turnOff = undefined
     return
   }
   if (!old) {
@@ -151,11 +206,17 @@ export function roadContact(g: Game) {
     (r, at) =>
       (r === old.road && Math.abs(old.at - at) < 24) ||
       (r === old.road.next && old.at > old.road.length - 15 && at < 20) ||
-      (r === old.road.prev && old.at < 15 && at > r.length - 20),
+      (r === old.road.prev && old.at < 15 && at > r.length - 20) ||
+      (old.road.merge?.road === r &&
+        old.at > old.road.length - 15 &&
+        Math.abs(old.road.merge.at - at) < 21) ||
+      (old.road.link?.from?.road === r && old.at < 15 && Math.abs(old.road.link.from.at - at) < 21),
+    !!old.road.link || !!old.road.merge?.road.link,
   )
   if (!live) {
     g.carriage = undefined
     g.cruise = false
+    g.turnOff = undefined
     return
   }
   const p = live.road.point(live.at)
@@ -163,6 +224,7 @@ export function roadContact(g: Game) {
   if (Math.abs(past) > 1.5) {
     g.carriage = undefined
     g.cruise = false
+    g.turnOff = undefined
     return
   }
   const sep = separated(live)

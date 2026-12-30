@@ -48,6 +48,8 @@ export function place(g: Game) {
   if (g.indoors) return 'Tiong Bahru'
   if (g.carriage && g.d <= 6.3) {
     const { road, at } = g.carriage
+    if (road.link)
+      return road.link.ref ? road.code + ' Exit ' + road.link.ref + ' · ' + road.link.label : road.link.label
     const section = road.span(at)
     const label = section.name || (section.grade < 0 ? 'Tunnel' : road.to)
     return road.code + ' · ' + label

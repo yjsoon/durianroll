@@ -3,14 +3,24 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { Game } from './src/game'
 import { Expressways } from './src/expressways'
-import { drive, roadContact, level, joinRoad, cruiseControl, onRamp } from './src/road-level'
+import {
+  drive,
+  roadContact,
+  level,
+  joinRoad,
+  cruiseControl,
+  onRamp,
+  takeExit,
+  upcoming,
+} from './src/road-level'
+import { exitPin } from './src/road-directory'
 import { ExpressTraffic, laneOffset } from './src/express-traffic'
 
 const express = new Expressways(JSON.parse(gunzipSync(readFileSync('public/map/expressways.bin')).toString()))
 const roads = express.roads
 
 function start(id: number, at: number, side = 0) {
-  const road = roads[id],
+  const road = express.all[id],
     g = new Game()
   g.express = express
   g.motorwayTraffic = new ExpressTraffic(express)
@@ -23,8 +33,9 @@ function start(id: number, at: number, side = 0) {
 
 // Drive the entire centreline in simulated time, including changes
 // between expressways. Never skip a curve by advancing the pointer.
-let ticks = 0
-for (const r of roads) {
+let ticks = 0,
+  forks = 0
+for (const r of express.all) {
   const g = start(r.id, 0)
   cruiseControl(g)
   let prev = 0
@@ -40,10 +51,42 @@ for (const r of roads) {
     }
   }
   assert(r.length - prev < 1.1, r.code + ' stopped at ' + prev)
-  assert.equal(g.carriage?.road?.id, r.next?.id)
-  assert.equal(g.cruise, !!r.next)
-  assert(Math.abs(level(r, r.length) - (r.next ? level(r.next, 0) : onRamp)) < 0.05)
+  const goal = r.merge?.road ?? r.next
+  assert.equal(g.carriage?.road?.id, goal?.id, 'merge from ' + r.id)
+  assert.equal(g.cruise, !!goal)
+  assert(
+    Math.abs(level(r, r.length) - (goal ? level(goal, r.merge?.at ?? 0) : onRamp)) < 0.05,
+    'height ' + r.id,
+  )
+  for (const e of r.exits) {
+    const target = e.choice
+    if (!target) continue
+    const a = r.point(e.at),
+      b = target.road.point(target.at)
+    assert(Math.hypot(a.x - b.x, a.z - b.z) < 0.01)
+    assert(Math.abs(level(r, e.at) - level(target.road, target.at)) < 0.01, 'exit ' + r.code + ' ' + e.ref)
+    const pin = exitPin(r, e)
+    const car = start(pin.route!, pin.metres!)
+    cruiseControl(car)
+    assert.equal(upcoming(car)?.node, e.node, r.code + ' approach ' + e.ref)
+    takeExit(car)
+    assert.equal(car.turnOff?.node, e.node)
+    takeExit(car)
+    assert(!car.turnOff)
+    takeExit(car)
+    forks++
+    const approach = car.carriage!.road
+    for (let t = 0; t < 1500 && car.carriage?.road === approach; t++) {
+      drive(car, 0, false, 1 / 30)
+      if (car.cruise) roadContact(car)
+    }
+    assert.equal(car.carriage?.road.id, target.road.id, r.code + ' exit ' + e.ref)
+    assert(!car.turnOff)
+  }
 }
+
+assert.equal(forks, 210)
+console.log('Took', forks, 'mapped exits from map pins.')
 
 // A stationary durian can stop a lane. A tile refresh must not
 // teleport queued cars or swap displays on a bus already in sight.
@@ -102,7 +145,9 @@ for (let i = 0; i < 90 * 30; i++) {
 assert(longest >= 8 && arrived >= 12 && passed >= 8)
 assert(services.size > 0)
 console.log(
-  'All 20 carriageways in',
+  'All',
+  express.all.length,
+  'road and ramp paths in',
   ticks,
   'steps. Peak queue',
   longest,
