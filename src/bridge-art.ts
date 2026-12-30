@@ -3,7 +3,7 @@
  * Keep the walking surface just above the same clearance used by physics.
  * Design references are listed in /map/FOOTBRIDGES.txt. */
 import { greenDeck } from './ecolink-art'
-import type * as T from 'three'
+import * as T from 'three'
 import { Batch } from './landmarks'
 import { stencil } from './stencil'
 import type { Overpass } from './footbridges'
@@ -23,10 +23,9 @@ const sides = [-1, 1]
 const { PI, cos, sin, hypot, ceil } = Math
 const tau = PI * 2
 
-function frame(o: Overpass) {
+function frame(o: Overpass, b = new Batch()) {
   const { line, width, style } = o.design!
-  const b = new Batch(),
-    samples = [0],
+  const samples = [0],
     half = width / 2,
     h = o.clearance
   for (let i = 1; i < line.length; i++)
@@ -294,6 +293,68 @@ function suspension({ pt, b, half, sweep, deck }: Bridge) {
       b.rod(chain(a), pt(0.091 + 0.818 * a, x, 0.51), 0.056, steel, 4)
       if (i % 2 === 1)
         b.rod(pt(a < 0.5 ? 0.091 : 0.909, x, 8.88), pt(0.091 + 0.818 * a, x, 0.54), 0.078, pearl, 5)
+    })
+  }
+}
+
+/** Overhead silhouettes reuse the same arc lengths and pitch as the
+ * street models. Skip panel joints, lattice wires and individual uprights. */
+export function distantSpan(o: Overpass, b: Batch) {
+  const style = o.design!.style
+  if (
+    style === 'walk' ||
+    style === 'shelter' ||
+    style === 'jwalk' ||
+    style === 'orchard' ||
+    style === 'jubilee'
+  )
+    return
+  const { half, sweep, pt } = frame(o, b)
+  if (style === 'reserve') {
+    for (const polygon of [o.points, ...(o.banks ?? [])]) {
+      const p = (i: number): V => [
+        polygon[i][0] - o.x,
+        polygon === o.points || i < 2 ? o.clearance + 2.66 : 0,
+        polygon[i][1] - o.z,
+      ]
+      // Deck triangles follow both concave flanks. The banks are quads.
+      if (polygon === o.points) {
+        for (let i = 0; i < polygon.length; i++) {
+          const a = p(i),
+            c = p((i + 1) % polygon.length)
+          b.quad(a, c, [c[0], o.clearance, c[2]], [a[0], o.clearance, a[2]], 0x439659)
+        }
+      }
+      const ring = polygon.map(([x, z]) => new T.Vector2(x - o.x, z - o.z))
+      for (const [i, j, k] of T.ShapeUtils.triangulateShape(ring, [])) b.tri(p(i), p(j), p(k), 0x579b42)
+    }
+    return
+  }
+  if (style === 'waves') {
+    const hump = (t: number) => 0.65 + 4.26 * (0.5 - 0.5 * cos(t * 7 * tau)) ** 1.4
+    sweep(42, (_, a, c) =>
+      b.quad(pt(a, half, 0.64), pt(a, 0, hump(a)), pt(c, 0, hump(c)), pt(c, half, 0.64), 0xd68645),
+    )
+    return
+  }
+  const n = style === 'helix' ? 50 : 12
+  for (const s of sides) {
+    const contour = (t: number, dh: number): V => {
+      if (style === 'helix') {
+        const a = t * 8.4 * tau + (s === 1 ? 0 : PI)
+        return pt(0.073 + t * 0.849, cos(a) * 4.76, 5.1 + 4.76 * sin(a) + dh)
+      }
+      if (style === 'cavenagh') return pt(0.091 + 0.818 * t, half * s, 3.3 + 23.8 * (t - 0.5) ** 2 + dh)
+      if (style === 'rail') return pt(t, half * s, 6.58 + dh)
+      const arc = 4 * t * (1 - t)
+      return style === 'alexandra'
+        ? pt(t, half - 7.42 * arc + s * 0.57, 1 + 13.98 * arc + dh)
+        : pt(t, s * half, 1 + 10.26 * arc + dh)
+    }
+    sweep(n, (i, a, c) => {
+      const color = style === 'bedok' ? red : style === 'rail' ? iron : pearl
+      b.quad(contour(a, -0.4), contour(a, 0.39), contour(c, 0.39), contour(c, -0.4), color)
+      if (i % 3 === 0 && style !== 'helix') b.rod(contour(a, 0), pt(a, half * s, 0.54), 0.19, color, 3)
     })
   }
 }

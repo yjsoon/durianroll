@@ -33,7 +33,7 @@ export function streetGroup() {
   g.position.set(-2643, 0, 74)
   return g
 }
-export function road() {
+export function road(far = false) {
   const g = streetGroup(),
     a = new Art(),
     r = mulberry(994)
@@ -53,6 +53,10 @@ export function road() {
   ]) {
     a.box(0xeee4cb, x, 0.06, 2.24, w, 0.23, 2.03)
     a.box(0x89c647, x, 0.173, 2.24, w - 0.3, 0.085, 1.75)
+    if (far) {
+      a.box(0x6bb949, x, 0.42, 2.24, w - 0.3, 0.53, 1.36)
+      continue
+    }
     for (let j = 0; j < w * 3; j++) {
       const f = x - w / 2 + 0.4 + r() * (w - 0.8),
         z = 1.83 + r() * 0.91
@@ -71,16 +75,17 @@ export function road() {
     }
   }
   // Subtle aggregate in the tarmac
-  for (let j = 0; j < 1650; j++) {
-    const f = r() * 45 - 12,
-      z = r() * 11.2 - 3.4,
-      s = 0.014 + r() * 0.047
-    a.box([0xa1a5aa, 0x858c92, 0x9a9fa1][j % 3], f, 0.021, z, s, 0.001, s * 0.52, j)
-  }
+  if (!far)
+    for (let j = 0; j < 1650; j++) {
+      const f = r() * 45 - 12,
+        z = r() * 11.2 - 3.4,
+        s = 0.014 + r() * 0.047
+      a.ground([0xa1a5aa, 0x858c92, 0x9a9fa1][j % 3], f, 0.0215, z, s, s * 0.52, j)
+    }
   // Direction sign
   a.cyl(navy, 4.55, 1.46, 1.59, 0.071, 2.92)
   a.box(white, 4.55, 2.68, 1.59, 0.126, 0.641, 3.32)
-  label(g, 'Seng Poh Rd', 4.48, 2.68, 1.59, 3.21, 0.567, '#168058', '#fff', -Math.PI / 2)
+  if (!far) label(g, 'Seng Poh Rd', 4.48, 2.68, 1.59, 3.21, 0.567, '#168058', '#fff', -Math.PI / 2)
   // Coloured pennants
   for (let f of [21, 72]) {
     for (let i = 0; i < 27; i++) {
@@ -101,15 +106,15 @@ export function road() {
       )
     }
   }
-  curb(a)
+  if (!far) curb(a)
   g.add(a.mesh(false))
   return g
 }
-export function market() {
+export function market(far = false) {
   const g = streetGroup(),
     a = new Art(),
     r = mulberry(42)
-  arcade(a)
+  arcade(a, far)
   a.box(0x4c4a40, 46, 1.96, -11.82, 77, 3.95, 2.4)
   a.box(0x31575b, 46, 6.47, -12, 77, 4.61, 4.2)
   for (const [y, w, h, c] of [
@@ -128,6 +133,10 @@ export function market() {
     a.box(cream, x, 4.67, -8.1, 0.41, 9, 0.47)
     a.box(0x86cdb0, x, 1.22, -8.08, 0.49, 2.43, 0.56)
     a.box(0x73b7aa, x + 2.1, 5.15, -8.11, 4.2, 0.85, 0.16)
+    if (far) {
+      a.box([red, teal, 0xff9527, 0xe56247][i % 4], x + 2.1, 3.19, -7.91, 4.18, 0.27, 2, 0, 0, 0.34)
+      continue
+    }
     for (let j = 1; j < 8; j++) a.box(cream, x + j * 0.525, 7, -8.35, 0.065, 2.94, 0.12)
     a.box(cream, x + 2.1, 7.65, -8.33, 4.2, 0.093, 0.11)
     // Hawker bays with striped valances, display cases and produce
@@ -153,8 +162,8 @@ export function market() {
   }
   a.box(0x244951, 50, 1.928, -8.36, 5.22, 3.744, 0.182)
   for (let i = 0; i < 9; i++) a.box(0x8aa4aa, 50, 0.12 + i * 0.145, -7.642 - i * 0.08, 4.18, 0.166, 0.173)
-  label(g, '↑  FOOD CENTRE  •  02', 50, 3.32, -7.384, 5.936, 0.694, '#127568', '#fff7dd')
-  stalls(g, a)
+  if (!far) label(g, '↑  FOOD CENTRE  •  02', 50, 3.32, -7.384, 5.936, 0.694, '#127568', '#fff7dd')
+  if (!far) stalls(g, a)
   // Round west pavilion
   const drum = new T.CylinderGeometry(0.5, 0.5, 1, 44)
   for (const [y, c, d, h] of [
@@ -172,6 +181,10 @@ export function market() {
     const t = (i * Math.PI) / 18
     a.box(cream, -3.5 + Math.sin(t) * 11.95, 4.59, -19.1 + Math.cos(t) * 11.95, 0.381, 9, 0.37, t)
   }
+  if (far) {
+    g.add(a.mesh(false))
+    return g
+  }
   // Sign angled along the approach to the market
   const sign = new T.Group()
   sign.position.set(9.27, 5.72, -5.74)
@@ -186,7 +199,7 @@ export function market() {
   g.add(a.mesh())
   return g
 }
-export function flats(index: number) {
+export function flats(index: number, far = false) {
   const g = streetGroup(),
     a = new Art(),
     x = index === 71 ? -10.65 : 55.7
@@ -208,6 +221,15 @@ export function flats(index: number) {
     const f = x + 4 + i * 6.6
     const c = [teal, red, 0xf49030, 0x2a809b][i % 4]
     a.box(cream, f, 5.265, 13.05, 0.631, 10.55, 1.12)
+    if (far) {
+      a.box(c, f + 3.29, 2.81, 12.28, 6.56, 0.18, 1.99, 0, 0, -0.286)
+      a.box(c, f + 3.29, 3.39, 11.55, 6.18, 0.698, 0.1)
+      for (const y of [5.23, 8.66]) {
+        a.box(0x285562, f + 3.31, y + 0.34, 12.63, 5.6, 1.79, 0.13)
+        for (let k = 0; k < 3; k++) a.box(teal, f + 1.87 + 2 * k, y + 0.34, 12.54, 0.575, 1.78, 0.141)
+      }
+      continue
+    }
     for (let j = 0; j < 14; j++)
       a.box(j % 2 ? cream : c, f + 0.236 + j * 0.47, 2.81, 12.28, 0.473, 0.14, 1.99, 0, 0, -0.286)
     label(
@@ -258,6 +280,10 @@ export function flats(index: number) {
       0.12,
       i * 0.314,
     )
+  if (far) {
+    g.add(a.mesh(false))
+    return g
+  }
   // The address band occupies the lintel above the existing shop signs.
   // Keep the centre aligned with the street viewpoint in build_housing.py.
   const panel = index === 71 ? 18.99 : 81.5

@@ -98,6 +98,31 @@ stats()
   view.update(game)
   assert(!view.root.visible)
 }
+// Distance can change the mesh, never the street-level model or collider.
+{
+  const spans = map.overpasses
+  const initial = { x: game.x, z: game.z, d: game.d, onDeck: game.onDeck }
+  for (const o of game.footbridges.filter((b) => b.design && !['shelter', 'walk'].includes(b.design.style))) {
+    Object.assign(game, { x: o.x, z: o.z, d: 2, onDeck: false })
+    const shape = () => {
+      spans.update(game, () => 0)
+      const mesh = spans.root.children.find(
+        (m) => m.visible && m.position.x === o.x && m.position.z === o.z,
+      ) as T.Mesh
+      assert(mesh?.geometry)
+      return mesh.geometry
+    }
+    const street = shape()
+    game.d = 670
+    const far = shape()
+    assert(far.attributes.position.count < street.attributes.position.count, o.name)
+    assert(Array.from(far.attributes.position.array).every(Number.isFinite))
+    game.d = 2
+    assert(shape() === street)
+  }
+  Object.assign(game, initial)
+  spans.update(game, () => 0)
+}
 for (const d of [1, 4, 8, 22, 45, 128, 310, 700, 1500, 2000]) {
   game.d = d
   if (d >= 2000) game.sea = true

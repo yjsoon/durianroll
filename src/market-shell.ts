@@ -19,7 +19,7 @@ function slab(a: Art, hex: number, y: number, thickness: number) {
   a.add(mesh, hex, 0, y, 0)
   mesh.dispose()
 }
-export function arcade(a: Art) {
+export function arcade(a: Art, far = false) {
   // Recess the walls a little from the arcade front. Upper floor railings
   // and the parapet follow both the perimeter and the internal light well.
   const rand = mulberry(781)
@@ -58,6 +58,10 @@ export function arcade(a: Art) {
         const dye = [teal, 0xec864e, 0x8ac090, 0xce4d34][(j + i) % 4]
         box(dye, f + 0.5 * step, 3.16, -0.267, step - 0.32, 0.48, 1.49)
         box(0xffdb95, f + 0.5 * step, 2.922, -0.178, step - 0.39, 0.088, 1.61)
+        if (far) {
+          for (let n = 0; n < (j % 7 === 1 ? 0 : 6); n++) rand()
+          continue
+        }
         if (j % 7 !== 1) {
           box(dye, f + 0.5 * step, 0.601, -0.67, step - 0.71, 1.23, 1.1)
           box(stone, f + 0.5 * step, 1.26, -0.65, step - 0.565, 0.13, 1.216)

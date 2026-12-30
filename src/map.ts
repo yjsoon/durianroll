@@ -401,6 +401,15 @@ export class IslandMap {
   horizon = skylineBatch()
   props = new Map<number, T.InstancedMesh>()
   street = road()
+  // The carpark, conserved shop bays and rounded corner staircases
+  // should still read in an aerial view. Keep the street meshes intact for
+  // the collection viewer, and avoid drawing individual fruit at this scale.
+  private streetFar = road(true)
+  private neighbourhood = new Map([
+    ['market', market(true)],
+    ['71', flats(71, true)],
+    ['58', flats(58, true)],
+  ])
   plinth = streetGroup()
   routes?: T.Mesh
   oldx = Infinity
@@ -462,7 +471,15 @@ export class IslandMap {
     this.airport = new Aerodrome(scene)
     this.railway = new MRTView(scene, game.mrt!)
     this.plinth.add(marketFloor())
-    scene.add(this.plinth, this.street, this.terrain, this.horizon, ...this.specials.values())
+    scene.add(
+      this.plinth,
+      this.street,
+      this.streetFar,
+      ...this.neighbourhood.values(),
+      this.terrain,
+      this.horizon,
+      ...this.specials.values(),
+    )
     this.horizon.count = 0
     this.horizon.frustumCulled = false
     for (let i = 0; i < data.land.length; i++) {
@@ -769,7 +786,9 @@ export class IslandMap {
       }
     }
     for (const b of this.specials.values()) b.position.y = this.relief?.at(b.position.x, b.position.z) || 0
-    this.street.visible = !this.inAisle && near(x, z, start.x, start.z, Math.max(680, d * 9)) && d < 310
+    const street = !this.inAisle && near(x, z, start.x, start.z, Math.max(680, d * 9)) && d < 310
+    this.street.visible = street && d < 30 && near(x, z, start.x, start.z, 170)
+    this.streetFar.visible = street && !this.street.visible
     this.plinth.visible = this.street.visible && !g.taken.has('market') && !this.indoor
     for (const s of g.special) {
       const visible =
@@ -778,6 +797,17 @@ export class IslandMap {
         !g.taken.has(s.id) &&
         near(x, z, s.x, s.z, Math.max(1640, d * 11)) &&
         !g.won
+      const neighbourhood = this.neighbourhood.get(s.id)
+      if (neighbourhood) {
+        const keep = visible && (d > 36 || !near(x, z, s.x, s.z, 160 + s.r))
+        neighbourhood.visible = keep
+        if (keep) {
+          const close = this.specials.get(s.id)!
+          neighbourhood.position.y = close.position.y
+          close.visible = false
+          continue
+        }
+      }
       const far = this.central.replaceCivic(
         s.name,
         visible,

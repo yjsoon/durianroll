@@ -9,7 +9,7 @@ export function tradeWinds() {
   const sky = new T.Group()
   const sun = new T.Vector3(0.87, 0.254, -0.41).normalize()
   const dome = new T.Mesh(
-    new T.SphereGeometry(0.94, 64, 38),
+    new T.SphereGeometry(0.94, 20, 12),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
@@ -60,10 +60,14 @@ export function tradeWinds() {
   }
   const material = new T.MeshBasicMaterial({ fog: false, vertexColors: true })
   for (let layer = 0; layer < 3; layer++) {
-    const a = new Art()
+    // Contiguous banks have independent bounds. Cull banks behind
+    // the lens without changing the silhouettes of individual clouds.
+    const strata = Array.from({ length: 8 }, () => new Art())
+    const bank = new T.Group()
     const n = [28, 14, 10][layer]
     for (let i = 0; i < n; i++) {
       const angle = ((i + 0.8 * random() + layer * 0.48) * Math.PI * 2) / n
+      const a = strata[Math.floor((angle * 4) / Math.PI) % 8]
       const r = [0.716, 0.615, 0.53][layer]
       const c = Math.cos(angle),
         s = Math.sin(angle),
@@ -109,10 +113,15 @@ export function tradeWinds() {
         )
       }
     }
-    const mesh = new T.Mesh(a.geo(), material)
-    mesh.name = 'Cumulus ' + layer
-    mesh.renderOrder = -12 + layer
-    sky.add(mesh)
+    bank.name = 'Cumulus ' + layer
+    for (const a of strata) {
+      if (!a.i.length) continue
+      const mesh = new T.Mesh(a.geo(), material)
+      mesh.name = bank.name
+      mesh.renderOrder = -12 + layer
+      bank.add(mesh)
+    }
+    sky.add(bank)
   }
   smaller.dispose()
   puff.dispose()

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Art, cream, white, ink } from './art'
-import { featuredSpan } from './bridge-art'
+import { featuredSpan, distantSpan } from './bridge-art'
 import { Batch } from './landmarks'
 import { stencil } from './stencil'
 import { crossing, lampState, overhead, overpasses, signal, type Overpass } from './wayfinding'
@@ -98,8 +98,8 @@ export class Lamps {
   }
 }
 const bridgeCache = new Map<number, T.BufferGeometry>()
-function geometry(o: Overpass) {
-  const special = featuredSpan(o)
+function geometry(o: Overpass, far = false) {
+  const special = far ? undefined : featuredSpan(o)
   if (special) return special
   const b = new Batch(),
     deck = o.clearance,
@@ -120,6 +120,11 @@ function geometry(o: Overpass) {
       u = list[j],
       length = a.distanceTo(u)
     b.quad(at(i, deck), at(j, deck), at(j, top), at(i, top), 0xf6e6c8)
+    if (far) {
+      b.quad(at(i, top + 0.08), at(j, top + 0.08), at(j, top + 1.05), at(i, top + 1.05), 0x439889)
+      if (o.roof) b.quad(at(i, top + 2.8), at(j, top + 2.8), at(j, top + 3.03), at(i, top + 3.03), 0x206c67)
+      continue
+    }
     b.rod(at(i, top + 0.06), at(j, top + 0.06), 0.088, 0x32695d)
     b.rod(at(i, top + 0.55), at(j, top + 0.55), 0.033, 0x63b0a0)
     b.rod(at(i, top + 1.05), at(j, top + 1.05), 0.062, 0x22796c)
@@ -164,6 +169,7 @@ function geometry(o: Overpass) {
     b.box(x - o.x, deck - 0.5, z - o.z, 1.96, 0.48, 1.96, cream)
     b.box(x - o.x, 0, z - o.z, 1.62, 0.36, 1.62, 0x97a095)
   }
+  if (far && o.design) distantSpan(o, b)
   return (b.build(o.name).children[0] as T.Mesh).geometry
 }
 export function bridgeModel(it?: Item, normal = false): T.BufferGeometry {
@@ -186,6 +192,7 @@ export function bridgeModel(it?: Item, normal = false): T.BufferGeometry {
 export class Overpasses {
   root = new T.Group()
   private visible = new Map<number, T.Mesh>()
+  private distant = new Map<number, T.BufferGeometry>()
   constructor(scene: T.Scene) {
     scene.add(this.root)
   }
@@ -195,14 +202,25 @@ export class Overpasses {
     for (const m of this.visible.values()) m.visible = false
     const d = g.visual
     for (const o of g.footbridges) {
-      if (g.taken.has(o.id) || Math.hypot(o.x - g.x, o.z - g.z) > Math.max(250, d * 4.5) + o.r) continue
+      const dx = o.x - g.x,
+        dz = o.z - g.z
+      const dist = dx * dx + dz * dz
+      if (dist > (Math.max(250, d * 4.5) + o.r) ** 2 || g.taken.has(o.id)) continue
       let mesh = this.visible.get(o.idx)
+      const far = d > Math.max(72, o.s * 1.04) || dist > (o.r + Math.max(200, o.s * 1.6)) ** 2
+      let model = far ? this.distant.get(o.idx) : bridgeModel(o)
+      if (!model) {
+        model = geometry(o, true)
+        this.distant.set(o.idx, model)
+      }
       if (!mesh) {
-        mesh = new T.Mesh(bridgeModel(o), material())
-        mesh.castShadow = mesh.receiveShadow = true
+        mesh = new T.Mesh(model, material())
+        mesh.receiveShadow = true
         this.visible.set(o.idx, mesh)
         this.root.add(mesh)
       }
+      mesh.geometry = model
+      mesh.castShadow = !far
       mesh.position.set(o.x, floor(o.x, o.z) + 0.04, o.z)
       mesh.visible = true
     }
