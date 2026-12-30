@@ -12,7 +12,7 @@ export type Contact = { distance: number; nx: number; nz: number; top: number; b
 
 // Slender street props can give under pressure. They still need to reach
 // the ordinary 4× threshold to come off the ground.
-const flexible = new Set([7, 9, 10, 11, 13, 14, 17, 18, 20, 31, 32, 33, 39, 40, 41])
+const flexible = new Set([7, 9, 10, 11, 13, 14, 17, 18, 20, 31, 32, 33, 39, 40, 41, 63, 64, 65])
 export function yields(t: Item, d: number) {
   return (t.s < d * 1.2 || t.r < d * 0.115) && flexible.has(t.k)
 }
@@ -289,9 +289,20 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
       return [circle(dx, dz, 0.178, l)]
     case 62:
       return [circle(dx, dz, reach < l * 0.45 ? l * 0.034 : l * 0.32, l)]
+    case 65:
     case 17:
     case 18:
       return [circle(dx, dz, reach < l * 0.54 ? Math.min(0.32, l * 0.043) : l * 0.24, l)]
+    case 63:
+    case 64:
+      // Until the top of the durian reaches the enamel board the obstacle
+      // is the narrow post. Above it the sign spans the pavement.
+      if (reach > l * (t.k === 63 ? 0.864 : 0.71)) return fixed(l * (t.k === 63 ? 0.974 : 0.295), 0.14, l)
+      return [circle(dx, dz, 0.069, l)]
+    case 66:
+      return fixed(0.42, 0.78, l)
+    case 67:
+      return [circle(dx, dz, 0.254, l)]
     case 14:
     case 20:
     case 39:

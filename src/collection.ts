@@ -27,6 +27,11 @@ type Exhibit = {
 type Entry = { exhibit: Exhibit; known: boolean; threshold: string }
 
 const stories: Record<number, string> = {
+  63: 'See the green street names and brown heritage signs from both sides. This one marks Shenton Way in the CBD.',
+  64: 'Look for a blue taxi sign on the pavement beside a taxi stand or stopping point.',
+  65: 'A shower of pink blossoms gives these trumpet trees their nickname, Singapore sakura. Try the roads around Orchard.',
+  66: 'A red hydrant with silver outlets for fire hoses. Look near a kerb and keep an eye out for its white stripe.',
+  67: 'A green bin with a hood to keep out the afternoon rain.',
   59: 'A traffic light at a mapped junction. The amber light gives approaching drivers a moment to slow down.',
   60: 'A button box at a pedestrian crossing. The green light blinks before it changes.',
   61: 'A pedestrian overhead bridge, or POB. This example spans Shenton Way. Each bridge uses its own mapped outline and collection size.',

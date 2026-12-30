@@ -9,6 +9,7 @@ import { load } from './src/map-loader'
 import type { Overview, Sky, Chunk } from './src/game'
 import type { SurveyData } from './src/survey'
 import { audioFiles } from './src/ambience'
+import type { CornerLayer } from './src/corners'
 import type { Shop } from './src/shopfronts'
 import type { Forest } from './src/aerial'
 import type { Network } from './src/traffic'
@@ -78,13 +79,15 @@ try {
   assert.equal(bad.status, 'rejected')
   assert.equal(counts.get('brief'), 2)
   assert.equal(counts.get('corrupt'), 3)
-  const [sky, life, relief, shops, forest] = await Promise.all([
+  const [sky, life, relief, shops, forest, corners] = await Promise.all([
     load<{ sky: Sky[] }>('sky'),
     load<Network>('life'),
     load<{ h: number[][] }>('relief'),
     load<Shop[]>('shops'),
     load<Forest>('canopy'),
+    load<CornerLayer>('corners'),
   ])
+  assert(Object.values(corners).flat().length > 10000)
   assert(shops.length >= 5000 && shops.every((s) => sky.sky[s[0]] && s[5]))
   assert(forest.canopy.length + forest.street.length > 10000 && forest.coast)
   assert(life.stops.length > 5000 && relief.h.length > 220)

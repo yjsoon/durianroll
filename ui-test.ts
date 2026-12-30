@@ -265,6 +265,7 @@ if (mode === 'shared') {
   assert($('spotLink').value.includes('heading=30.00&d=2'))
   close()
   for (const [query, entry, url] of [
+    ['shenton way street sign', 'Shenton Way', 'singaride.com/map-data/'],
     ['Tanamera Coffee', 'Tanamera Coffee', 'openstreetmap.org/node/11668402658'],
     ['ht-2016-274', 'Mango', 'nparks.gov.sg'],
     ['former telok ayer market', 'Lau Pa Sat', 'roots.gov.sg'],

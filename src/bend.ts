@@ -23,13 +23,23 @@ export class Bending {
       !yields(t, d) ||
       t.motion ||
       g.taken.has(t.id) ||
-      !(t.k === 17 || t.k === 18 || t.k === 20 || t.k === 39 || t.k === 14 || t.k === 40)
+      !(
+        t.k === 17 ||
+        t.k === 18 ||
+        t.k === 20 ||
+        t.k === 39 ||
+        t.k === 14 ||
+        t.k === 40 ||
+        t.k === 63 ||
+        t.k === 64 ||
+        t.k === 65
+      )
     )
       return
     const dx = t.x - g.x,
       dz = t.z - g.z,
       dist = Math.hypot(dx, dz)
-    const plant = t.k === 17 || t.k === 18
+    const plant = t.k === 17 || t.k === 18 || t.k === 65
     const gap = dist - (plant ? 0.24 * t.s : t.r)
     const push = g.roof > t.s * 0.89 ? 0 : smooth(0.78 * d, 0.42 * d, gap)
     let v = this.poles.get(t.id)

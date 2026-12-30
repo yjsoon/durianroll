@@ -724,7 +724,13 @@ export class Hud {
           ? '<a target="_blank" rel="noopener noreferrer" href="' +
             escapeHTML(place.source) +
             '">' +
-            (kind === 'monument' ? 'NHB history' : kind === 'tree' ? 'NParks profile' : 'OSM listing') +
+            (kind === 'sign'
+              ? 'SingaRide map'
+              : kind === 'monument'
+                ? 'NHB history'
+                : kind === 'tree'
+                  ? 'NParks profile'
+                  : 'OSM listing') +
             ' ↗</a>'
           : '') +
         '</div>' +
@@ -1182,8 +1188,8 @@ export class Hud {
         (g.sea
           ? ''
           : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span><span>Heritage tree</span><span>Monument</span></div>' +
-            '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Find a place, shop or tree">' +
-            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="shop">Shops</button></div>' +
+            '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Find a street, shop or landmark">' +
+            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="shop">Shops</button><button data-places="sign">Signs</button></div>' +
             '<div id="placeMatches" hidden></div>') +
         '<p class="mapHint">' +
         (disabled
@@ -1360,7 +1366,7 @@ export class Hud {
       title = 'Map data & credits'
       body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
    <p>Contains LTA, HDB and <a href="https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view" target="_blank">NEA hawker centre data</a> under the Singapore Open Data Licence. Also uses Google Open Buildings heights, Meta and WRI canopy data, ESA WorldCover and GEDTM30 terrain.</p>
-   <p>Additional road markings, signals, pedestrian bridges and building details use the <a href="https://singaride.com/map-data/" target="_blank">SingaRide map</a> by Rajiv Cheriyan, including LTA and Overture Maps contributors. Signal cycles are simulated. <a href="/map/RIDE.txt" target="_blank">Credits and adapted data under ODbL 1.0</a>.</p>
+   <p>Street names, taxi points, trees, road markings, signals, pedestrian bridges and building details use the <a href="https://singaride.com/map-data/" target="_blank">SingaRide map</a> by Rajiv Cheriyan, including LTA and Overture Maps contributors. Signal cycles are simulated. <a href="/map/RIDE.txt" target="_blank">Credits and adapted data under ODbL 1.0</a>.</p>
    <p>Subzones from URA Master Plan 2025, Heritage Trees from NParks and Monuments from the National Heritage Board via data.gov.sg. <a href="/map/NEIGHBOURHOODS.txt" target="_blank">Sources and Singapore Open Data Licence</a>.</p>
    <p>Shop names and positions come from © OpenStreetMap contributors. The signs and displays are illustrative. <a href="/map/SHOPS.txt" target="_blank">Shopfront credits and data</a>.</p>
    <p>Selected stop and service information © Land Transport Authority, via <a href="https://github.com/cheeaun/sgbusdata" target="_blank">Chee Aun’s SG Bus Data</a>. Destination displays use abbreviated terminus names. Vehicle types, arrivals and journeys along local street segments are simulated. Stop name casing checked upstream with SimplyGo / TransitLink. <a href="/map/streets/CREDITS.txt" target="_blank">Island-wide street sources</a>.</p>

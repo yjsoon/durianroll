@@ -16,6 +16,7 @@ import { islandGain, landingRadius, span } from './src/islands'
 import { box, polygon, surfaces, yields, pressedHeight, type Contact } from './src/contact'
 import { cbd, cbdWings, cbdTower } from './src/cbd'
 import { overpasses } from './src/wayfinding'
+import { Corners } from './src/corners'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 const data = read('overview'),
   sky = read('sky').sky
@@ -34,6 +35,7 @@ function setup() {
     }
   }
   for (let i = 0; i < keys.length; i++) g.pavements.add(keys[i], roads[i])
+  g.corners = new Corners(read('corners'))
   g.traffic = new Traffic(traffic)
   return g
 }

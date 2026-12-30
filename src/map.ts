@@ -1,3 +1,6 @@
+import { cornerArt } from './corner-art'
+import { StreetPlates } from './plates'
+import { Corners, type CornerLayer } from './corners'
 import { Bending } from './bend'
 import { Shopfronts, type Shop } from './shopfronts'
 import { Lamps, Overpasses, poleModel } from './crossings'
@@ -342,6 +345,7 @@ export class IslandMap {
   hall = new Hall()
   actors = new Actors()
   stopSigns = new StopSigns()
+  plates = new StreetPlates()
   shopfronts?: Shopfronts
   lamps: Lamps
   overpasses: Overpasses
@@ -358,7 +362,7 @@ export class IslandMap {
     this.survey = new Survey(game)
     this.lamps = new Lamps(scene)
     this.overpasses = new Overpasses(scene)
-    scene.add(this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
+    scene.add(this.plates.root, this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
     const things = marketSites().concat(cityItems())
     this.specials.set('market', market())
     this.specials.set('71', flats(71))
@@ -502,6 +506,14 @@ export class IslandMap {
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
+    void load<CornerLayer>('corners')
+      .then((data) => {
+        this.game.corners = new Corners(data)
+        this.dirty = true
+      })
+      .catch(() => {
+        /* The core survey still carries lane paint and road signs. */
+      })
     void load<Shop[]>('shops')
       .then((rows) => {
         this.game.shops = this.shopfronts = new Shopfronts(rows, this.scene)
@@ -863,7 +875,7 @@ export class IslandMap {
           ? 0.085
           : k === 39
             ? 0.13
-            : k === 17 || k === 18
+            : k === 17 || k === 18 || k === 65
               ? h < s.s * 0.43
                 ? 0.05
                 : 0.36
@@ -884,9 +896,12 @@ export class IslandMap {
           m.getMatrixAt(slot, o.stored)
         } else if (hide && !o.bent) continue
         o.bent = !!lean
-        m.setMatrixAt(slot, lean ? bend.transform(o.stored, lean, s) : this.hidden)
+        const current = lean ? bend.transform(o.stored, lean, s) : this.hidden
+        m.setMatrixAt(slot, current)
+        if (k === 63) this.plates.setMatrix(s, current)
       } else if (o.stored) {
         m.setMatrixAt(slot, o.stored)
+        if (k === 63) this.plates.setMatrix(s, o.stored)
         o.stored = undefined
         o.bent = false
       } else continue
@@ -969,6 +984,7 @@ export class IslandMap {
       d = g.visual,
       ob = this.sample
     for (const m of this.props.values()) m.count = 0
+    this.plates.begin()
     this.stopSigns.begin()
     this.obstacles.length = 0
     const exiting = this.indoor && hallLocal(g.x, g.z).u >= 20
@@ -990,7 +1006,7 @@ export class IslandMap {
         continue
       const coarse =
         Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
-        Math.max(s.s * ([17, 18, 62].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
+        Math.max(s.s * ([17, 18, 62, 65].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
       const key = s.sign !== undefined ? 200 + s.sign : s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {
@@ -998,11 +1014,13 @@ export class IslandMap {
           s.sign !== undefined
             ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 320)
             : new T.InstancedMesh(
-                s.k === signal || s.k === crossing
-                  ? poleModel(s.k, false)
-                  : coarse
-                    ? smallModel(s.k)
-                    : model(s.k),
+                s.k === 63
+                  ? cornerArt(63, coarse)
+                  : s.k === signal || s.k === crossing
+                    ? poleModel(s.k, false)
+                    : coarse
+                      ? smallModel(s.k)
+                      : model(s.k),
                 mat,
                 2600,
               )
@@ -1015,6 +1033,7 @@ export class IslandMap {
       }
       if (m.count >= m.instanceMatrix.count) continue
       const floor = floorAt(s)
+      if (s.k === 63 && d < 24 && near(s.x, s.z, g.x, g.z, 72)) this.plates.show(s, floor)
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
       ob.position.set(s.x, floor + (s.lift || 0), s.z)
       ob.rotation.set(0, s.yaw, 0)
@@ -1034,7 +1053,7 @@ export class IslandMap {
         d < 95
       ) {
         const vehicle = [13, 15, 16, 19, 21].includes(s.k),
-          shade = [17, 18].includes(s.k)
+          shade = [17, 18, 65].includes(s.k)
         ob.position.set(
           s.x + s.s * (shade ? 0.205 : 0.08),
           floor + 0.002,
@@ -1049,6 +1068,7 @@ export class IslandMap {
         blobs.setMatrixAt(blobs.count++, ob.matrix)
       }
     }
+    this.plates.finish(g.x, g.z)
     this.stopSigns.finish()
     blobs.instanceMatrix.clearUpdateRanges()
     if (blobs.count) blobs.instanceMatrix.addUpdateRange(0, blobs.count * 16)

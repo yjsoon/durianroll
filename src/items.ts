@@ -62,9 +62,9 @@ export function makeProp(
     name: specs[k][0],
     r:
       s *
-      ([17, 18, 20, 14, 35, 38, 62].includes(k)
+      ([17, 18, 20, 14, 35, 38, 62, 65].includes(k)
         ? 0.094
-        : [39, 40].includes(k)
+        : [39, 40, 63, 64].includes(k)
           ? 0.064
           : k === 41
             ? 0.18

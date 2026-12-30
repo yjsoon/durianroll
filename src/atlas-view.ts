@@ -1,3 +1,4 @@
+import { cornerId } from './corners'
 import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
 import { landingPlace, downtownItems, stationVisits } from './visits'
@@ -17,6 +18,7 @@ type Kind =
   | 'tower'
   | 'tree'
   | 'monument'
+  | 'sign'
   | 'shop'
 export type Destination = {
   name: string
@@ -49,6 +51,7 @@ const colors: Record<Kind, string> = {
   tree: '#3f842b',
   monument: '#954027',
   shop: '#8754ae',
+  sign: '#067352',
 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const contains = (r: Rect, p: Point) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h
@@ -260,6 +263,38 @@ export class AtlasView {
     const found = this.anchors.filter(
       (t) => (kind === 'all' || kind === t.kind) && matches(t.words ?? t.name.toLowerCase()),
     )
+    if ((kind === 'sign' || (query.trim().length >= 2 && kind === 'all')) && g.corners) {
+      // Keep one result per street, with the nearest legible sign.
+      const closest = new Map<string, Destination>()
+      for (const [k, x, z, , size, street, style, bx, bz] of g.corners.signs) {
+        if (!street || bx === undefined || bz === undefined) continue
+        const area = neighbourhood(x, z)?.title ?? ''
+        const taxi = k === 64
+        const name = taxi ? street + ' · ' + (g.traffic?.nearest(x, z, 36) || area) : street
+        const kindName = taxi ? 'Taxi sign' : style ? 'Heritage sign' : 'Street sign'
+        if (!matches((name + ' ' + kindName + ' ' + area).toLowerCase())) continue
+        const old = closest.get(name)
+        if (old && Math.hypot(old.x - g.x, old.z - g.z) <= Math.hypot(x - g.x, z - g.z)) continue
+        const id = cornerId(k, x, z)
+        closest.set(name, {
+          x,
+          z,
+          name,
+          id,
+          kind: 'sign',
+          landing: [bx, bz],
+          note:
+            kindName +
+            ' · ' +
+            area +
+            ' · ' +
+            (g.taken.has(id) ? 'Collected' : 'Collect at ' + requirement(size * 4)),
+          yaw: Math.atan2(x - bx, bz - z),
+          source: 'https://singaride.com/map-data/',
+        })
+      }
+      found.push(...closest.values())
+    }
     if ((kind === 'shop' || (query.trim().length >= 2 && kind === 'all')) && g.shops) {
       for (const [id, x, z, yaw, , name, style, num, gap] of g.shops.rows) {
         if (g.omitted.has(id) || g.taken.buildings[id] || gap < 2.4) continue
@@ -282,7 +317,8 @@ export class AtlasView {
   locate(t: Destination) {
     this.cx = t.x
     this.cz = t.z
-    this.zoom = t.kind === 'district' ? 8 : t.kind === 'shop' || t.kind === 'tree' ? 60 : 35
+    this.zoom =
+      t.kind === 'district' ? 8 : t.kind === 'sign' || t.kind === 'shop' || t.kind === 'tree' ? 60 : 35
     this.select(t)
   }
   showIsland(id: string) {
@@ -402,7 +438,7 @@ export class AtlasView {
     this.hits.length = this.captions.length = 0
     this.base()
     const pins = this.anchors.slice()
-    if (this.chosen?.kind === 'shop') pins.push(this.chosen)
+    if (this.chosen?.kind === 'sign' || this.chosen?.kind === 'shop') pins.push(this.chosen)
     if (!g.sea && this.zoom >= 10 && g.traffic) {
       for (const [x, z, code, name] of g.traffic.stopsAround(this.cx, this.cz, (w * 0.53) / this.k)) {
         pins.push({ x, z, name, code, note: 'Bus stop ' + code, kind: 'stop' })

@@ -6,8 +6,10 @@ https://singaride.com/map-data/
 
 Download the adapted database under the Open Database Licence 1.0
 https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json
-Download the converter
+https://github.com/yjsoon/durianroll/raw/main/public/map/corners.bin
+Download the converters
 https://github.com/yjsoon/durianroll/blob/main/public/map/build_wayfinding.py
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_corners.py
 https://opendatacommons.org/licenses/odbl/1-0/
 https://creativecommons.org/licenses/by/4.0/
 
@@ -24,6 +26,26 @@ wall and roof colours. The building match requires at least 70% outline
 overlap by intersection over union. Coverage varies by district.
 The coordinates in the output are metres east and south from 103.856 E
 and 1.285 N. Street keys use the same 2,048 m grid as the local tiles.
+
+The corners layer contains 12,040 additional objects. We used the text
+and bearings of street signs, the taxi point records, amenities and tree
+positions from the same map download. We discarded objects inside
+buildings or too close to traffic. A taxi sign can move up to 6 m from
+its map position onto a nearby footpath. Taxi stand and stop labels are
+distinct. The 3,169 street name signs include 58 brown heritage signs.
+3,125 sign locations have a suggested viewpoint for map search.
+Shenton Way and seven adjoining roads have additional illustrative
+planting. The 3,078 small food and paper items on footways are gameplay
+placements. Tree types and sizes are representative, and nearby benches,
+bins, bicycle stands and hydrants are original models.
+
+corners.bin contains gzip-compressed JSON grouped by the same grid. Each
+row stores prop kind, x, z, yaw in radians and size in metres. Signs also
+have text and either a heritage flag or the number of taxi spaces. The
+last two fields, where present, give the suggested viewpoint's x and z.
+To rebuild, extract the source archives with tiles/street, data/street,
+data/map and data/trees in a common directory. Pass that directory to
+build_corners.py after the other map layers have been prepared.
 
 This project uses no SingaRide character assets, audio or source code.
 The following credits accompany the source database.

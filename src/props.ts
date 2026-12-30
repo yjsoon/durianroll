@@ -1,3 +1,4 @@
+import { cornerArt, cornerSpecs } from './corner-art'
 import { oldTree } from './fig'
 import { heritageTree, heritageHeight } from './heritage'
 import { poleModel, bridgeModel, streetSpecs } from './crossings'
@@ -63,9 +64,11 @@ export const specs = [
   ['Golden kopi', 0.15, 'Six seconds of snack power!'],
   ...streetSpecs,
   ['Heritage tree', heritageHeight, 'So old, still standing tall!'],
+  ...cornerSpecs,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
+  if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, false, true)
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
@@ -395,6 +398,7 @@ export function bus(route: string, dest: string) {
 // Distant objects are simplified before instancing to keep a street playable on phones.
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, true)
   if (k === overhead) return bridgeModel(undefined, true)
   if (k === heritageTree) {
     if (!coarse.has(k)) coarse.set(k, oldTree(true))

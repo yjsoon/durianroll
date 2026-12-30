@@ -1,3 +1,4 @@
+import type { Corners } from './corners'
 import { trees, byTrunk } from './heritage'
 import type { Shopfronts } from './shopfronts'
 import { overhead, overpasses } from './wayfinding'
@@ -145,6 +146,7 @@ class Inventory extends Set<string> {
 }
 export class Game {
   shops?: Shopfronts
+  corners?: Corners
   passages = new PassageIndex()
   pavements = new Pavements()
   bank = 0
@@ -207,6 +209,7 @@ export class Game {
     this.items = this.stock.concat(
       extras(x, z, d, chunks),
       this.pavements.around(x, z, d),
+      this.corners?.around(x, z, d) ?? [],
       this.shops?.goods(this) ?? [],
       traffic.filter((it) => it.k !== -4 || !it.id.startsWith('edge') || !this.pavements.has(it.x, it.z)),
     )

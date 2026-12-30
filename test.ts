@@ -24,6 +24,7 @@ import { local, start, world, heading } from './src/market.ts'
 import { landmarks } from './src/landmarks.ts'
 import { model, specs } from './src/props.ts'
 import { inPoly } from './src/geo.ts'
+import { Corners } from './src/corners'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 const overview = read('overview'),
   sky = read('sky').sky
@@ -67,6 +68,7 @@ function setup() {
     for (const [, , , r, i] of c.b) g.footprints.set(i, ring(r))
   }
   routeKeys.forEach((name, i) => g.pavements.add(name, survey[i]))
+  g.corners = new Corners(read('corners'))
   g.traffic = new Traffic(network)
   g.refresh(chunks)
   return g
