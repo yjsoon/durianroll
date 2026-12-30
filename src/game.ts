@@ -243,6 +243,7 @@ export class Game {
   quick = false
   countdown = false
   spotting = false
+  outing = false
   get remaining() {
     return Math.max(0, (this.trial?.time ?? rollLimit) - this.elapsed)
   }

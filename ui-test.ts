@@ -16,12 +16,16 @@ import { relaxed as turns } from './src/drive'
 import { heading } from './src/market'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-if (['controls', 'freeRoll', 'offshore'].includes(process.argv[2])) Object.assign(globalThis, { Path2D })
+if (['shared', 'controls', 'freeRoll', 'offshore'].includes(process.argv[2]))
+  Object.assign(globalThis, { Path2D })
 const mode = process.argv[2]
 if (!mode) {
   for (const name of [
     'controls',
     'trial',
+    'shared',
+    'countdown',
+    'airport',
     'replay',
     'restore',
     'reset',
@@ -57,7 +61,7 @@ const existing = JSON.stringify({
   onDeck: true,
   yaw: 2.479,
 })
-if (mode === 'replay' || mode === 'restore' || mode === 'trial') data.set('sgMarketSave', existing)
+if (['replay', 'restore', 'trial', 'shared', 'airport'].includes(mode)) data.set('sgMarketSave', existing)
 const tiles: string[] = []
 if (mode === 'offshore') {
   const read = tileReader.read
@@ -136,7 +140,17 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'replay' ? '?watch=mbs' : mode === 'trial' ? '?trial=0' : mode === 'freeRoll' ? '?pace=free' : ''
+  mode === 'shared'
+    ? '?at=1.27850,103.84966&heading=30&d=2'
+    : mode === 'airport'
+      ? '?changi=1'
+      : mode === 'replay'
+        ? '?watch=mbs'
+        : mode === 'trial'
+          ? '?trial=0'
+          : mode === 'freeRoll'
+            ? '?pace=free'
+            : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -241,6 +255,66 @@ const jump = async () => {
   assert(!$('menu').open, 'jump did not resume')
 }
 await step(3)
+if (mode === 'shared') {
+  const g = game!
+  assert(g.outing && !g.indoors && !g.countdown && !g.trial)
+  assert(Math.abs(g.x + 705.59) < 0.1 && Math.abs(g.z - 718.73) < 0.1)
+  assert.equal(g.d, 2)
+  key('keydown', 'KeyM')
+  action('Share my view')
+  assert($('spotLink').value.includes('heading=30.00&d=2'))
+  close()
+  key('keydown', 'KeyW')
+  await step(100, 75)
+  key('keyup', 'KeyW')
+  assert(Math.abs(g.z - 718.73) > 0.01)
+  $('pause').click()
+  action('Back to my roll')
+  assert(!changed.includes('at=') && changed.length > 0)
+  assert.equal(data.get('sgMarketSave'), existing)
+}
+if (mode === 'countdown') {
+  const g = game!
+  assert(g.countdown && g.quick && $('clock').textContent === '4:00')
+  await step(25, 60)
+  assert.equal(g.elapsed, 0)
+  key('keydown', 'KeyW')
+  await step(25, 60)
+  key('keyup', 'KeyW')
+  assert(g.elapsed >= 1.49 && $('clock').textContent === '3:59')
+  const elapsed = g.elapsed
+  $('pause').click()
+  await step(45, 60)
+  assert.equal(g.elapsed, elapsed)
+  action('Use steady camera')
+  assert(g.steady)
+  $('pace').click()
+  assert(!g.countdown && !g.quick && g.elapsed === elapsed)
+  $('pace').click()
+  assert(g.countdown && g.elapsed === elapsed)
+  g.elapsed = 239.95
+  await step(3, 60)
+  assert(g.timedOut && $('menu').open)
+  const count = g.count
+  action('Continue in Free Play')
+  assert(!g.result && !g.fast && !$('menu').open)
+  assert.equal(count, g.count)
+  await step(20, 60)
+  assert(g.elapsed > 241 && $('clock').textContent === '4:01')
+}
+if (mode === 'airport') {
+  const g = game!
+  assert(g.spotting && !g.indoors && !g.trial && !g.countdown)
+  assert.equal(g.d, 320)
+  key('keydown', 'KeyW')
+  await step(115, 60)
+  key('keyup', 'KeyW')
+  assert(g.elapsed > 6)
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('pause').click()
+  action('Back to my roll')
+  assert(changed && !changed.includes('changi'))
+}
 if (mode === 'controls') {
   assert.equal($('size').textContent.trim(), '60 cm')
   assert.equal(game!.elapsed, 0)

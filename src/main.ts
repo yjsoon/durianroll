@@ -1,3 +1,4 @@
+import { readLocation } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { airportAngle, changi } from './changi'
@@ -18,13 +19,16 @@ async function launch() {
   const full = params.get('watch') === 'full'
   const watching = full || params.get('watch') === 'mbs'
   game.spotting = !watching && params.get('changi') === '1'
-  const trial = watching || game.spotting ? null : (params.get('trial') ?? session.getItem('sgTrial'))
+  const here = watching || game.spotting ? undefined : readLocation(params)
+  game.outing = !!here
+  const trial = watching || game.spotting || here ? null : (params.get('trial') ?? session.getItem('sgTrial'))
   // The first street edition saved a position on the old ground plane.
   // Keep it available as its own slot while new games start upstairs.
   const streetSlot = params.get('save') === 'street'
   const slot = streetSlot ? 'sgSave' : 'sgMarketSave'
   if (trial !== null) game.trial = trials[Number(trial)]
-  game.countdown = !watching && !game.spotting && !game.trial && (!preference || preference === 'countdown')
+  game.countdown =
+    !watching && !game.spotting && !game.outing && !game.trial && (!preference || preference === 'countdown')
   game.quick = game.countdown || preference === 'quick'
   const steady = saves.getItem('sgSteady')
   game.steady =
@@ -51,10 +55,26 @@ async function launch() {
     await map.jump(...changi(-411, 1540), true)
     view.arrive()
   }
+  if (here) {
+    const key = Math.floor(here.x / 2048) + '_' + Math.floor(here.z / 2048)
+    if (data.chunks.includes(key)) {
+      game.d = view.d = here.d
+      game.quick = game.countdown = params.get('pace') === 'countdown'
+      game.yaw = here.yaw
+      await map.jump(here.x, here.z, true)
+      game.onDeck = here.hall
+      map.dirty = true
+      view.arrive()
+    } else {
+      game.outing = false
+      game.countdown = !game.trial && (!preference || preference === 'countdown')
+      game.quick = game.countdown || preference === 'quick'
+    }
+  }
   const save = () => {
     if (watching) return
     saves.setItem('sgGuide', JSON.stringify(guide))
-    if (game.spotting) return
+    if (game.spotting || game.outing) return
     if (game.won) {
       saves.removeItem(slot)
       return
@@ -104,7 +124,7 @@ async function launch() {
     if (mode === undefined) {
       // A reset can follow a discovery before the six-second autosave.
       saves.setItem('sgGuide', JSON.stringify(guide))
-      if (!game.trial && !game.spotting) saves.removeItem(slot)
+      if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
       session.removeItem('sgTrial')
     } else {
       save()
@@ -112,7 +132,10 @@ async function launch() {
     }
     const url = new URL(location.href)
     url.searchParams.delete('pace')
-    if (mode !== undefined) url.searchParams.delete('changi')
+    if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
+    if (mode !== undefined) {
+      for (const k of ['changi', 'at', 'heading', 'deck', 'd']) url.searchParams.delete(k)
+    }
     if (mode === undefined) url.searchParams.delete('trial')
     else url.searchParams.set('trial', String(mode))
     location.replace(url.href)
@@ -123,6 +146,8 @@ async function launch() {
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
+    for (const k of ['at', 'heading', 'deck', 'd']) url.searchParams.delete(k)
+    if (game.outing) session.removeItem('sgTrial')
     if (mode === 'changi') {
       session.removeItem('sgTrial')
       url.searchParams.delete('trial')
@@ -143,7 +168,7 @@ async function launch() {
     hud.picked(t)
     if (t.k === -3) save()
   }
-  const restored = !watching && !game.spotting && !game.trial && readRoll(slot, game)
+  const restored = !watching && !game.spotting && !game.outing && !game.trial && readRoll(slot, game)
   if (restored) {
     const { taken, rotation, sticky, trail, finds, ...state } = restored
     // Keep the restored diameter and inventory stable until the player
@@ -186,8 +211,17 @@ async function launch() {
       }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
+  if (game.outing) hud.notify('Shared location · Your saved roll is safe.')
   if (game.spotting) hud.notify('Three types of plane to catch. Look for the gold jets on your map.')
-  if (!restored && !watch && !game.trial && !game.spotting && !streetSlot && saves.getItem('sgSave'))
+  if (
+    !restored &&
+    !watch &&
+    !game.trial &&
+    !game.spotting &&
+    !game.outing &&
+    !streetSlot &&
+    saves.getItem('sgSave')
+  )
     hud.notify('Your earlier street roll is in the pause menu.')
   if (game.trial) hud.notify(game.trial.title + ' · Roll to start!')
   let lost = false

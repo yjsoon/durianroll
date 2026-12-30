@@ -1780,3 +1780,17 @@ button.geocard {
     margin-top: 1px;
   }
 }
+#spotLink {
+  width: 100%;
+  border: 2px solid var(--navy);
+  background: white;
+  color: inherit;
+  border-radius: 16px;
+  font: 700 16px Nunito;
+  padding: 10px;
+}
+#copyState {
+  font-weight: 900;
+  color: var(--navy);
+  margin: 7px;
+}

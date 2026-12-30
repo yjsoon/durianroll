@@ -1,3 +1,4 @@
+import { rollLink } from './location'
 import { meter } from './combo'
 import { singleDeck } from './fleet'
 import { sets } from './sets'
@@ -159,7 +160,7 @@ export class Hud {
       g.quick = true
       g.countdown = g.elapsed < rollLimit
     }
-    saves.setItem('sgPace', g.countdown ? 'countdown' : g.quick ? 'quick' : 'free')
+    if (!g.outing) saves.setItem('sgPace', g.countdown ? 'countdown' : g.quick ? 'quick' : 'free')
     this.setPace()
     this.notify(
       g.countdown
@@ -811,7 +812,8 @@ export class Hud {
            action('Watch the whole roll', () => this.switchMode('full')) +
            action('Watch the MBS run', () => this.switchMode('watch'))
    }
-   ${!g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
+   ${g.outing ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
+   ${!g.outing && !g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
    ${g.trial ? action('End trial', () => this.show('end')) : action('Start over', () => this.show('reset'))}${action('Map data & credits', () => this.show('credits'), 'plain')}`
     } else if (which === 'reset' || which === 'end') {
       title = which === 'end' ? 'End this trial?' : 'Start over?'
@@ -821,7 +823,9 @@ export class Hud {
           ? 'Return to your saved free roll.'
           : g.spotting
             ? 'Return to the runway. Your usual roll is safe.'
-            : 'Your current roll will be reset. The collection stays in your field guide.') +
+            : g.outing
+              ? 'Return to the shared location. Your usual roll is safe.'
+              : 'Your current roll will be reset. The collection stays in your field guide.') +
         '</p>' +
         action('Keep rolling', resume, 'primary') +
         action(which === 'end' ? 'Back to free roll' : 'Restart roll', fresh)
@@ -879,7 +883,7 @@ export class Hud {
           'primary',
         ) +
         action('Try another 4 minutes', () => {
-          saves.setItem('sgPace', 'countdown')
+          if (!g.outing) saves.setItem('sgPace', 'countdown')
           fresh()
         })
     } else if (which === 'result') {
@@ -915,7 +919,7 @@ export class Hud {
         (g.trial
           ? action('Try again', () => this.restart(trials.indexOf(g.trial!)), 'primary') +
             action('Back to free roll', fresh)
-          : (g.spotting ? action('Back to my roll', () => this.switchMode('play')) : '') +
+          : (g.spotting || g.outing ? action('Back to my roll', () => this.switchMode('play')) : '') +
             action('Roll again', fresh, 'primary') +
             action('View collection', () => this.show('book')))
     } else if (which === 'book') {
@@ -1125,6 +1129,7 @@ export class Hud {
           action('Bus stops', () => this.show('transit')) +
           action('MRT stations', () => this.show('rail')) +
           action('Downtown towers', () => this.show('towers')) +
+          action('Share my view', () => this.show('share')) +
           '</div>'
         body +=
           '<div class="destinations">' +
@@ -1136,6 +1141,32 @@ export class Hud {
             .map(([s, x, z]) => action(String(s), () => this.jump(Number(x), Number(z))))
             .join('') +
           '</div>'
+      }
+    } else if (which === 'share') {
+      title = 'Share this spot'
+      const url = rollLink(location.href, g)
+      body =
+        '<p>Give someone a fresh durian at this location, size and heading. The link keeps your collection, clock and save private.</p><input readonly type="text" id="spotLink" aria-label="Location link"><div role="status" id="copyState"></div>' +
+        action(
+          'Copy link',
+          async () => {
+            const input = el('spotLink') as HTMLInputElement
+            try {
+              await navigator.clipboard.writeText(url)
+              el('copyState').textContent = 'Copied!'
+            } catch {
+              input.focus()
+              input.select?.()
+              el('copyState').textContent = 'Select and copy the link above.'
+            }
+          },
+          'primary',
+        ) +
+        action('Back to map', () => this.show('map'))
+      mount = () => {
+        const input = el('spotLink') as HTMLInputElement
+        input.value = url
+        input.onclick = () => input.select?.()
       }
     } else if (which === 'rail' || which === 'towers') {
       const rail = which === 'rail'
