@@ -61,3 +61,22 @@ type J is yellow and other arrows are white.
 Geometry has been checked for finite coordinates, valid polygons, matched
 bus and shelter records and consistent crossing references. These data are
 for a stylised game and are unsuitable for routing or surveying.
+
+Kerbside yellow lines
+Run python public/map/build_yellow.py after generating the street data.
+This infers a signed offset from each type I, O or P paint axis towards
+the carriageway. src/kerb-shifts.json stores pairs of zero-based lane
+index and signed centimetres by street tile. The renderer offsets each
+selected stroke along its normals and joins the zigzags across bends.
+The original surveyed features and traffic paths remain unchanged.
+
+For each candidate the probes at 1.25 m to either side must generally
+agree on the side of the asphalt. A second comparison samples at most
+0.75 m apart and checks asphalt and kerb clearance for the paint width,
+spacing and zigzag. It rejects any correction that introduces a new
+conflict at a sampled point. It also rejects strokes with over 8% of
+samples still in conflict. The data has 12,115 accepted corrections on
+152 tiles. Of 532,162 probes on those strokes, 245,473 failed before
+and 2,219 after the correction. The tests cover this adjusted subset.
+Ambiguous paint geometry remains unchanged. Use --check to repeat
+the probe comparison and validate the generated table.

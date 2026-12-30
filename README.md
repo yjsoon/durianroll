@@ -97,7 +97,7 @@ The game adapts the MIT geometry and collision work in [Fly Around SG](https://g
 
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Streets stay level. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
 
-On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player.
+On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
 
@@ -122,6 +122,7 @@ node --import tsx atlas.ts "$BASE"
 python public/map/build_life.py "$BASE" "$TRANSIT"
 python public/map/build_bays.py
 python public/map/build_lanes.py
+python public/map/build_yellow.py
 python public/map/build_canopy.py
 python public/map/mrt.py "$TRANSIT/network.json" src/mrt.json
 python public/map/build_changi.py "$TRANSIT/Singapore.osm.pbf"

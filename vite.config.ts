@@ -14,6 +14,7 @@ export default defineConfig({
           const name = id.split('/src/')[1]
           if (!name) return
           if (/^(wayfinding|neighbourhoods)\.json$/.test(name)) return 'streets'
+          if (name === 'kerb-shifts.json') return 'kerbs'
           if (name.endsWith('.json')) return 'places'
           if (
             /^(art|geo|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data)\.ts$/.test(

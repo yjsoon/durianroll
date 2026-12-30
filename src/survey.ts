@@ -4,6 +4,8 @@ import { lettering } from './road-paint'
 import { Art, mat, white, gold, ink } from './art'
 import { forecourts } from './layby'
 import { lanes, arrows } from './markings'
+import adjustments from './kerb-shifts.json'
+import { offsetLine, type Pt } from './geo'
 import type { Game } from './game'
 
 // Decimetres in a 2,048 m cell. The first ring is the outside, the
@@ -58,9 +60,64 @@ function strip(a: Art, c: number, x: number, z: number, u: number, v: number, y:
   }
   a.i.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
 }
+const corrections: Record<string, number[][]> = adjustments
+
+export function kerbStroke(line: number[], cm: number) {
+  if (!cm) return line
+  const points: Pt[] = []
+  for (let j = 0; j < line.length; j += 2) points.push([line[j], line[j + 1]])
+  return offsetLine(points, cm * 0.01).flat()
+}
+
+// Put both sides of a stripe on a common grid. A turn halfway through a
+// zigzag keeps its phase, and double lines stay parallel through bends.
+function zigzag(
+  a: Art,
+  line: number[],
+  spacing: number,
+  zig: number,
+  w: number,
+  color: number,
+  level: number,
+) {
+  const axis: Pt[] = []
+  for (let k = 0; k < line.length; k += 2) axis.push([line[k], line[k + 1]])
+  for (const off of spacing ? [spacing * 0.5, -spacing * 0.5] : [0]) {
+    const first = offsetLine(axis, off - zig * 0.5),
+      second = offsetLine(axis, off + zig * 0.5)
+    let phase = 0
+    for (let i = 1; i < axis.length; i++) {
+      const j = i - 1
+      const len = Math.hypot(axis[i][0] - axis[j][0], axis[i][1] - axis[j][1])
+      if (len < 0.008) continue
+      const point = (at: number, side: 0 | 1) => {
+        const mix = 1 - Math.abs((at % 2) - 1),
+          f = (at - phase) / len
+        const u = first[j][side] * (1 - f) + first[i][side] * f
+        const v = second[j][side] * (1 - f) + second[i][side] * f
+        return u * (1 - mix) + v * mix
+      }
+      let start = phase
+      let x = point(start, 0),
+        z = point(start, 1)
+      while (start < phase + len) {
+        const end = Math.min(phase + len, Math.floor(start) + 1)
+        const u = point(end, 0),
+          v = point(end, 1)
+        strip(a, color, x, z, u, v, level, w)
+        x = u
+        z = v
+        start = end
+      }
+      phase += len
+    }
+  }
+}
+
 function paint(a: Art, line: number[], code: string, level = 0.031) {
   const [c, w, dash = 0, gap = 0, spacing = 0, zig = 0] = lanes[code] || ['W', 0.12]
   const color = c === 'Y' ? yellow : c === 'R' ? 0xe34431 : white
+  if (zig) return zigzag(a, line, spacing, zig, w, color, level)
   const cycle = dash + gap
   let phase = 0
   for (let j = 2; j < line.length; j += 2) {
@@ -71,27 +128,16 @@ function paint(a: Art, line: number[], code: string, level = 0.031) {
       len = Math.hypot(dx, dz)
     if (len < 0.008) continue
     for (const off of spacing ? [spacing / 2, -spacing / 2] : [0]) {
-      if (!cycle && !zig) {
+      if (!cycle) {
         strip(a, color, x, z, x + dx, z + dz, level, w, off)
         continue
       }
-      const period = zig ? 1 : cycle
+      const period = cycle
       for (let start = -(phase % period); start < len; start += period) {
         const i = Math.max(0, start) / len,
-          k = Math.min(len, start + (zig ? 1 : dash)) / len
+          k = Math.min(len, start + dash) / len
         if (i >= k) continue
-        const shift = zig * ((Math.round(phase + start) % 2) - 0.5)
-        strip(
-          a,
-          color,
-          x + dx * i - (dz * shift) / len,
-          z + dz * i + (dx * shift) / len,
-          x + dx * k + (dz * shift) / len,
-          z + dz * k - (dx * shift) / len,
-          level,
-          w,
-          off,
-        )
+        strip(a, color, x + dx * i, z + dz * i, x + dx * k, z + dz * k, level, w, off)
       }
     }
     phase += len
@@ -319,7 +365,12 @@ class SurveyTile {
     }
     for (const rings of data.rd) span(rings[0], (a) => fill(a, rings, 0x949aa1, 0.016))
     for (const p of data.link) span(p, (a) => fill(a, [p], 0xe6dbc8, 0.042))
-    for (const [c, ...p] of data.lane) span(p, (a) => paint(a, p, c))
+    const shifts = new Map<number, number>()
+    for (const [i, cm] of corrections[key] ?? []) shifts.set(i, cm)
+    for (const [i, [c, ...p]] of data.lane.entries()) {
+      const cm = shifts.get(i) ?? 0
+      span(p, (a) => paint(a, kerbStroke(p, cm), c))
+    }
     for (const [x, z, heading, c] of data.arrow) group(x, z, (a) => arrow(a, x, z, heading, c))
     for (const p of data.foot)
       span(p, (a) => {

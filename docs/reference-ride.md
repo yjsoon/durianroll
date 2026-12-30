@@ -28,7 +28,7 @@ Each run began at the same place with 720 updates at 60 Hz. The swing runs held 
 | Look around during a swing | 329.2 m | 39.9 m/s | 55–70° |
 | Turn during a swing | 330.5 m | 39.6 m/s | 55–70° |
 
-The straight swing stayed tethered on 584 of the 720 updates. Releasing and catching again made changes in speed easier to read. None of those four routes triggered the reference camera's cramped flag. That leaves tight-space handling to test separately.
+The straight swing stayed tethered on 584 of the 720 updates. Releasing and catching again made changes in speed easier to read. None of those four routes triggered the reference camera's cramped flag. We tested confined spaces separately at the SGX Centre frontage. In the reference code, the idle camera can turn to find space after a manual look. This game's view keeps the selected compass heading. We checked twelve headings beside Tanamera Coffee and corrected a case where an awning could block the street after its host building had cleared the view.
 
 ## Decisions for the rolling game
 
@@ -37,5 +37,7 @@ The straight swing stayed tethered on 584 of the 720 updates. Releasing and catc
 **Make a corner recognisable from either direction.** Street blades have two readable faces. At Shenton Way, service 106 has its own approach to the stop at UIC Building. Cars occupy three additional lanes traced between road markings. A bridge has an underside and solid supports. The durian can roll underneath while small and pick up the span later. Markings, signals, taxi signs and shop displays give a sense of speed close to the pavement. Signals are phased locally, and bus dwell times are simulated. The downloadable [adapted data and credits](../public/map/RIDE.txt) describe which parts are surveyed.
 
 **Give the player a way back.** [Location links](../src/location.ts) share latitude, longitude, bearing and a start diameter. No inventory, identity or timer is embedded. Blocked starts are nudged out of walls. A separate session lets someone compare the two maps without overwriting a long roll.
+
+At Tanamera Coffee the source paint axis ran along the kerb. The double yellow zigzag now sits 69 cm closer to the road centre. Turn towards the opposite block to see both zigzags. The turn should leave the cycle and pavement visible even under the awning.
 
 Run `npm run test-lanes`, `npm run test-location`, `npm run test-streets`, `npm run test-corners`, `npm run test-shops` and `npm run test-angles` for the checks on this game's implementation. The SingaRide application is an external reference. Its game code and audio are not runtime dependencies.

@@ -1,5 +1,10 @@
 Roll Lah! Singapore street detail
 
+Kerb offsets for yellow markings are included at
+https://github.com/yjsoon/durianroll/raw/main/src/kerb-shifts.json
+The converter and verification mode are in /map/build_yellow.py.
+See streets/README.txt for the checks and limitations.
+
 Contains information from the Land Transport Authority (LTA) DataMall
 geospatial datasets, September 2026, made available under the Singapore
 Open Data Licence. No government agency endorses this project.
