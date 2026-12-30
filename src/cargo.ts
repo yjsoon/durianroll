@@ -41,7 +41,7 @@ export function initialSize(t: Item, d: number) {
 const favorite = new Set([2, 6, 9, 10, 13, 15, 17, 19, 24, 45, 48, -6, -7, -8, -9, -10, -11])
 // Limit repetition of signs, trees and railings, without continually
 // evicting the small pickups players watched land a second ago.
-export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
+export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = false): number {
   const family = (a: Item) => {
     if (a.k === -1) return isSite(a) ? 'CBD' : 'block'
     if (a.k === -2 || a.k === -3) return a.id
@@ -76,7 +76,8 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
   }
   if (doubles >= (t.k === -12 ? 1 : cap)) {
     const data = list[first].userData
-    if ((time - data.at < 4 || (favorite.has(t.k) && time - data.at < 11)) && !isSite(t)) return -2
+    if ((time - data.at < 4 || (favorite.has(t.k) && time - data.at < 11)) && !isSite(t) && !priority)
+      return -2
     return first
   }
   if (list.length < maxCargo) return -1
@@ -97,6 +98,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
       rarity(a) +
       (favorite.has(a.k) && !same ? 4 : 0) +
       (age < 4 ? 4 : 0) +
+      (data.reclaimed && age < 12 ? 6 : 0) +
       i * 0.035 +
       (a.k === -1 && !isSite(a) ? 2 : 0) +
       (a.k === -2 && a.id === 'market' ? 1.5 : 0) -

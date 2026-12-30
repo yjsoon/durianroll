@@ -739,6 +739,10 @@ export class IslandMap {
     // Travel lets the street run while leaving the player exactly as
     // they arrived. Rolling, growth and the game clock resume on input.
     g.moving = false
+    g.second.clear()
+    g.scramble.clear()
+    g.lastImpact = undefined
+    g.lastHit = -10
     g.x = bx
     g.z = bz
     if (landing) g.yaw = landing.yaw

@@ -47,10 +47,10 @@ export function opening() {
   for (const [k, u, v, yaw = 0] of [
     [1, 0.78, 0.055, -0.34],
     [24, 1.38, -0.5],
-    [0, 1.68, 0.22, 0.4],
-    [2, 2.36, 0.51],
-    [3, 2.53, 0.225, 1.8],
-    [27, 3.3, -0.215],
+    [0, 1.68, -0.09, 0.4],
+    [2, 2.51, 0.71],
+    [3, 2.69, 0.275, 1.8],
+    [27, 3.064, -0.215],
     [42, 4.05, -0.01],
     [4, 4.26, 0.27],
     [2, 0.87, -0.89],
@@ -118,7 +118,11 @@ export function opening() {
           rand() * 2,
         )
     }
-    at([11, 29, 8, 31, 30][i % 5], u + 1.4, -2.68, 0.4)
+    const prop = [11, 29, 8, 31, 30][i % 5]
+    // Park tray carts with the handle against the stall. A durian
+    // hugging the counter glances off the angled corner into the aisle.
+    if (prop === 31) at(prop, u + 1.4, -2.8, 0.174)
+    else at(prop, u + 1.4, -2.68, 0.4)
   }
   // Stall patrons, a returning tray, and two directions of through traffic.
   const walk = (
@@ -177,10 +181,12 @@ export function opening() {
     put(13, f + 2.68, 8.52, 0.24)
   }
   for (const [k, f, r, y] of [
-    [21, 45.69, -4.74, 0],
-    [7, 42.76, -4.77, 0],
-    [30, 42.8, -5.45, 0],
-    [30, 43.41, -6.03, 0],
+    // A clear landing on the left of the ramp, including the rear of
+    // the parked van and a 4.38 m fruit at either edge of the rails.
+    [21, 44.42, -4.74, 0],
+    [7, 41.49, -4.77, 0],
+    [30, 41.61, -5.45, 0],
+    [30, 41.92, -6.03, 0],
     [11, 52.98, -5.52, 0],
     [31, 53.73, -4.73, 0.21],
     [11, 48.57, -6.71, -0.7],
@@ -318,5 +324,9 @@ export function opening() {
   marketSign.stop = 'Seng Poh Road'
   marketSign.idx = 0
   marketSign.r = 0.18
+  // A loose red stool just off-centre. Holding forward catches the
+  // rounded edge and slides left. The drinks then let the player come
+  // back and pluck it off the ground on the way to the larger tables.
+  at(8, 2.095, 0.235, 0.185, 'kopistool')
   return p
 }

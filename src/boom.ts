@@ -1,3 +1,4 @@
+import { outsideGate } from './market'
 import { nearPart } from './passages'
 import { deckLimit } from './void-deck'
 import { ionLevels } from './orchard'
@@ -121,6 +122,7 @@ export class Boom {
           Math.abs(t.x - x) < reach + t.r &&
           Math.abs(t.z - z) < reach + t.r
         ) {
+          if (t.id === 'market' && outsideGate(g.x, g.z, g.yaw, d)) continue
           if (t.id === 'LION Orchard') {
             for (const level of ionLevels) {
               if (this.y < level.low && this.y + this.span * Math.tan(this.pitch) < level.low) {

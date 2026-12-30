@@ -6,7 +6,7 @@ import { GlobalFonts, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { format, type Game, type Item } from './src/game'
 import {
-  impact,
+  notice,
   knockTone,
   cruiseCue,
   place,
@@ -286,18 +286,40 @@ export async function filmHud() {
         pulses.push([time, knockTone(g.hitPower)])
         lastKnock = g.lastHit
       }
-      const knock = impact(g)
-      if (knock) {
+      const tag = notice(g)
+      if (tag) {
+        const knock = tag.text
         p.save()
-        const a = g.elapsed - g.lastHit
-        p.globalAlpha = Math.min(1, (1.35 - a) * 5)
+        const a = tag.age
+        p.globalAlpha = Math.min(1, (tag.duration - a) * 5)
         p.translate(512, 67 + Math.sin(a * 29) * 5 * Math.max(0, 1 - a / 0.4))
         font(15, false)
-        const width = Math.min(len(knock) + 30, 441)
-        box(-width / 2, -15, width, 30, 16, '#8c371ff2')
-        p.fillStyle = '#fff6e7'
+        const arrowWidth = tag.turn !== undefined ? 21 : 0
+        const width = Math.min(len(knock) + 30 + arrowWidth, 441)
+        box(
+          -width / 2,
+          -15,
+          width,
+          30,
+          16,
+          tag.kind === 'hit' ? '#8c371ff2' : tag.kind === 'bonus' ? '#ffcf36' : '#106566',
+        )
+        if (tag.turn !== undefined) {
+          p.save()
+          p.translate(-width / 2 + 18, 0)
+          p.rotate(tag.turn)
+          p.fillStyle = '#ffe36d'
+          p.beginPath()
+          p.moveTo(0, -8)
+          p.lineTo(6, 6)
+          p.lineTo(0, 3)
+          p.lineTo(-6, 6)
+          p.fill()
+          p.restore()
+        }
+        p.fillStyle = tag.kind === 'bonus' ? navy : '#fff6e7'
         p.textAlign = 'center'
-        p.fillText(knock, 0, 0, width - 21)
+        p.fillText(knock, arrowWidth / 2, 0, width - 21 - arrowWidth)
         p.restore()
       }
       const it = ticker.item

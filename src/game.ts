@@ -1,3 +1,5 @@
+import { Scramble } from './scramble'
+import { SecondHelping, returnBonus } from './second-helping'
 import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
 import { underWildlife } from './footbridges'
@@ -36,7 +38,7 @@ import type { Expressways, RoadPoint, Choice } from './expressways'
 import type { Traffic } from './traffic'
 export { opening, makeProp, type Item }
 import { marketOutline } from './market-shell'
-import { heading, start, world, local, aisle, hallLocal } from './market'
+import { marketLimit, heading, start, world, local, aisle, hallLocal } from './market'
 export type Sky = [number, number, number, number, number, number, number, number, number?]
 export type Overview = {
   land: number[][]
@@ -352,10 +354,11 @@ export class Game {
     }
     // The aisle opens into a broad descending travelator. Bevel the corners
     // so a growing ball rolls through the gate rather than jamming on rails.
-    const r = Math.min(1.53, this.d * 0.47)
+    // The travelator has 4.76 m between the inside faces of its rails.
+    const r = Math.min(2.23, this.d * 0.49)
     const approach = clamp((u - 30) / 5, 0, 1)
     u = Math.max(-6.84 + r, u)
-    if (u < 45) v = clamp(v, -3.32 + r + (3.32 - 2.5) * approach, 6.62 - r - (6.62 - 2.5) * approach)
+    if (u < 45) v = clamp(v, -3.32 + r + (3.32 - 2.381) * approach, 6.62 - r - (6.62 - 2.381) * approach)
     const p = aisle(u, v)
     this.x = p.x
     this.z = p.z
@@ -509,6 +512,10 @@ export class Game {
   lastImpact?: Item
   hitPower = 0
   hitSide = 0
+  hitX = 0
+  hitZ = 0
+  scramble = new Scramble()
+  second = new SecondHelping()
   streak = new Streak()
   get chain() {
     return this.streak.count
@@ -611,6 +618,7 @@ export class Game {
   take(t: Item) {
     if (!this.eligible(t)) return
     if (t.k === -3) t = this.islands.find((i) => i.id === t.id)!
+    if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
     this.taken.add(t.id)
     this.count++
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)
@@ -688,9 +696,11 @@ export class Game {
     const rise = small
       ? this.boosting
         ? 0.86
-        : t.k === 36 || t.k === 8
+        : t.k === 36
           ? 0.748
-          : 0.57
+          : t.k === 8
+            ? 0.51
+            : 0.57
       : this.boosting
         ? 1.12
         : 0.81
@@ -704,8 +714,20 @@ export class Game {
       this.underLink?.limit ?? Infinity,
     )
     const headroom = top + d <= ceiling || step <= 0
-    const canMount =
+    let canMount =
       !pier && headroom && (top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32))
+    // Let a sustained push bridge a narrow gap between adjacent low
+    // steps. Keep the surface, speed, support and headroom rules intact.
+    if (
+      !canMount &&
+      headroom &&
+      !pier &&
+      !mobile &&
+      distance <= r + 0.0001 &&
+      (t.k === -1 || t.k === -2 || (small && !t.motion && !yields(t, d))) &&
+      top <= d * (small ? 0.86 : 1.12)
+    )
+      canMount = this.scramble.push(t, this.elapsed, nx, nz)
     if (canMount) {
       // Growing into climbing range halfway through a contact must not
       // teleport the ball to the roof. While climbing, only advance as
@@ -750,7 +772,10 @@ export class Game {
       this.lastImpact = t
       this.hitPower = Math.min(1.25, power) * (soft ? 0.52 : 1)
       this.hitSide = nx * Math.cos(this.yaw) + nz * Math.sin(this.yaw)
+      this.hitX = nx
+      this.hitZ = nz
       this.lastHit = this.elapsed
+      if (!soft && !pier) this.second.bump(this, t)
       this.bump(t, this.hitPower)
     }
   }
@@ -921,7 +946,7 @@ export class Game {
     const rates = this.fast ? [0.102, 0.168, 0.048, 0.48] : [0.068, 0.085, 0.025, 0.25]
     const rate = rates[this.sea ? 3 : inside ? 0 : this.d < 22 ? 1 : 2]
     const cap = Math.min(
-      inside ? 3.18 : this.sea ? finalSize : 1600,
+      inside ? marketLimit : this.sea ? finalSize : 1600,
       this.tunnel ? 4.5 - this.roof : Infinity,
       this.underBlock ? deckLimit - this.roof : Infinity,
       this.underLink ? this.underLink.limit - this.roof : Infinity,
@@ -994,6 +1019,7 @@ export class Game {
       if (this.express && this.d <= 6.3) roadContact(this)
       else this.carriage = undefined
     }
+    this.scramble.aim(this.elapsed, side * c + forward * s, side * s - forward * c)
     this.trail.stamp(this.x, this.z, d)
     this.underBlock = undefined
     this.underLink = undefined
@@ -1047,6 +1073,7 @@ export class Game {
       this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
     this.roof = Math.max(this.stepHeight, this.roof - d * dt * 1.48)
     this.grow(dt, hall)
+    if (this.second.target) this.second.update(this)
     if (this.sea) {
       for (const t of this.islands)
         if (this.eligible(t) && Math.hypot(this.x - t.x, this.z - t.z) <= landingRadius(t, d)) {

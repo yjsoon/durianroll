@@ -1,3 +1,4 @@
+import { Ride } from './roll-feel'
 import { shelter } from './shelter'
 import { KopiPull, Sparks } from './pickup-fx'
 import { goldenKopi } from './combo'
@@ -40,7 +41,7 @@ import { IslandMap } from './map'
 import { mulberry, clamp, smooth, inPoly, polygonCuts } from './geo'
 import { signKeepsake } from './street-art'
 import { model, bus } from './props'
-import { heading, hallLocal, hallFloor } from './market'
+import { heading, hallLocal, hallFloor, outsideGate } from './market'
 
 const axis = new T.Vector3(),
   temp = new T.Vector3()
@@ -74,6 +75,7 @@ export class View {
   private seaBlend = 0
   crown?: T.Group
   readonly sparks = new Sparks()
+  readonly ride = new Ride()
   readonly coffee = new KopiPull()
   zoom = 1
   tilt = 0
@@ -174,6 +176,7 @@ export class View {
       this.shadow,
       this.gleam.mesh,
       this.sparks.mesh,
+      this.ride.burst,
       this.coffee.mesh,
     )
     if (game.ghost?.shell) this.scene.add(game.ghost.shell)
@@ -207,6 +210,7 @@ export class View {
     this.centreCamera()
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
+    this.ride.reset()
     this.sparks.clear()
     this.coffee.mesh.visible = false
     this.flights.forEach((a) => {
@@ -225,7 +229,9 @@ export class View {
   }
   attach(t: Item, restoring = false) {
     const g = this.game,
+      reclaim = !restoring && g.second.scored(g, t),
       hero =
+        reclaim ||
         (isPort(t) && g.lastFind === g.elapsed && g.finds[0]?.id === t.id) ||
         t.k === goldenKopi ||
         isSite(t) ||
@@ -240,7 +246,7 @@ export class View {
       if (!hero && ((t.k === -1 && this.last > g.elapsed - 0.078) || t.s < g.visual * 0.024)) return
       if (g.sea && t.k !== -3 && t.s < g.visual * 0.013 && t.k !== -8 && !hero && !isSite(t) && !isAir(t))
         return
-      const previous = trimCargo(this.stickers, t, g.elapsed)
+      const previous = trimCargo(this.stickers, t, g.elapsed, reclaim)
       if (previous === -2) return
       if (previous >= 0) {
         const [old] = this.stickers.splice(previous, 1)
@@ -248,7 +254,11 @@ export class View {
         if (old.userData.item.k === 63) (old.children[0] as T.Mesh).geometry.dispose()
       }
       this.last = g.elapsed
-      this.pop = hero ? 0.061 : 0.038
+      this.pop = reclaim
+        ? 0.106
+        : hero
+          ? 0.061
+          : Math.max(this.pop, 0.025 + 0.071 * Math.min(0.28, t.s / g.visual))
     }
     let mesh: T.Object3D
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
@@ -293,6 +303,7 @@ export class View {
       d: g.visual,
       at: g.elapsed,
       original: initialSize(t, g.visual),
+      reclaimed: reclaim,
       flying: false,
     }
     obj.scale.setScalar(obj.userData.original)
@@ -337,7 +348,7 @@ export class View {
       if (highlight && t.k === -9) this.lastPlane = g.elapsed
       if (highlight) this.lastHighlight = g.elapsed
       if (highlight && t.k === -8) this.lastCarriage = g.elapsed
-      const flight = makeFlight(obj, t, from, g.visual, duration, highlight || t.k === goldenKopi)
+      const flight = makeFlight(obj, t, from, g.visual, duration, reclaim || highlight || t.k === goldenKopi)
       this.flights.push(flight)
       obj.userData.finalPos = flight.to
       obj.userData.finalRot = flight.orient
@@ -367,13 +378,8 @@ export class View {
     this.shadow.visible = !g.won
     this.shadow.material.opacity = wet ? 0.13 : 0.32
     this.shell.position.set(x, this.crest + (wet ? 0 : 0.065) + d * (0.537 - this.wake.immersion), z)
-    const hit = g.elapsed - g.lastHit
-    // A short compression on impact, then a spring back. Apply in world
-    // space to the displayed centre so the solid shell keeps its rotation.
-    const shock = hit >= 0 && hit < 0.43 ? Math.sin(24 * hit) * Math.exp(-hit * 7) * g.hitPower : 0
-    const scaleNow = d * (1 + this.pop - shock * 0.075)
-    this.shell.scale.setScalar(scaleNow)
-    this.shell.position.y -= shock * d * 0.03
+    const ride = this.ride.sample(g, this.shell, this.stickers, d, dt, wet)
+    this.ride.shape(g, this.shell, d, this.pop, this.camera)
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
     this.shadow.position.set(
       x,
@@ -400,6 +406,8 @@ export class View {
     const { u } = hallLocal(x, z)
     if (indoor)
       pitch = 0.096 + 0.09 * clamp((d - 0.7) / 1.23, 0, 1) + 0.205 * clamp((u - 30) / 6, 0, 1) + this.tilt
+    const exit = indoor ? 0 : outsideGate(x, z, yaw, d)
+    if (exit) pitch = T.MathUtils.lerp(pitch, 0.389 + this.tilt, exit)
     this.seaBlend = g.sea ? (!dt ? 1 : this.seaBlend + (1 - this.seaBlend) * (1 - Math.exp(-dt * 1.82))) : 0
     const desired =
       T.MathUtils.lerp(
@@ -573,7 +581,7 @@ export class View {
       this.flights.push(trophy)
       this.crown.userData.flying = true
     }
-    this.expression.update(g, cam, t, dt)
+    this.expression.update(g, cam, t, dt, ride.tilt)
     placeFlights(this.flights, this.shell, cam, this.expression.head, dt, t, g.won)
     positionCargo(this.stickers, this.expression.head, this.shell, d, g.won)
     this.sky.scale.setScalar(cam.far)
@@ -667,6 +675,17 @@ export class View {
     for (const it of g.special) {
       const m = this.map.specials.get(it.id)!
       if (!m.visible) continue
+      if (it.id === 'market' && exit > 0 && it.points) {
+        // The player has cleared the threshold, but the lens is still
+        // over the travelator. Keep the plinth and the street visible.
+        const hits: number[] = []
+        polygonCuts([x, z], [cam.position.x, cam.position.z], it.points, hits)
+        if (hits.length || inPoly(cam.position.x, cam.position.z, it.points)) {
+          m.visible = false
+          this.map.hall.showRamp()
+          continue
+        }
+      }
       if (cut && m.children.length) {
         this.sightline.use(m)
         if (it.points && y < (it.height ?? 11) && inPoly(cam.position.x, cam.position.z, it.points))
@@ -730,6 +749,7 @@ export class View {
         this.gleam.mesh,
         this.sky,
         this.sparks.mesh,
+        this.ride.burst,
       ])
       for (const m of this.scene.children)
         if (m.visible && !keep.has(m)) {

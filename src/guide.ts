@@ -1,6 +1,8 @@
+import { holdDelay } from './scramble'
+import { returnBonus } from './second-helping'
 import { neighbourhood, treeName } from './heritage'
 import { spots, canTake, requirement, type Game, type Item } from './game'
-import { aisle, hallLocal } from './market'
+import { marketLimit, aisle, hallLocal } from './market'
 import { isSite, shortName } from './districts'
 import { inPoly } from './geo'
 import { bridgeSite } from './bridge-sites'
@@ -148,6 +150,7 @@ export function pickupTone(t: Item, g: Game) {
   // Give larger things more weight without turning repeated pickups
   // into a tune. The slight variation is stable across replays.
   const variation = ((g.count * 137) % 167) / 167
+  if (g.second.scored(g, t)) return 1560
   if (t.k === 58) return 1340
   if (t === g.streak.item && g.chain >= 2 && t.k !== -3 && !isSite(t)) return 474 + g.streak.multiplier * 59
   if (t.k === -8) return 410
@@ -200,10 +203,49 @@ export function caption(t: Item) {
 }
 // Don't let a flurry of tiny objects immediately overwrite the bus or
 // landmark the player just collected.
+export type HitNotice = {
+  text: string
+  kind: 'hit' | 'ready' | 'bonus' | 'climb'
+  age: number
+  duration: number
+  turn?: number
+}
+export function notice(g: Game): HitNotice | undefined {
+  if (g.sea || g.won || g.showcase > 0) return
+  const { target, ready, won, loot } = g.second
+  if (loot && g.elapsed - won < 2.05)
+    return {
+      text: 'Got it! ' + shortName(loot) + '  +' + returnBonus,
+      kind: 'bonus',
+      age: g.elapsed - won,
+      duration: 2.05,
+    }
+  const ledge = g.scramble.ledge
+  const hold = g.elapsed - g.scramble.since
+  if (ledge && hold > 0.18 && hold < 1.35 && !g.taken.has(ledge.id))
+    return {
+      text: hold < holdDelay ? 'Keep pushing to climb' : 'Up we go!',
+      kind: 'climb',
+      age: hold,
+      duration: 1.35,
+    }
+  const hit = impact(g)
+  if (hit && g.lastImpact && !g.eligible(g.lastImpact))
+    return { text: hit, kind: 'hit', age: g.elapsed - g.lastHit, duration: 1.35 }
+  if (target && g.elapsed - ready < 2.8)
+    return {
+      text: shortName(target) + ' · Can take now!',
+      kind: 'ready',
+      age: g.elapsed - ready,
+      duration: 2.8,
+      turn: Math.atan2(target.x - g.x, g.z - target.z) - g.yaw,
+    }
+}
 export function impact(g: Game) {
   const t = g.lastImpact
   if (!t || g.elapsed - g.lastHit > 1.35 || g.taken.has(t.id) || g.sea || g.hitPower < 0.29) return ''
-  const climb = t.k < 0 && t.height && t.height < g.d * 1.12 && t.height > g.d * 0.81
+  if (g.indoors && t.s * 4 > marketLimit) return shortName(t) + ' · Go around'
+  const climb = g.scramble.ledge?.id === t.id && t.k < 0
   return shortName(t) + ' · ' + (climb ? 'Boost to climb' : 'Collect at ' + requirement(t.s * 4))
 }
 export const knockTone = (power: number) => 165 - Math.min(72, power * 55)

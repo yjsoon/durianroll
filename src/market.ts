@@ -19,6 +19,20 @@ export function hallLocal(x: number, z: number) {
   const { f, r } = local(x, z)
   return { u: r + 55, v: 50 - f }
 }
+// The near side of the roof sits immediately above the exit ramp. For a
+// view looking straight out of the gate, the camera may still be inside
+// after the fruit reaches the street. Keep the ground floor in that view.
+export function outsideGate(x: number, z: number, yaw: number, d: number) {
+  if (d >= 23 || Math.abs(x - start.x) > 93 || Math.abs(z - start.z) > 93) return 0
+  const { u, v } = hallLocal(x, z)
+  const alignment = Math.cos(yaw - heading)
+  if (u < 45 || u > 79 || alignment < 0.22 || Math.abs(v) > 26) return 0
+  const edge = (u - 47.5) / alignment
+  if (edge > 4.4 * d || Math.abs(v - edge * Math.sin(yaw - heading)) > 8 + d * 0.37) return 0
+  return Math.min(1, Math.max(0, (4.4 * d - edge) / (2 * d)), Math.max(0, (alignment - 0.22) / 0.31))
+}
+// 4.76 m between the rails, leaving space for the spikes and cargo.
+export const marketLimit = 4.38
 export const deck = 4.22
 export const hallFloor = (u: number) => deck * Math.min(1, Math.max(0, (46 - u) / 11))
 export const start = aisle(0, 0),

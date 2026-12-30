@@ -1496,10 +1496,8 @@ button.row span {
   }
 }
 #impact {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: calc(70px + var(--gap));
+  pointer-events: none;
+  width: max-content;
   padding: 6px 13px;
   text-align: center;
   border-radius: 22px;
@@ -1508,7 +1506,23 @@ button.row span {
   color: #fff5e8;
   background: #8c371ff2;
 }
-#hud:has(#target:not([hidden]), #service:not([hidden]), #timer:not(:empty)) #impact {
+#impact.bonus {
+  color: #163649;
+  background: #ffcf36;
+  box-shadow: 0 3px 0 #143448;
+}
+#impact.climb,
+#impact.ready {
+  background: #106566;
+  color: #fffce8;
+}
+#impact i {
+  display: inline-block;
+  margin-right: 7px;
+  color: #ffe36d;
+  font-style: normal;
+}
+#hud:not(.watching):has(#impact:not([hidden])) #target {
   display: none;
 }
 #hud:has(#impact:not([hidden])) #toasts {
@@ -1609,8 +1623,9 @@ button.geocard {
     width: max-content;
     max-width: 67vw;
   }
-  #hud:has(#pickup:not([hidden])) #impact {
-    display: none;
+  #impact {
+    max-width: 58vw;
+    font-size: 12px;
   }
   #scaleChart {
     margin-left: -5px;
@@ -1651,7 +1666,7 @@ button.geocard {
     display: none;
   }
   #hud:not(.watching) #toasts,
-  #impact {
+  #hud:has(#timer:not(:empty)) #impact {
     display: none;
   }
 }

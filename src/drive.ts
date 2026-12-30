@@ -1,5 +1,5 @@
 import type { Game } from './game'
-import { world, heading } from './market'
+import { world, heading, hallLocal } from './market'
 import { clamp } from './geo'
 const turn = (yaw: number) => Math.atan2(Math.sin(yaw), Math.cos(yaw))
 type Target = { x: number; z: number; gate: number }
@@ -62,6 +62,7 @@ export class Driver {
   lastX = 0
   lastZ = 0
   stuck = 0
+  private roundTrip = 0
   since = 0
   done = false
   final = false
@@ -121,6 +122,30 @@ export class Driver {
       g.step(dt, 0, 0)
       return
     }
+    // The opening is a small loop players can copy. Catch the edge of
+    // a stool, pick up breakfast, turn back for the very same stool,
+    // then take a table on the way out. Stay on normal controls.
+    if (!this.at && g.indoors && !g.trial) {
+      if (this.roundTrip === 0 && g.second.target?.id === 'kopistool' && g.eligible(g.second.target))
+        this.roundTrip = 1
+      if (this.roundTrip === 1) {
+        const { u, v } = hallLocal(g.x, g.z)
+        if (u < 1.79 || g.taken.has('kopistool') || g.elapsed > 12) this.roundTrip = 2
+        else {
+          g.step(dt, clamp((0.235 - v) * 0.61, -0.52, 0.52), -1)
+          return
+        }
+      }
+      if (this.roundTrip === 2) {
+        const { u, v } = hallLocal(g.x, g.z)
+        if (u < 32) {
+          const target = u < 26 ? 1.06 : 0
+          g.step(dt, clamp((target - v) * 0.7, -0.66, 0.66), 1)
+          return
+        }
+        this.roundTrip = 3
+      }
+    }
     if (g.d >= 1360) this.final = true
     let goal = this.path[this.at]
     if (this.final) goal = via(520, 140)
@@ -149,6 +174,9 @@ export class Driver {
     this.still -= dt
     const side = this.still > 0 ? (this.stuck % 2 ? 1 : -1) : 0
     const push = this.at === 0 ? 1 : this.final ? 0.72 : g.d > 75 ? 0.83 : 1
-    g.step(dt, side || Math.sin(diff) * push, Math.cos(diff) * push)
+    // Lim Liak Street narrows to 11.5 m between the two walk-ups.
+    // On the slower route use the same roof climb available on Shift.
+    const climb = !g.fast && this.at >= 7 && this.at <= 9 && g.d > 12.06 && g.d < 16.7
+    g.step(dt, side || Math.sin(diff) * push, Math.cos(diff) * push, climb)
   }
 }

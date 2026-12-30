@@ -29,8 +29,29 @@ export class Gleam {
     const m = this.mesh,
       ob = this.dummy
     m.count = 0
-    m.visible = g.d < 4.75
-    if (!m.visible) return
+    const target = g.second.target
+    if (target && Number.isFinite(g.second.ready) && g.eligible(target)) {
+      const y = floorAt(target) + (target.height ?? target.s) + (target.lift ?? 0)
+      const width = Math.min(target.s, g.visual * 0.38)
+      for (let k = 0; k < 5; k++) {
+        const a = t * 3.6 + k * Math.PI * 0.4
+        ob.position.set(
+          target.x + width * 0.67 * Math.cos(a),
+          y + width * (0.29 + 0.14 * Math.sin(1.7 * a)),
+          target.z + width * 0.67 * Math.sin(a),
+        )
+        ob.scale.setScalar(width * (0.24 + 0.09 * Math.sin(t * 9 + k)))
+        ob.quaternion.copy(cam.quaternion)
+        ob.rotateZ(a * 0.25)
+        ob.updateMatrix()
+        m.setMatrixAt(m.count++, ob.matrix)
+      }
+    }
+    m.visible = g.d < 4.75 || m.count > 0
+    if (g.d >= 4.75) {
+      if (m.visible) m.instanceMatrix.needsUpdate = true
+      return
+    }
     let i = 0
     for (const it of g.items) {
       if (m.count >= 36) break

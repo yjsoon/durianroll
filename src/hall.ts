@@ -540,7 +540,17 @@ export class Hall {
       if (Math.abs(x * dv - z * du) / dist < 0.44 + g.d * 0.3) group.visible = false
     }
   }
+  private cutaway = false
+  showRamp() {
+    this.root.visible = true
+    this.cutaway = true
+    for (const c of this.root.children) c.visible = c === this.wall
+  }
   update(g: Game) {
+    if (this.cutaway) {
+      for (const c of this.root.children) c.visible = true
+      this.cutaway = false
+    }
     this.root.visible = g.indoors
     if (!this.root.visible) return
     const { u } = hallLocal(g.x, g.z)

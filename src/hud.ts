@@ -25,7 +25,7 @@ import { IslandMap } from './map'
 import { heading, aisle, start } from './market'
 import {
   Ticker,
-  impact,
+  notice,
   knockTone,
   cruiseCue,
   place,
@@ -69,10 +69,9 @@ const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
- <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div></div>
+ <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
- <div id="impact" hidden></div>
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
  <div id="replay" hidden><span id="stamp"></span><button id="speed" aria-label="Playback speed">1×</button><button id="islandRun" hidden>Island finale</button><button id="playNow">Play now</button></div>
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -300,9 +299,13 @@ export class Hud {
   }
   displayImpact() {
     const chip = el('impact'),
-      text = impact(this.g)
-    chip.hidden = !text || this.paused
-    if (chip.textContent !== text) chip.textContent = text
+      tag = notice(this.g)
+    chip.hidden = !tag || this.paused
+    if (!tag) return
+    if (tag.turn !== undefined)
+      chip.innerHTML = '<i style="transform:rotate(' + tag.turn + 'rad)">▲</i>' + escapeHTML(tag.text)
+    else if (chip.textContent !== tag.text) chip.textContent = tag.text
+    if (chip.className !== tag.kind) chip.className = tag.kind
   }
   setSound() {
     el('sound').innerHTML = icon(this.sound ? 'sound' : 'mute')
@@ -352,7 +355,7 @@ export class Hud {
     }
     if (this.course?.kind === 'block' && t.id === this.course.id) this.notify('Got ' + this.course.name + '!')
     const announce = this.ticker.add(t, g)
-    if (announce || t === g.streak.item) this.beep(pickupTone(t, g))
+    if (announce || t === g.streak.item || g.second.scored(g, t)) this.beep(pickupTone(t, g))
     if (!announce) return
     const m = el('pickup')
     m.innerHTML =
@@ -1067,7 +1070,7 @@ export class Hud {
    <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
-   <p>Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
+   <p>Double back when the thing you bumped turns gold. You get 250 extra points for coming back in time. Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
    </details>
    ${action('Reset view', () => {
      this.centre()

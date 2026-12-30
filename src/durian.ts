@@ -304,6 +304,7 @@ export function mood(g: Game, time: number): Mood {
   if (g.won || g.showcase > 0) return 'star'
   if (hit < 0.29) return 'ouch'
   if (hit < 0.98 && g.hitPower > 0.51) return 'dizzy'
+  if (g.elapsed - g.second.won < 1) return 'star'
   if (g.kopiLeft > 5.15) return 'star'
   if (g.elapsed - g.lastSite < 1.35 || (g.sea && find < 1.3)) return 'star'
   if (find < 0.24) return 'wow'
@@ -332,7 +333,7 @@ export class Expression {
     this.mouth = this.head.getObjectByName('mouth-smile')!
     this.stem = this.head.getObjectByName('stem')!
   }
-  update(g: Game, camera: T.PerspectiveCamera, time: number, dt: number) {
+  update(g: Game, camera: T.PerspectiveCamera, time: number, dt: number, tilt = 0) {
     const next = mood(g, time)
     if (next !== this.current) {
       this.eyes.visible = this.mouth.visible = false
@@ -364,7 +365,7 @@ export class Expression {
     euler.set(
       -0.135 + swoop * 0.142 * swing + shake * 0.15,
       side * 0.31 + 0.151 * Math.sin(this.phase * 0.6) + g.hitSide * punch * 0.42,
-      -0.16 * side + 0.117 * Math.cos(this.phase * 0.84) * swing + shake * 0.22,
+      tilt - 0.16 * side + 0.117 * Math.cos(this.phase * 0.84) * swing + shake * 0.22,
       'YXZ',
     )
     pose.multiply(local.setFromEuler(euler))
