@@ -138,8 +138,30 @@ def build(source):
     return result
 
 
+def orchard(source):
+    # A single authored landmark has four separate contact surfaces.
+    # Keep each step in local decimetres relative to the game's ION pivot.
+    keys = dict(base="w539668178", upper="w539668179", canopy="w539668177", tower="w231917896")
+    with gzip.open(source / "public/island/t/-6_-5.gz") as f:
+        parts = {b["id"]: b for b in json.load(f)["b"] if b.get("pr") == "w231917869"}
+    assert parts.keys() == set(keys.values())
+    output = {}
+    for name, key in keys.items():
+        b = parts[key]
+        pairs = [[x - 3990, z - 4650] for x, z in zip(b["p"][::2], b["p"][1::2])]
+        if pairs[0] == pairs[-1]:
+            pairs.pop()
+        ring = sh.Polygon(pairs)
+        assert ring.is_valid and not sh.is_ccw(ring.exterior)
+        output[name] = dict(key=key, low=b.get("m", 0), high=b["h"], ring=pairs)
+    return output
+
+
 if __name__ == "__main__":
-    plans = build(Path(sys.argv[1]))
+    source = Path(sys.argv[1])
+    plans = build(source)
+    ion = root.parents[1] / "src" / "orchard.json"
+    ion.write_text(json.dumps(orchard(source), separators=(",", ":")) + "\n")
     target = root.parents[1] / "src" / "mall-plans.json"
     target.write_text(json.dumps(plans, ensure_ascii=False, separators=(",", ":")) + "\n")
     print(len(plans), "sites,", sum(len(p["levels"]) for p in plans.values()), "sections,",

@@ -1,3 +1,5 @@
+import { ionBase, ionUpper, ionCanopy, ionPosts, ionTower, ionOrigin, ionRadius } from './orchard'
+import { stencil } from './stencil'
 /**
  * Original, low-poly architectural miniatures. World positions, approximate
  * outlines and heights from fly-around-sg's survey / OSM, credited in-game.
@@ -585,80 +587,113 @@ function merlion(b: Batch) {
   b.orb(13.8, 0.3, 0, 1.3, 0.7, 1.2, white)
 }
 
-// Orchard's iridescent, rippled retail podium and the two residential wings.
+// The outline changes twice before the roof terrace. Preserve the plaza
+// under the projecting glass nose, and the residence's recessed corners.
 function ion(b: Batch) {
-  const skin = (i: number, j: number): V => {
-    const a = (i * TAU) / 32,
-      y = j * 3.3
-    const f = 1 + 0.055 * sin(a * 5 - y * 0.13) + 0.06 * sin(j * 0.54)
-    const c = cos(a),
-      s = sin(a)
-    const x = 77 * f * Math.sign(c) * abs(c) ** 0.68
-    const z = 60 * f * Math.sign(s) * abs(s) ** 0.71
-    return frame(-2, 0, 0.17)(x, y * (1 + 0.085 * sin(4 * a)), z)
-  }
-  for (let i = 0; i < 32; i++) {
-    for (let j = 0; j < 7; j++) {
-      const a = skin(i, j),
-        c = skin(i + 1, j),
-        d = skin(i + 1, j + 1),
-        e = skin(i, j + 1)
-      const hue = [0x9cdad8, 0x72ccdf, 0x4ba3c7, 0x75adcd, 0xc2aed1, 0xd9b4d3, 0xe3cdbd]
-      const index = (i + Math.floor(j / 2)) % 7
-      b.tri(a, c, d, j === 0 ? dark : hue[index])
-      b.tri(a, d, e, j === 0 ? glass : hue[(index + 1) % 7])
-      b.rod(a, d, 0.34, pearl, 3)
-      if (j % 2 === 0) b.rod(a, c, 0.53, white, 3)
+  const loop = (p: Point[], y: number): V[] => p.map(([x, z]) => [x, y, z])
+  function lid(p: Point[], y: number, c: number, ceiling = false) {
+    const v = loop(p, y)
+    for (const [i, j, k] of T.ShapeUtils.triangulateShape(
+      p.map(([x, z]) => new T.Vector2(x, -z)),
+      [],
+    )) {
+      b.tri(v[i], v[ceiling ? k : j], v[ceiling ? j : k], c)
     }
-    b.tri(skin(i, 7), skin(i + 1, 7), [0, 23, 0], pearl)
   }
-  for (let i = 0; i < 6; i++) {
-    const x = -39 + i * 14,
-      z = -64 + 3 * sin(i)
-    b.rod([x, 0, z], [x - 4, 17, z], 1.3, white, 6)
-    b.rod([x, 0, z], [x + 6, 18, z + 1], 1.5, white, 6)
-    b.orb(x, 18, z, 13, 1.7, 11, pearl, 9)
-  }
-  b.orb(14, 23, 1, 19, 7.5, 17, cyan, 16, 6)
-  b.drum(14, 23, 1, 19, 0.52, white, 16)
-  for (let k = 0; k < 15; k++) {
-    const a = (k * TAU) / 15
-    b.orb(61 * cos(a), 24, 43 * sin(a), 4.5, 3.8, 4, k % 2 ? green : 0x97c853, 6, 3)
-  }
-  const p = frame(-43, 11, 1.05)
-  for (const side of signs) {
-    const [x, , z] = p(14 * side, 0, 0)
-    const face = (height: number) => {
-      const row: Point[] = [
-        [-13, -7],
-        [-5, -9],
-        [6, -9],
-        [12, -7],
-        [14, -3],
-        [14, 4],
-        [12, 7],
-        [5, 9],
-        [-6, 9],
-        [-13, 7],
+  const glasswork = [0x9cdad8, 0x72ccdf, 0x418db3, 0x75adcd, 0xc2aed1, 0x9abdd3, 0xe7c8ae]
+  function podium(points: Point[], rows: number[], lobby = false) {
+    // Subdivide long straight walls without losing the tight bends near
+    // the entrance. Repeat the diagonal pearl ribs around the corners.
+    let panel = 0
+    for (let i = 0; i < points.length; i++) {
+      const [x, z] = points[i],
+        [tx, tz] = points[(i + 1) % points.length]
+      const w = Math.hypot(tx - x, tz - z)
+      if (w < 0.01) continue
+      const nx = (z - tz) / w,
+        nz = (tx - x) / w,
+        n = Math.ceil(w / (lobby ? 4.6 : 6.3))
+      const pt = (u: number, y: number, out = 0): V => [
+        mix(x, tx, u / n) + out * nx,
+        y,
+        mix(z, tz, u / n) + out * nz,
       ]
-      return row.map(([u, v]) => p((u + 14) * side, height, v))
+      for (let l = 0; l < n; l++, panel++) {
+        for (let j = 1; j < rows.length; j++) {
+          const a = pt(l, rows[j - 1]),
+            q = pt(l + 1, rows[j - 1]),
+            r = pt(l + 1, rows[j]),
+            d = pt(l, rows[j])
+          const h = (panel + Math.floor(j / 2)) % 7
+          b.tri(a, q, r, lobby ? (j === 1 ? dark : glass) : glasswork[h])
+          b.tri(a, r, d, lobby ? (j === 1 ? 0x265672 : 0x5598af) : glasswork[(h + 1) % 7])
+          if (!lobby && w / n > 1.6) b.rod(a, r, 0.126, pearl, 3)
+          if (lobby || j === rows.length - 1 || j === 1)
+            b.rod(d, r, j === rows.length - 1 ? 0.23 : 0.13, white, 4)
+        }
+        if (lobby) {
+          b.rod(pt(l, 0), pt(l, 7), 0.16, pearl, 4)
+          if (w / n > 2) {
+            const plate = (lo: number, hi: number, c: number, margin = 0.085, o = 0.075) =>
+              b.quad(
+                pt(l + margin, lo, o),
+                pt(l + 1 - margin, lo, o),
+                pt(l + 1 - margin, hi, o),
+                pt(l + margin, hi, o),
+                c,
+              )
+            plate(0.09, 2.85, panel % 6 === 1 ? 0xe9bc81 : 0x346585)
+            plate(2.9, 3.13, ivory, 0.025)
+            if (panel % 3 !== 0) plate(0.16, 0.64, panel % 3 === 1 ? 0xb09b83 : slate, 0.11, 0.095)
+            else b.rod(pt(l + 0.5, 0, 0.11), pt(l + 0.5, 2.84, 0.11), 0.046, pearl, 4)
+          }
+        }
+      }
     }
-    b.box(x, 21, z, 24, 192, 13, dark, 1.05)
-    for (let j = 0; j < 54; j++) {
-      const y = 22 + j * 3.55
-      b.skin(face(y), face(y + 2.96), j % 11 === 0 ? cyan : j > 34 ? 0x88c7d7 : glass)
-      b.skin(face(y + 2.96), face(y + 3.55), pearl)
-    }
-    const low = face(22),
-      top = face(216)
-    for (let i = 0; i < top.length; i++) {
-      top[i][1] += i >= 3 && i <= 6 ? 2 : 0
-      b.rod(low[i], top[i], 0.54, white)
-    }
-    b.skin(face(213.7), top, pearl)
-    b.cap(top, dark)
-    b.box(x, 212, z, 17, 4, 11, slate, 1.05)
   }
+  podium(ionBase.local, [0, 3.63, 7], true)
+  podium(ionUpper.local, [7, 10.5, 14, 17.5, 19.75, 22])
+  podium(ionCanopy.local, [17.5, 19.75, 22])
+  lid(ionUpper.local, 7, slate, true)
+  lid(ionCanopy.local, 17.5, 0xb1c7d0, true)
+  lid(ionCanopy.local, 22, pearl)
+  lid(ionUpper.local, 22, 0xe0e3d0)
+  for (const [x, z] of ionPosts) {
+    const fork: V = [x, 8.2, z]
+    b.rod([x, 0, z], fork, 0.91, pearl, 8)
+    for (const side of signs) b.rod(fork, [x + side * 4.4, 17.66, z + side * 1.35], 0.62, white, 6)
+    b.drum(x, 0, z, 1.13, 0.5, slate, 8)
+  }
+  // Face north-east towards Orchard Road. The left-to-right direction
+  // seen from the pavement runs west along the cantilevered fascia.
+  const fascia = (u: number, v: number, o = 0.33): V => [
+    9.4 - u * 0.88575 + o * 0.46425,
+    19.72 + v,
+    -66.4 - u * 0.46425 - o * 0.88575,
+  ]
+  b.quad(fascia(-12, -1.74), fascia(12, -1.74), fascia(12, 1.74), fascia(-12, 1.74), 0x153357)
+  stencil(b, 'ION ORCHARD', (u, v) => fascia(u, v, 0.39), 20.5, 1.82, white)
+  b.orb(14, 22.2, 1, 19, 7.5, 17, cyan, 16, 6)
+  b.drum(14, 22, 1, 19.2, 0.52, white, 16)
+  for (let i = 0; i < 22; i++) {
+    const a = (i * TAU) / 22,
+      x = 53 * cos(a),
+      z = 39 * sin(a)
+    if (x < -20 && z > -20) continue
+    b.orb(x, 23.4, z, 4.4, 3.35, 3.9, i % 2 ? green : 0x97c853, 6, 3)
+  }
+  const f = (y: number) => loop(ionTower.local, y)
+  const h = (ionTower.high - 22 - 3.2) / 54
+  for (let j = 0; j < 54; j++) {
+    const y = 22 + j * h
+    b.skin(f(y), f(y + h - 0.51), j % 11 === 0 ? cyan : j > 34 ? 0x85bacf : glass)
+    b.skin(f(y + h - 0.51), f(y + h), pearl)
+  }
+  const base = f(22),
+    top = f(ionTower.high)
+  for (let i = 0; i < top.length; i++) b.rod(base[i], top[i], 0.4, i % 5 ? white : pearl, 4)
+  b.skin(f(ionTower.high - 3.2), top, white)
+  lid(ionTower.local, ionTower.high, slate)
 }
 
 export const duxton = [
@@ -1144,7 +1179,7 @@ export const landmarks: Landmark[] = [
   landmark('Esplanade', -70, -530, 180, 58, esplanade),
   landmark('The Fullerton Hotel', -326, -134, 128, 37, fullerton),
   landmark('Merlion', -165, -197, 8.6, 3.3, merlion),
-  landmark('ION Orchard', -2673, -2095, 218, 60, ion),
+  landmark('ION Orchard', ...ionOrigin, ionTower.high, ionRadius, ion),
   landmark('The Pinnacle@Duxton', -1640, 905, 291, 46, pinnacle),
   landmark('Jewel Changi Airport', 14893, -8314, 208, 85, jewel),
   landmark('Changi Control Tower', 14839, -8201, 81, 4, controlTower),

@@ -1,3 +1,4 @@
+import { ionBase, ionCanopy, ionUpper, ionPosts, ionTower } from './orchard'
 import { erp, type Gantry } from './erp'
 // Signed distance, in metres, from the centre of the rolling body to a
 // footprint. Normals always point out of the solid, even on a bad spawn.
@@ -89,6 +90,14 @@ const jewelBase: Pt[] = Array.from({ length: 32 }, (_, i) => [
 function architecture(t: Item, x: number, z: number, reach: number): Contact[] | undefined {
   const u = x - t.x,
     v = z - t.z
+  if (t.id === 'LION Orchard') {
+    const hits = [polygon(u, v, ionBase.local, ionBase.high)]
+    for (const [a, b] of ionPosts) hits.push(circle(u - a, v - b, 0.91, ionCanopy.low))
+    for (const { local, low, high } of [ionUpper, ionCanopy, ionTower]) {
+      if (reach > low) hits.push({ ...polygon(u, v, local, high), bottom: low })
+    }
+    return hits
+  }
   if (t.id === 'LChangi Control Tower') {
     const out: Contact[] = [circle(u, v, 3.2, 58)]
     if (reach > 57) out.push({ ...circle(u, v, 11.7, 81), bottom: 57 })
@@ -197,7 +206,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     return hits
   }
   if (t.k === signal || t.k === crossing) return [circle(dx, dz, reach < t.s * 0.66 ? 0.117 : 0.34, t.s)]
-  if (t.points) return [polygon(x, z, t.points, h)]
+  if (t.points && t.id !== 'LION Orchard') return [polygon(x, z, t.points, h)]
   if (t.k === -2) {
     const pieces = architecture(t, x, z, reach)
     if (pieces) return pieces

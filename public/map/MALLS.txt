@@ -9,11 +9,12 @@ https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f607
 
 Download the adapted data and recipe under ODbL 1.0
 https://github.com/yjsoon/durianroll/blob/main/src/mall-plans.json
+https://github.com/yjsoon/durianroll/blob/main/src/orchard.json
 /map/build_malls.py
 After regenerating the base map, use Python 3.10+ and Shapely 2.1+
 python -B public/map/build_malls.py /path/to/fly-around-sg
 
-The JSON uses the sky.bin index of the footprint as key. x and z are in
+mall-plans.json uses the sky.bin index of the footprint as key. x and z are in
 metres east and south from the game origin. Horizontal ring positions
 are in centimetres relative to x and z, as alternating x, z values.
 Height is in metres above the local street. A level records the source
@@ -24,6 +25,12 @@ against the game tiles. Tower outlines and heights are from the snapshot.
 Heights, podium splits and outlines are approximate. A game of this
 scale omits small plant rooms, interior courtyards and roof equipment.
 The orange rear volume at Bugis+ is inferred from the long street edge.
+
+orchard.json contains the four mapped parts of w231917869 (ION Orchard).
+Each part has local x, z pairs in decimetres relative to (-2673, -2095)
+and lower and upper elevations in metres. The base, upper floors, canopy
+and The Orchard Residences are separate collision surfaces. The pillars,
+roof garden and decorative facade are illustrative.
 
 The game treats selected complexes as units. For example, Raffles City
 includes the Stamford, Fairmont and office towers. Older shopping streets
