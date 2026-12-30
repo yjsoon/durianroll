@@ -1,3 +1,4 @@
+import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
@@ -34,6 +35,11 @@ async function launch() {
     game.portRun = new PortRun()
     here = portStart
   }
+  const yard = !watching && !game.spotting && !here ? sessionName(params.get('play')) : undefined
+  if (yard) {
+    game.afterSchool = new AfterSchool(yard)
+    here = game.afterSchool.start
+  }
   const route = !watching && !game.spotting && !here ? params.get('road')?.trim() : undefined
   const postal =
     (!watching || tour) && !route && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
@@ -69,7 +75,10 @@ async function launch() {
   if (tour) el('firstTip').textContent = 'Watch the short route, then take over any time.'
   else if (watching)
     el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
-  else if (busRequest) {
+  else if (game.afterSchool) {
+    el('loadtext').textContent = game.afterSchool.site.area + ' · ' + game.afterSchool.site.title
+    el('firstTip').textContent = game.afterSchool.intro
+  } else if (busRequest) {
     el('loadtext').textContent = 'Finding your bus stop…'
     el('firstTip').textContent = 'Watch the doors, then roll off to explore the neighbourhood.'
   } else if (route) {
@@ -135,6 +144,7 @@ async function launch() {
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true)
       game.onDeck = here.hall
+      if (game.afterSchool && !game.afterSchool.bind(game)) game.afterSchool = undefined
       const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)
       if (expressId === undefined || !joinRoad(game, expressId, road?.metres))
         clearViewpoint(game, street?.sign)
@@ -148,6 +158,7 @@ async function launch() {
         if (params.get('exit') === '1') takeExit(game)
       }
     } else {
+      game.afterSchool = undefined
       game.outing = false
       game.countdown = !game.trial && (!preference || preference === 'countdown')
       game.quick = game.countdown || preference === 'quick'
@@ -227,6 +238,7 @@ async function launch() {
     if (mode !== undefined) {
       for (const k of [
         'changi',
+        'play',
         'port',
         'bus',
         'stop',
@@ -255,6 +267,8 @@ async function launch() {
     const url = new URL(location.href)
     url.searchParams.delete('pace')
     for (const k of [
+      'sign',
+      'play',
       'at',
       'heading',
       'deck',
@@ -270,6 +284,12 @@ async function launch() {
     ])
       url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
+    const yard = sessionName(mode)
+    if (yard) {
+      session.removeItem('sgTrial')
+      url.searchParams.delete('trial')
+      url.searchParams.set('play', yard)
+    }
     if (mode === 'port') {
       session.removeItem('sgTrial')
       url.searchParams.delete('trial')
@@ -334,7 +354,7 @@ async function launch() {
   }
   const restored = !watching && !game.spotting && !game.outing && !game.trial && readRoll(slot, game)
   if (restored) {
-    const { taken, rotation, sticky, trail, finds, carriage, ...state } = restored
+    const { taken, matchWins, rotation, sticky, trail, finds, carriage, ...state } = restored
     // Keep the restored diameter and inventory stable until the player
     // gives the first input. Street and hall animation can still run.
     Object.assign(game, state, { moving: false })
@@ -346,6 +366,7 @@ async function launch() {
     if (game.countdown && !game.remaining) game.result = 'Time’s up!'
     hud.setPace()
     for (const id of taken) game.taken.add(id)
+    for (const id of matchWins) game.play.wins.add(id)
     for (const stroke of trail) game.trail.write(stroke)
     for (const item of finds.reverse()) game.remember(item)
     game.sets.clearAwards()
@@ -381,7 +402,9 @@ async function launch() {
       }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
-  if (game.portRun) hud.notify('Catch the ferry, then go for cargo. Follow the gold marker.')
+  if (game.afterSchool) hud.notify(game.afterSchool.intro)
+  else if (yard) hud.notify('The play area is unavailable. Try again or keep exploring.')
+  else if (game.portRun) hud.notify('Catch the ferry, then go for cargo. Follow the gold marker.')
   else if (game.outing && params.get('port') === '1')
     hud.notify('Port data unavailable. Free Play is still open.')
   else if (arrival && game.outing)

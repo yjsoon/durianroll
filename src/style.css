@@ -2013,3 +2013,32 @@ button.geocard {
     padding: 5px 9px;
   }
 }
+
+#timer.fixture:not(:empty) {
+  font: 700 16px/1.15 Fredoka, sans-serif;
+  padding: 7px 14px;
+  background: #136d6b;
+  box-shadow: 0 2px 0 var(--navy);
+}
+#timer.fixture.won {
+  color: var(--navy);
+  background: var(--gold);
+}
+@media (max-width: 640px), (max-height: 510px) {
+  #timer.fixture:not(:empty) {
+    font-size: 14px;
+    padding: 6px 10px;
+    max-width: 53vw;
+    white-space: normal;
+    text-align: center;
+  }
+}
+/* Put the skyline, rim and net ahead of the visit banner during a shot.
+   The count, pause, navigation controls and touch stick stay accessible. */
+#hud.inFlight #center, #hud.inFlight #toasts {
+  visibility: hidden;
+  pointer-events: none;
+}
+#hud:has(#timer.fixture:not(:empty)) #tips {
+  display: none;
+}

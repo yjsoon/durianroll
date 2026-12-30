@@ -1,3 +1,4 @@
+import { MatchView } from './match-view'
 import { Ride } from './roll-feel'
 import { shelter } from './shelter'
 import { KopiPull, Sparks } from './pickup-fx'
@@ -58,6 +59,7 @@ export class View {
   sunlight = new T.DirectionalLight(0xfff1d2, 2)
   shell = durian()
   gleam = new Gleam()
+  match = new MatchView()
   shadow = new T.Mesh(
     new T.CircleGeometry(0.5, 40),
     new T.MeshBasicMaterial({ transparent: true, color: 0x302942, opacity: 0.32, depthWrite: false }),
@@ -177,6 +179,7 @@ export class View {
       this.shell,
       this.shadow,
       this.gleam.mesh,
+      this.match.root,
       this.sparks.mesh,
       this.ride.burst,
       this.coffee.mesh,
@@ -214,6 +217,7 @@ export class View {
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
     this.ride.reset()
     this.chute = 0
+    this.match.reset()
     this.sparks.clear()
     this.coffee.mesh.visible = false
     this.flights.forEach((a) => {
@@ -368,6 +372,7 @@ export class View {
     const g = this.game,
       { x, z, yaw } = g
     this.map.update(t)
+    this.match.update(g, dt, t)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))
     this.pop *= Math.exp(-8 * dt)
     if (g.won && !this.victory) this.victory = new Finale(this)
@@ -407,6 +412,7 @@ export class View {
     const portrait = clamp((0.8 - cam.aspect) * 3, 0, 1)
     let pitch =
       0.079 + 0.235 * scale + 0.32 * clamp(Math.log2(d / 162) * 0.41, 0, 1) + this.tilt - portrait * 0.035
+    pitch += this.match.pitch
     const clearance = g.slide.camera(g)
     if (this.chute || clearance) {
       this.chute +=
@@ -445,7 +451,7 @@ export class View {
       clamp(0.99 + this.tilt, 0.49, 1.32),
       this.seaBlend,
     )
-    const aimOffset = T.MathUtils.lerp(0.177 + portrait * 0.084, 0.065, this.seaBlend)
+    const aimOffset = T.MathUtils.lerp(0.177 + this.match.extra + portrait * 0.084, 0.065, this.seaBlend)
     // The sides of the travelator and the nearest shutters can open,
     // but the dining room behind them is fixed. Lift a sideways zoomed
     // out camera over its stalls. Never lift through the active ceiling.

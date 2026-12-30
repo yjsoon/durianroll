@@ -1,3 +1,5 @@
+import { Play, isMatchBall } from './kick'
+import type { AfterSchool } from './after-school'
 import { SlideRide } from './slide-ride'
 import { Scramble } from './scramble'
 import { SecondHelping, returnBonus } from './second-helping'
@@ -218,11 +220,15 @@ export class Game {
     }
     return !this.carriage || !separated(this.carriage)
   }
+  readonly play = new Play()
+  afterSchool?: AfterSchool
   actors: Item[] = []
   stock: Item[] = opening()
   private objects: Item[] = []
   set items(items: Item[]) {
     this.objects = items
+    this.play.refresh(items)
+    this.afterSchool?.refresh(items)
     this.actors = items.filter((it) => it.motion)
     this.moveActors(0)
   }
@@ -809,6 +815,10 @@ export class Game {
       return
     }
     if (t.table) return
+    if (isMatchBall(t.k)) {
+      this.play.kick(t, this, dist)
+      return
+    }
     if (t.k === 72 && this.d <= 0.718) {
       const height = this.slide.support(t, this, this.tick)
       if (height !== undefined) {
@@ -869,6 +879,19 @@ export class Game {
         (flat ? 'Blk ' + flat[1] : this.names.get(i) || (height > 35 ? 'Tower block' : 'Building')),
       address: flat ? flat[2] + ' · ' + flat[5] : undefined,
     }
+  }
+  // Bound the search once, at launch. A loose ball cannot travel more
+  // than 30 m from its starting point before settling or returning.
+  courtWalls(x: number, z: number) {
+    const walls: Item[] = []
+    this.nearby(x, z, 212, (i) => {
+      if (
+        !this.taken.buildings[i] &&
+        Math.hypot(this.sky[i][0] - x, this.sky[i][1] - z) <= this.blockRadius[i] + 31
+      )
+        walls.push(this.building(i))
+    })
+    return walls
   }
   private blockHit = (i: number) => {
     if (this.taken.buildings[i]) return
@@ -1008,6 +1031,7 @@ export class Game {
       oldZ = this.z
     this.tick = dt
     this.slide.begin(this.elapsed, dt)
+    if (this.play.moving.size) this.play.step(this, dt)
     this.climb *= Math.exp(-dt * 5)
     const sp =
       ((this.sea
@@ -1087,6 +1111,7 @@ export class Game {
     this.roof = this.slide.supported ? this.stepHeight : Math.max(this.stepHeight, this.roof - d * dt * 1.48)
     this.grow(dt, hall)
     if (this.second.target) this.second.update(this)
+    this.afterSchool?.update(this)
     if (this.sea) {
       for (const t of this.islands)
         if (this.eligible(t) && Math.hypot(this.x - t.x, this.z - t.z) <= landingRadius(t, d)) {

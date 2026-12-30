@@ -101,7 +101,7 @@ export function inventory(g: Game) {
   for (const id of g.taken)
     if (!bits || id[0] !== 'b' || !/^b(0|[1-9]\d*)$/.test(id) || !g.taken.buildings[Number(id.slice(1))])
       taken.push(id)
-  return { taken, bits }
+  return g.play.wins.size ? { taken, bits, matchWins: Array.from(g.play.wins) } : { taken, bits }
 }
 // Two path records from older maps represented one planted bridge.
 // An old collection must never silently unlock the new Mandai model.
@@ -228,6 +228,11 @@ export function readRoll(slot: string, g: Game) {
         ? (s.carriage as number)
         : undefined,
     collectedIslands: islands.length,
+    matchWins: Array.isArray(s.matchWins)
+      ? (s.matchWins.slice(0, 4096) as unknown[]).filter(
+          (v): v is string => typeof v === 'string' && /^yard\/(78|82)\/-?\d{1,7}\/-?\d{1,7}$/.test(v),
+        )
+      : [],
     taken,
     rotation: vector(s.rotation, 4) ? s.rotation : undefined,
     sticky: Array.isArray(s.sticky)

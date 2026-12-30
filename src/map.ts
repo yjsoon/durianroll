@@ -35,6 +35,7 @@ import walks from './footways.json'
 import grounds from './grounds.json'
 import type { Grounds } from './grounds'
 import { passengerCar, bodyVariant } from './fleet'
+import { isMatchBall } from './kick'
 import { yardModel, slideSection } from './playground'
 import { roadModel } from './vehicles'
 import measured from './street-files.json'
@@ -461,6 +462,7 @@ export class IslandMap {
   lastZ = Infinity
   lastD = 0
   propsDirty = false
+  private gameRevision = 0
   startup: Item[]
   indoor = false
   inAisle = false
@@ -772,6 +774,7 @@ export class IslandMap {
     g.second.clear()
     g.scramble.clear()
     g.slide.clear()
+    g.play.clear()
     g.lastImpact = undefined
     g.lastHit = -10
     g.x = bx
@@ -886,7 +889,8 @@ export class IslandMap {
       !this.propsDirty
     )
       return
-    const refreshProps = this.propsDirty
+    const refreshProps = this.propsDirty || this.gameRevision !== g.play.revision
+    this.gameRevision = g.play.revision
     this.propsDirty = false
     if (
       !this.dirty &&
@@ -1308,7 +1312,7 @@ export class IslandMap {
           this.woodland?.draw(s, Math.hypot(s.x - g.x, s.z - g.z), d, this.obstacles)
         continue
       }
-      if (s.motion || (!!s.indoor !== this.indoor && (!exiting || s.s < 0.4))) continue
+      if (s.motion || isMatchBall(s.k) || (!!s.indoor !== this.indoor && (!exiting || s.s < 0.4))) continue
       if (
         (s.s < 0.6 && Math.hypot(g.x - s.x, g.z - s.z) > Math.max(12, d * 4) && s.id.startsWith('a')) ||
         s.s < d * 0.02 ||

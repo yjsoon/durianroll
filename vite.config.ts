@@ -17,13 +17,20 @@ export default defineConfig({
           if (name === 'kerb-shifts.json') return 'kerbs'
           if (/^(mrt|footbridges|changi|lanes)\.json$/.test(name)) return 'transport'
           if (name.endsWith('.json')) return 'places'
+          if (/^(hud|atlas-view|radar|guide)\.ts$/.test(name)) return 'guide'
+          if (/^(scramble|slide-ride|roll-feel|combo|inventory|pickup-fx|sightline)\.ts$/.test(name))
+            return 'rolling'
           if (
             /^(art|geo|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data|bus-body|coachwork|playground|platform|shelter|woodland|ground-paint|visible-rows)\.ts$/.test(
               name,
             )
           )
             return 'miniatures'
-          if (/^(cbd[-.]|civic[-.]|landmarks\.|market-shell\.|market\.|streetscape\.)/.test(name))
+          if (
+            /^(cbd[-.]|civic[-.]|props\.|malls\.|orchard\.|crossings\.|erp-art\.|corner-art\.|districts\.|changi\.|landmarks\.|market-shell\.|market\.|streetscape\.)/.test(
+              name,
+            )
+          )
             return 'buildings'
         },
       },
