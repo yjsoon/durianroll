@@ -2080,3 +2080,60 @@ button.geocard {
 #hud:has(#timer.fixture:not(:empty)) #tips {
   display: none;
 }
+
+/* The two wire colours double as direction cues. Arrows and words keep the
+   same information readable without colour or a physical keyboard. */
+#wires {
+  position: absolute;
+  bottom: clamp(27px,6vh,65px);
+  width: min(94vw,780px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 700 clamp(15px,2.3vw,24px) Fredoka, sans-serif;
+}
+#wires button {
+  min-height: 54px;
+  padding-inline: clamp(16px,2.5vw,30px);
+  touch-action: manipulation;
+  font: inherit;
+}
+#leftWire, #wireCue.goldLine {
+  background: #ffcd2b;
+  color: #183648;
+}
+#rightWire, #wireCue.jadeLine {
+  background: #5dedcb;
+  color: #133c46;
+}
+#wires [aria-pressed='true'] {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+#wireCue {
+  padding: 8px 18px;
+  border: 3px solid var(--navy);
+  background: var(--navy);
+  color: var(--paper);
+  border-radius: 24px;
+  box-shadow: 0 2px 0 var(--navy);
+  text-align: center;
+  white-space: nowrap;
+}
+#hud.cable #center {gap: 7px}
+#hud.cable #target {background: var(--paper);color: var(--navy);font-weight:900}
+@media (max-width: 590px), (max-height: 490px){
+  #wires button { min-height: 44px; font-size: 20px; padding-inline:15px }
+  #wires button span { display:none }
+  #wireCue { padding:7px 10px; font-size:15px }
+  #hud.cable #timer {font-size:13px; padding:5px 11px}
+  #hud.cable #target {font-size:13px; padding:5px 10px}
+}
+@media (max-height: 490px){
+  #hud.cable #target, #hud.cable .logo { display:none }
+  #hud.cable #center { left:50%; right:auto; top:9px; transform: translateX(-50%); justify-items:center }
+  #hud.cable #location {display:none}
+  #wires { bottom: 21px }
+}

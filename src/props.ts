@@ -75,6 +75,8 @@ export const specs = [
   ['Zebra beacon', 3.18, 'Bright like the sun!'],
   ...outside,
   ...produce,
+  ['Golden bell', 0.51, 'Left side, steady!'],
+  ['Jade bell', 0.51, 'Right on time!'],
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -119,6 +121,20 @@ export function model(k: number) {
     return cache.get(k)!
   }
   switch (k) {
+    case 91:
+    case 92: {
+      const brass = k === 91 ? 0xffb51e : 0x00bf98,
+        bright = k === 91 ? 0xffec69 : 0x71ffde
+      a.add(new T.CylinderGeometry(0.27, 0.425, 0.31, 12), brass, 0, 0.426, 0)
+      a.sphere(brass, 0, 0.573, 0, 0.542, 0.478, 0.542)
+      a.add(new T.TorusGeometry(0.114, 0.038, 5, 12), red, 0, 0.845, 0)
+      a.cyl(bright, 0, 0.254, 0, 0.902, 0.078)
+      a.cyl(ink, 0, 0.206, 0, 0.789, 0.037)
+      a.cyl(bright, 0, 0.594, 0, 0.571, 0.045)
+      a.sphere(red, 0, 0.125, 0, 0.236)
+      a.sphere(bright, -0.128, 0.687, 0.174, 0.083, 0.147, 0.076)
+      break
+    }
     case 58:
       a.add(new T.CylinderGeometry(0.284, 0.207, 0.664, 16), 0xffac13, 0, 0.348, 0, 1, 1, 1)
       a.cyl(0xa45124, 0, 0.662, 0, 0.575, 0.11)

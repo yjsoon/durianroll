@@ -27,6 +27,7 @@ export const sets = [
     title: 'Above the harbour',
     items: ['Cable car', 'SkyOrb cabin', 'HarbourFront Tower Two', 'Faber Peak'],
   },
+  { title: 'Bells of Happiness', items: ['Golden bell', 'Jade bell'] },
   { title: 'Port call', items: cargoManifest },
   { title: 'Strait traffic', items: ['Tugboat', 'Oil tanker', 'Cruise liner', 'Container ship'] },
   { title: 'Island hopper', items: ['Sentosa', 'Pulau Ubin', 'Jurong Island', 'Pulau Tekong'] },

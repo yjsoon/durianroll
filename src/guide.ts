@@ -151,6 +151,7 @@ export function pickupTone(t: Item, g: Game) {
   // Give larger things more weight without turning repeated pickups
   // into a tune. The slight variation is stable across replays.
   const variation = ((g.count * 137) % 167) / 167
+  if (t.k === 91 || t.k === 92) return (t.k === 91 ? 880 : 1090) + Math.min(10, g.cableRide?.streak ?? 0) * 32
   if (g.second.scored(g, t)) return 1560
   if (t.k === 58) return 1340
   if (t === g.streak.item && g.chain >= 2 && t.k !== -3 && !isSite(t)) return 474 + g.streak.multiplier * 59

@@ -1,3 +1,4 @@
+import { cableLines } from './ropeway'
 import { sessions, type Session } from './after-school'
 import { freePass, passTone } from './erp'
 import { Directions } from './directions'
@@ -83,6 +84,7 @@ export function setup() {
  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span><span class="pad">Left stick to roll · A to boost · Hold X to flick</span></div>
  <div id="toasts" role="status"></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
+ <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
  <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
  <div id="splash">${logo}<div class="loading">${fruit}</div>
    <span id="loadtext" role="status">Opening Tiong Bahru Food Centre…</span>
@@ -149,6 +151,16 @@ export class Hud {
     }
     this.setSound()
     this.setPace()
+    if (g.cableRide) {
+      el('hud').classList.add('cable')
+      el('wires').hidden = false
+      el('leftWire').onclick = () => g.cableRide?.press(-1)
+      el('rightWire').onclick = () => g.cableRide?.press(1)
+      el('challenge').hidden = true
+      el('radar').hidden = true
+      el('location').onclick = () => this.show('pause')
+      el('location').title = 'Ride details'
+    }
     el('pace').onclick = () => this.togglePace()
     el('cruise').onclick = () => {
       if (this.paused || this.watching) return
@@ -177,7 +189,7 @@ export class Hud {
   }
   setPace() {
     const button = el('pace')
-    button.hidden = !!this.g.trial || this.watching || this.g.spotting
+    button.hidden = !!this.g.trial || this.watching || this.g.spotting || !!this.g.cableRide
     if (button.hidden) return
     button.innerHTML =
       icon(this.g.countdown ? 'timer' : 'pace') +
@@ -195,7 +207,7 @@ export class Hud {
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
   }
   togglePace() {
-    if (this.watching || this.g.trial || this.g.spotting) return
+    if (this.watching || this.g.trial || this.g.spotting || this.g.cableRide) return
     const g = this.g
     if (g.quick) g.freePlay()
     else {
@@ -334,6 +346,28 @@ export class Hud {
       if (this.sound && this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {})
     } catch {}
   }
+  // A short inharmonic strike and a longer, quieter tail. A miss
+  // drops the pitch of the following strike with the streak counter.
+  private ringBell(hz: number) {
+    if (!this.ctx || !this.sound) return
+    const c = this.ctx,
+      t = c.currentTime
+    for (const [ratio, strength, seconds] of [
+      [1, 0.086, 0.47],
+      [2.38, 0.036, 0.236],
+      [3.73, 0.019, 0.093],
+    ]) {
+      const o = c.createOscillator(),
+        a = c.createGain()
+      o.frequency.setValueAtTime(hz * ratio, t)
+      a.gain.setValueAtTime(0.0001, t)
+      a.gain.exponentialRampToValueAtTime(strength, t + 0.007)
+      a.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
+      o.connect(a).connect(c.destination)
+      o.start()
+      o.stop(t + seconds + 0.02)
+    }
+  }
   beep(hz: number) {
     if (!this.sound || !this.ctx) return
     const c = this.ctx,
@@ -366,6 +400,10 @@ export class Hud {
     }
     if (this.course?.kind === 'block' && t.id === this.course.id) this.notify('Got ' + this.course.name + '!')
     const announce = this.ticker.add(t, g)
+    if (g.cableRide) {
+      this.ringBell(pickupTone(t, g))
+      return
+    }
     if (announce || t === g.streak.item || g.second.scored(g, t)) this.beep(pickupTone(t, g))
     if (!announce) return
     const m = el('pickup')
@@ -387,6 +425,42 @@ export class Hud {
     this.inStrait = g.sea
     this.lastMap = t
     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
+    if (g.cableRide) {
+      const ride = g.cableRide,
+        next = ride.next,
+        miss = ride.missed > ride.last && g.elapsed - ride.missed < 0.54
+      const [n, unit] = format(g.d).split(' ')
+      el('size').innerHTML = n + ' <small>' + unit + '</small>'
+      el('progress').style.width = 100 * ride.ratio + '%'
+      el('count').textContent = g.count + ' / ' + ride.rings.length + ' bells'
+      el('district').textContent = ride.stage
+      el('timer').textContent =
+        (ride.best && !g.moving ? 'Best ' + ride.best + ' · ' : '') +
+        Math.round(ride.line.end - ride.s).toLocaleString() +
+        ' m to ' +
+        ride.finish
+      el('location').setAttribute('aria-label', 'Ride details · ' + ride.stage)
+      const cue = el('wireCue')
+      cue.textContent = !g.moving
+        ? 'Tap a side or use ← →'
+        : !next
+          ? 'Almost there!'
+          : next.lane < 0
+            ? '← Left'
+            : 'Right →'
+      cue.className = !g.moving || !next ? '' : next.lane < 0 ? 'goldLine' : 'jadeLine'
+      el('leftWire').setAttribute('aria-pressed', String(ride.lane < 0))
+      el('rightWire').setAttribute('aria-pressed', String(ride.lane > 0))
+      const tag = el('target')
+      tag.hidden = !g.moving
+      tag.textContent = miss
+        ? 'Missed!'
+        : ride.streak > 1
+          ? ride.streak + ' in a row'
+          : ride.progress || ride.line.title
+      el('tips').hidden = el('toasts').hidden = el('pickup').hidden = true
+      return
+    }
     this.clock()
     this.updateCombo()
     const times = g.flick
@@ -746,7 +820,7 @@ export class Hud {
   }
   async jump(x: number, z: number, yaw = heading, wait = 0, exact = false, approach?: Destination) {
     const g = this.g
-    if (this.travelling || g.trial || g.sea || g.showcase > 0) return
+    if (this.travelling || g.cableRide || g.trial || g.sea || g.showcase > 0) return
     this.travelling = true
     const notice = this.dialog.querySelector('p')
     if (notice) notice.textContent = 'Loading streets…'
@@ -1045,6 +1119,8 @@ export class Hud {
   }
   show(which: string, launch?: Destination, ride?: Arrival) {
     const g = this.g
+    const cable = g.cableRide
+    if (cable && ['map', 'challenge', 'transit', 'school', 'share', 'reset'].includes(which)) which = 'pause'
     if (which === 'challenge' && g.trial) which = 'end'
     this.museum = undefined
     let mount = () => {}
@@ -1057,6 +1133,8 @@ export class Hud {
       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
     let title = '',
       body = ''
+    const cableMenu = () =>
+      action('<b>Cable car</b><span>Hop between wires</span>', () => this.show('cable'), 'split')
     const portHunt = () =>
       !g.port || g.portRun
         ? ''
@@ -1076,7 +1154,55 @@ export class Hud {
       action('<b>After school</b><span>Courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
       fresh = () => this.restart()
-    if (which === 'pause') {
+    if (cable && (which === 'pause' || which === 'result')) {
+      const result = which === 'result'
+      if (result) {
+        if (cable.newBest) saves.setItem(cable.key, String(cable.best))
+        saves.setItem('sgGuide', JSON.stringify(this.guide))
+      }
+      title = result ? g.result : cable.line.title
+      body =
+        (result
+          ? '<div class="large">' +
+            g.count +
+            ' / ' +
+            cable.rings.length +
+            '</div><p>' +
+            (cable.newBest ? '<b>New best!</b> ' : '') +
+            'Best ' +
+            cable.best +
+            ' · ' +
+            cable.longest +
+            ' in a row · ' +
+            g.elapsed.toFixed(1) +
+            ' s</p>'
+          : '<p>' +
+            cable.intro +
+            ' Gold bells are on the left and jade on the right. Hold ↑ to go faster, ↓ to brake or Space to boost.</p>') +
+        (result ? '' : action('Resume', resume, 'primary')) +
+        action('Ride again', fresh, result ? 'primary' : '') +
+        action('Try the ' + cable.other.title, () => this.switchMode(cable.other.id)) +
+        action('Back to my roll', () => this.switchMode('play')) +
+        (result ? '' : action('Map data & credits', () => this.show('credits'), 'plain'))
+    } else if (which === 'cable') {
+      title = 'Cable car'
+      body =
+        '<p>Hop between the wires for golden and jade bells. Tap a side or use the arrow keys. Your usual roll stays saved.</p>' +
+        cableLines
+          .map((line) =>
+            action(
+              '<b>' +
+                line.title +
+                '</b><span>' +
+                (line.id === 'faber' ? 'Faber Peak to Sentosa' : 'Sensoryscape to Siloso Point') +
+                '</span>',
+              () => this.switchMode(line.id),
+              'split',
+            ),
+          )
+          .join('') +
+        action('Back', () => this.show('challenge'), 'plain')
+    } else if (which === 'pause') {
       title = 'Take five, lah'
       const goal = g.afterSchool
         ? g.afterSchool.brief
@@ -1181,6 +1307,7 @@ export class Hud {
      g.trial || g.spotting
        ? ''
        : school() +
+         cableMenu() +
          planeHunt() +
          portHunt() +
          (g.port ? action('Follow a ferry · 24s', () => this.switchMode('ferry')) : '') +
@@ -1257,6 +1384,7 @@ export class Hud {
             ' m on the Changi apron. No time limit.</p>' +
             planeHunt() +
             portHunt() +
+            cableMenu() +
             school())
     } else if (which === 'result' && g.timedOut) {
       title = 'Time’s up!'

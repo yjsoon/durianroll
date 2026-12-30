@@ -243,7 +243,8 @@ export class View {
   }
   roll(dx: number, dz: number) {
     const l = Math.hypot(dx, dz)
-    if (l > 0) this.shell.rotateOnWorldAxis(axis.set(dz, 0, -dx).normalize(), (l * 2) / this.d)
+    const roll = this.game.cableRide ? Math.min(0.34, 8 / Math.max(1, this.game.cableRide.velocity)) : 1
+    if (l > 0) this.shell.rotateOnWorldAxis(axis.set(dz, 0, -dx).normalize(), (l * 2 * roll) / this.d)
   }
   attach(t: Item, restoring = false) {
     const g = this.game,
@@ -393,11 +394,63 @@ export class View {
     }
     this.sparks.burst(g, this.crest, hero)
   }
+  private ridge?: import('./cable-scene').CableScene
+  async startCable() {
+    const g = this.game,
+      ride = g.cableRide!
+    this.d = g.d = ride.start.d
+    g.countdown = g.quick = false
+    ride.place(g)
+    this.arrive()
+    const ridge = (this.ridge = await this.map.initCable())
+    const sun = this.sunlight
+    ridge.setVisible(this.scene, [this.shell, sun, sun.target, this.fill, this.sparks.mesh, this.sky])
+    sun.castShadow = false
+    this.renderer.shadowMap.enabled = false
+    this.fog.near = 475
+    this.fog.far = 2210
+    this.camera.far = 8100
+    this.camera.near = 0.16
+  }
+  private drawRidge(dt: number, t: number, frameTime: number) {
+    const g = this.game,
+      ride = g.cableRide!,
+      cam = this.camera
+    const d = (this.d += (g.d - this.d) * (1 - Math.exp(-10 * dt)))
+    this.pop *= Math.exp(-9 * dt)
+    const aim = g.steady ? 0 : clamp((ride.velocity - 13) * 0.219, 0, 7)
+    this.boostFov += (aim - this.boostFov) * (1 - Math.exp(-4 * dt))
+    cam.fov = this.baseFov + this.boostFov
+    cam.updateProjectionMatrix()
+    this.ridge!.update(g, t, cam, dt, this.tilt)
+    this.crest = g.roof
+    this.shell.position.set(g.x, g.roof + d * 0.478, g.z)
+    this.shell.scale.setScalar(d * (1 + this.pop + ride.impact * 0.035))
+    this.expression.update(g, cam, t, dt, ride.transfer * 0.073)
+    placeFlights(this.flights, this.shell, cam, this.expression.head, dt, t, false)
+    positionCargo(this.stickers, this.expression.head, this.shell, d, false, g)
+    this.pile?.update()
+    this.sparks.update(dt, d)
+    this.sky.scale.setScalar(cam.far)
+    this.sky.position.copy(cam.position)
+    this.sky.children[1].rotation.y = t * 0.0016
+    this.sky.children[2].rotation.y = t * 0.0039
+    this.sky.children[3].rotation.y = t * 0.0064
+    this.sunlight.position.set(g.x - 110, g.roof + 180, g.z - 56)
+    this.sunlight.target.position.set(g.x, g.roof, g.z)
+    if (this.pendingRatio) {
+      this.renderer.setPixelRatio(this.pendingRatio)
+      this.pendingRatio = 0
+    }
+    this.renderer.render(this.scene, cam)
+    this.observeFrame(frameTime, d)
+  }
   // Only a presented frame has a wall-clock duration. Replay speed, a
   // paused tab and off-screen captures must not change the quality budget.
   draw(dt: number, t: number, frameTime = 0) {
     const g = this.game,
       { x, z, yaw } = g
+    if (this.ridge) return this.drawRidge(dt, t, frameTime)
     this.map.update(t)
     this.match.update(g, dt, t)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))

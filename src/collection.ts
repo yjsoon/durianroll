@@ -181,9 +181,11 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       name,
       k === 39 ? postHeight(2) : size,
       () => new T.Mesh(model(k), k === 39 ? signMaterial() : mat),
-      k === 62
-        ? 'Look for a small green leaf plaque and broad roots. The map lists each Heritage Tree by its NParks name and reference number. The game uses a representative 22 m tree.'
-        : (stories[k] ?? caption),
+      k === 91 || k === 92
+        ? 'Ride the cable lines above the harbour. The golden bells sit on the left wire and the jade bells on the right. Inspired by the Bells of Happiness at Faber Peak.'
+        : k === 62
+          ? 'Look for a small green leaf plaque and broad roots. The map lists each Heritage Tree by its NParks name and reference number. The game uses a representative 22 m tree.'
+          : (stories[k] ?? caption),
       [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44].includes(k),
       [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k) ? -0.57 : 0.16,
     )

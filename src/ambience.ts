@@ -10,6 +10,13 @@ export const audioFiles = [...beds, ...effects, 'husk'] as const
 // The rolling bed follows the speed measured after resolving contact,
 // while the pace of each click follows angular velocity.
 export function rolling(g: Game) {
+  if (g.cableRide) {
+    const { velocity, lift } = g.cableRide
+    return {
+      gain: 0.041 * smooth(2, 25, velocity) * (1 - smooth(0, 0.34, lift)),
+      rate: 0.59 + velocity * 0.021,
+    }
+  }
   const { speed, skid, falling } = g.traction
   const pace = smooth(0.014, 1.9, speed)
   const rate = clamp(0.55 + 0.52 * speed + 0.24 * skid + 1.23 * g.flick.fill, 0.55, 1.98)
@@ -23,6 +30,12 @@ export function rolling(g: Game) {
   return { gain: air ? 0 : Math.max(gain, 0.048 * g.flick.fill), rate }
 }
 export function levels(g: Game) {
+  if (g.cableRide) {
+    const { s, line } = g.cableRide
+    const water =
+      line.id === 'faber' ? smooth(778, 930, s) * (1 - smooth(1248, 1400, s)) : smooth(555, 876, s) * 0.58
+    return { market: 0, street: 0.052 * (1 - water), waves: 0.023 + 0.105 * water }
+  }
   const hall = g.indoors ? 1 - smooth(27, 47, hallLocal(g.x, g.z).u) : 0
   const far = smooth(62, 520, g.d)
   const shore = g.waterContact ? 0.56 + 0.44 * g.waterSpeed : 0

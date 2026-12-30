@@ -305,6 +305,13 @@ export function mood(g: Game, time: number): Mood {
     ate = g.elapsed - g.lastPickup,
     find = g.elapsed - g.lastFind
   if (g.won || g.showcase > 0) return 'star'
+  if (g.cableRide) {
+    const r = g.cableRide
+    if (g.elapsed - r.missed < 0.451) return 'ouch'
+    if (r.lift > 0.62) return 'wow'
+    if (g.elapsed - r.last < 0.34 && r.streak % 5 === 0) return 'star'
+    if (r.streak > 2 && g.elapsed - r.last < 0.26) return 'laugh'
+  }
   if (hit < 0.29) return 'ouch'
   if (g.flick.drawing) return g.flick.fill < 1 ? 'rush' : 'wink'
   if (g.elapsed - g.flick.scored < 0.72) return 'laugh'

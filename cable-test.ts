@@ -127,3 +127,53 @@ assert(connected(cableLines[0], 3, g.taken))
 scene.update(g)
 for (const i of [1, 2]) assert(!scene.root.children[i].visible)
 console.log('Cabins, altitude, souvenirs and station removal passed.')
+
+import { CableRide } from './src/cable-ride'
+for (const line of cableLines) {
+  for (const hz of [5, 24, 30, 60, 144]) {
+    for (const mode of ['brake', 'coast', 'fast', 'boost', 'idle']) {
+      const player = new Game()
+      const ride = (player.cableRide = new CableRide(line))
+      Object.assign(player, ride.start)
+      ride.place(player)
+      player.step(1 / 60, 0, 0)
+      assert.equal(player.elapsed, 0)
+      assert.equal(player.count, 0)
+      const steer = mode !== 'idle'
+      ride.press(ride.lane)
+      let frames = 0
+      while (!player.result && frames < hz * 135) {
+        const side = steer ? (ride.next?.lane ?? 0) : 0
+        const steps = Math.ceil(90 / hz)
+        for (let k = 0; k < steps; k++)
+          player.step(1 / hz / steps, side, mode === 'brake' ? -1 : mode === 'fast' ? 1 : 0, mode === 'boost')
+        assert(Number.isFinite(player.roof) && player.roof > 0)
+        assert(player.d <= 3.601)
+        frames++
+      }
+      assert(player.result)
+      assert(!player.won)
+      assert(!player.countdown)
+      assert.equal(ride.next, undefined)
+      assert.equal(ride.s, line.end)
+      if (steer) {
+        assert.equal(player.count, ride.rings.length, mode + ' ' + hz + ' ' + line.id)
+        assert.equal(ride.longest, player.count)
+      } else {
+        assert(player.count > 0 && player.count <= Math.ceil(ride.rings.length * 0.62))
+        assert(ride.longest <= 4)
+      }
+      const flags = [player.elapsed, player.count, player.x, player.z, ride.s]
+      player.step(0.25, 1, 1, true)
+      assert.deepEqual(flags, [player.elapsed, player.count, player.x, player.z, ride.s])
+      if (hz === 60)
+        console.log(
+          line.title,
+          mode,
+          player.elapsed.toFixed(1) + 's',
+          player.count + '/' + ride.cursor,
+          'bells',
+        )
+    }
+  }
+}

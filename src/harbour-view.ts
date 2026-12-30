@@ -180,7 +180,10 @@ export class HarbourView {
       port = g.port!
     this.root.visible = !g.indoors && !g.won && !g.tunnel
     if (!this.root.visible) return
-    port.update(g.streetTime)
+    // Independently phase the port clock for a cable outing. The
+    // ferry leaves HarbourFront on player input without a discontinuity
+    // for the cabins already visible along the hillside.
+    port.update(g.cableRide?.line.id === 'faber' ? 1626 + g.elapsed : g.streetTime)
     this.marker.hide()
     const fix = g.portRun?.focus
     if (fix && !g.sea && g.eligible(fix))

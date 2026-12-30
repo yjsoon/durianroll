@@ -1,3 +1,4 @@
+import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Delivery } from './spill'
 import { Flick } from './flick'
@@ -228,6 +229,7 @@ export class Game {
   readonly flick = new Flick()
   readonly traction = new Traction()
   readonly play = new Play()
+  cableRide?: CableRide
   cables?: CableTraffic
   afterSchool?: AfterSchool
   actors: Item[] = []
@@ -1019,6 +1021,7 @@ export class Game {
       return
     }
     if (this.result) return
+    if (this.cableRide) return this.cableRide.step(this, dt, side, forward, boost)
     if (this.showcase > 0) {
       this.showcase = Math.max(0, this.showcase - dt)
       return

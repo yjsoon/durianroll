@@ -20,6 +20,7 @@ const yardFraction = [
   0.46, 0.65, 0.19, 0.23, 0.19, 0.067, 0.109, 0.115, 0.88, 0.4, 0.31, 0.12, 0.8, 0.6, 0.04, 0.014, 0.024,
 ]
 export function fillFraction(k: number) {
+  if (k === 91 || k === 92) return 0.195
   if (k >= 70) return yardFraction[k - 70] ?? 1
   if (k === -12) return 0.52
   if (k === -13 || k === -14) return 0.15

@@ -4,6 +4,7 @@ import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
 import { findMall } from './malls'
+import { CableRide, chosenLine } from './cable-ride'
 import { clearViewpoint, readLocation } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
@@ -41,6 +42,13 @@ async function launch() {
     game.afterSchool = new AfterSchool(yard)
     here = game.afterSchool.start
   }
+  const line = !watching && !game.spotting && !here ? chosenLine(params.get('cable')) : undefined
+  if (line) {
+    const ride = (game.cableRide = new CableRide(line))
+    here = ride.start
+    const best = Number(saves.getItem(ride.key))
+    if (Number.isInteger(best) && best > 0 && best <= ride.rings.length) ride.best = best
+  }
   const route = !watching && !game.spotting && !here ? params.get('road')?.trim() : undefined
   const postal =
     (!watching || tour) && !route && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
@@ -76,7 +84,10 @@ async function launch() {
   if (tour) el('firstTip').textContent = 'Watch the short route, then take over any time.'
   else if (watching)
     el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
-  else if (game.afterSchool) {
+  else if (game.cableRide) {
+    el('loadtext').textContent = game.cableRide.session
+    el('firstTip').textContent = game.cableRide.intro
+  } else if (game.afterSchool) {
     el('loadtext').textContent = game.afterSchool.site.area + ' · ' + game.afterSchool.site.title
     el('firstTip').textContent = game.afterSchool.intro
   } else if (busRequest) {
@@ -92,7 +103,7 @@ async function launch() {
   const dataLoading = Promise.all([
     load<Overview>('overview'),
     load<{ sky: Sky[] }>('sky'),
-    load<Network>('life'),
+    game.cableRide ? undefined : load<Network>('life'),
     document.fonts.ready,
   ])
   const view = new View(game)
@@ -100,7 +111,27 @@ async function launch() {
   el('loadtext').textContent = 'Loading buildings and streets…'
   const map = new IslandMap(view.scene, game, data, sky)
   view.map = map
-  await map.init(network)
+  if (game.cableRide) {
+    el('loadtext').textContent = 'Stringing up the bells…'
+    try {
+      await view.startCable()
+    } catch (error) {
+      console.warn('Cable outing unavailable', error)
+      game.cableRide = undefined
+      here = undefined
+      game.outing = false
+      game.countdown = !preference || preference === 'countdown'
+      game.quick = game.countdown || preference === 'quick'
+      await map.init()
+      await map.jump(-4066.7, 1452, true)
+      game.d = view.d = 0.6
+      game.yaw = Math.PI
+      game.roof = 0
+      clearViewpoint(game)
+      game.outing = true
+      view.arrive()
+    }
+  } else await map.init(network)
   if (!game.port) game.portRun = undefined
   if (game.spotting) {
     game.d = view.d = planeHunt.diameter
@@ -137,7 +168,7 @@ async function launch() {
     game.outing = true
     el('firstTip').textContent = street.sign.stop + ' · Roll up the sign at 12.64 m.'
   }
-  if (here) {
+  if (here && !game.cableRide) {
     const key = Math.floor(here.x / 2048) + '_' + Math.floor(here.z / 2048)
     if (data.chunks.includes(key)) {
       game.d = view.d = here.d
@@ -241,6 +272,7 @@ async function launch() {
       for (const k of [
         'changi',
         'play',
+        'cable',
         'port',
         'bus',
         'stop',
@@ -271,6 +303,7 @@ async function launch() {
     for (const k of [
       'sign',
       'play',
+      'cable',
       'at',
       'heading',
       'deck',
@@ -286,6 +319,11 @@ async function launch() {
     ])
       url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
+    if (chosenLine(mode)) {
+      session.removeItem('sgTrial')
+      url.searchParams.delete('trial')
+      url.searchParams.set('cable', mode)
+    }
     const yard = sessionName(mode)
     if (yard) {
       session.removeItem('sgTrial')
@@ -406,7 +444,9 @@ async function launch() {
       }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
-  if (game.afterSchool) hud.notify(game.afterSchool.intro)
+  if (game.cableRide) hud.notify(game.cableRide.intro)
+  else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')
+  else if (game.afterSchool) hud.notify(game.afterSchool.intro)
   else if (yard) hud.notify('The play area is unavailable. Try again or keep exploring.')
   else if (game.portRun) hud.notify('Catch the ferry, then go for cargo. Follow the gold marker.')
   else if (game.outing && params.get('port') === '1')
@@ -552,6 +592,10 @@ async function launch() {
     if (e.target instanceof HTMLButtonElement && e.code === 'Space') return
     hud.enable()
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
+    if (game.cableRide && !e.repeat) {
+      if (['KeyA', 'ArrowLeft'].includes(e.code)) game.cableRide.press(-1)
+      if (['KeyD', 'ArrowRight'].includes(e.code)) game.cableRide.press(1)
+    }
     keys.add(e.code)
     if (e.code === 'KeyR') {
       turn.cancel()
@@ -567,6 +611,10 @@ async function launch() {
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
     if (watch || lost || hud.paused || game.showcase > 0) return
+    if (game.cableRide) {
+      game.cableRide.press(e.clientX < innerWidth * 0.5 ? -1 : 1)
+      return
+    }
     canvas.setPointerCapture(e.pointerId)
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.55) {
       if (move !== undefined) return

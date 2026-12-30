@@ -37,6 +37,8 @@ if (!mode) {
     'airport',
     'ferry',
     'port',
+    'faber',
+    'sentosa',
     'hoops',
     'football',
     'slide',
@@ -101,6 +103,8 @@ if (
     'airport',
     'ferry',
     'port',
+    'faber',
+    'sentosa',
     'hoops',
     'football',
     'slide',
@@ -225,7 +229,8 @@ const initialQuery =
                               ? '?pace=free'
                               : ''
 const afterSchool = ['hoops', 'football', 'slide'].includes(mode)
-const query = afterSchool ? '?play=' + mode : initialQuery
+const rideMode = ['faber', 'sentosa'].includes(mode)
+const query = rideMode ? '?cable=' + mode : afterSchool ? '?play=' + mode : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -1014,6 +1019,61 @@ if (mode === 'electric') {
   $('pause').click()
   action('Back to my roll')
   assert(changed && !changed.includes('bus') && !changed.includes('stop='))
+}
+if (rideMode) {
+  const g = game!,
+    ride = g.cableRide!
+  assert(ride && g.outing && !g.countdown)
+  assert.equal(ride.s, 0)
+  const started = g.streetTime
+  await step(42)
+  assert(ride.s === 0 && g.elapsed === 0 && g.streetTime > started)
+  assert($('pace').hidden && $('challenge').hidden && !$('wires').hidden)
+  key('keydown', 'KeyF')
+  assert(!g.countdown)
+  $('pause').click()
+  action('Resume')
+  $('view').onpointerdown({
+    clientX: ride.lane < 0 ? 10 : innerWidth - 10,
+    pointerId: 2,
+    pointerType: 'touch',
+  })
+  await step(6)
+  assert(g.streetTime > started)
+  const start = ride.s
+  assert(start > 0)
+  key('keydown', 'KeyM')
+  assert($('menu').open)
+  await step(45)
+  assert.equal(ride.s, start)
+  action('Resume')
+  key('keydown', 'Space')
+  let last = -1
+  let i = 0
+  while (!g.result && i < 900) {
+    if (ride.next && ride.next.index !== last) {
+      last = ride.next.index
+      $(ride.next.lane > 0 ? 'rightWire' : 'leftWire').click()
+    }
+    await step(1, 50)
+    i++
+  }
+  assert(g.result && $('menu').open)
+  assert.equal(g.count, ride.rings.length)
+  assert.equal(data.get(ride.key), String(g.count))
+  assert(JSON.parse(data.get('sgGuide')!)['Jade bell'])
+  action('On my durian')
+  assert($('displaySize').textContent.includes(g.count + ' pickups'))
+  close()
+  assert($('menu').open)
+  action('Back to my roll')
+  assert(!new URL(changed).searchParams.has('cable'))
+  assert.equal(data.get('sgMarketSave'), existing)
+  console.log(
+    ride.line.title,
+    'touch, pause, arrows, ' + g.count + ' bells, personal best, haul and save isolation passed',
+  )
+  process.exit(0)
 }
 if (afterSchool) {
   const g = game!

@@ -328,7 +328,7 @@ export class IslandMap {
   plannedStreets = new Map<string, Promise<void>>()
   private defer = new Map<string, number>()
   terrain = new T.Group()
-  private strait = new Strait()
+  readonly strait = new Strait()
   seaPlane = this.strait.plane
   groundPaint: GroundPaint
   land: T.Mesh[] = []
@@ -628,6 +628,20 @@ export class IslandMap {
       }
       this.skyD = 0
     }
+  }
+  async initCable() {
+    const [module, ridges, port] = await Promise.all([
+      import('./cable-scene'),
+      load<import('./ridge').Ridge>('ridges'),
+      load<HarbourData>('harbour').catch(() => undefined),
+    ])
+    if (port) {
+      this.game.port = new Harbour(port)
+      this.harbour = new HarbourView(this.scene, this.game, port)
+    }
+    const scene = new module.CableScene(this, ridges)
+    this.ready = true
+    return scene
   }
   async init(network?: Network) {
     void load<{ h: number[][] }>('relief')
