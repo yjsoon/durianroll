@@ -1,3 +1,4 @@
+import { Directions } from './directions'
 import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
 import { clearViewpoint, rollLink } from './location'
@@ -93,11 +94,14 @@ export class Hud {
   ticker = new Ticker()
   radar = new RadarBase()
   course?: Destination
+  directions = new Directions()
+  showRoute = saves.getItem('sgDirections') !== 'off'
   museum?: Turntable
   lastModel = 'hero'
   lastGrowth = 0
   lastMessage = 0
   lastMap = -1
+  private inStrait = false
   lastHint = 0
   dialog = el('menu') as HTMLDialogElement
   dist = ''
@@ -243,7 +247,12 @@ export class Hud {
   displayComparison() {
     const g = this.g,
       canvas = el('scaleChart') as HTMLCanvasElement
-    g.focusIsland = this.course?.kind === 'island' ? this.course.id : undefined
+    g.focusIsland =
+      this.course?.kind === 'island'
+        ? this.course.id
+        : g.sea && !this.watching
+          ? this.directions.strait(g)
+          : undefined
     const target = g.targetIsland
     canvas.hidden = !g.sea || !target || g.won
     if (canvas.hidden || !target) return
@@ -329,7 +338,8 @@ export class Hud {
       this.show('result')
       return
     }
-    if (t - this.lastMap < 0.08) return
+    if (t - this.lastMap < 0.08 && g.sea === this.inStrait) return
+    this.inStrait = g.sea
     this.lastMap = t
     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
     this.clock()
@@ -363,7 +373,6 @@ export class Hud {
         icon('star') + '<span>' + win.title + '</span><b>' + win.total + '/' + win.total + '</b>'
     }
     this.displayFinds()
-    this.displayComparison()
     this.displayImpact()
     const closeup = g.showcase > 0
     el('hud').classList.toggle('closeup', closeup || g.won)
@@ -388,7 +397,11 @@ export class Hud {
         this.course = undefined
       }
     }
-    const objective = !this.watching && (this.course ?? getObjective(g, this.lastGrowth))
+    this.displayComparison()
+    if (this.course || !this.showRoute || this.watching) this.directions.reset(g.sea && !this.course)
+    else this.directions.read(g)
+    const objective =
+      !this.watching && (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
     if (g.spotting && g.air) g.air.focus = objective ? objective.id : undefined
     target.hidden = !objective
     if (objective) {
@@ -532,6 +545,7 @@ export class Hud {
           }
       }
     }
+    this.directions.paint(p, g, k)
     const fix = this.course ?? (g.air?.focus ? g.air.byId.get(g.air.focus) : undefined)
     if (fix) {
       const dx = fix.x - cx,
@@ -605,6 +619,7 @@ export class Hud {
         return
       }
       this.course = approach
+      this.directions.reset()
       g.yaw = landing?.yaw ?? yaw
       if (approach) {
         clearViewpoint(g)
@@ -903,11 +918,22 @@ export class Hud {
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
    <p>${goal}</p>
    ${action('Resume', resume, 'primary')}${mode}
+   ${
+     g.countdown && !g.outing && !g.sea
+       ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {
+           this.showRoute = !this.showRoute
+           saves.setItem('sgDirections', this.showRoute ? 'on' : 'off')
+           this.directions.reset()
+           this.lastMap = -1
+           resume()
+         })
+       : ''
+   }
    <p class="status">${g.sets.count}/${sets.length} sets · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
    <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
-   <p>Roll over things up to a quarter of your diameter. Gold dots on the radar show nearby pickups. Boost against a low roof to climb it.</p>
+   <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
    <p>Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
    </details>

@@ -16,7 +16,7 @@ import { relaxed as turns } from './src/drive'
 import { heading } from './src/market'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-if (['shared', 'controls', 'freeRoll', 'offshore'].includes(process.argv[2]))
+if (['shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(process.argv[2]))
   Object.assign(globalThis, { Path2D })
 const mode = process.argv[2]
 if (!mode) {
@@ -34,6 +34,7 @@ if (!mode) {
     'interrupted',
     'network',
     'freeRoll',
+    'onCourse',
   ]) {
     const proc = spawnSync(process.execPath, ['--import', 'tsx', 'ui-test.ts', name], { stdio: 'inherit' })
     assert.equal(proc.status, 0, 'Test failed ' + name)
@@ -308,6 +309,15 @@ if (mode === 'shared') {
 if (mode === 'countdown') {
   const g = game!
   assert(g.countdown && g.quick && $('clock').textContent === '4:00')
+  assert(!$('target').hidden && $('target').textContent.includes('Food stalls'))
+  $('pause').click()
+  action('Hide route hints')
+  await step(5)
+  assert($('target').hidden)
+  $('pause').click()
+  action('Show route hints')
+  await step(5)
+  assert(!$('target').hidden)
   await step(25, 60)
   assert.equal(g.elapsed, 0)
   key('keydown', 'KeyW')
@@ -323,8 +333,10 @@ if (mode === 'countdown') {
   assert(g.steady)
   $('pace').click()
   assert(!g.countdown && !g.quick && g.elapsed === elapsed)
+  await step(3)
+  assert($('target').hidden)
   $('pace').click()
-  assert(g.countdown && g.elapsed === elapsed)
+  assert(g.countdown && g.elapsed > elapsed)
   g.elapsed = 239.95
   await step(3, 60)
   assert(g.timedOut && $('menu').open)
@@ -490,10 +502,11 @@ if (mode === 'controls') {
   assert(changed.includes('trial=1'))
   assert(JSON.parse(data.get('sgMarketSave')!).count === game!.count)
 }
-if (mode === 'freeRoll') {
-  // Normal pointer handlers at a deliberately uneven input cadence. Use
-  // the known street corners for directions, never set the position,
-  // diameter, velocity, camera or collection on the game itself.
+if (mode === 'freeRoll' || mode === 'onCourse') {
+  const compass = mode === 'onCourse'
+  // Normal pointer handlers at a deliberately uneven input cadence.
+  // Free Play follows known street corners. Countdown only knows about
+  // the rendered compass. Neither test sets position, velocity or size.
   const canvas = $('view')
   const thumb = { pointerType: 'touch', pointerId: 5, clientX: 88, clientY: 633 }
   const look = { pointerType: 'touch', pointerId: 6, clientX: 288, clientY: 377 }
@@ -554,22 +567,47 @@ if (mode === 'freeRoll') {
       rested = true
     }
     const distance = (point: { x: number; z: number }) => Math.hypot(point.x - g.x, point.z - g.z)
-    let target = turns[corner]
-    if (!atSea && !hotel && g.d < 1360 && ((corner === 0 && !g.indoors) || distance(target) < target.gate)) {
-      if (++corner >= turns.length) {
-        corner = 22
-        repeat++
+    let direction = g.yaw,
+      range = 100
+    if (compass) {
+      // Follow only the arrow and distance exposed in the live HUD. No
+      // waypoint coordinates, map routing internals or input driver.
+      const target = $('target')
+      if (!target.hidden) {
+        const match = target
+          .querySelector('i')
+          ?.getAttribute('style')
+          ?.match(/rotate\(([^r]+)rad/)
+        assert(match)
+        direction = Number(match[1]) + g.yaw
+        const distanceText = target.textContent.split(' · ').at(-1)
+        range = parseFloat(distanceText) * (distanceText.endsWith('km') ? 1000 : 1)
+        if (!Number.isFinite(range)) throw Error(distanceText)
+      } else assert(hotel && !g.sea, 'Countdown missed a turn at ' + g.elapsed)
+    } else {
+      let target = turns[corner]
+      if (
+        !atSea &&
+        !hotel &&
+        g.d < 1360 &&
+        ((corner === 0 && !g.indoors) || distance(target) < target.gate)
+      ) {
+        if (++corner >= turns.length) {
+          corner = 22
+          repeat++
+        }
+        target = turns[corner]
       }
-      target = turns[corner]
+      const goal = atSea
+        ? g.islands.find((a) => !g.taken.has(a.id))!
+        : g.d >= 1360
+          ? g.special.find((a) => a.id === 'LMarina Bay Sands')!
+          : target
+      direction = g.indoors ? heading : hotel && !atSea ? g.yaw : Math.atan2(goal.x - g.x, g.z - goal.z)
+      range = distance(goal)
     }
-    const goal = atSea
-      ? g.islands.find((a) => !g.taken.has(a.id))!
-      : g.d >= 1360
-        ? g.special.find((a) => a.id === 'LMarina Bay Sands')!
-        : target
-    const direction = g.indoors ? heading : hotel && !atSea ? g.yaw : Math.atan2(goal.x - g.x, g.z - goal.z)
     const yaw = wrap(direction - g.yaw)
-    const drag = atSea ? 0 : Math.round(Math.min(17, Math.max(-17, yaw * 22)))
+    const drag = atSea || compass ? 0 : Math.round(Math.min(17, Math.max(-17, yaw * 22)))
     if (look.clientX + drag < 224 || look.clientX + drag > 383) {
       canvas.onlostpointercapture(look)
       look.clientX = 288
@@ -578,7 +616,7 @@ if (mode === 'freeRoll') {
     look.clientX += drag
     canvas.onpointermove(look)
     const aim = direction - g.yaw + 0.043 * Math.sin(0.071 * n)
-    const power = atSea ? Math.min(68, Math.max(24, distance(goal) / 37)) : 65
+    const power = atSea ? Math.min(68, Math.max(24, range / 37)) : 65
     const x = thumb.clientX + Math.round(power * Math.sin(aim)),
       y = thumb.clientY - Math.round(power * Math.cos(aim))
     canvas.onpointermove({ ...thumb, clientX: x, clientY: y })
@@ -594,7 +632,7 @@ if (mode === 'freeRoll') {
       prevCount = g.count
     }
     if (g.elapsed - stop > 25 && prompt++ < 3)
-      console.log('No new pickups', g.d, corner, g.x, g.z, distance(goal), goal.x, goal.z)
+      console.log('No new pickups', g.d, corner, g.x, g.z, range, $('target').textContent)
     if (g.elapsed - stop > 42) break
   }
   console.log('Touch finish', corner, repeat, g.d, g.x, g.z, g.count, g.elapsed, g.result)

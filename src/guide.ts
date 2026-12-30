@@ -178,7 +178,7 @@ export class Ticker {
 }
 export type GoalPoint = { name: string; x: number; z: number; id?: string }
 export function objective(g: Game, last: number): GoalPoint | undefined {
-  if (g.sea) return g.nextIsland
+  if (g.sea) return g.targetIsland
   if (g.spotting && g.air) {
     const control = g.special.find((t) => t.name === 'Changi Control Tower')
     const jewel = g.special.find((t) => t.name === 'Jewel Changi Airport')

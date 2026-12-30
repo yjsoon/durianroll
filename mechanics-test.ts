@@ -12,6 +12,8 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { Driver } from './src/drive'
 import { inventory, readRoll, saves } from './src/saves'
+import { Directions } from './src/directions'
+import { turns } from './src/drive'
 import { islandGain, landingRadius, span } from './src/islands'
 import { box, polygon, surfaces, yields, pressedHeight, type Contact } from './src/contact'
 import { cbd, cbdWings, cbdTower } from './src/cbd'
@@ -188,6 +190,40 @@ function fullRoll(quick: boolean) {
   assert(press(15, 0.05).y > bent.y)
   assert.equal(press(18, 0.51).y, 8.04)
   assert(!g.taken.has(pole.id))
+}
+// A missed turn can be recovered without warping or steering the player.
+// Follow a detour onto the route near the stop, then back to open play.
+{
+  const g = setup(),
+    route = new Directions()
+  g.countdown = true
+  assert.equal(route.read(g)?.name, 'Food stalls')
+  Object.assign(g, { onDeck: false, x: -2594, z: 30, d: 5, elapsed: 18 })
+  assert.equal(route.read(g)?.name, 'Seng Poh Rd')
+  g.elapsed += 5
+  assert(!route.read(g), 'no progress should suspend the arrow')
+  Object.assign(g, { x: -2631, z: -108, d: 25, elapsed: 54 })
+  assert.equal(route.read(g)?.x, turns[11].x)
+  g.freePlay()
+  assert(!route.read(g) && !route.goal && !route.next)
+  Object.assign(g, { x: 490, z: 141, d: 1360, countdown: true })
+  assert.equal(route.read(g)?.name, 'Marina Bay Sands')
+  assert.equal(g.x, 490)
+  assert.equal(g.d, 1360)
+  assert.equal(g.count, 0)
+  assert(!g.taken.size)
+  Object.assign(g, { sea: true, d: 1600 })
+  assert(!route.read(g))
+  const id = route.strait(g)
+  const tip = g.islands.find((t) => t.id === id)!
+  assert(g.eligible(tip))
+  for (const t of g.islands)
+    if (g.eligible(t)) assert(Math.hypot(t.x - g.x, t.z - g.z) >= Math.hypot(tip.x - g.x, tip.z - g.z))
+  Object.assign(g, { x: -7712, z: 7701 })
+  assert.equal(route.strait(g), id, 'hold the chosen island between pickups')
+  g.taken.add(tip.id)
+  assert.notEqual(route.strait(g), id)
+  assert.equal(route.strait(g), 'i40')
 }
 const g = setup()
 g.sea = true
