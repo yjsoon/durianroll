@@ -1,3 +1,4 @@
+import { marketWings, sengPoh } from './market-wings'
 import * as T from 'three'
 import { Art, cream, gold, red, teal, ink, mat, gem, white, label } from './art'
 import { aisle, deck, hallYaw, hallLocal, hallFloor } from './market'
@@ -418,11 +419,18 @@ function ramp() {
       const u = 35.625 + j * 1.216
       rails.box(steel, u, hallFloor(u) - deck + 0.527, 2.44 * s, 0.083, 0.923, 0.172)
     }
-    rails.box(cream, 38.93, -0.968, 4.27 * s, 12.124, 2.023, 3.403, 0, -slope)
-    rails.box(teal, 40.23, -deck / 2 - 0.205, 5.91 * s, 10.09, 3.81, 0.56)
     const side = rails.mesh(false)
     side.name = s > 0 ? 'right' : 'left'
     g.add(side)
+  }
+  // Apron under the moving walk, visible from the side cutaway.
+  a.box(0x3a5a60, 40.5, -deck - 0.074, 0, 11.08, 0.132, 5.21)
+  for (let i = 0; i < 22; i++) {
+    const x = 35.25 + i * 0.5,
+      h = hallFloor(x)
+    a.box(0x426565, x, -deck + h * 0.5 - 0.126, 0, 0.5, h + 0.087, 4.94)
+    if (i % 3 === 0)
+      for (const s of [-1, 1]) a.box(0x8c9c98, x, -deck + h * 0.5 - 0.109, 2.479 * s, 0.091, h + 0.061, 0.059)
   }
   a.box(cream, 46.766, -deck - 0.04, 0, 1.564, 0.084, 4.935)
   for (let i = 0; i < 2; i++) {
@@ -448,11 +456,13 @@ export class Hall {
   bays: T.Group[] = []
   interior = floor()
   wall = ramp()
+  wings = marketWings(deck)
+  approach = sengPoh(deck)
   constructor() {
     const origin = aisle(0, 0)
     this.root.position.set(origin.x, deck + 0.063, origin.z)
     this.root.rotation.y = hallYaw
-    this.root.add(this.roof, this.interior, this.wall)
+    this.root.add(this.roof, this.interior, this.wall, this.wings, this.approach)
     this.vapour.frustumCulled = false
     this.root.add(this.vapour)
     const servers = Array.from({ length: 4 }, (_, i) => eating(4 + i, 0))
@@ -519,7 +529,19 @@ export class Hall {
       dv = eye.v - p.v,
       dist = Math.hypot(du, dv)
     const line = (v: number) => clamp((v - p.v) / (dv || 0.00001), 0, 1)
-    this.roof.visible = g.d < 1.89 && h < 3.62
+    const wings = this.wings
+    const side = (s: number) => {
+      if (s * eye.v < 2.17 || p.u < 30.4) return true
+      const f = line(2.47 * s)
+      if (p.u + f * du > 48.9 + g.d * 0.55) return true
+      return y + (h - y) * f > 1.43 + g.d * 0.45 && (p.u < 43 || y + (h - y) * line(8 * s) > 4.1)
+    }
+    wings.left.visible = side(-1)
+    wings.right.visible = side(1)
+    wings.canopy.visible = eye.v < 8 || y + (h - y) * line(8) > 4.25 + g.d * 0.4
+    this.roof.visible = !this.cutaway && g.d < 1.89 && h < 3.62
+    this.roof.getObjectByName('hawker-sign')!.visible =
+      p.u < 7.35 && !(Math.abs(eye.u - 5.78) < 1.2 && Math.abs(eye.v) < 4.1)
     this.interior.getObjectByName('back')!.visible = eye.u > -7.04
     this.interior.getObjectByName('colonnade')!.visible = eye.v < 6.48 || y + (h - y) * line(6.7) > 5.04
     this.wall.getObjectByName('left')!.visible = eye.v > -2.21 || p.u < 32
@@ -554,6 +576,7 @@ export class Hall {
     this.root.visible = g.indoors
     if (!this.root.visible) return
     const { u } = hallLocal(g.x, g.z)
+    this.approach.visible = u < 19
     this.roof.visible = g.d < 1.89
     this.roof.getObjectByName('hawker-sign')!.visible = u < 7.35
     for (const [j, fan] of this.fans.entries()) fan.rotation.y = g.streetTime * (j % 2 ? 3.7 : 4.1)

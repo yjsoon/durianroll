@@ -769,7 +769,8 @@ export class IslandMap {
       this.indoor = g.indoors
       this.dirty = true
     }
-    const front = this.indoor && hallLocal(x, z).u < 19
+    const aisleU = this.indoor ? hallLocal(x, z).u : Infinity
+    const front = aisleU < 19
     if (front !== this.inAisle) {
       this.inAisle = front
       this.dirty = true
@@ -777,7 +778,7 @@ export class IslandMap {
     }
     this.strait.update(x, z, d, g.streetTime)
     this.relief?.setScale(d, g.sea, x, z)
-    this.terrain.visible = !this.relief?.mesh.visible && !g.won
+    this.terrain.visible = !this.indoor && !this.relief?.mesh.visible && !g.won
     if (d > 55) void g.trail.texture
     this.aerial?.update(this.floor)
     this.central.update(g, this.floor, this.details)
@@ -803,18 +804,18 @@ export class IslandMap {
     for (const b of this.specials.values()) b.position.y = this.relief?.at(b.position.x, b.position.z) || 0
     const street = !this.inAisle && near(x, z, start.x, start.z, Math.max(680, d * 9)) && d < 310
     this.street.visible = street && d < 30 && near(x, z, start.x, start.z, 170)
-    this.streetFar.visible = street && !this.street.visible
-    this.plinth.visible = this.street.visible && !g.taken.has('market') && !this.indoor
+    this.streetFar.visible = (street || this.inAisle) && !this.street.visible
+    this.plinth.visible = this.street.visible && !g.taken.has('market') && aisleU > 29
     for (const s of g.special) {
       const visible =
-        !this.inAisle &&
+        (!this.inAisle || s.id === '58' || s.id === '71') &&
         !(this.indoor && s.id === 'market') &&
         !g.taken.has(s.id) &&
         near(x, z, s.x, s.z, Math.max(1640, d * 11)) &&
         !g.won
       const neighbourhood = this.neighbourhood.get(s.id)
       if (neighbourhood) {
-        const keep = visible && (d > 36 || !near(x, z, s.x, s.z, 160 + s.r))
+        const keep = visible && (aisleU < 24 || d > 36 || !near(x, z, s.x, s.z, 160 + s.r))
         neighbourhood.visible = keep
         if (keep) {
           const close = this.specials.get(s.id)!
@@ -1285,9 +1286,15 @@ export class IslandMap {
         (s.table && g.taken.has(s.table))
       )
         continue
-      const coarse =
-        Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
-        Math.max(s.s * ([17, 18, 62, 65].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18), 9)
+      // A drink under 20 screen pixels keeps its lid and straw, but not
+      // every ice cube. Use the full model for the inventory and husk.
+      const coarse = s.indoor
+        ? Math.max(Math.hypot(s.x - g.x, s.z - g.z), 2.38 * d) > Math.max(s.s * 18, 3.18)
+        : Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
+          Math.max(
+            s.s * ([17, 18, 62, 65].includes(s.k) ? 5 : [13, 15, 16, 19, 21].includes(s.k) ? 7 : 18),
+            9,
+          )
       const pad = s.platform?.[0] ?? 9
       const board = s.k === 63 ? blade(s.stop, s.idx) : undefined
       const key = board

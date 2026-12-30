@@ -87,6 +87,16 @@ Road, with 83 cooked food stalls. This is a snapshot.
 https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view
 https://data.gov.sg/open-data-licence
 
+Contains information from NEA’s List of Government Markets Hawker Centres
+accessed on 30 December 2026 under the Singapore Open Data Licence.
+The counts for Tiong Bahru Market at 30 Seng Poh Road are 83 cooked food
+stalls and 259 market produce stalls. The bridge, playing area and positions
+inside the perimeter are designed for the game. Rebuild with
+public/map/build_food_centre.py and optionally pass the downloaded CSV
+as the first argument to check the published totals.
+https://data.gov.sg/datasets/d_68a42f09f350881996d83f9cd73ab02f/view
+https://data.gov.sg/open-data-licence
+
 Bus stops and service facts © Land Transport Authority of Singapore.
 Obtained through Chee Aun’s SG Bus Data, with LTA DataMall Terms of Use.
 https://github.com/cheeaun/sgbusdata

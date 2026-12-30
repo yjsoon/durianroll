@@ -1,3 +1,4 @@
+import { wetMarket } from './market-wings'
 import * as T from 'three'
 import { Art, cream, ink, teal, white, red, gem, polygon } from './art'
 import { mulberry } from './geo'
@@ -127,30 +128,6 @@ export function arcade(a: Art, far = false) {
 export function marketFloor() {
   const a = new Art()
   a.add(polygon(outer.flat()), 0xd7c5a9, 0, 0.039, 0)
-  for (let row = 0; row < 3; row++) {
-    const z = -9.47 - row * 5.78
-    for (let i = 0; i < 18; i++) {
-      if (i === 9 || i === 10) continue
-      const x = 10.29 + i * 4.22
-      const c = [0x348778, 0xbb6950, 0x62726c][(i + row) % 3]
-      a.box(cream, x, 0.36, z, 3.94, 0.652, 1.87)
-      a.box(c, x, 0.828, z, 3.98, 0.28, 1.943)
-      a.box(cream, x, 0.996, z, 4.1, 0.125, 2.017)
-      for (let j = 0; j < 4; j++) {
-        a.box(0xa16d45, x - 1.32 + 0.87 * j, 1.16, z, 0.791, 0.255, 1.22)
-        for (let q = 0; q < 4; q++)
-          a.add(
-            gem,
-            [0xf07445, 0xffb72b, 0x96be40, 0xf9db8b][(i + j + row) % 4],
-            x - 1.485 + 0.87 * j + (q % 2) * 0.35,
-            1.36,
-            z - 0.28 + Math.floor(q / 2) * 0.54,
-            0.39,
-            0.287,
-            0.485,
-          )
-      }
-    }
-  }
+  wetMarket(a)
   return a.mesh(false)
 }

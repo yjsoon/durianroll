@@ -353,6 +353,8 @@ export function bus(route: string, dest: string, open = false) {
   return geometry
 }
 // Distant objects are simplified before instancing to keep a street playable on phones.
+const beaker = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
+const top = new T.CylinderGeometry(0.5, 0.5, 1, 8)
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
   if (k === 35) return shelter(9, true)
@@ -371,17 +373,49 @@ export function smallModel(k: number) {
   const found = coarse.get(k)
   if (found) return found
   const a = new Art()
-  if (k >= 22 && k <= 28) {
-    const cup = k === 24 || k === 27
-    a.cyl(
-      [cream, 0xb83625, 0xff6291, 0xc58246, 0xd8914c, 0xb3db56, red][k - 22],
-      0,
-      cup ? 0.395 : 0.14,
-      0,
-      cup ? 0.51 : 0.88,
-      cup ? 0.79 : 0.28,
+  if ([2, 4, 24, 27, 58].includes(k)) {
+    const color = k === 2 ? 0x914929 : k === 4 ? 0xff651e : k === 24 ? 0xf7558a : k === 27 ? 0xb3ce56 : gold
+    const h = k === 4 ? 0.938 : 0.724
+    a.add(beaker, color, 0, h / 2, 0, 0.55, h, 0.55)
+    a.add(top, white, 0, h - 0.004, 0, 0.616, 0.069, 0.616)
+    if (k === 2 || k === 4) a.add(beaker, k === 4 ? red : cream, 0, 0.376, 0, 0.577, 0.217, 0.577)
+    if (k !== 4) a.box(k === 24 ? white : red, 0.047, 0.86, 0, 0.064, 0.287, 0.051, 0, 0.14)
+  } else if (k === 28) {
+    a.box(0xcf392c, 0, 0.047, 0, 0.95, 0.07, 0.63)
+    a.add(top, white, -0.127, 0.149, 0, 0.412, 0.172, 0.412)
+  } else if ((k >= 22 && k <= 26) || (k >= 42 && k <= 44)) {
+    const c = k === 26 ? 0xd48b3e : k === 23 || k === 44 ? 0xb3361d : k === 42 ? 0x6fc352 : white
+    const h = k === 23 || k === 44 || k === 26 ? 0.335 : 0.101
+    a.add(top, c, 0, h / 2, 0, 0.942, h, 0.942)
+    a.add(
+      gem,
+      k === 26 || k === 43 || k === 22 || k === 42 ? cream : 0xf8b54b,
+      0.027,
+      h + 0.027,
+      0.02,
+      0.694,
+      0.219,
+      0.611,
     )
-    if (cup) a.box(white, 0.045, 0.85, 0, 0.043, 0.3, 0.036)
+    a.add(gem, k === 42 ? 0x6a3316 : 0xcd5731, 0.11, h + 0.129, 0, 0.282, 0.09, 0.351)
+  } else if (k === 1) {
+    a.box(0x288fe1, 0, 0.11, 0, 0.951, 0.22, 0.55)
+    a.box(white, 0, 0.232, 0, 0.938, 0.027, 0.251)
+  } else if (k === 3 || k === 5 || k === 6) {
+    a.add(
+      gem,
+      k === 3 ? 0xda8121 : k === 5 ? 0xf8446c : 0x9eac28,
+      0,
+      k === 3 ? 0.212 : 0.394,
+      0,
+      0.92,
+      k === 3 ? 0.43 : 0.81,
+      k === 3 ? 0.46 : 0.78,
+    )
+    if (k !== 3) a.add(cone, 0x779729, 0.116, 0.823, 0.121, 0.33, 0.281, 0.211)
+  } else if (k === 36) {
+    a.add(beaker, 0x4c6262, 0, 0.445, 0, 0.167, 0.89, 0.167)
+    a.add(top, 0xf55e45, 0, 0.893, 0, 0.79, 0.21, 0.79)
   } else if (k === 40) {
     a.box(0x324a57, 0, 0.5, 0, 0.13, 1, 0.13)
     a.box(gold, 0, 0.798, 0, 0.139, 0.142, 0.139)

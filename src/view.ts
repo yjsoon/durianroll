@@ -41,7 +41,7 @@ import { IslandMap } from './map'
 import { mulberry, clamp, smooth, inPoly, polygonCuts } from './geo'
 import { signKeepsake } from './street-art'
 import { model, bus } from './props'
-import { heading, hallLocal, hallFloor, outsideGate } from './market'
+import { deck, heading, hallLocal, hallFloor, outsideGate } from './market'
 
 const axis = new T.Vector3(),
   temp = new T.Vector3()
@@ -403,7 +403,7 @@ export class View {
     let pitch =
       0.079 + 0.235 * scale + 0.32 * clamp(Math.log2(d / 162) * 0.41, 0, 1) + this.tilt - portrait * 0.035
     const indoor = g.indoors
-    const { u } = hallLocal(x, z)
+    const { u, v: hallV } = hallLocal(x, z)
     if (indoor)
       pitch = 0.096 + 0.09 * clamp((d - 0.7) / 1.23, 0, 1) + 0.205 * clamp((u - 30) / 6, 0, 1) + this.tilt
     const exit = indoor ? 0 : outsideGate(x, z, yaw, d)
@@ -434,6 +434,17 @@ export class View {
       this.seaBlend,
     )
     const aimOffset = T.MathUtils.lerp(0.177 + portrait * 0.084, 0.065, this.seaBlend)
+    // The sides of the travelator and the nearest shutters can open,
+    // but the dining room behind them is fixed. Lift a sideways zoomed
+    // out camera over its stalls. Never lift through the active ceiling.
+    if (indoor) {
+      const lateral = Math.sin(heading - yaw)
+      const room = (lateral > 0 && u < 30 ? 11.55 : 8.95) - Math.sign(lateral) * hallV
+      const desiredSlope = ((deck + 3.92 + 0.18 * d - this.crest - d * 0.559) * Math.abs(lateral)) / room
+      const reach = radius * Math.abs(lateral)
+      const over = Math.atan(desiredSlope) - aimOffset
+      pitch += Math.max(0, over - pitch) * smooth(room - Math.min(3.5, room * 0.55), room, reach)
+    }
     const a = pitch + aimOffset
     let y = this.crest + 0.065 + d * 0.559 + radius * Math.sin(a),
       dist = radius * Math.cos(a)

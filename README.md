@@ -121,6 +121,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm test` | Market pickups, size rules, three timed challenges, moving crowds, service directions, MBS and island completion at several presentation rates |
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
+| `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Check bridges, removed islands, audio, turns, ripple lifetime and pause |
@@ -163,7 +164,7 @@ For the BKE underpass try `npm run capture -- --road "Eco Link" --clock 1 --metr
 
 ## World and limitations
 
-The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 46 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles run on simulated schedules. The four terminals use mapped footprints. Terminal 5 is shown under construction. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). Its ten illustrated stalls represent part of the centre. Interiors, businesses, prices, furniture and the exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.
+The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 46 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles run on simulated schedules. The four terminals use mapped footprints. Terminal 5 is shown under construction. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). The cutaway has 83 cooked-food stalls upstairs and 259 market stalls below, matching [NEA’s stall counts](https://data.gov.sg/datasets/d_68a42f09f350881996d83f9cd73ab02f/view). Ten food stalls face the playable aisle. The layout, menus, prices, furniture, bridge across the light well and exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.
 
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Local streets stay level. The expressway renderer uses estimated vertical profiles based on bridge layers and tunnel tags. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
 
@@ -259,6 +260,7 @@ npm run arrivals
 node --import tsx arrivals.ts | python public/map/build_neighbourhoods.py "$TRANSIT/sub25.geojson" "$TRANSIT/trees.geojson" "$TRANSIT/mon.geojson"
 python -B public/map/build_verges.py "$BASE"
 python public/map/build_corners.py "$RIDE"
+python public/map/build_food_centre.py
 node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$TRANSIT/Singapore.osm.pbf"
 npm run curbs
 node --import tsx deck-approach-test.ts --apply
