@@ -53,9 +53,9 @@ export const isFind = (it: Item) =>
   it.k >= 45 ||
   isSite(it) ||
   isMrt(it) ||
-  [1, 2, 3, 5, 6, 9, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 42, 43, 44].includes(
-    it.k,
-  )
+  [
+    1, 2, 3, 5, 6, 9, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 35, 39, 42, 43, 44,
+  ].includes(it.k)
 export function shortName(t: Item) {
   if (t.k === -1) return cbd.get(t.idx!)?.short ?? malls.get(t.idx!)?.short ?? t.name
   if (t.k === -2) return civicByName.get(t.name)?.short ?? t.name
@@ -69,6 +69,7 @@ export function shortName(t: Item) {
 export function souvenirKey(t: Item) {
   if (t.k === gondola || t.k === -7 || t.k === -8 || isAir(t) || isPort(t)) return t.name
   if (t.k === 19 && t.route) return 'bus/' + t.route + '/' + t.dest
+  if (t.k === 35) return t.name
   if (t.k === 61 && bridgeSite(t)) return t.id
   if (t.k >= 0) return 'p' + t.k
   return t.id

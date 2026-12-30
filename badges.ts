@@ -1,7 +1,9 @@
 /** Bake transparent thumbnails of the actual meshes, never screenshots
  * from the network. Run npm run badges after a change to models or names. */
+import './tiles-test'
 import * as T from 'three'
 import { createCanvas, type Canvas } from '@napi-rs/canvas'
+import { Harbour } from './src/harbour'
 import { Game } from './src/game'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -19,6 +21,7 @@ const { IslandMap } = await import('./src/map')
 const { collection, Turntable } = await import('./src/collection')
 const game = new Game()
 const map = new IslandMap(new T.Scene(), game, read('overview'), read('sky').sky)
+game.port = new Harbour(read('harbour'))
 const { first, all } = collection(game, map, {})
 const entries = [first, ...all.map((e) => e.exhibit)]
 const size = 96,
@@ -28,6 +31,7 @@ const ctx = output.getContext('2d')
 const viewer = new Turntable()
 const manifest: Record<string, number> = {}
 for (const [n, item] of entries.entries()) {
+  if (item.name in manifest) throw new Error('Duplicate thumbnail for ' + item.name)
   viewer.select(item)
   const original = viewer.canvas as unknown as Canvas,
     source = original.getContext('2d')

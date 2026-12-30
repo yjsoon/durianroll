@@ -161,7 +161,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
 | `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |
 | `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
-| `npm run badges` | Render transparent thumbnails from the game meshes and update their manifest |
+| `npm run badges` | Render transparent thumbnails from every gallery mesh including the harbour. Run this after changing a model or adding a collectible, then run `npm run test-collection` to check that the icon and name still match |
 | `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of seven junction and bus stop viewpoints |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |

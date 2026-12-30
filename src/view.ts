@@ -290,8 +290,11 @@ export class View {
     else if (t.k === 63) mesh = new T.Mesh(signKeepsake(t), mat)
     else if (t.k === erp) mesh = new T.Mesh(erpModel(this.game.gantries[t.idx!]), mat)
     else if (t.k === overhead) mesh = new T.Mesh(bridgeModel(t, true), mat)
-    else if (t.k === 35) mesh = new T.Mesh(shelter(t.platform?.[0], true), mat)
-    else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
+    else if (t.k === 35) {
+      // Older saved stickers retain the surveyed size, but no platform.
+      const length = t.s === 6 || t.s === 12 || t.s === 9 ? t.s : 0
+      mesh = new T.Mesh(shelter(t.platform?.[0] ?? length, true), mat)
+    } else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
     else if (t.k === -16) {
       mesh = gondolaModel(t.idx!, true)

@@ -2,8 +2,14 @@
  * and leave the original map, stickers and save untouched. */
 import './tiles-test'
 import * as T from 'three'
-import { createCanvas, type Canvas } from '@napi-rs/canvas'
+import { createCanvas, loadImage, type Canvas } from '@napi-rs/canvas'
 import { Harbour } from './src/harbour'
+import { sets } from './src/sets'
+import { makeProp } from './src/items'
+import { specs } from './src/props'
+import { isFind } from './src/districts'
+import cells from './src/finds.json'
+import { badge } from './src/finds'
 import { Game } from './src/game'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -37,6 +43,30 @@ const path = process.argv[2]
 if (path) mkdirSync(path, { recursive: true })
 const entries = [first, ...all.map((a) => a.exhibit), ...tickets]
 assert.equal(new Set(entries.map((e) => e.key)).size, entries.length)
+// A bus ticket uses its deck type on the rail. Everything else has
+// an individual icon, even port objects from the optional data file.
+const staticModels = [first, ...all.map((a) => a.exhibit)]
+const sheet = await loadImage('public/finds.webp')
+const rows = Math.ceil(staticModels.length / 20)
+assert.equal(sheet.width, 20 * 96)
+assert.equal(sheet.height, rows * 96)
+assert.equal(staticModels.length, Object.keys(cells).length, 'Run npm run badges after gallery changes')
+const icons = createCanvas(sheet.width, sheet.height).getContext('2d')
+icons.drawImage(sheet, 0, 0)
+for (const [idx, item] of staticModels.entries()) {
+  assert.equal(badge(item.name), idx, item.name + ' icon missing or moved. Run npm run badges')
+  const pixels = icons.getImageData((idx % 20) * 96, Math.floor(idx / 20) * 96, 96, 96)
+  let painted = 0
+  for (let p = 3; p < pixels.data.length; p += 4) if (pixels.data[p] > 127) painted++
+  assert(painted > 12, item.name + ' has a blank icon')
+}
+const goals = sets.flatMap((set) => set.items)
+assert.equal(new Set(goals).size, goals.length, 'Collection sets must have unique members')
+for (const name of goals) {
+  assert(badge(name), name + ' missing from gallery')
+  const k = specs.findIndex((s) => s[0] === name)
+  if (k >= 0) assert(isFind(makeProp(name, k, 0, 0)), name + ' cannot trigger the award')
+}
 const clipped: string[] = []
 for (const [idx, model] of entries.entries()) {
   viewer.select(model)

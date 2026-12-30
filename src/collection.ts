@@ -10,6 +10,8 @@ import { civicByName } from './districts'
 import { mrtModel, railCode, mrtNames } from './mrt'
 import * as T from 'three'
 import { LiteRenderer } from './lite'
+import { poleHeight } from './platform'
+import { shelter } from './shelter'
 import { signMaterial, postHeight } from './signs'
 import { mat } from './art'
 import { durian } from './durian'
@@ -190,6 +192,14 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k) ? -0.57 : 0.16,
     )
   }
+  add(
+    'Bus stop pole',
+    poleHeight,
+    () => new T.Mesh(shelter(0), mat),
+    'A pole, a stop number and a board of bus services. Look for these where the pavement has no room for a shelter.',
+    false,
+    -1.19,
+  )
   cabinNames.forEach((name, i) => add(name, hang, () => gondolaModel(i), carStories[i], false, -0.62))
   if (g.port) {
     // A class may have several lengths and beams. Quote the smallest
@@ -405,7 +415,9 @@ export class Turntable {
     this.holder.scale.setScalar(0.5 / Math.max(1e-4, Math.sqrt(squared)))
     const proportions = bounds.getSize(new T.Vector3())
     this.radius =
-      exhibit.name.startsWith('Bus ') || exhibit.name === 'Double-decker'
+      exhibit.key.startsWith('service/') ||
+      exhibit.name === 'Double-decker' ||
+      exhibit.name === 'Single-decker'
         ? 1.42
         : proportions.y < 0.47 * Math.max(proportions.x, proportions.z)
           ? 1.522
