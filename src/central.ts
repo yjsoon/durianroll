@@ -129,6 +129,12 @@ export class Central {
       const b = cbd.get(i)!
       if (Math.abs(target.x - b.x) > length + d + 150 || Math.abs(target.z - b.z) > length + d + 150) continue
       const floor = m.position.y
+      // The camera can sit inside the outline and still be outside
+      // the building, under the porte-cochère or on a covered driveway.
+      if (b.arcade && Math.max(cam.y, target.y) <= floor + b.arcade.clearance) {
+        m.visible = !b.arcade.parts.some((p) => crosses(p.wall, floor + b.arcade!.clearance))
+        continue
+      }
       m.visible = !(
         crosses(cbdTower(i)!, floor + b.height) ||
         (b.podiumHeight > 0 && crosses(cbdBase(i)!, floor + b.podiumHeight)) ||

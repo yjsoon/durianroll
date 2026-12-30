@@ -24,7 +24,7 @@ const posted: Record<string, number> = {
   w104661172: 2.8,
   w140087728: 4.5,
 }
-export function decode(row: PassageRow, centre: Sky): Passage {
+export function decode(row: PassageRow, centre: Sky | Pt): Passage {
   const [, cm, kind, source, foot, edges = []] = row
   const clearance = cm / 100
   const limit = posted[source] ?? (cm - Math.max(30, Math.round(cm * 0.06))) / 100

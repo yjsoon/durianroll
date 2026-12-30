@@ -3,41 +3,40 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { Game, marketSites, ring, type Chunk, type Item } from './src/game'
-import { PolyIndex, inPoly } from './src/geo'
+import { Passages, type PassageRow } from './src/passages'
+import { Housing } from './src/housing'
+import { cbd } from './src/cbd'
+import { PolyIndex } from './src/geo'
 import assert from 'node:assert/strict'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 const overview = read('overview'),
   sky = read('sky').sky
 const g = new Game()
+g.configure(overview, sky, marketSites())
+g.housing = new Housing(read('housing'))
+const rows: PassageRow[] = read('passages')
+g.openings = new Passages(
+  rows.filter(([i]) => !cbd.has(i) && !g.omitted.has(i)),
+  sky,
+)
 const list: (Item & { poly: [number, number][] })[] = marketSites().map((s) => ({ ...s, poly: s.points! }))
 for (const name of overview.chunks) {
   const chunk: Chunk = read(name)
   g.passages.add(chunk.r)
-  for (const [h, f, n, r, i] of chunk.b) {
-    if (i === 57235 || i === 57247) continue
-    const [x, z, w, d] = sky[i]
-    const poly = ring(r)
-    list.push({
-      id: 'b' + i,
-      x,
-      z,
-      k: -1,
-      name: n,
-      s: Math.max(w, d, h, 3),
-      yaw: 0,
-      r: Math.hypot(w, d) * 0.5,
-      points: poly,
-      poly,
-    })
+  for (const [, , , r, i] of chunk.b) {
+    if (g.omitted.has(i)) continue
+    g.footprints.set(i, ring(r))
+    const t = g.building(i)
+    list.push({ ...t, poly: t.points! })
   }
 }
 const index = new PolyIndex(list, 16)
 function clear(x: number, z: number) {
   g.x = x
   g.z = z
+  g.underBlock = g.underLink = undefined
   for (const b of index.near(x, z)) {
     if (Math.abs(b.x - x) > b.r + 0.3 || Math.abs(b.z - z) > b.r + 0.3) continue
-    if (inPoly(x, z, b.poly) && !g.passages.has(x, z)) return false
     g.contact(b)
     if (Math.abs(g.x - x) + Math.abs(g.z - z) > 0.05) return false
   }

@@ -127,6 +127,69 @@ def posts(shape, mask, shops):
     return out
 
 
+# These sites have other service drives in addition to the main passage
+# mapped in the source. Keep the surveyed pier edges on the main lane.
+secondary = {5128, 34546, 27152, 77640}
+
+# The custom tower mesh has a different footprint at street level in
+# several cases. Cut the road through that actual lobby perimeter.
+lobbies = {68359, 68415, 71018, 71092, 71373, 71404, 71484, 71489, 74477, 74495}
+
+
+def share_walls(records):
+    # A building part and its enclosing building can contain the same lane.
+    # Draw the most specific walls once. Trim the enclosing walls back to
+    # the shared perimeter. Keep both slabs for independent pickups.
+    shops = json.loads((root.parent.parent / "src/mall-plans.json").read_text())
+    district = json.loads((root / "cbd.json").read_text())
+    skipped = set(district["merged"])
+    for site in shops.values():
+        skipped.update(site["merged"])
+    entries = [
+        (i, h, kind, solids)
+        for i, h, kind, solids, _ in records
+        if i not in skipped and solids
+    ]
+
+    def rank(r):
+        i, _, kind, solids = r
+        return (
+            0
+            if i in lobbies or kind in ("glass", "link")
+            else 1
+            if str(i) in shops
+            else 2,
+            sum(p.area for p in solids),
+            i,
+        )
+
+    entries.sort(key=rank)
+    shapes = np.asarray([sh.union_all(ps) for _, _, _, ps in entries])
+    tree = sh.STRtree(shapes)
+    changes = {}
+    for k, (i, h, kind, solids) in enumerate(entries):
+        if kind != "arcade" or i in lobbies:
+            continue
+        shape = shapes[k]
+        previous = sorted(j for j in tree.query(shape, predicate="intersects") if j < k)
+        overlap = [
+            shapes[j] for j in previous if shape.intersection(shapes[j]).area > 0.6
+        ]
+        if not overlap:
+            continue
+        other = sh.union_all(overlap)
+        if shape.boundary.intersection(other.boundary).length < 0.2:
+            continue
+        result = list(pieces(shape - other))
+        assert (
+            abs(sh.union_all(result + [other]).area - sh.union_all([shape, other]).area)
+            < 2.0
+        )
+        changes[i] = result
+    print(len(changes), "shared lower floors")
+    return changes
+
+
 def build():
     sky = read("sky")["sky"]
     game = [None] * len(sky)
@@ -136,6 +199,11 @@ def build():
         for h, f, n, r, i in t["b"]:
             game[i] = ring(r)
         roads.extend(t["r"])
+    district = json.loads((root / "cbd.json").read_text())["sites"]
+    for site in district:
+        if site["sky"] in lobbies:
+            game[site["sky"]] = ring(site.get("base") or site["tower"])
+            assert [site["x"], site["z"]] == sky[site["sky"]][:2]
     plans = np.asarray(game)
     assert sh.is_valid(plans).all()
     lanes = np.asarray([line(row[2]) for row in roads])
@@ -154,6 +222,8 @@ def build():
         v = -math.sin(yaw) * width / 2
         shops[i].append(sh.LineString([(x - u, z - v), (x + u, z + v)]))
     result = []
+    records = []
+    entrances = []
     for i, ((x, z, b), shape) in enumerate(zip(source(), plans, strict=True)):
         h = sky[i][4]
         assert abs(h - max(1, round(b["h"], 1))) < 0.051, b["id"]
@@ -165,6 +235,7 @@ def build():
         canopy = b.get("k") in ("roof", "shelter", "gazebo", "pavilion")
         if (
             not exact
+            and i not in lobbies
             and minimum < 2.2
             and not canopy
             and sum(d for _, d in features) < 0.32
@@ -174,7 +245,8 @@ def build():
             continue
         p = sh.Point(x + b["p"][0] * 0.1, z + b["p"][1] * 0.1)
         assert (
-            p.distance(shape) < 1
+            i in lobbies
+            or p.distance(shape) < 1
             or not sh.Polygon(
                 [(x + a * 0.1, z + c * 0.1) for a, c in zip(b["p"][::2], b["p"][1::2])]
             ).is_valid
@@ -197,6 +269,25 @@ def build():
                 sh.Polygon([(x + a, z + c) for a, c in wall["poly"]])
                 for wall in exact["lower"]
             ]
+            if i in secondary:
+                mask = sh.union_all(
+                    [
+                        roadmask(roads[j])
+                        for j, _ in features
+                        if any(lanes[j].intersection(p).length > 2.5 for p in solids)
+                    ]
+                )
+                assert not mask.is_empty
+                solids = [part for p in solids for part in pieces(p - mask)]
+        elif i in lobbies:
+            # A low porte-cochère under a taller building. All the service
+            # ramps (including basement access) meet the local street plane.
+            kind = "arcade"
+            lower = 4.05 if i in (68415, 71484, 71373) else 3.8
+            ids = sorted(tree.query(shape, predicate="dwithin", distance=0.61))
+            mask = sh.union_all([roadmask(roads[j]) for j in ids])
+            assert mask.intersects(shape)
+            solids = list(pieces((shape - mask).simplify(0.035)))
         else:
             # Nearby centre lines matter too, including both directions beside
             # load-bearing columns. A service lane can curve inside a building.
@@ -240,8 +331,12 @@ def build():
                 if not solids:
                     kind = "canopy"
                     solids = posts(shape, mask, shops.get(i, []))
+        records.append((i, lower, kind, solids, (mouths, b["id"])))
+
+    trimmed = share_walls(records)
+    for i, lower, kind, solids, (mouths, source_id) in records:
         rows = []
-        for poly in solids:
+        for poly in trimmed.get(i, solids):
             data = encode(poly)
             if len(data) < 6:
                 continue
@@ -269,10 +364,18 @@ def build():
             else:
                 origin = [sky[i][0] * 100, sky[i][1] * 100]
                 rows.append([a - b for a, b in zip(data, origin + data)])
-        row = [i, round(lower * 100), kind, b["id"], rows]
+        row = [i, round(lower * 100), kind, source_id, rows]
         if mouths:
             row.append(mouths)
-        result.append(row)
+        if i in lobbies:
+            assert rows
+            entrances.append(row)
+        else:
+            result.append(row)
+    assert {r[0] for r in entrances} == lobbies
+    (root.parent.parent / "src/cbd-arcades.json").write_text(
+        json.dumps(entrances, separators=(",", ":")) + "\n"
+    )
     assert sum(r[2] in ("link", "glass") for r in result) == len(heights)
     print(Counter(r[2] for r in result))
     raw_data = json.dumps(result, separators=(",", ":")).encode()

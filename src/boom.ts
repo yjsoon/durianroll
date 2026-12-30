@@ -89,16 +89,17 @@ export class Boom {
         if (height < this.y || Math.abs(x - u) > reach + w * 0.5 + 2 || Math.abs(z - v) > reach + b * 0.5 + 2)
           return
         const site = cbd.get(i)
-        if (site) {
+        const plan = g.opening(i)
+        const under = plan && g.d + g.roof <= plan.limit + 1e-7
+        if (site && !under) {
           this.test(cbdTower(i)!, height)
           if (site.podiumHeight) this.test(cbdBase(i)!, site.podiumHeight)
           for (const wing of cbdWings(i) ?? []) this.test(wing.points, wing.height)
         } else {
           const mall = malls.get(i)
-          const footprint = mall?.points ?? g.footprints.get(i)
+          const footprint = cbdBase(i) ?? mall?.points ?? g.footprints.get(i)
           if (!footprint || (g.d <= deckLimit && g.deck(i))) return
-          const plan = g.openings.get(i)
-          if (!plan || g.d + g.roof > plan.limit + 1e-7) {
+          if (!under) {
             this.test(footprint, mall?.podium ?? height)
             if (mall) for (const part of mall.sections) this.test(part.points, part.height)
             return

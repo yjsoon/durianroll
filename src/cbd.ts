@@ -1,6 +1,8 @@
 /** Building IDs refer to the map snapshot. Metres east and south of 103.856 E, 1.285 N. See
  * /map/CBD.txt for site references and where a single ID covers a complex. */
 import * as T from 'three'
+import { decode, type Passage, type PassageRow } from './passages'
+import entrances from './cbd-arcades.json'
 import type { Sky } from './game'
 import { plans, pairs, type PlanPoint } from './cbd-plans'
 import { makeTower } from './cbd-shapes'
@@ -19,6 +21,7 @@ export type CbdTower = {
   roof: number
   angle: number
   podiumHeight: number
+  arcade?: Passage
 }
 // prettier-ignore
 const sites: [number, number, number, number, string, string, string, number][] = [
@@ -86,6 +89,11 @@ export const cbd = new Map<number, CbdTower>(
     },
   ]),
 )
+// Permanent through the streaming boundary, like each tower's podium.
+for (const row of entrances as PassageRow[]) {
+  const site = cbd.get(row[0])!
+  site.arcade = decode(row, [site.x, site.z])
+}
 // Merge individual building parts into their parent sites, including the
 // SGX, OUE Downtown and UIC tower pairs on their shared podiums.
 export const cbdSkip = new Set([71374, 71387, 71019, 74496, 71401, 71402, 71479, 71487, 71477, 71478, 71486])

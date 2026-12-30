@@ -108,6 +108,33 @@ for (const [i, d, flat] of lanes) {
   assert(contact(i, x, z, plan.limit + 0.02) > 0.1, 'exceeds limit ' + i)
   g.passages.remove('fixture')
 }
+// Covered parking and drop-off positions read from the independent road
+// layer. A tall ball at the same point must hit the continuous floor above.
+const drives: [number, number, number][] = [
+  [5128, -19290.3, -6492.9],
+  [27152, -9539.8, -1324.8],
+  [34546, -7556.7, -2281.3],
+  [77640, 444.5, -599.4],
+  [68359, -1275.6, 1012.6],
+  [68415, -1533.2, 1154],
+  [71018, -663.1, -40.5],
+  [71092, -541.4, 214.9],
+  [71373, -638.9, 361],
+  [71404, -872.5, 913.8],
+  [71484, -731.5, 845.2],
+  [71489, -987.7, 663.6],
+  [74477, -354, 414.4],
+  [74495, -99.4, 596.2],
+]
+for (const [i, x, z] of drives) {
+  const plan = g.opening(i)!
+  const t = g.building(i)
+  assert(plan && t.points && inPoly(x, z, t.points), 'driveway ' + i)
+  assert.equal(contact(i, x, z, 0.6), 0, 'under ' + i)
+  assert.equal(g.underLink, plan)
+  assert(contact(i, x, z, plan.limit + 0.012) > 0.2, 'headroom ' + i)
+}
+console.log(drives.length + ' secondary passages and CBD drop-offs, both sides of the height gate')
 const link = g.openings.get(74185)!
 const a: Pt = [-155.9, -1577.85]
 assert.equal(contact(74185, ...a, 4.48), 0)

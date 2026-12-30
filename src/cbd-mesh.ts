@@ -2,7 +2,7 @@
  * All design coordinates are world metres. The buffer is local to the
  * corresponding map entry, so a souvenir can share the same buffers. */
 import * as T from 'three'
-import { area, centroid, dist, lerp, mulberry, type Pt } from './geo'
+import { area, centroid, dist, inPoly, lerp, mulberry, type Pt } from './geo'
 import {
   cbdMaterial,
   entrance,
@@ -307,6 +307,99 @@ export class Tower {
       this.block(ellipse(p, width * 0.12, width * 0.12, 6), y + 2.94, y + 3.1, steel, zinc)
     }
   }
+  /** Cut the covered drive out of the ground floor. Keep the upper
+   * storeys continuous and put doors on the new walls of the recess.
+   * The lamps and illuminated entrance use the shared tower sheet. */
+  driveway(title: Lettering, skin: Skin, bearing: number, trim: number) {
+    const { parts, clearance: h } = this.site.arcade!
+    this.cap(this.base, h, 0xc0bcae, true)
+    for (const { wall } of parts) {
+      const ring = clockwise(wall)
+      this.walls(ring, ring, 0, h, skin, 1)
+      let best = -Infinity,
+        back = -Infinity
+      let door = -1,
+        dropoff = -1
+      for (let i = 0; i < ring.length; i++) {
+        const { span, dir, along } = edge(ring[i], ring[(i + 1) % ring.length])
+        if (span < 4.7) continue
+        const q = along(0.5, 1)
+        if (inPoly(...q, this.base) && !parts.some((p) => inPoly(...q, p.wall)) && span > back) {
+          dropoff = i
+          back = span
+        }
+        const score = Math.min(1, span / 16) * 2 + Math.cos(dir - bearing)
+        if (score > best) {
+          best = score
+          door = i
+        }
+      }
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i],
+          b = ring[(i + 1) % ring.length]
+        const { span, along } = edge(a, b)
+        if (span < 1.28) continue
+        const panel = (
+          left: number,
+          right: number,
+          low: number,
+          high: number,
+          depth: number,
+          tone: number,
+          patch: Patch = flat,
+        ) => {
+          const u = along(left / span, depth),
+            v = along(right / span, depth)
+          this.quad(point(v, low), point(u, low), point(u, high), point(v, high), tone, patch)
+        }
+        panel(0, span, 0, 0.24, 0.025, dark)
+        panel(0, span, h - 0.61, h, 0.041, trim)
+        if (span < 3.4) continue
+        panel(0.14, span - 0.14, h - 0.29, h - 0.2, 0.052, 0xffe6ab)
+        const bay = along(0.5, 0.95)
+        const covered = inPoly(...bay, this.base) && !parts.some((p) => inPoly(...bay, p.wall))
+        if (covered) {
+          // Recessed soffit strips and a low row of safety markers. Lay
+          // flat fixtures against the ceiling instead of hanging obstacles
+          // into the usable height of the lane.
+          const n = Math.ceil(span / 5.8)
+          for (let j = 0; j < n; j++) {
+            const u = (span * (j + 0.5)) / n
+            const light = (half: number, depth: number, y: number, tone: number) => {
+              const corners = [
+                along((u - half) / span, 1 - depth),
+                along((u + half) / span, 1 - depth),
+                along((u + half) / span, 1 + depth),
+                along((u - half) / span, 1 + depth),
+              ]
+              if (corners.every((q) => inPoly(...q, this.base)))
+                this.quad(
+                  point(corners[3], y),
+                  point(corners[2], y),
+                  point(corners[1], y),
+                  point(corners[0], y),
+                  tone,
+                )
+            }
+            light(0.88, 0.177, h - 0.018, 0x4a5b6e)
+            light(0.79, 0.131, h - 0.04, 0xfff2c7)
+            panel(u - 0.116, u + 0.116, 0.13, 0.25, 0.044, 0xffda79)
+          }
+        }
+        if (i !== door && i !== dropoff) continue
+        const c = span * 0.5,
+          w = Math.min(3.4, span * 0.32)
+        panel(c - w, c + w, 0, h - 0.8, 0.084, 0xffffff, entrance(this.site.index % 4))
+        panel(c - w - 0.12, c + w + 0.12, h - 0.91, h - 0.17, 0.1, 0x143448)
+        this.plaque(a, b, h - 0.54, title, Math.min(5.5, w * 1.91), 0.65, 0.146)
+        for (const side of [-1, 1]) {
+          const u = c + side * w
+          panel(u - 0.093, u + 0.093, 0, h - 0.16, 0.121, trim)
+          panel(u - 0.028, u + 0.028, 0.29, h - 0.51, 0.131, 0xffefc6)
+        }
+      }
+    }
+  }
   /** A ground-level lobby with a shaded entry on the longest public edge. */
   lobby(r: Pt[], top: number, title: Lettering, skin: Skin = 'marble', bearing = 1.5) {
     if (this.far) {
@@ -314,11 +407,18 @@ export class Tower {
       return
     }
     const h = Math.min(7.7, top)
-    this.block(r, 0, h, skin, zinc, 1)
+    this.block(r, this.site.arcade?.clearance ?? 0, h, skin, zinc, 1)
     if (top > h) this.block(inset(r, 0.993), h, top, 'mall', 'service')
     const choices = r.map((p, i) => ({ ...edge(p, r[(i + 1) % r.length]), i }))
     const variant = this.site.index % 4
     const trim = [cream, 0xe0b279, 0x9fcdc1, 0x9fbccf][variant]
+    if (this.site.arcade) {
+      const y = (this.site.arcade.clearance + h) / 2
+      const capH = Math.min(1.75, (h - this.site.arcade.clearance) * 0.75)
+      this.driveway(title, skin, bearing, trim)
+      for (const dir of [bearing, bearing + Math.PI]) this.word(r, dir, y, title, 13, capH, 0.24)
+      return
+    }
     for (const side of [0, 1]) {
       const facing = bearing + Math.PI * side
       const score = (f: (typeof choices)[number]) => Math.cos(f.dir - facing) + Math.min(f.span / 20, 1)

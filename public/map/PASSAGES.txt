@@ -14,6 +14,9 @@ https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f607
 The 12 original through-road cuts use the lower and mouths contours in
 the island tiles, including the centre pier at NUS Business Link. Their
 source building IDs match scripts/island/passages.py in Fly Around SG.
+Four of those buildings have an additional service drive in the road
+layer. The lower contours are cut back for these drives as well. Where
+a podium and tower occupy the same street level, they share walls.
 The local game ground is level. Soffit heights are estimates relative
 to that ground. Gameplay limits account for overhead trim and include
 the mapped 4.5 m restriction on Victoria Street, 2.6 m at NTU S4 and
@@ -27,7 +30,24 @@ a parking garage, work site or covered drop-off. Some upper floors have
 a mapped minimum height or shelter tag. Buildings with playable HDB
 void decks or custom models use their own plans.
 
-Rebuild after generating the map, shops and housing, including the deck
+Ten CBD towers use their custom street perimeter from /map/cbd.json.
+Covered drives, parking lanes and basement approaches are laid out on
+one level. The lower plans use the same centimetre format as passages.bin.
+Their adapted database is available under ODbL 1.0 at
+https://github.com/yjsoon/durianroll/blob/main/src/cbd-arcades.json
+
+These are the source ways for the service drives and lanes. Illustrative
+entrances, ceiling heights, fixtures and signs are drawn in the game.
+NTU S3 w544824711, NUS w767312265 and w884570184, Rochester w1021819921,
+Marina Centre w542186310. Oasia w610312031, UOB Plaza w1200993066,
+Keppel South Central w1228196504 and w1228196506 to w1228196508,
+Republic Plaza w827210935, w850208986 and w850208987, CapitaGreen
+w1450417624, OUE Downtown w47345008, V on Shenton w1253208511 to
+w1253208514, Frasers Tower w1253902992 and w1253902993, The Sail
+w824503645, Marina Bay Residences w1090373248. Some lanes are private.
+The game makes no claims about real vehicle access or permissions.
+
+Rebuild after generating the map, malls, shops and housing, including the deck
 approach check. Use Python 3.11+, NumPy and Shapely 2.1+.
 python -B public/map/build_passages.py /path/to/fly-around-sg
 

@@ -363,12 +363,16 @@ export class Game {
     })
     return active
   }
+  opening(i: number) {
+    const site = cbd.get(i)
+    return site ? site.arcade : this.openings.get(i)
+  }
   // Upper floors only intervene when there isn't room for the entire ball.
   // Always keep the actual edges of the ground-floor walls and piers solid.
   private visitPassage(t: Item, d: number) {
-    if (t.idx === undefined || !t.points || cbd.has(t.idx)) return false
-    const plan = this.openings.get(t.idx)
-    if (!plan) return d <= 3.6 && this.passages.has(this.x, this.z, t.points)
+    if (t.idx === undefined || !t.points) return false
+    const plan = this.opening(t.idx)
+    if (!plan) return !cbd.has(t.idx) && d <= 3.6 && this.passages.has(this.x, this.z, t.points)
     if (d + this.baseHeight > plan.limit + 1e-7) return false
     if (polygon(this.x, this.z, t.points, 0).distance <= d * 0.5 + 0.16) {
       if (!this.underLink || plan.limit < this.underLink.limit) this.underLink = plan
@@ -774,7 +778,7 @@ export class Game {
     const tower = cbd.get(i),
       mall = malls.get(i)
     const top = block[4]
-    if (!tower && (this.visitDeck(t, d) || this.visitPassage(t, d))) return
+    if ((!tower && this.visitDeck(t, d)) || this.visitPassage(t, d)) return
     const body =
       t.points && (d <= 58 || tower || mall)
         ? polygon(this.x, this.z, t.points, tower?.podiumHeight || mall?.podium || top)

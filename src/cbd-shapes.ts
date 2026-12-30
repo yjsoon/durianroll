@@ -265,10 +265,12 @@ function oasia(b: Tower) {
   const form = (s: number) => rect(c, s, s, a, Math.min(7, s * 0.21))
   const outside = b.far ? form(45) : b.ring
   const core = form(23)
-  b.block(core, 0, 165, 'black', steel, 26)
+  const soffit = b.far ? 0 : b.site.arcade!.clearance
+  if (!b.far) b.driveway('oasia', 'mall', 0.165, vermilion)
+  b.block(core, soffit, 165, 'black', steel, 26)
   const slab = form(42)
   for (const [y0, y1, n] of [
-    [0, 23, 4],
+    [soffit, 23, 4],
     [41, 73, 7],
     [92, 123, 7],
     [142, 161, 5],
@@ -284,7 +286,7 @@ function oasia(b: Tower) {
     for (const end of [-1, 1]) {
       const pos = frame(c, a)(sign * 15.6, end * 15.6)
       const r = rect(pos, 12.2, 12.2, a, b.far ? 0 : 3.6)
-      b.block(r, 0, 163, 'lattice', vermilion)
+      b.block(r, soffit, 163, 'lattice', vermilion)
       const patch = rect(pos, 12.8, 12.9, a, 3.6)
       if (!b.far)
         for (let i = 0; i < 5; i++) {
@@ -314,7 +316,7 @@ function oasia(b: Tower) {
     const { span, along, dx, dz } = longSide(outside, i)
     const count = Math.max(1, Math.round(span / (b.far ? 6.8 : 2.4)))
     for (const [lo, hi] of [
-      [0, 23],
+      [soffit, 23],
       [41, 73],
       [92, 123],
       [142, 161],

@@ -6,7 +6,8 @@ coordinates, its own shape, windows, colours and roof, and a short
 note in the collection. The game draws all signs from plain text.
 Tenant names help identify the buildings. They imply no endorsement.
 No third-party photographs, commercial logo artwork or 3D assets are
-included in the models.
+included in the models. See PASSAGES.txt for service drives at ten
+sites and the additional ground contours cut from the podiums.
 
 Map data and changes
 
