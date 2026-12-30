@@ -27,3 +27,48 @@ for (const at of [
 ])
   assert.equal(readLocation(new URLSearchParams('at=' + at)), undefined)
 console.log('Shared outing round-trips, Singapore coordinates and invalid input passed.')
+
+import { clearViewpoint } from './src/location'
+import { polygon } from './src/contact'
+import { cbdBase, cbd } from './src/cbd'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { Boom } from './src/boom'
+const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
+const street = new Game()
+street.configure(read('overview'), read('sky').sky, [])
+const tile = read('-1_0')
+street.passages.add(tile.r)
+for (const [, , , p, i] of tile.b)
+  if (!cbd.has(i))
+    street.footprints.set(
+      i,
+      Array.from({ length: p.length / 2 }, (_, k) => [p[k * 2], p[k * 2 + 1]]),
+    )
+Object.assign(street, { x: start.x, z: start.z, yaw: start.yaw, d: 0.6, onDeck: false })
+clearViewpoint(street)
+assert.equal(street.x, start.x)
+assert.equal(street.z, start.z)
+const boom = new Boom()
+const cast = (dt = 0) => boom.measure(street, street.d, street.d * 3.81, 0.1, 0, dt, 0)
+assert.deepEqual(cast(), { radius: street.d * 3.81, lift: 0 })
+for (const [idx, t] of cbd) {
+  const plan = cbdBase(idx)!
+  // Start at an actual wall. Some sites cover more than one building part.
+  const [x, z] = plan[0]
+  Object.assign(street, { x, z, d: 1 })
+  clearViewpoint(street)
+  assert(polygon(street.x, street.z, plan, t.height).distance >= 0.49, t.name)
+  assert(Math.hypot(street.x - x, street.z - z) < 47, t.name)
+}
+Object.assign(street, { x: -717.6, z: 707, d: 1, yaw: 2.09 })
+const close = cast()
+assert(close.lift >= 0 && close.radius < 3.81 && close.radius >= 2.28)
+street.yaw -= Math.PI
+const away = cast(1 / 60)
+assert(away.radius > close.radius && away.radius < 3.81)
+for (let j = 0; j < 180; j++) cast(1 / 60)
+assert(cast(1 / 60).radius > 3.8)
+assert.equal(street.elapsed, 0)
+assert.equal(street.count, 0)
+console.log('Clear coordinate preserved, blocked starts resolved, camera moves in and eases back out at SGX.')

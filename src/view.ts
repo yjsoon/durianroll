@@ -1,6 +1,7 @@
 import { makeFlight, placeFlights, type Flight } from './flight'
 import { roadModel } from './vehicles'
 import { passengerCar, bodyVariant } from './fleet'
+import { Boom } from './boom'
 import { Sightline } from './sightline'
 import { tradeWinds } from './tropics'
 import { civicByName, isSite, keepsake } from './districts'
@@ -33,6 +34,7 @@ const axis = new T.Vector3(),
   temp = new T.Vector3()
 export class View {
   renderer: T.WebGLRenderer | LiteRenderer
+  private boom = new Boom()
   private sightline = new Sightline()
   camera = new T.PerspectiveCamera(62, 1, 0.04, 1250)
   scene = new T.Scene()
@@ -171,6 +173,7 @@ export class View {
   arrive() {
     this.tilt = 0
     this.zoom = 1
+    this.boom.reset()
     this.rise = 0
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
@@ -369,7 +372,7 @@ export class View {
     if (indoor)
       pitch = 0.096 + 0.09 * clamp((d - 0.7) / 1.23, 0, 1) + 0.205 * clamp((u - 30) / 6, 0, 1) + this.tilt
     this.seaBlend = g.sea ? (!dt ? 1 : this.seaBlend + (1 - this.seaBlend) * (1 - Math.exp(-dt * 1.82))) : 0
-    const radius =
+    const desired =
       T.MathUtils.lerp(
         d *
           (3.81 - portrait * 0.68 + (indoor ? 1.34 * portrait * clamp(1.8 - d, 0, 1) : 0)) *
@@ -377,33 +380,10 @@ export class View {
         Math.max(d * 2.855, 5340),
         this.seaBlend,
       ) * this.zoom
-    // Retain a clear view in narrow streets by pitching up over nearby roofs.
-    let rise = 0
-    if (!g.sea && !indoor) {
-      const range = Math.min(270, radius)
-      for (const i of this.map.details.keys()) {
-        const [u, v, w, h, height] = g.sky[i],
-          along = (x - u) * s + (v - z) * c
-        if (along < -w || along > range + w || Math.abs((x - u) * c + (z - v) * s) > Math.hypot(w, h) * 0.59)
-          continue
-        const pts = g.footprints.get(i)
-        if (!pts || height < this.crest + 0.19 * d) continue
-        // Test both shoulders, including a corner that can pass below the
-        // centre ray. Only pitch over a roof we could plausibly see over.
-        const cuts: number[] = []
-        for (const offset of [0, -0.407 * d, 0.407 * d]) {
-          cuts.length = 0
-          polygonCuts([x + c * offset, z + s * offset], [x - s * range, z + c * range], pts, cuts)
-          for (const q of cuts) {
-            const dy = height + 0.65 - this.crest - 0.19 * d
-            if (dy <= 0) continue
-            const wanted = Math.atan2(dy, range * q) - pitch + 0.035
-            rise = Math.max(rise, Math.min(0.56, wanted))
-          }
-        }
-      }
-    }
-    this.rise += (Math.min(rise, 0.59) - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 6.8 : 4.5)))
+    const { radius, lift: rise } = this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)
+    this.rise = dt
+      ? this.rise + (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 10 : 4.5)))
+      : rise
     pitch = T.MathUtils.lerp(
       clamp(pitch + this.rise, 0.03, 1.285),
       clamp(0.99 + this.tilt, 0.49, 1.32),

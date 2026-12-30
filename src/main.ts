@@ -1,4 +1,4 @@
-import { readLocation } from './location'
+import { clearViewpoint, readLocation } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { airportAngle, changi } from './changi'
@@ -63,6 +63,7 @@ async function launch() {
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true)
       game.onDeck = here.hall
+      clearViewpoint(game)
       map.dirty = true
       view.arrive()
     } else {

@@ -1,3 +1,6 @@
+import { box, surfaces, type Contact } from './contact'
+import { cbd } from './cbd'
+import type { Item } from './items'
 import type { Game } from './game'
 import { hallLocal } from './market'
 
@@ -46,4 +49,75 @@ export function rollLink(url: string, g: Game) {
     (g.indoors ? '&deck=2' : '')
   path.hash = ''
   return path.href
+}
+
+/** A coordinate copied from another map can land inside an outer wall.
+ * Keep exact points when clear. Resolve a blocked street-level start
+ * against the same walls as the game without collecting or running time. */
+export function clearViewpoint(g: Game) {
+  if (g.indoors || g.d >= 10) return
+  const { x, z, d } = g
+  const margin = d * 0.5 + 0.035
+  const obstacles: Item[] = []
+  g.nearby(x, z, 510, (i) => {
+    const [u, v, w, b] = g.sky[i]
+    if (!g.taken.buildings[i] && Math.abs(x - u) < w / 2 + 245 && Math.abs(z - v) < b / 2 + 245)
+      obstacles.push(g.building(i))
+  })
+  for (const t of g.special)
+    if (Math.hypot(t.x - x, t.z - z) < t.r + 250 && !g.taken.has(t.id)) obstacles.push(t)
+
+  function nearest(u: number, v: number) {
+    let closest: Contact | undefined
+    for (const t of obstacles) {
+      if (Math.abs(u - t.x) > t.r + margin + 1 || Math.abs(v - t.z) > t.r + margin + 1) continue
+      if (t.k === -1 && t.points && !cbd.has(t.idx!) && d <= 3.6 && g.passages.has(u, v, t.points)) continue
+      const hits =
+        t.k === -1 && !t.points
+          ? [
+              box(
+                u,
+                v,
+                t.x,
+                t.z,
+                t.yaw,
+                g.sky[t.idx!][5] || g.sky[t.idx!][2],
+                g.sky[t.idx!][6] || g.sky[t.idx!][3],
+                t.height!,
+              ),
+            ]
+          : surfaces(t, u, v, d)
+      for (const hit of hits) {
+        if (hit.distance >= margin || (hit.bottom ?? 0) > d || hit.top < d * 0.25) continue
+        if (!closest || hit.distance < closest.distance) closest = hit
+      }
+    }
+    return closest
+  }
+  let u = x,
+    v = z
+  for (let n = 0; n < 9; n++) {
+    const hit = nearest(u, v)
+    if (!hit) {
+      g.x = u
+      g.z = v
+      return
+    }
+    const shift = margin - hit.distance + Math.min(0.2, d * 0.25)
+    u += shift * hit.nx
+    v += shift * hit.nz
+  }
+  // Escape shared party walls and adjoining feet of a complex. Expand
+  // the search around the requested spot, starting in the view direction.
+  for (let r = margin * 1.3; r < 240; r = r * 1.27 + 0.48)
+    for (let n = 0; n < 32; n++) {
+      const angle = g.yaw + (n * Math.PI) / 16
+      u = x + Math.sin(angle) * r
+      v = z - Math.cos(angle) * r
+      if (!nearest(u, v)) {
+        g.x = u
+        g.z = v
+        return
+      }
+    }
 }

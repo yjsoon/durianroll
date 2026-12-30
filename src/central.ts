@@ -55,7 +55,7 @@ export class Central {
     }
     return draw
   }
-  cover(cam: T.Vector3, target: T.Vector3, d: number) {
+  cover(cam: T.Vector3, target: T.Vector3, d: number, shader = false) {
     if (!this.root.visible || d > 630) return
     const dx = cam.x - target.x,
       dz = cam.z - target.z,
@@ -64,6 +64,10 @@ export class Central {
     const cuts: number[] = []
     const crosses = (plan: Pt[], height: number) => {
       if (height < target.y - 0.4 * d) return false
+      // A camera inside a tower sees the back of its windows. Hide only
+      // that building until the lens clears it. The GPU can cut through
+      // other obstructions without dropping the rest of the skyline.
+      if (shader) return cam.y < height && inPoly(cam.x, cam.z, plan)
       for (const o of [0, -0.28, 0.28]) {
         const x = target.x + (dz * d * o) / length,
           z = target.z - (dx * d * o) / length

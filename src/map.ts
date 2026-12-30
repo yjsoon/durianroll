@@ -879,7 +879,7 @@ export class IslandMap {
     const m = this.horizon,
       g = this.game
     this.hall.cover(g, cam)
-    if (!shader) this.central.cover(cam, target, d)
+    this.central.cover(cam, target, d, shader)
     if (this.railway.root.visible) this.railway.cover(cam, target, d)
     if (d < 60) this.cutProps(cam, target, d)
     if (shader) return
