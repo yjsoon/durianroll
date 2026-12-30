@@ -1,16 +1,45 @@
-import { spots, canTake, type Game, type Item } from './game'
+import { spots, canTake, requirement, type Game, type Item } from './game'
 import { aisle, hallLocal } from './market'
+import { isSite, shortName } from './districts'
+import { inPoly } from './geo'
+import { isMrt } from './mrt-data'
 import { specs } from './props'
 
 export const stages = [
-  0.42, 1, 2, 4, 8, 16, 35, 48, 100, 250, 500, 1000, 1600, 4000, 10000, 20000, 40000, 200000,
+  0.42, 1, 2, 4, 8, 16, 35, 48, 100, 250, 500, 1000, 1600, 4000, 10000, 20000, 38560, 51176, 203024, 210000,
 ]
 export function progress(d: number) {
   const next = stages.findIndex((s) => s > d)
   return next < 1 ? 1 : (d - stages[next - 1]) / (stages[next] - stages[next - 1])
 }
+const localNames: [string, number, number, number][] = [
+  ['Redhill', -4272, -728, 637],
+  ['Havelock', -2146, -489, 491],
+  ['Outram', -1876, 462, 434],
+  ['Maxwell', -1294, 482, 253],
+  ['Tanjong Pagar', -1180, 997, 441],
+  ['Raffles Place', -583, 121, 259],
+  ['Shenton Way', -655, 707, 301],
+  ['Bayfront', 165, 372, 385],
+  ['Civic District', -621, -675, 465],
+  ['Clarke Quay', -1234, -443, 427],
+  ['Marina South', 373, 1363, 800],
+  ['Gardens by the Bay', 730, 660, 516],
+]
 export function place(g: Game) {
-  if (g.sea) return 'Singapore Strait'
+  if (g.won) return 'Singapore'
+  if (Math.hypot(g.x - 14893, g.z + 8314) < 3090 && !g.sea) return 'Changi Airport'
+  if (g.sea) {
+    const nearest = g.islands.find(
+      (i) =>
+        i.idx !== 0 &&
+        !g.taken.has(i.id) &&
+        Math.hypot(g.x - i.x, g.z - i.z) < Math.min(2700, i.s * 0.68 + 1100),
+    )
+    if (nearest) return nearest.name
+    const main = g.islands.at(-1)
+    if (!main || !inPoly(g.x, g.z, main.points)) return g.z < -8200 ? 'Straits of Johor' : 'Singapore Strait'
+  }
   if (g.indoors) return 'Tiong Bahru'
   if (g.showcase > 0) return 'Marina Bay'
   const { x, z } = g
@@ -20,6 +49,7 @@ export function place(g: Game) {
     for (const [u, v, s] of g.traffic.data.centres)
       if (s.length < 25 && Math.hypot(u - x, v - z) < 50) return s
   }
+  for (const [s, x1, z1, r] of localNames) if (Math.hypot(x - x1, z - z1) < r) return s
   let dist = Infinity,
     name = 'Singapore'
   for (const [s, u, v] of spots) {
@@ -60,7 +90,9 @@ export function pickupTone(t: Item, g: Game) {
   // Give larger things more weight without turning repeated pickups
   // into a tune. The slight variation is stable across replays.
   const variation = ((g.count * 137) % 167) / 167
-  if (t.k === -2) return t.id === 'LMarina Bay Sands' ? 1175 : 920 + variation * 161
+  if (t.k === -8) return 410
+  if (t.k === -7) return 336
+  if (isSite(t)) return t.id === 'LMarina Bay Sands' ? 1175 : 920 + variation * 161
   if (t.k === -3) return 540 + variation * 187
   if (t.k === 19) return 283
   if (t.k === -1) return 204 + variation * 128
@@ -70,6 +102,19 @@ export function pickupTone(t: Item, g: Game) {
 export function caption(t: Item) {
   if (t.id === 'i0') return 'Win liao lor!'
   if (t.id === 'LMarina Bay Sands') return 'Got the whole SkyPark!'
+  if (t.k === -9) return 'Last call for boarding!'
+  if (t.k === -10) return 'Next stop, Jewel!'
+  if (t.k === -11) return 'Where’s my luggage?'
+  if (t.k === -8) return 'Next stop, durian!'
+  if (t.k === -7) return 'Track works today!'
+  if (t.k === -5) return 'Exit here, lah!'
+  if (t.k === -6) return 'Platform coming along!'
+  if (t.k === -1 && isSite(t)) return 'CBD in the bag!'
+  if (t.id === 'LMerlion') return 'Shiok, free shower!'
+  if (t.id === 'LEsplanade') return 'Family reunion!'
+  if (t.id === 'market') return 'Dabao the whole market!'
+  if (t.id === 'LSingapore Flyer') return 'One more spin!'
+  if (t.id === 'i1') return 'Book out, lor!'
   return t.k >= 0
     ? specs[t.k][2]
     : t.k === -3
@@ -80,28 +125,79 @@ export function caption(t: Item) {
 }
 // Don't let a flurry of tiny objects immediately overwrite the bus or
 // landmark the player just collected.
+export function impact(g: Game) {
+  const t = g.lastImpact
+  if (!t || g.elapsed - g.lastHit > 1.35 || g.taken.has(t.id) || g.sea || g.hitPower < 0.29) return ''
+  const climb = t.k < 0 && t.height && t.height < g.d * 1.12 && t.height > g.d * 0.81
+  return shortName(t) + ' · ' + (climb ? 'Boost to climb' : 'Collect at ' + requirement(t.s * 4))
+}
+export const knockTone = (power: number) => 165 - Math.min(72, power * 55)
 export class Ticker {
   item?: Item
   until = -1
   priority = 0
   add(t: Item, g: Game) {
-    const landmark = t.k === -2 || t.k === -3
-    const score = landmark ? 4 : t.k === 19 ? 3 : t.k === -1 ? 1 : 2
-    if (
-      !landmark &&
-      (t.s / g.visual < 0.032 ||
-        this.until - g.elapsed > (this.priority > score ? 0 : this.priority === 1 ? 0.92 : 1.36))
-    )
-      return false
+    if (g.sea && t.k !== -3 && t.k !== -9) return false
+    const landmark = isSite(t) || t.k <= -9 || t.k === -3 || t.k === -8 || t.k === -6
+    const score =
+      t.id === 'LMarina Bay Sands' || t.k === -3
+        ? 8
+        : t.k === -9 || t.k === -8
+          ? 7
+          : t.k === -2
+            ? 6
+            : landmark
+              ? 5
+              : t.k === 19 || isMrt(t) || t.k >= 45
+                ? 4
+                : t.k === -1
+                  ? 1
+                  : 2
+    const remaining = this.until - g.elapsed
+    if (!landmark && !isMrt(t) && t.k < 45 && t.s / g.visual < 0.032) return false
+    if (remaining > 0 && score < 8) {
+      if (
+        score < this.priority ||
+        (score === this.priority && (remaining > (score >= 5 ? 1.1 : 0.94) || this.item?.name === t.name))
+      )
+        return false
+    }
     this.priority = score
     this.item = t
-    this.until = g.elapsed + (landmark ? 2.78 : 1.94)
+    this.until = g.elapsed + (score === 8 ? 3.19 : landmark ? 2.78 : 1.94)
     return true
   }
 }
 export type GoalPoint = { name: string; x: number; z: number }
 export function objective(g: Game, last: number): GoalPoint | undefined {
-  if (g.sea) return g.islands.find((i) => !g.taken.has(i.id))
+  if (g.sea) return g.nextIsland
+  if (g.spotting && g.air) {
+    if (g.jetCount < 3) {
+      let nearest: Item | undefined,
+        distance = Infinity
+      for (const t of g.air.byId.values()) {
+        if (
+          t.k !== -9 ||
+          !t.active ||
+          !g.eligible(t) ||
+          t.lift > g.visual * 0.68 ||
+          g.finds.some((it) => it.name === t.name)
+        )
+          continue
+        const d = Math.hypot(g.x - t.x, g.z - t.z) + (t.parked ? 0 : 750)
+        if (d < distance) {
+          nearest = t
+          distance = d
+        }
+      }
+      if (nearest) return nearest
+    } else {
+      const t =
+        g.special.find((t) => t.name === 'Changi Control Tower' && g.eligible(t)) ??
+        g.special.find((t) => t.name === 'Jewel Changi Airport' && g.eligible(t))
+      if (t) return t
+    }
+  }
   const hotel = g.special.find((i) => i.id === 'LMarina Bay Sands')
   if (hotel && !g.taken.has(hotel.id) && canTake(g.d, hotel.s)) return hotel
   if (g.elapsed - last < 5) return
@@ -128,6 +224,11 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
   }
   if (g.indoors) return best ?? { name: 'Seng Poh Road', ...aisle(34, 0) }
   for (const site of g.special) consider(site)
+  if (g.air) for (const t of g.air.parked) consider(t)
+  if (g.mrt && g.d > 12)
+    for (const rail of g.mrt.near(g.x, g.z, Math.max(200, g.d * 1.25))) {
+      if (rail.active && rail.k !== -8) consider(rail)
+    }
   // Above street scale, static props disappear. The skyline is always
   // available, so the compass can point to a genuinely eligible building
   // even if the player has rolled out to sea or through a cleared area.
@@ -135,7 +236,7 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
     let radius = Math.max(280, g.d * 1.8)
     const search = (i: number) => {
       const [x, z, w, l, h] = g.sky[i]
-      const size = Math.max(3, w, l, h)
+      const size = g.buildingSize(i)
       if (!canTake(g.d, size) || g.taken.buildings[i]) return
       const rank = Math.hypot(x - g.x, z - g.z) / (0.4 + (4 * size) / g.d)
       if (rank < score) {

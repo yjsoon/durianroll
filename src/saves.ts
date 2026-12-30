@@ -1,5 +1,10 @@
 import type { Game, Item } from './game'
 import { specs } from './props'
+import { maxCargo } from './cargo'
+import { finalSize, islandGain } from './islands'
+import { isAir } from './aviation'
+import { isMrt } from './mrt-data'
+import type { Stroke } from './trail'
 import { signCount } from './signs'
 
 // A locked-down browser can still play in memory. A normal tab retains its
@@ -58,6 +63,8 @@ function validSticker(g: Game, value: Sticker) {
     !vector(value.q, 4)
   )
     return false
+  if (isAir(it)) return g.air?.byId.get(it.id)?.idx === it.idx && g.air?.byId.get(it.id)?.k === it.k
+  if (isMrt(it)) return g.mrt?.byId.get(it.id)?.k === it.k
   if (it.k === -1) return Number.isInteger(it.idx) && !!g.sky[it.idx!]
   if (it.k === -2) return g.special.some((i) => i.id === it.id)
   if (it.k === -3) return g.islands.some((i) => i.id === it.id && i.idx === it.idx)
@@ -65,6 +72,29 @@ function validSticker(g: Game, value: Sticker) {
     return false
   if (it.route && (typeof it.route !== 'string' || typeof it.dest !== 'string')) return false
   return it.k >= 0 && it.k < specs.length
+}
+// Offshore rolls can sweep away over 100,000 buildings. Store the static
+// building IDs as a packed bit set. The remaining IDs are kept verbatim,
+// including transit tickets, moving actors and individual street furniture.
+export function inventory(g: Game) {
+  const taken: string[] = []
+  let bits = ''
+  if (g.taken.size >= 128) {
+    const packed: number[] = []
+    const src = g.taken.buildings
+    for (let i = 0; i < src.length; i += 8) {
+      let b = 0
+      for (let bit = 0; bit < 8; bit++) b |= (src[i + bit] || 0) << bit
+      packed.push(b)
+    }
+    // Index zero is the low bit. Trailing zero bytes carry no information.
+    while (packed.length && packed.at(-1) === 0) packed.pop()
+    if (packed.length) bits = btoa(String.fromCharCode(...packed))
+  }
+  for (const id of g.taken)
+    if (!bits || id[0] !== 'b' || !/^b(0|[1-9]\d*)$/.test(id) || !g.taken.buildings[Number(id.slice(1))])
+      taken.push(id)
+  return { taken, bits }
 }
 export function readRoll(slot: string, g: Game) {
   const s = savedObject(slot)
@@ -75,17 +105,65 @@ export function readRoll(slot: string, g: Game) {
     Math.abs(s.x) > 30000 ||
     Math.abs(s.z) > 22000 ||
     s.d < 0.6 ||
-    s.d > 200000 ||
+    s.d > finalSize ||
     s.count < 0 ||
     s.elapsed < 0
   )
     return
+  const taken = s.taken.filter((id: unknown) => typeof id === 'string') as string[]
+  if (typeof s.bits === 'string' && s.bits.length && s.bits.length <= Math.ceil(g.sky.length / 24) * 4) {
+    try {
+      const bits = atob(s.bits)
+      for (let i = 0; i < bits.length; i++) {
+        const byte = bits.charCodeAt(i)
+        if (!byte) continue
+        for (let k = 0; k < 8; k++)
+          if (byte & (1 << k) && i * 8 + k < g.sky.length) taken.push('b' + (i * 8 + k))
+      }
+    } catch {
+      /* Invalid compressed data doesn't affect the other IDs. */
+    }
+  }
+  const islands = g.islands.filter((i) => taken.includes(i.id))
+  const migration = s.sea === true && s.version !== 4 && taken.includes('LMarina Bay Sands')
+  const diameter = migration
+    ? Math.max(s.d, 1600 + islands.reduce((sum, t) => sum + (t.idx ? islandGain(t.area) : 0), 0))
+    : (s.d as number)
+  const trail: Stroke[] = Array.isArray(s.trail)
+    ? s.trail
+        .slice(-24000)
+        .filter(
+          (p: unknown) =>
+            vector(p, 3) && Math.abs(p[0]) < 35000 && Math.abs(p[1]) < 30000 && p[2] > 0 && p[2] <= 6100,
+        )
+    : []
+  const finds: Item[] = Array.isArray(s.finds)
+    ? s.finds
+        .slice(0, 2500)
+        .filter(
+          (item: Item) =>
+            typeof item?.name === 'string' &&
+            item.name.length < 160 &&
+            validSticker(g, { item, p: [0, 0, 0], q: [0, 0, 0, 1], s: 1, d: 1 }),
+        )
+    : []
+  if (!finds.length)
+    for (const item of [...g.special, ...islands]) if (taken.includes(item.id)) finds.unshift(item)
   // Only the persisted fields can replace gameplay state. Never restore
   // transient flags, the simulation clock's running state or live objects.
   return {
     x: s.x as number,
     z: s.z as number,
-    d: s.d as number,
+    d: diameter,
+    countdown: s.countdown === true,
+    quick:
+      s.countdown === true ||
+      s.quick === true ||
+      (s.quick === undefined && saves.getItem('sgPace') === 'quick'),
+    trail,
+    finds,
+    bestChain: Number.isInteger(s.bestChain) ? Math.max(0, s.bestChain) : 0,
+    roof: Number.isFinite(s.roof) ? Math.max(0, Math.min(350, s.roof)) : 0,
     elapsed: s.elapsed as number,
     count: Math.floor(s.count),
     yaw: s.yaw as number,
@@ -94,11 +172,11 @@ export function readRoll(slot: string, g: Game) {
     landmarks: Number.isInteger(s.landmarks) ? s.landmarks : 0,
     sea: s.sea === true,
     onDeck: s.onDeck === true,
-    collectedIslands: Number.isInteger(s.collectedIslands) ? s.collectedIslands : 0,
-    taken: s.taken.filter((id: unknown) => typeof id === 'string') as string[],
+    collectedIslands: islands.length,
+    taken,
     rotation: vector(s.rotation, 4) ? s.rotation : undefined,
     sticky: Array.isArray(s.sticky)
-      ? (s.sticky.slice(-50) as Sticker[]).filter((o) => validSticker(g, o))
+      ? (s.sticky.slice(-maxCargo) as Sticker[]).filter((o) => validSticker(g, o))
       : undefined,
   }
 }

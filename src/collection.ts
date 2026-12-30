@@ -1,11 +1,17 @@
+import { singleDeck } from './fleet'
+import { cbd, cbdModel, cbdStory } from './cbd'
+import { civicByName } from './districts'
+import { mrtModel, railCode, mrtNames } from './mrt'
 import * as T from 'three'
 import { LiteRenderer } from './lite'
 import { signMaterial, postHeight } from './signs'
 import { mat } from './art'
 import { durian } from './durian'
+import { types, airSize } from './aviation'
+import { airModel } from './jets'
 import { specs, model, bus } from './props'
 import { souvenir } from './finale'
-import { format, type Game, type Item } from './game'
+import { format, requirement, type Game, type Item } from './game'
 import { clamp } from './geo'
 import type { IslandMap } from './map'
 
@@ -35,7 +41,12 @@ const stories: Record<number, string> = {
   12: 'Hawker tables come in two sizes here. The ones upstairs are a little smaller.',
   13: 'Look for shared bicycles in racks beside the footpath.',
   14: 'Alternating red and white panels keep the lunch tables in the shade.',
-  15: 'The little yellow roof sign gives the game away.',
+  15: 'The blue hybrid cab has a yellow belt line, an SH plate and a roof display. Its shape takes cues from the Ioniq and Prius taxis.',
+  16: 'The short bonnet and almost vertical tail are a common sight in multistorey car parks.',
+  54: 'A small four-door family car in pearl white, metallic grey or silver. Look for the low boot and the slim lamps.',
+  55: 'Three rows of seats and a sliding door. Leave room at the back for the market shopping.',
+  56: 'High wheel arches and a steep rear window give this little crossover its distinctive profile.',
+  57: 'A long bonnet, chrome grille and dark paint. Often found in the queue for a hotel driveway.',
   18: 'The spreading crown of a rain tree shades both sides of a street.',
   19: 'The green double-decker has a second row of windows above the destination display.',
   22: 'Poached chicken, fragrant rice, cucumber and a spoonful of chilli.',
@@ -53,6 +64,15 @@ const stories: Record<number, string> = {
   42: 'Four steamed rice cakes topped with fried preserved radish. Save a little sambal for the last one.',
   43: 'Coconut rice with ikan bilis, peanuts, cucumber, a fried egg and sambal.',
   44: 'Yellow noodles, prawns and slices of pork in a rich prawn broth.',
+  45: 'A stack of enamel containers. Soup in one, rice in another, the rest for the dishes.',
+  46: 'Tie a few of the fragrant leaves in a knot and put them in the rice cooker.',
+  47: 'Tees and towels out for a bit of sun. Quick, bring them in before the rain!',
+  48: 'A slab of ice cream, a slice of rainbow bread and a bell you can hear a block away.',
+  49: 'Red moves first in xiangqi. The empty strip in the middle of the board is the river.',
+  50: 'A little door for every flat in the block. Somebody left a letter sticking out.',
+  51: 'A round bamboo cage like the ones hung up in neighbourhood birdsinging corners.',
+  52: 'Pick up the morning papers on the way to the coffee shop.',
+  53: 'Terrazzo seats under a tree. A good spot to rest the shopping bags.',
 }
 const locations: Record<string, string> = {
   market: 'At 30 Seng Poh Road the food centre sits upstairs, above the wet market.',
@@ -100,14 +120,14 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
     flat = false,
     angle = -0.43,
   ) => {
-    const threshold = format(size * 4)
+    const threshold = requirement(size * 4)
     all.push({
       known: !!history[name],
       threshold,
       exhibit: {
         name,
         key: name,
-        measure: format(size) + '  ·  Collect at ' + threshold,
+        measure: requirement(size) + '  ·  Collect at ' + threshold,
         object,
         description,
         flat,
@@ -122,9 +142,18 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       () => new T.Mesh(model(k), k === 39 ? signMaterial() : mat),
       stories[k] ?? caption,
       [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44].includes(k),
-      [9, 10, 13, 15, 16, 19, 21].includes(k) ? -0.57 : 0.16,
+      [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k) ? -0.57 : 0.16,
     )
   }
+  types.forEach((t, idx) => add(t.name, airSize(idx), () => airModel({ idx }), t.story, idx < 3, -0.62))
+  add(
+    'Single-decker',
+    12,
+    () => new T.Mesh(bus('33', 'BEDOK'), mat),
+    'A low-floor green bus with two left-side doors. Only single-deckers fit under the terminal buildings at Changi.',
+    false,
+    -0.57,
+  )
   for (const item of g.special) {
     add(
       item.name,
@@ -134,10 +163,50 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         replica.visible = true
         return replica
       },
-      locations[item.id] ?? 'One of the local landmarks on your Singapore map.',
+      civicByName.get(item.name)?.story ??
+        locations[item.id] ??
+        'One of the local landmarks on your Singapore map.',
       false,
-      item.id === '71' || item.id === '58' ? 2.08 : item.id === 'LMarina Bay Sands' ? -1.01 : -0.43,
+      civicByName.get(item.name)?.angle ??
+        (item.id === '71' || item.id === '58' ? 2.08 : item.id === 'LMarina Bay Sands' ? -1.01 : -0.43),
     )
+  }
+  for (const t of cbd.values())
+    if (g.sky[t.index]) {
+      add(t.name, t.height, () => cbdModel(t.index), cbdStory(t.index), false, t.angle)
+    }
+  if (g.mrt) {
+    const codes = new Set<string>()
+    for (const obj of g.mrt.items) {
+      if (codes.has(obj.name)) continue
+      codes.add(obj.name)
+      const code = railCode(obj)
+      const type =
+        obj.k === -5
+          ? 'Exit ' +
+            obj.id.split(':').slice(2).join(':') +
+            ' at ' +
+            mrtNames[code][0] +
+            '. Collect the entrance canopy and its station sign.'
+          : obj.k === -6
+            ? 'The elevated station at ' +
+              mrtNames[code][0] +
+              '. Look underneath the platforms to see the ticket hall.'
+            : obj.k === -7
+              ? 'An elevated span with guide rails and a supporting pillar. Each section of track comes away separately.'
+              : 'A single car from a six-car train. Catch it before it reaches the next platform.'
+      add(obj.name, obj.s, () => mrtModel(obj, 'detail'), type, false, obj.k === -5 ? -1.2 : -0.48)
+      if (obj.k === -7 || obj.k === -8) {
+        // Head and middle cars, and the surveyed spans, vary in length.
+        const sizes = g.mrt.items.filter((m) => m.name === obj.name).map((m) => m.s)
+        const low = Math.min(...sizes),
+          high = Math.max(...sizes)
+        const entry = all[all.length - 1]
+        entry.threshold = 'From ' + requirement(low * 4)
+        entry.exhibit.measure =
+          format(low) + ' to ' + format(high) + ' · Collect from ' + requirement(low * 4)
+      }
+    }
   }
   for (const item of g.islands) {
     add(
@@ -146,7 +215,9 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       () => souvenir({ map }, item),
       item.id === 'i0'
         ? 'Win liao lor! The whole mainland, coast to coast.'
-        : 'An island souvenir cut along the mapped coastline.',
+        : 'Measured across the longest line on the mapped coast. Area ' +
+            item.area.toFixed(item.area < 1 ? 3 : 1) +
+            ' km². Its area determines how much you grow.',
       true,
       0,
     )
@@ -160,7 +231,11 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
     tickets.push({
       key,
       name: 'Bus ' + number,
-      description: 'Bound for ' + to + '. The number and destination come from the route you picked up.',
+      description:
+        (singleDeck(number) ? 'Single-decker' : 'Double-decker') +
+        ' bound for ' +
+        to +
+        '. The number and destination come from the route you picked up.',
       measure: '12 m  ·  Collect at 48 m',
       angle: -1.018,
       object: () => new T.Mesh(bus(number, to), mat),

@@ -1,14 +1,21 @@
+import { singleDeck } from './fleet'
+import { sets } from './sets'
+import { isSite, shortName } from './districts'
+import { badgeStyle, badgeTint, badgeTitle, badgeInfo, recent, comparison, distanceLabel } from './finds'
+import { stationVisits, downtownItems, landingPlace } from './visits'
 import { AtlasView, type Destination } from './atlas-view'
 import { Ambience } from './ambience'
 import { drawPaths, radarPickups, RadarBase } from './radar'
 import { directory, stopView, searchStops } from './bus-stops'
 import { saves } from './saves'
-import { Game, canTake, format, spots, trials, type Item } from './game'
+import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item } from './game'
 import { collection, ticket, Turntable } from './collection'
 import { IslandMap } from './map'
 import { heading, aisle, start } from './market'
 import {
   Ticker,
+  impact,
+  knockTone,
   place,
   nearbyBus,
   label,
@@ -23,6 +30,7 @@ import '@fontsource/nunito/latin-900.css'
 import '@fontsource/nunito/latin-700.css'
 import './style.css'
 const paths: Record<string, string> = {
+  pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
   sound: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
   mute: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="m17 10 4 4m0-4-4 4"/>',
   play: '<path d="M6 4v16l14-8Z" fill="currentColor"/>',
@@ -48,9 +56,11 @@ const logo = `<div class="logo" aria-label="Roll Lah!"><span data-text="Roll">Ro
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
- <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div></section>
+ <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><div id="service" hidden></div><div id="target" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
+ <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
+ <div id="impact" hidden></div>
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
  <div id="replay" hidden><span id="stamp"></span><button id="speed" aria-label="Playback speed">1×</button><button id="islandRun" hidden>Island finale</button><button id="playNow">Play now</button></div>
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -114,7 +124,135 @@ export class Hud {
       this.beep(700)
     }
     this.setSound()
+    this.setPace()
+    el('pace').onclick = () => this.togglePace()
+    g.bump = (t, power) => {
+      if (power > 0.32) this.beep(knockTone(power))
+    }
     g.message = (s) => this.notify(s)
+  }
+  setPace() {
+    const button = el('pace')
+    button.hidden = !!this.g.trial || this.watching || this.g.spotting
+    if (button.hidden) return
+    button.innerHTML =
+      icon(this.g.countdown ? 'timer' : 'pace') +
+      (this.g.countdown ? 'Countdown' : this.g.quick ? 'Quick Roll' : 'Free Play') +
+      '<strong id="clock"></strong>'
+    button.setAttribute('aria-pressed', String(this.g.countdown))
+    button.title =
+      this.g.countdown || this.g.quick
+        ? 'Switch to Free Play (F)'
+        : this.g.elapsed < rollLimit
+          ? 'Switch to Countdown (F)'
+          : 'Switch to faster movement and growth (F)'
+    this.clock()
+    button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
+  }
+  togglePace() {
+    if (this.watching || this.g.trial || this.g.spotting) return
+    const g = this.g
+    if (g.quick) g.freePlay()
+    else {
+      g.quick = true
+      g.countdown = g.elapsed < rollLimit
+    }
+    saves.setItem('sgPace', g.countdown ? 'countdown' : g.quick ? 'quick' : 'free')
+    this.setPace()
+    this.notify(
+      g.countdown
+        ? 'Countdown · Roll before time runs out!'
+        : g.quick
+          ? 'Quick Roll · Faster growth and speed'
+          : 'Free Play · Take your time',
+    )
+    this.lastMessage = this.g.elapsed + 2.3
+  }
+  clock() {
+    const c = el('clock'),
+      g = this.g
+    if (!c || this.watching || g.trial || g.spotting) return
+    const seconds = g.countdown ? Math.ceil(g.remaining) : Math.floor(g.elapsed)
+    const text = time(seconds)
+    if (c.textContent !== text) c.textContent = text
+    el('pace').classList.toggle('urgent', g.countdown && seconds <= 15)
+  }
+  private shown = -1
+  private railUpdated = -10
+  private chartId = ''
+  private chartTime = -10
+  displayFinds() {
+    const g = this.g
+    if (this.shown === g.findsRevision || !g.finds.length) return
+    if (g.elapsed - this.railUpdated < 0.88 && g.finds[0].k !== -3 && g.finds[0].id !== 'LMarina Bay Sands')
+      return
+    this.railUpdated = g.elapsed
+    this.shown = g.findsRevision
+    const rail = el('finds'),
+      items = recent(g)
+    rail.hidden = false
+    el('findCount').textContent = 'Finds  ' + g.finds.length
+    const list = el('findList')
+    const existing = new Map([...list.children].map((el) => [(el as HTMLElement).dataset.id, el]))
+    items.forEach((item, i) => {
+      let card = existing.get(item.id) as HTMLButtonElement
+      existing.delete(item.id)
+      if (!card) {
+        card = document.createElement('button')
+        card.className = 'badge'
+        card.dataset.id = item.id
+        card.title = label(item) + ' · ' + badgeInfo(item)
+        card.setAttribute('aria-label', 'Inspect ' + card.title)
+        card.innerHTML =
+          '<i style="background-color:' +
+          badgeTint(item) +
+          ';' +
+          badgeStyle(item.name) +
+          '"></i><span><b>' +
+          escapeHTML(badgeTitle(item)) +
+          '</b><small>' +
+          escapeHTML(badgeInfo(item)) +
+          '</small></span>'
+        card.disabled = this.watching
+        card.onclick = () => {
+          if (this.watching || this.paused) return
+          this.lastModel = ticket(item) ?? item.name
+          this.show('book')
+        }
+      }
+      if (list.children[i] !== card) list.insertBefore(card, list.children[i] ?? null)
+    })
+    for (const child of existing.values()) child.remove()
+  }
+  displayComparison() {
+    const g = this.g,
+      canvas = el('scaleChart') as HTMLCanvasElement
+    g.focusIsland = this.course?.kind === 'island' ? this.course.id : undefined
+    const target = g.targetIsland
+    canvas.hidden = !g.sea || !target || g.won
+    if (canvas.hidden || !target) return
+    if (this.chartId === target.id && this.chartTime === g.d) return
+    this.chartId = target.id
+    this.chartTime = g.d
+    canvas.setAttribute(
+      'aria-label',
+      target.name +
+        ' is ' +
+        distanceLabel(target.s) +
+        ' across. Collect at ' +
+        distanceLabel(4 * target.s) +
+        '.',
+    )
+    const p = canvas.getContext('2d')!
+    p.setTransform(2, 0, 0, 2, 0, 0)
+    p.clearRect(0, 0, 219, 78)
+    comparison(p, g, target)
+  }
+  displayImpact() {
+    const chip = el('impact'),
+      text = impact(this.g)
+    chip.hidden = !text || this.paused
+    if (chip.textContent !== text) chip.textContent = text
   }
   setSound() {
     el('sound').innerHTML = icon(this.sound ? 'sound' : 'mute')
@@ -152,12 +290,12 @@ export class Hud {
   }
   notify(s: string) {
     el('toasts').textContent = s
-    this.lastMessage = this.g.elapsed + 4.8
+    this.lastMessage = this.g.elapsed + 3.2
   }
   picked(t: Item) {
     const g = this.g
     this.lastGrowth = g.elapsed
-    if (!this.watching && t.k !== -1) {
+    if (!this.watching && (t.k !== -1 || isSite(t))) {
       const code = ticket(t)
       if (code) this.guide[code] = true
       this.lastModel = code ?? t.name
@@ -177,6 +315,7 @@ export class Hud {
     if (t - this.lastMap < 0.08) return
     this.lastMap = t
     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
+    this.clock()
     const [n, unit] = format(g.d).split(' ')
     el('size').innerHTML = n + ' <small>' + unit + '</small>'
     el('progress').style.width = 100 * progress(g.d) + '%'
@@ -194,6 +333,17 @@ export class Hud {
         el('service').dataset.bus = text
       }
     }
+    const ribbon = el('setWin')
+    const win = g.sets.awardAt(g.elapsed)
+    ribbon.hidden = !win || g.won
+    if (win && ribbon.dataset.name !== win.title) {
+      ribbon.dataset.name = win.title
+      ribbon.innerHTML =
+        icon('star') + '<span>' + win.title + '</span><b>' + win.total + '/' + win.total + '</b>'
+    }
+    this.displayFinds()
+    this.displayComparison()
+    this.displayImpact()
     const closeup = g.showcase > 0
     el('hud').classList.toggle('closeup', closeup || g.won)
     el('tips').hidden = g.elapsed > 0.25 || g.sea || g.count > 0
@@ -204,6 +354,8 @@ export class Hud {
         time(Math.max(0, Math.ceil(g.trial.time - g.elapsed))) + '  ·  Reach ' + format(g.trial.target)
       el('challenge').innerHTML = icon('timer') + 'End trial'
     }
+    if (g.spotting)
+      el('timer').textContent = 'Plane spotting · ' + g.jetCount + '/3' + (g.jetCount === 3 ? ' ✓' : '')
     const target = el('target')
     if (this.course) {
       const goal = this.course
@@ -279,13 +431,60 @@ export class Hud {
         for (const s of g.sea ? g.islands : g.special) {
           if (g.taken.has(s.id)) continue
           p.beginPath()
-          const ready = g.sea && canTake(g.d, s.s)
+          const ready = g.sea && g.eligible(s)
           p.arc(s.x, s.z, (ready ? 13 : g.sea ? 5.5 : 8) / k, 0, Math.PI * 2)
           p.fillStyle = g.sea ? (ready ? '#ffba16' : '#4f8097') : '#007e76'
           p.fill()
           p.strokeStyle = ready ? '#163649' : '#fff'
           p.lineWidth = (ready ? 4 : 2) / k
           p.stroke()
+        }
+      }
+      if (g.air && !g.sea && Math.hypot(g.x - 14893, g.z + 8314) < 5100) {
+        const bins = new Set<string>()
+        g.air.near(cx, cz, range, (a) => {
+          if (a.k !== -9 || g.taken.has(a.id) || a.lift > Math.max(380, g.d * 1.2)) return
+          const key = Math.floor((a.x * k) / 21) + '/' + Math.floor((a.z * k) / 21)
+          if (bins.has(key)) return
+          bins.add(key)
+          p.save()
+          p.translate(a.x, a.z)
+          p.rotate(-a.yaw)
+          p.scale(1 / k, 1 / k)
+          p.fillStyle = g.eligible(a) && a.lift <= g.d ? '#ffd524' : '#fff'
+          p.strokeStyle = '#16384e'
+          p.lineWidth = 1.9
+          p.beginPath()
+          for (const [x, z] of [
+            [12, 0],
+            [8, 2],
+            [3, 2],
+            [-2, 10],
+            [-5, 10],
+            [-3, 2],
+            [-8, 2],
+            [-10, 4],
+            [-11, -4],
+            [-8, -2],
+            [-3, -2],
+            [-5, -10],
+            [-2, -10],
+            [3, -2],
+            [8, -2],
+          ])
+            p.lineTo(x, z)
+          p.closePath()
+          p.stroke()
+          p.fill()
+          p.restore()
+        })
+      }
+      if (g.mrt && !g.sea && range < 1500) {
+        p.fillStyle = '#ab3979'
+        for (const it of g.mrt.near(cx, cz, range)) {
+          if ((it.k === -6 || it.k === -5) && !g.taken.has(it.id)) {
+            p.fillRect(it.x - 7 / k, it.z - 7 / k, 14 / k, 14 / k)
+          }
         }
       }
       if (g.traffic && !g.sea) {
@@ -544,15 +743,44 @@ export class Hud {
       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
     let title = '',
       body = ''
+    const planeHunt = () =>
+      action(
+        '<b>Plane spotting</b><span>Changi · 3 jets</span>',
+        () => this.switchMode('changi'),
+        'split planes',
+      )
     const resume = () => this.close(),
       fresh = () => this.restart()
     if (which === 'pause') {
       title = 'Take five, lah'
       body = `<p>Collect things up to a quarter of your diameter. Right now that’s <b>${format(g.d / 4)}</b>.</p>
    <p>${g.sea ? 'Follow the compass to the next island. Singapore comes last.' : g.taken.has('LMarina Bay Sands') ? 'Reach 1.6 km to start island hopping.' : 'At 1.36 km you can pick up Marina Bay Sands. Collect it and reach 1.6 km to unlock island hopping.'}</p>
+   <p>${g.sets.count} of ${sets.length} sets this roll · Best streak ${g.bestChain}</p>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right to look around.</p><div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Look around</span><b>Drag · Q / E</b><span>Boost</span><b>Shift</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
-   ${action('Resume', resume, 'primary')}${!g.trial ? action('Watch the MBS run', () => this.switchMode('watch')) : ''}
-   ${!g.trial && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
+   ${action('Resume', resume, 'primary')}
+   ${
+     g.trial
+       ? ''
+       : g.spotting
+         ? '<p>Catch a passenger jet, a wide-body and a superjumbo. The arrow points to a missing type. Your usual roll is saved.</p>' +
+           action('Back to my roll', () => this.switchMode('play'))
+         : '<p>Countdown gives you four minutes from the first move. Free Play counts up at a relaxed pace. Switch with F and keep your pickups and elapsed time.</p>' +
+           action(
+             g.quick
+               ? 'Switch to Free Play'
+               : g.elapsed < rollLimit
+                 ? 'Switch to Countdown'
+                 : 'Switch to Quick Roll',
+             () => {
+               this.togglePace()
+               resume()
+             },
+           ) +
+           planeHunt() +
+           action('Watch the whole roll', () => this.switchMode('full')) +
+           action('Watch the MBS run', () => this.switchMode('watch'))
+   }
+   ${!g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
    ${g.trial ? action('End trial', () => this.show('end')) : action('Start over', () => this.show('reset'))}${action('Map data & credits', () => this.show('credits'), 'plain')}`
     } else if (which === 'reset' || which === 'end') {
       title = which === 'end' ? 'End this trial?' : 'Start over?'
@@ -560,14 +788,16 @@ export class Hud {
         '<p>' +
         (which === 'end'
           ? 'Return to your saved free roll.'
-          : 'Your current roll will be reset. The collection stays in your field guide.') +
+          : g.spotting
+            ? 'Return to the runway. Your usual roll is safe.'
+            : 'Your current roll will be reset. The collection stays in your field guide.') +
         '</p>' +
         action('Keep rolling', resume, 'primary') +
         action(which === 'end' ? 'Back to free roll' : 'Restart roll', fresh)
     } else if (which === 'challenge') {
       title = 'Time trials'
       body =
-        '<p>Start at Tiong Bahru Market. Your free roll is saved while you race. Move to start the clock.</p>' +
+        '<p>Start at Tiong Bahru Market. Your main roll is saved while you race. Move to start the clock.</p>' +
         trials
           .map((m, i) =>
             action(
@@ -585,7 +815,39 @@ export class Hud {
               'split',
             ),
           )
-          .join('')
+          .join('') +
+        (g.spotting
+          ? action('Back to my roll', () => this.switchMode('play'))
+          : '<p>Want to catch all three jets? Start at 320 m on the Changi apron. No time limit.</p>' +
+            planeHunt())
+    } else if (which === 'result' && g.timedOut) {
+      title = 'Time’s up!'
+      body =
+        '<div class="large">' +
+        format(g.d) +
+        '</div><p>' +
+        g.count.toLocaleString() +
+        ' pickups · ' +
+        g.landmarks +
+        ' landmarks · ' +
+        g.collectedIslands +
+        ' islands</p><p>Best streak ' +
+        g.bestChain +
+        '. Take this durian into Free Play and keep rolling as long as you like.</p>' +
+        action(
+          'Continue in Free Play',
+          () => {
+            g.freePlay()
+            this.setPace()
+            resume()
+            this.notify('Free Play · Still rolling!')
+          },
+          'primary',
+        ) +
+        action('Try another 4 minutes', () => {
+          saves.setItem('sgPace', 'countdown')
+          fresh()
+        })
     } else if (which === 'result') {
       title = g.result
       if (g.trial && g.d >= g.trial.target) {
@@ -603,14 +865,45 @@ export class Hud {
         g.count.toLocaleString() +
         ' pickups · ' +
         g.landmarks +
-        ' landmarks</p>' +
+        ' landmarks · ' +
+        g.finds.length +
+        ' finds</p><p>' +
+        g.sets.count +
+        ' of ' +
+        sets.length +
+        ' sets this roll · Best streak ' +
+        g.bestChain +
+        '</p>' +
         (g.trial
           ? action('Try again', () => this.restart(trials.indexOf(g.trial!)), 'primary') +
             action('Back to free roll', fresh)
-          : action('Roll again', fresh, 'primary') + action('View collection', () => this.show('book')))
+          : (g.spotting ? action('Back to my roll', () => this.switchMode('play')) : '') +
+            action('Roll again', fresh, 'primary') +
+            action('View collection', () => this.show('book')))
     } else if (which === 'book') {
       title = 'Collection'
       const { first, all, tickets, open, found } = collection(g, this.map, this.guide)
+      const totals = sets.map((s) => s.items.filter((name) => this.guide[name]).length)
+      const completed = totals.filter((n, i) => n === sets[i].items.length).length
+      const setList = sets
+        .map((set, i) => {
+          const n = totals[i],
+            total = set.items.length
+          return (
+            '<button data-section="set' +
+            i +
+            '" aria-pressed="false" class="' +
+            (n === total ? 'complete' : '') +
+            '"><span>' +
+            set.title +
+            '</span><b>' +
+            n +
+            '/' +
+            total +
+            '</b></button>'
+          )
+        })
+        .join('')
       const card = (item: typeof first) => {
         const index = open.indexOf(item)
         const detail = item.key.startsWith('service/')
@@ -620,8 +913,15 @@ export class Hud {
           '<button class="row found" data-exhibit="' +
           index +
           '" aria-pressed="false">' +
-          icon('star') +
-          '<b>' +
+          '<i class="thumb" style="' +
+          badgeStyle(
+            item.key.startsWith('service/')
+              ? singleDeck(item.key.split('/')[1])
+                ? 'Single-decker'
+                : 'Double-decker'
+              : item.name,
+          ) +
+          '"></i><b>' +
           escapeHTML(item.name) +
           detail +
           '</b><span>View</span></button>'
@@ -638,7 +938,12 @@ export class Hud {
         <small>Drag or use arrow keys to rotate</small>
         </section>
         <p><b>${found.length} of ${all.length} collected.</b> The sizes below show when you can pick up each item.</p>
-        <div class="list">${
+        <details id="setList"><summary>Singapore sets · ${completed} / ${sets.length}</summary>
+        <p>Choose a set to see what’s missing. Finds carry over between rolls.</p>
+        <div>${setList}</div></details>
+        <input id="findExhibit" type="search" aria-label="Search collection" placeholder="Search the collection">
+        <div id="bookFilters"><button data-section="all" aria-pressed="true">All</button><button data-section="found">Found</button><button data-section="sites">Landmarks</button><button data-section="rail">MRT</button><button data-section="sea">Islands</button></div><p id="noneHere" hidden>No matching finds.</p>
+        <div id="entries" class="list">${
           card(first) +
           tickets.map(card).join('') +
           found.map(card).join('') +
@@ -657,6 +962,42 @@ export class Hud {
             .join('')
         }</div>`
       mount = () => {
+        const search = el('findExhibit') as HTMLInputElement
+        const sections = this.dialog.querySelectorAll<HTMLButtonElement>('[data-section]')
+        const list = Array.from(el('entries').children) as HTMLElement[]
+        const siteNames = new Set([...g.special, ...downtownItems()].map((t) => t.name))
+        const railNames = new Set(g.mrt?.items.map((t) => t.name))
+        const islandNames = new Set(g.islands.map((t) => t.name))
+        let section = 'all'
+        const entries = [...open, ...all.filter((a) => !a.known).map((a) => a.exhibit)]
+        const filter = () => {
+          let count = 0
+          const words = (search.value || '').trim().toLowerCase().split(/\s+/)
+          list.forEach((node, i) => {
+            const item = entries[i]
+            const show =
+              (section.startsWith('set') && sets[Number(section.slice(3))]?.items.includes(item.key)) ||
+              section === 'all' ||
+              (section === 'found' && i < open.length) ||
+              (section === 'sites' && siteNames.has(item.name)) ||
+              (section === 'rail' && railNames.has(item.name)) ||
+              (section === 'sea' && islandNames.has(item.name))
+            node.hidden = !show || !words.every((w) => (item.name + ' ' + item.key).toLowerCase().includes(w))
+            if (!node.hidden) count++
+          })
+          el('noneHere').hidden = count !== 0
+        }
+        sections.forEach(
+          (b) =>
+            (b.onclick = () => {
+              section = b.dataset.section!
+              if (section.startsWith('set')) search.value = ''
+              else (el('setList') as HTMLDetailsElement).open = false
+              sections.forEach((c) => c.setAttribute('aria-pressed', String(b === c)))
+              filter()
+            }),
+        )
+        search.oninput = filter
         const table = (this.museum = new Turntable())
         const prev = el('previous'),
           next = el('following')
@@ -671,9 +1012,7 @@ export class Hud {
           el('displayName').textContent = model.name
           el('displaySize').textContent = model.measure
           el('notes').textContent = model.description
-          buttons.forEach((b) =>
-            b.setAttribute('aria-pressed', String(Number(b.dataset.exhibit) === index)),
-          )
+          buttons.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.exhibit) === index)))
           this.dialog.scrollTop = 0
         }
         prev.onclick = () => select(index - 1)
@@ -709,7 +1048,7 @@ export class Hud {
         '<div id="selection" hidden></div>' +
         (g.sea
           ? ''
-          : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span></div>') +
+          : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span></div>') +
         '<p class="mapHint">' +
         (disabled
           ? g.sea
@@ -725,7 +1064,7 @@ export class Hud {
           g.islands
             .filter((o) => !g.taken.has(o.id))
             .map((o) => {
-              const ready = canTake(g.d, o.s)
+              const ready = g.eligible(o)
               return (
                 '<button data-island="' +
                 o.id +
@@ -734,7 +1073,7 @@ export class Hud {
                 '"><b>' +
                 escapeHTML(o.name) +
                 '</b><span>' +
-                (ready ? 'Ready' : format(o.s * 4)) +
+                (ready ? 'Ready' : distanceLabel(o.s * 4)) +
                 '</span></button>'
               )
             })
@@ -746,19 +1085,65 @@ export class Hud {
           '<div class="destinations places">' +
           action('Hawker centres', () => this.show('food')) +
           action('Bus stops', () => this.show('transit')) +
+          action('MRT stations', () => this.show('rail')) +
+          action('Downtown towers', () => this.show('towers')) +
           '</div>'
         body +=
           '<div class="destinations">' +
           [
             ...spots.slice(0, 16),
-            ...g.special
-              .slice(3)
-              .map((l) => [l.name, l.x, l.z + Math.max(l.r * 1.3, 20)] as [string, number, number]),
+            ...g.special.slice(3).map((l) => [l.name, ...landingPlace(l)] as [string, number, number]),
             ...spots.slice(16),
           ]
             .map(([s, x, z]) => action(String(s), () => this.jump(Number(x), Number(z))))
             .join('') +
           '</div>'
+      }
+    } else if (which === 'rail' || which === 'towers') {
+      const rail = which === 'rail'
+      title = rail ? 'MRT stations' : 'Downtown towers'
+      const list = (rail && g.mrt ? stationVisits(g.mrt) : downtownItems()).sort(
+        (a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z),
+      )
+      body =
+        '<p>' +
+        (rail
+          ? 'Jump to an entrance or elevated station. Try EW18 Redhill to see a train. Each carriage and section of viaduct comes off separately.'
+          : 'Jump to a tower at street level. Pick it up to read its story in the collection.') +
+        '</p>' +
+        action('Back to map', () => this.show('map'), 'primary') +
+        '<input type="search" id="findPlace" aria-label="Search destinations" placeholder="' +
+        (rail ? 'Try EW18 or Redhill' : 'Try Oasia or OCBC') +
+        '"><p id="noneHere" hidden>No matching places.</p>' +
+        list
+          .map((it) =>
+            action(
+              '<i class="thumb" style="' +
+                badgeStyle(it.name) +
+                '"></i><b>' +
+                escapeHTML(('code' in it ? it.code + ' · ' : '') + it.name) +
+                '</b><small>' +
+                format(Math.hypot(it.x - g.x, it.z - g.z)) +
+                ' away · ' +
+                (g.taken.has(it.id) ? 'Collected' : 'Collect at ' + requirement(it.s * 4)) +
+                '</small>',
+              () => this.jump(...landingPlace(it)),
+              'split food geocard',
+            ),
+          )
+          .join('')
+      mount = () => {
+        const field = el('findPlace') as HTMLInputElement
+        const rows = Array.from(this.dialog.querySelectorAll<HTMLButtonElement>('button.geocard'))
+        field.oninput = () => {
+          const words = field.value.toLowerCase().trim().split(/\s+/)
+          let count = 0
+          for (const row of rows) {
+            row.hidden = !words.every((w) => row.textContent?.toLowerCase().includes(w))
+            if (!row.hidden) count++
+          }
+          el('noneHere').hidden = count !== 0
+        }
       }
     } else if (which === 'transit') {
       title = 'Bus stops'
@@ -815,7 +1200,9 @@ export class Hud {
    <p>Selected stop and service information © Land Transport Authority, via <a href="https://github.com/cheeaun/sgbusdata" target="_blank">Chee Aun’s SG Bus Data</a>. Destination displays use abbreviated terminus names. Vehicle types, arrivals and journeys along local street segments are simulated. Stop name casing checked upstream with SimplyGo / TransitLink. <a href="/map/streets/CREDITS.txt" target="_blank">Island-wide street sources</a>.</p>
    <p>The upstairs food centre is an original interpretation of Tiong Bahru Market at 30 Seng Poh Road. The playable aisle represents part of its 83 cooked food stalls.</p>
    <p>Market, traffic, bus and wave sounds were created for the game with OpenAI Sound.</p>
-   <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Street movement is level. Elevation appears at city scale.</p><p>At sea the durian’s visible size is capped to keep the islands in view. Each island boosts its diameter for the next pickup.</p>
+   <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Street movement is level. Elevation appears at city scale.</p><p>At sea the camera compresses the durian above 1.9 km. The comparison circle shows the island and durian at the same scale. The gold line marks one quarter of your diameter. Islands use their longest mapped span. Each one adds growth based on its area.</p>
+   <p>Surface MRT data from <a href="https://github.com/satviksinha/sg-mrt" target="_blank">Singapore’s MRT in 3D</a>, LTA and OpenStreetMap contributors (ODbL 1.0). Train schedules and station details are simulated. <a href="/map/MRT.txt" target="_blank">Rail sources and licences</a>.</p>
+   <p>See the <a href="/map/CBD.txt" target="_blank">downtown building notes</a>, <a href="/map/CIVIC.txt" target="_blank">landmark sources</a> and <a href="/map/build_canopy.py" download>tree map converter</a>. Tower signs are stylised. Some towers use proposed designs.</p>
    <p><a href="/map/CREDITS.txt" target="_blank">Data sources, licences & downloads</a> · <a href="/map/build_map.py" download>Map converter</a> · <a href="/notices.txt" target="_blank">Software & fonts</a></p>${action('Back', () => this.show('pause'))}`
     }
     this.dialog.innerHTML =

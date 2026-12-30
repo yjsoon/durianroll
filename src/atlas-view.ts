@@ -1,10 +1,12 @@
 import { clamp } from './geo'
-import { canTake, format, spots, type Game } from './game'
+import { landingPlace, downtownItems, stationVisits } from './visits'
+import { distanceLabel } from './finds'
+import { requirement, format, spots, type Game } from './game'
 import type { IslandMap } from './map'
 import { drawPaths } from './radar'
 import { start } from './market'
 
-type Kind = 'district' | 'food' | 'landmark' | 'island' | 'stop'
+type Kind = 'district' | 'food' | 'landmark' | 'island' | 'stop' | 'rail' | 'tower'
 export type Destination = {
   name: string
   x: number
@@ -28,6 +30,8 @@ const colors: Record<Kind, string> = {
   island: '#ffd732',
   stop: '#216396',
   landmark: '#018575',
+  tower: '#027465',
+  rail: '#a44379',
 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const contains = (r: Rect, p: Point) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h
@@ -35,8 +39,9 @@ function destinations(g: Game): Destination[] {
   if (g.sea)
     return g.islands
       .filter((i) => !g.taken.has(i.id))
-      .map(({ x, z, name, id, s }) => {
-        const locked = !canTake(g.d, s)
+      .map((i) => {
+        const { x, z, name, id, s } = i
+        const locked = !g.eligible(i)
         return {
           name,
           x,
@@ -44,7 +49,12 @@ function destinations(g: Game): Destination[] {
           id,
           kind: 'island',
           locked,
-          note: locked ? 'Collect at ' + format(4 * s) : 'Ready to collect',
+          note:
+            distanceLabel(s) +
+            ' across · ' +
+            (locked
+              ? 'Collect at ' + distanceLabel(4 * s) + (id === 'i0' ? ' after all 21 islands' : '')
+              : 'Ready to collect'),
         }
       })
   const places: Destination[] = spots.map(([name, x, z]) => ({ x, z, name, kind: 'district' }))
@@ -59,8 +69,8 @@ function destinations(g: Game): Destination[] {
       x: l.x,
       z: l.z,
       id: l.id,
-      note: 'Collect at ' + format(l.s * 4),
-      landing: [l.x, l.z + Math.max(l.r * 1.3, 20)],
+      note: 'Collect at ' + requirement(l.s * 4),
+      landing: landingPlace(l),
     })
   }
   for (const [x, z, name, count] of g.traffic?.data.centres ?? []) {
@@ -72,6 +82,19 @@ function destinations(g: Game): Destination[] {
       kind: 'food',
       note: count + ' cooked food stalls',
       landing: home ? [start.x, start.z] : [x, z],
+    })
+  }
+  for (const t of [...downtownItems(), ...(g.mrt ? stationVisits(g.mrt) : [])]) {
+    if (g.taken.has(t.id) || (t.k === -1 && !g.sky[t.idx!])) continue
+    const name = ('code' in t ? t.code + ' · ' : '') + t.name
+    pins.push({
+      name,
+      x: t.x,
+      z: t.z,
+      id: t.id,
+      kind: t.k === -1 ? 'tower' : 'rail',
+      note: 'Collect at ' + requirement(t.s * 4),
+      landing: landingPlace(t),
     })
   }
   return pins
@@ -289,7 +312,8 @@ export class AtlasView {
       // show the footprints and named roads already cached by the game.
       if (this.zoom > 16) {
         for (const c of this.map.chunks.values()) {
-          for (const [, , , r, id] of c.b) if (!g.taken.buildings[id]) path(r, '#d4c39c')
+          for (const [, , , r, id] of c.b)
+            if (!g.taken.buildings[id] && !g.omitted.has(id)) path(r, '#d4c39c')
           for (const [width, , line] of c.r) path(line, '#fffae4', Math.max(width, 2 / k))
         }
         for (const site of g.special)
@@ -330,7 +354,10 @@ export class AtlasView {
         (o) => r.x + r.w + 12 < o.x || o.x + o.w + 12 < r.x || r.y + r.h + 8 < o.y || o.y + o.h + 8 < r.y,
       )
     p.lineJoin = 'round'
+    const selected = (t: Destination) => this.chosen?.name === t.name && this.chosen.x === t.x
     for (const t of pins) {
+      if (!selected(t) && ((t.kind === 'rail' && this.zoom < 4.2) || (t.kind === 'tower' && this.zoom < 11)))
+        continue
       const c = this.at(t.x, t.z),
         { x, y } = c
       if (x < 0 || x > w || y < 0 || y > h) continue
@@ -348,8 +375,8 @@ export class AtlasView {
       p.strokeStyle = t.kind === 'island' && !t.locked ? ink : paper
       p.lineWidth = t.kind === 'district' ? 2 : 3
       p.beginPath()
-      if (t.kind === 'stop') p.roundRect(x - r, y - r, 2 * r, 2 * r, 4)
-      else if (t.kind === 'landmark' || (t.kind === 'island' && !t.locked)) {
+      if (t.kind === 'stop' || t.kind === 'rail') p.roundRect(x - r, y - r, 2 * r, 2 * r, 4)
+      else if (t.kind === 'landmark' || t.kind === 'tower' || (t.kind === 'island' && !t.locked)) {
         p.moveTo(x, y - r - 1)
         p.lineTo(x + r, y)
         p.lineTo(x, y + r + 1)
@@ -388,7 +415,6 @@ export class AtlasView {
       }
     }
     if (this.chosen) caption(this.chosen, this.at(this.chosen.x, this.chosen.z))
-    const selected = (t: Destination) => this.chosen?.name === t.name && this.chosen.x === t.x
     for (const { t, c } of this.hits) {
       if (selected(t) || t.kind === 'stop') continue
       if (t.kind === 'district' && ((this.zoom < 2.3 && this.anchors.indexOf(t) >= 13) || this.zoom > 10))
