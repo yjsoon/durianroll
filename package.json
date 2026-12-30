@@ -27,6 +27,8 @@
     "test-decks": "node --import tsx void-deck-test.ts",
     "audit-decks": "node --import tsx deck-approach-test.ts",
     "test-visibility": "node --import tsx visibility-test.ts",
+    "test-bundle": "node --import tsx ui-test.ts bundle",
+    "test-courts": "node --import tsx court-test.ts",
     "test-grounds": "node --import tsx grounds-test.ts",
     "test-estates": "node --import tsx estate-test.ts",
     "test-housing": "node --import tsx housing-test.ts",

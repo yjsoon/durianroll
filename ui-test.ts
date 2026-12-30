@@ -37,6 +37,9 @@ if (!mode) {
     'airport',
     'ferry',
     'port',
+    'hoops',
+    'football',
+    'slide',
     'streetBoard',
     'electric',
     'replay',
@@ -63,7 +66,9 @@ registerHooks({
     return next(spec, context)
   },
 })
-const { window, document } = parseHTML(readFileSync('index.html', 'utf8'))
+const production = mode === 'bundle'
+const html = readFileSync(production ? 'dist/index.html' : 'index.html', 'utf8')
+const { window, document } = parseHTML(html)
 const $ = (id: string) => document.getElementById(id) as any
 const wait = () => new Promise<void>((r) => setImmediate(r))
 const data = new Map<string, string>()
@@ -93,6 +98,9 @@ if (
     'airport',
     'ferry',
     'port',
+    'hoops',
+    'football',
+    'slide',
     'streetBoard',
     'electric',
     'postal',
@@ -177,7 +185,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   }
   return c.getContext('2d')
 } as any
-const query =
+const initialQuery =
   mode === 'streetBoard'
     ? '?sign=Sennett+Ave'
     : mode === 'electric'
@@ -207,6 +215,8 @@ const query =
                             : mode === 'freeRoll'
                               ? '?pace=free'
                               : ''
+const afterSchool = ['hoops', 'football', 'slide'].includes(mode)
+const query = afterSchool ? '?play=' + mode : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -273,7 +283,19 @@ console.error = (...args: any[]) => {
   if (args.length === 1 && String(args[0]).includes('WebGL context')) return
   oldError(...args)
 }
-await import('./src/main.ts')
+if (production) {
+  // Exercise the exact hashed entry, preload graph, and fallback rendering
+  // path. Keeps a bad production module cycle from hiding in source tests.
+  const entry = document.querySelector('script[type=module]')?.getAttribute('src')
+  assert(entry?.startsWith('/assets/index-'))
+  assert(document.querySelector('link[rel=stylesheet]'))
+  const modulePreload = (document.createElement('link') as any).relList
+  if (!modulePreload?.supports)
+    Object.defineProperty(window.HTMLLinkElement.prototype, 'relList', {
+      get: () => ({ supports: () => true }),
+    })
+  await import('./dist' + entry)
+} else await import('./src/main.ts')
 for (const panel of ['hud', 'splash']) {
   const brand = $(panel).querySelector('.logo')!
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
@@ -314,6 +336,21 @@ const close = () => $('close').click()
 const jump = async () => {
   for (let n = 0; n < 50 && $('menu').open; n++) await wait()
   assert(!$('menu').open, 'jump did not resume')
+}
+if (production) {
+  await step(1)
+  assert($('size').textContent.includes('60'))
+  key('keydown', 'KeyW')
+  await step(16, 50)
+  key('keyup', 'KeyW')
+  assert(!$('hud').hidden && !$('recover').open)
+  assert($('tips').hidden)
+  $('pause').click()
+  action('After school')
+  action('Shoot hoops')
+  assert(changed.includes('play=hoops'))
+  console.log('Production entry, preload, 17 raster frames, first input and menu navigation passed')
+  process.exit(0)
 }
 await step(3)
 if (mode === 'erp') {
@@ -701,6 +738,10 @@ if (mode === 'streetBoard') {
   assert(g.corners?.find('Sennett Avenue')?.sign.id === s.id)
   assert.equal(g.corners?.find('Unknown blank sign'), undefined)
   assert($('firstTip').textContent?.includes('Sennett Avenue'))
+  $('challenge').click()
+  action('After school')
+  action('Shoot hoops')
+  assert(changed.includes('play=hoops') && !changed.includes('sign'))
   await step(33)
   assert.equal(data.get('sgMarketSave'), existing)
 }
@@ -736,6 +777,51 @@ if (mode === 'electric') {
   $('pause').click()
   action('Back to my roll')
   assert(changed && !changed.includes('bus') && !changed.includes('stop='))
+}
+if (afterSchool) {
+  const g = game!
+  const a = g.afterSchool
+  assert(g.outing && a && a.item && !g.indoors && !g.countdown, mode + ' missed fixture')
+  assert.equal(g.d, 0.6)
+  assert.equal(a.name, mode)
+  assert($('timer').textContent.includes(a.site.title))
+  assert($('target').textContent.includes(mode === 'slide' ? 'Roll straight up' : 'Roll into the ball'))
+  const canvas = $('view')
+  const thumb = { pointerType: 'touch', pointerId: 5, clientX: 88, clientY: 633 }
+  const steer = (ang: number) => {
+    if ($('stick').hidden) canvas.onpointerdown(thumb)
+    canvas.onpointermove({ ...thumb, clientX: 88 + 48 * Math.sin(ang), clientY: 633 - 48 * Math.cos(ang) })
+  }
+  steer(0)
+  let held = false
+  for (let i = 0; i < 450 && !a.done; i++) {
+    if (g.play.last && !held) {
+      await step(3)
+      assert($('hud').classList.contains('inFlight'))
+      $('pause').click()
+      const { x, z, lift } = a.item
+      await step(18)
+      assert.deepEqual({ x, z, lift }, { x: a.item.x, z: a.item.z, lift: a.item.lift })
+      action('Resume')
+      held = true
+    }
+    if (a.scored && a.focus) steer(Math.atan2(a.focus.x - g.x, g.z - a.focus.z) - g.yaw)
+    else if (!held) steer(0)
+    await step(1)
+  }
+  canvas.onlostpointercapture(thumb)
+  await step(7)
+  console.log(mode, a.status, g.d, g.points, g.count, g.elapsed)
+  assert(a.done && $('timer').textContent.includes('Complete'))
+  if (mode === 'slide') assert(g.points >= 250 && a.finish.includes('250'))
+  else {
+    assert(a.scored && a.ready && g.play.wins.size === 1 && g.points > 1000 && g.taken.has(a.item.id))
+    assert($('target').textContent.includes('Got the match ball!'))
+  }
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('pause').click()
+  action('Back to my roll')
+  assert(changed && !changed.includes('play'))
 }
 if (mode === 'port') {
   const g = game!

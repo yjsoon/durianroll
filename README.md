@@ -30,6 +30,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
+| `/?play=hoops` | Shoot a basket at Tiong Bahru. A 98 cm durian can take the ball |
+| `/?play=football` | Play at Toa Payoh. Keep the shot under the bar and collect the ball at 88 cm |
+| `/?play=slide` | Climb the steps behind Tiong Bahru Market and ride the slide |
 | `/?port=1` | Start a 196 m durian off Pasir Panjang. Collect a fast ferry, a stack of containers, a quay crane and a feeder ship in any order |
 | `/?watch=ferry` | Chase a fast ferry with a 9 m durian. Take over the controls at any point during the 24-second ride |
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
@@ -71,6 +74,8 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - Choose **Void decks** on the map to find a shortcut under a block. Jump there at 2.5 m or smaller and head for the tissue packets, drinks and snacks by the lift. Extra growth waits until you clear the opposite wall or roll back out. Try `/?postal=570308` in Bishan.
 - Search the map for a street sign, shop, monument or heritage tree. **Share my view** makes a link with coordinates, bearing and diameter up to 1,600 m. A shared view has its own Free Play session. It leaves the main save alone.
 - The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. Send a particular departure with the share button or try `?bus=86&stop=54247`. The link starts a 1.15 m Free Play outing and keeps your main save. With just a bus number, the game selects a stop. The hawker directory searches 122 NEA centres by name.
+- **After school** in the pause menu starts a separate, untimed outing. Roll straight ahead to shoot. Collect the ringed drinks and snacks until the ball fits. Score once for **500 points** and roll up your match ball for **500 more**. On the slide, roll straight up the steps and release at the top. Use **Back to my roll** to return to your saved game.
+- Out exploring, you can kick loose basketballs and footballs before you are big enough to collect them. Line up behind the ball. Glancing contacts make angled shots, and the posts, rim, backboard and nearby buildings can send the ball back. The first score per ball is worth **500 points**.
 - A red stool sticks out into the first aisle. Let it catch your side, collect drinks until you reach **1.84 m**, then follow the green arrow back. The same stool is worth **250 extra points** for 12 seconds after it becomes collectible. This works on other nearby obstacles too. If you want to keep going, hold forward to climb a low obstacle or boost to get over it sooner.
 - A second pickup within two seconds starts a streak. Mix in something different after three of a kind. The multiplier goes up to ×12 and affects points only. A golden kopi pulls nearby small food and paper items towards the durian for six seconds.
 - A landmark goes into the finds rail while you keep rolling. C opens your collection. Drag a model or focus it and use arrow keys to rotate it. Bus tickets keep the service and destination you picked up. Try matching a Comfort blue taxi, taxi sign and street name sign for the **Flag down a cab** set.
@@ -133,6 +138,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
+| `npm run test-bundle` | Start the built site with local tiles and a software renderer, roll and open the outing picker after `npm run build` |
+| `npm run test-courts` | Check 951 hoops, 269 goals, rebound directions, scores, saves and all three outing starts at five update rates |
 | `npm run test-grounds -- --all` | Check estate tiles, geometry, labels, court directions, pickup sizes, slides and nets |
 | `npm run test-visibility` | Test prop and ground rendering during turns, resizing and off-screen motion |
 | `npm run test-estates`, `npm run test-estates -- --all` | Window atlas, address panels, camera cutouts and triangle counts on a sample or the full set of block and car park outlines |
@@ -276,6 +283,7 @@ python -B public/map/build_junctions.py "$TRANSIT/traffic-sign.geojson" "$TRANSI
 node --import tsx deck-approach-test.ts --apply
 python -B public/map/build_grounds.py "$BASE" "$TRANSIT/carpark-outlines.geojson" "$TRANSIT/carparks.csv" "$TRANSIT/parking-lot.geojson" "$TRANSIT/parks.geojson" "$TRANSIT/recycling.geojson"
 npm run test-grounds -- --all
+npm run test-courts
 npm run test-junctions
 npm run test-ecolinks
 npm run test-greenery
