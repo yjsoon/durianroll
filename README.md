@@ -30,6 +30,8 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
+| `/?port=1` | Start a 196 m durian off Pasir Panjang. Collect a fast ferry, a stack of containers, a quay crane and a feeder ship in any order |
+| `/?watch=ferry` | Chase a fast ferry with a 9 m durian. Take over the controls at any point during the 24-second ride |
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
 | `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
 | `/?road=PIE`, `/?road=Orchard+Rd` | Start a separate roll on an expressway or a named road |
@@ -72,7 +74,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - A landmark goes into the finds rail while you keep rolling. C opens your collection. Drag a model or focus it and use arrow keys to rotate it. Bus tickets keep the service and destination you picked up. Try matching a Comfort blue taxi, taxi sign and street name sign for the **Flag down a cab** set.
 - Find the four **Window shopping** buildings on the map under **Malls**. Look for Tang Plaza opposite ION, then head east past Wisma Atria to Ngee Ann City. Cavenagh, Jubilee and Helix bridges complete **River crossings**.
 - Beat a timed challenge to save a ghost on this device. Race your own best time or hide your ghost in the pause menu.
-- Escape pauses. The menu includes controls, credits, restart, the guided replay and any earlier street save. The main roll, collection and personal bests save in the browser when storage is available. Trials and Plane Spotting leave the main roll intact.
+- Escape pauses. The menu includes controls, credits, restart, the guided replay and any earlier street save. The main roll, collection and personal bests save in the browser when storage is available. Trials, Port call and Plane spotting leave the main roll intact.
 - Open `/?watch=mbs` to watch the same game steered by an input driver. Continue with **Island finale** or use `/?watch=full` for both stages. The replay starts muted, has speed and pause controls and leaves player saves untouched.
 
 ## Places to try
@@ -96,6 +98,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | **Eco-Link@BKE** | **The forest over the BKE** |
 | ![Durian in the Woodlands lanes approaching the wildlife bridge](docs/images/eco-link.webp) | ![Planted hourglass bridge from above](docs/images/eco-air.webp) |
 | `?road=Eco+Link&cruise=1` | Find all three in the **Wildlife crossings** set. |
+| **Ferry chase** | **Pasir Panjang** |
+| ![Spray coming off the durian as a fast ferry draws alongside](docs/images/ferry.webp) | ![A container terminal and green quay cranes along the waterfront](docs/images/port.webp) |
+| Turn hard in the strait to throw spray outside the bend. | In **Port call**, follow the gold marker. If no new type fits yet, it points to cargo that will help you grow. |
 | **Marina Bay** | **Singapore Strait** |
 | ![The SkyPark being collected at Marina Bay](docs/images/bay.webp) | ![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp) |
 | A 1.36 km durian can pick up the hotel. Smaller ones can still pass between the towers. | Roll over each marker at the size shown. The gold compass leads to an eligible island. |
@@ -112,6 +117,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
+| `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Check bridges, removed islands, audio, turns, ripple lifetime and pause |
+| `npm run test-harbour` | Check 7,078 port objects, hull clearances and motion. Steer through Port call at 20, 30 and 60 Hz |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
 | `npm run test-ecolinks` | Check both directions at Mandai and Bidadari, six stops and saved BKE collections |
 | `npm run test-greenery` | Test 115,947 tree positions against road widths and traffic, check the six forest banks and collect trees |
@@ -192,9 +199,11 @@ On 159 wide one-way sections cars use [340 paths inferred from lane markings](pu
 
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
 
+The [harbour](public/map/HARBOUR.txt) has 916 vessels, including 30 that move, 506 cranes, 250 buoys and 5,406 lifts of containers. The layout comes from the working port layer in Fly Around SG. Positions, routes and speeds illustrate a busy port. They do not track live traffic. Water responds to speed, steering, ship impacts and pickups. You can still cross the strait freely.
+
 Consult the [CBD](public/map/CBD.txt), [civic architecture](public/map/CIVIC.txt), [MRT](public/map/MRT.txt), [Changi](public/map/CHANGI.txt) and [road fleet](public/map/TRANSPORT.txt) notes for model references and known simplifications.
 
-Map © OpenStreetMap contributors. The derived OSM database is available under ODbL 1.0. See [sources and licences](public/map/CREDITS.txt), [street survey](public/map/streets/CREDITS.txt), [upstream inventory](public/DATA_LICENSES.md) and [software notices](public/notices.txt). The seven original environmental and event clips were made with OpenAI Sound. Pickup effects use Web Audio.
+Map © OpenStreetMap contributors. The derived OSM database is available under ODbL 1.0. See [sources and licences](public/map/CREDITS.txt), [street survey](public/map/streets/CREDITS.txt), [upstream inventory](public/DATA_LICENSES.md) and [software notices](public/notices.txt). The eight original environmental and event clips were made with OpenAI Sound. Pickup effects use Web Audio.
 
 ## Rebuild the optional data pipeline
 
@@ -214,6 +223,7 @@ python public/map/streets/validate.py public/map/streets
 python public/map/build_signs.py "$BASE"
 python public/map/build_erp.py "$BASE"
 node --import tsx atlas.ts "$BASE"
+python public/map/build_harbour.py "$BASE"
 python public/map/build_life.py "$BASE" "$TRANSIT"
 python public/map/build_bays.py
 python public/map/build_lanes.py
