@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { boardsFor, underRail, type Board } from './board-layout'
 import type { MRT } from './mrt-data'
 import { Art, white, ink, gem } from './art'
 import type { Carriageway, Expressways } from './expressways'
@@ -233,24 +234,20 @@ function fittings(a: Art, r: Carriageway, s: number, mask: number) {
   }
 }
 
-function deck(root: T.Group, r: Carriageway, start: number, end: number, data: Expressways, mrt?: MRT) {
+function deck(
+  root: T.Group,
+  r: Carriageway,
+  start: number,
+  end: number,
+  data: Expressways,
+  boards: Board[],
+  mrt?: MRT,
+) {
   // Use the same plan and headroom as the rail collision boxes. Keep
   // the arms of tall lamps clear of passing trains at shared viaducts.
   const mid = r.point((start + end) * 0.5)
   const rails =
     mrt?.near(mid.x, mid.z, (end - start) * 0.5 + 100, false).filter((t) => t.k === -7 || t.k === -6) ?? []
-  const underRail = (x: number, z: number, y: number) => {
-    for (const a of rails) {
-      if (a.box.bottom > y + 11.6 || a.box.bottom + a.box.height < y) continue
-      const u = x - a.x,
-        v = z - a.z,
-        c = Math.cos(a.yaw),
-        s = Math.sin(a.yaw)
-      if (Math.abs(u * c - v * s) < a.s * 0.5 + 3 && Math.abs(u * s + v * c) < a.box.width * 0.5 + 3)
-        return true
-    }
-    return false
-  }
   // A portal, viaduct or adjacent main road can pass directly below
   // the span. Check the entire support footprint, including the slip roads.
   const occupied = (x: number, z: number, top: number) => {
@@ -297,28 +294,8 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
         if (at >= start && at < end) portal(root, a, r, at, reverse)
       }
     }
-  const first = r.next?.exits[0]
-  const exits = first?.at === 0 ? r.exits.concat({ ...first, at: r.length }) : r.exits
-  for (const exit of exits) {
-    let at = exit.at - 170
-    if (at >= 0 && openEdges(r, at)) at -= 50
-    if (at >= start && at < end && (exit.ref || exit.towards[0] || exit.name)) {
-      if (!openEdges(r, at) && Math.abs(portalDistance(r, at)) > 28) gantry(root, a, r, at, exit)
-    }
-  }
-  for (let i = Math.ceil(start / 600); i * 600 < end; i++) {
-    const s = i * 600
-    if (
-      r.link ||
-      r.arterial ||
-      s < 30 ||
-      Math.abs(portalDistance(r, s)) < 45 ||
-      openEdges(r, s) ||
-      exits.some((e) => Math.abs(e.at - 170 - s) < 150)
-    )
-      continue
-    gantry(root, a, r, s)
-  }
+  for (const board of boards)
+    if (board.at >= start && board.at < end) gantry(root, a, r, board.at, board.exit)
   for (let i = Math.ceil((start - 44) / 425); i * 425 + 44 < end; i++) {
     const s = i * 425 + 44
     if (r.arterial && (s > r.length - 61 || level(r, s) < 1)) continue
@@ -338,7 +315,7 @@ function deck(root: T.Group, r: Carriageway, start: number, end: number, data: E
       !open(mask, 1) &&
       s % 36 === 0 &&
       !occupied(p.x + p.c * post, p.z + p.s * post, p.y + 9) &&
-      !underRail(p.x + p.c * post, p.z + p.s * post, p.y)
+      !underRail(rails, p.x + p.c * post, p.z + p.s * post, p.y)
     )
       lamp(a, p, yaw, 1)
     if (p.y > 5.6 && s % 36 === 0) {
@@ -425,6 +402,7 @@ export class ExpressView {
   root = new T.Group()
   private openings = new T.Group()
   private portals: { mesh: T.Mesh; road: Carriageway; at: number; sign: number }[] = []
+  private boards = new Map<Carriageway, Board[]>()
   private patches = new Map<string, Patch>()
   private wanted = new Map<string, Patch>()
   private x = Infinity
@@ -432,7 +410,7 @@ export class ExpressView {
   constructor(
     private data: Expressways,
     scene: T.Scene,
-    private mrt?: MRT,
+    private game: Game,
   ) {
     this.openings.renderOrder = 1
     this.root.add(this.openings)
@@ -499,7 +477,12 @@ export class ExpressView {
               const root = new T.Group()
               root.renderOrder = 2
               block = { road, start: a, end: b, root }
-              deck(root, road, a, b, this.data, this.mrt)
+              let boards = this.boards.get(road)
+              if (!boards) {
+                boards = boardsFor(road, this.data, this.game)
+                this.boards.set(road, boards)
+              }
+              deck(root, road, a, b, this.data, boards, this.game.mrt)
               this.root.add(root)
             }
             selected.set(key, block)

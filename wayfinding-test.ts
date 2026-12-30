@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { MRT } from './src/mrt-data'
+import { boardSpace, boardsFor } from './src/board-layout'
 import { Expressways } from './src/expressways'
 import { Traffic } from './src/traffic'
 import { level, joinRoad, cruiseControl } from './src/road-level'
@@ -170,6 +172,30 @@ for (let j = 1; j < len - 1; j += 0.5) {
 console.log(changed, 'kerbside corrections, Shenton Way road, plaza, footpath and both zigzags passed')
 
 const framesInGame = placeGantries(traffic, network)
+const obstacles = { mrt: new MRT([]), footbridges: fitted, gantries: framesInGame }
+const marked: number[] = []
+let panels = 0
+for (const r of network.all) {
+  let last = -Infinity,
+    previous = -Infinity
+  for (const { at, exit } of boardsFor(r, network, obstacles)) {
+    assert(at - last >= 39)
+    assert(boardSpace(r, at, network, obstacles))
+    panels++
+    last = at
+    if (!exit) continue
+    assert(exit.at > previous && exit.at - at >= 64.99 && exit.at - at <= 500.01)
+    previous = exit.at
+    marked.push(exit.node)
+  }
+}
+const expectedSigns = network.roads.flatMap((r) => r.exits.map((e) => e.node))
+assert.deepEqual(marked.sort(), expectedSigns.sort())
+assert(
+  !boardSpace(network.roads[0], 1896, network, obstacles),
+  'PIE exit board conflicts with Upper Changi Flyover',
+)
+console.log(panels, 'green signs, one advance board for each of', marked.length, 'exits')
 const roadList = new RoadDirectory(traffic.data, network, framesInGame)
 assert.equal(framesInGame.length, 60)
 assert.equal(specs[erp][0], 'ERP gantry')

@@ -125,7 +125,8 @@ export function gantry(root: T.Group, art: Art, r: Carriageway, at: number, exit
     t.beginPath()
     t.roundRect(8, 8, 1008, 368, 20)
     t.stroke()
-    const city = r.to
+    const onwards = exit?.at === r.length && r.next ? r.next : r
+    const city = onwards.to
     if (exit) {
       const right = (exit.choice?.side ?? -1) > 0
       t.save()
@@ -149,7 +150,7 @@ export function gantry(root: T.Group, art: Art, r: Carriageway, at: number, exit
       t.restore()
       t.save()
       if (right) t.translate(-553, 0)
-      words(t, r.code, 780, 97, 362, 113)
+      words(t, onwards.code, 780, 97, 362, 113)
       words(t, '(' + city + ')', 783, 203, 415, 71)
       arrow(t, 780, 307, 0, 0.71)
       t.restore()

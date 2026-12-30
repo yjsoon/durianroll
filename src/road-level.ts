@@ -5,7 +5,9 @@ import type { Game } from './game'
 // Approximate the vertical profile from the bridge/tunnel tags. The source
 // fixes plan position and portals but doesn't give a surveyed deck height.
 export type Structure = { start: number; end: number; y: number; tunnel: boolean }
-export const onRamp = 0.075
+// Keep the asphalt clear of the 95 mm ground-layer kerb strips.
+// Some kerb lines belong to the road overhead at a flyover.
+export const onRamp = 0.128
 const profileCache = new WeakMap<Carriageway, Structure[]>()
 export function structures(road: Carriageway) {
   const saved = profileCache.get(road)
