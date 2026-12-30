@@ -42,7 +42,7 @@ function ring(n: number, p: (a: number, i: number) => V): V[] {
   return Array.from({ length: n }, (_, i) => p((i * TAU) / n, i))
 }
 
-class Batch {
+export class Batch {
   private pos: number[] = []
   private colors: number[] = []
   private palette = new Map<number, V>()
@@ -143,13 +143,23 @@ class Batch {
   }
 }
 
+export const sandsLobby = [
+  [-84, 144],
+  [-50, 103],
+  [-17, 50],
+  [6, 8],
+  [27, -36],
+  [42, -82],
+  [53, -102],
+]
+export const sandsFeet = [
+  [-76, 103, 59, -0.96, 52],
+  [-21, 5, 61, -1.13, 51],
+  [17, -84, 51, -1.29, 49],
+]
 function sands(b: Batch) {
   // Each curved hotel slab splays into two feet. The western wing is glazed.
-  for (const [x, z, length, yaw, span] of [
-    [-76, 103, 59, -0.96, 52],
-    [-21, 5, 61, -1.13, 51],
-    [17, -84, 51, -1.29, 49],
-  ]) {
+  for (const [x, z, length, yaw, span] of sandsFeet) {
     const p = frame(x, z, yaw)
     const bay = (y: number) => y * 0.012
     const garden = (y: number) => 26 + (span - 26) * max(0, 1 - y / 138) ** 1.6
@@ -187,12 +197,7 @@ function sands(b: Batch) {
         )
         if (!edge && i > 1 && i < 13 && (i * 13 + n * 7) % 4 !== 2) {
           const y = y0 + 2
-          b.rod(
-            p(u - 2.8, y, garden(y) + 1),
-            p(u + 2.7, y, garden(y) + 1),
-            0.82,
-            n % 2 ? 0x5da05e : 0x8fbb68,
-          )
+          b.rod(p(u - 2.8, y, garden(y) + 1), p(u + 2.7, y, garden(y) + 1), 0.82, n % 2 ? 0x5da05e : 0x8fbb68)
         }
       }
       for (let j = 0; j < 4; j++) {
@@ -216,15 +221,7 @@ function sands(b: Batch) {
   }
   // Tie the three feet together with the glazed, ribbed hotel lobby.
   // The glass ends stay recessed between the outward-leaning east wings.
-  const lobby = [
-    [-84, 144],
-    [-50, 103],
-    [-17, 50],
-    [6, 8],
-    [27, -36],
-    [42, -82],
-    [53, -102],
-  ]
+  const lobby = sandsLobby
   for (let i = 1; i < lobby.length; i++) {
     const [x, z] = lobby[i - 1],
       [nx, nz] = lobby[i],
@@ -370,21 +367,22 @@ function lotus(b: Batch) {
   }
 }
 
+export const supertrees = [
+  [3, 3, 50, 29],
+  [28, -39, 42, 25],
+  [-20, 43, 42, 25],
+  [-35, -36, 37, 24],
+  [46, -3, 37, 24],
+  [-27, 74, 28, 17],
+  [63, -24, 37, 23],
+  [-7, -51, 34, 21],
+  [-49, -3, 34, 21],
+  [25, 35, 30, 19],
+  [56, 24, 30, 19],
+  [55, -58, 25, 15],
+]
 function grove(b: Batch) {
-  const trees = [
-    [3, 3, 50, 29],
-    [28, -39, 42, 25],
-    [-20, 43, 42, 25],
-    [-35, -36, 37, 24],
-    [46, -3, 37, 24],
-    [-27, 74, 28, 17],
-    [63, -24, 37, 23],
-    [-7, -51, 34, 21],
-    [-49, -3, 34, 21],
-    [25, 35, 30, 19],
-    [56, 24, 30, 19],
-    [55, -58, 25, 15],
-  ]
+  const trees = supertrees
   for (const [x, z, h, w] of trees) {
     const r = w / 2
     b.drum(x, 0, z, r * 0.31, h * 0.77, 0x447c64, 8, r * 0.22)
@@ -529,16 +527,7 @@ function fullerton(b: Batch) {
         c = mix(z, v, k / n)
       b.drum(a, 7, c, 1.15, 12, white, 6, 0.91)
       b.drum(a, 18, c, 1.35, 1, white, 6)
-      b.box(
-        mix(x, u, (k + 0.5) / n),
-        1,
-        mix(z, v, (k + 0.5) / n),
-        2.3,
-        4.6,
-        0.85,
-        glass,
-        atan2(v - z, u - x),
-      )
+      b.box(mix(x, u, (k + 0.5) / n), 1, mix(z, v, (k + 0.5) / n), 2.3, 4.6, 0.85, glass, atan2(v - z, u - x))
     }
     b.rod([x * 0.987, 13, z * 0.987], [u * 0.987, 13, v * 0.987], 0.67, ivory)
     b.rod([x * 0.68, 26, z * 0.68], [u * 0.68, 26, v * 0.68], 0.79, glass)
@@ -672,7 +661,7 @@ function ion(b: Batch) {
   }
 }
 
-const duxton = [
+export const duxton = [
   [-34.7, -112.2, -0.55],
   [15.6, -108, 0.72],
   [44.9, -69, 1.11],
@@ -731,7 +720,7 @@ function pinnacle(b: Batch) {
   }
 }
 
-function jewel(b: Batch) {
+function jewel(b: Batch, glassShell = b) {
   // Rain Vortex and offset ring of faceted, triangular glass panes.
   const profile = [
     [1, 0],
@@ -760,14 +749,55 @@ function jewel(b: Batch) {
         d = shell(i + 1, j + 1),
         e = shell(i, j + 1)
       const facets = [0x6dc2cb, 0x83d2d7, 0xa0e1e5, 0x87c8db, 0x7cbad0]
-      b.tri(a, c, d, j < 2 ? glass : facets[(i + j) % 5])
-      b.tri(a, d, e, j < 2 ? blue : facets[(i + j + 2) % 5])
-      if (j % 2 === 0) b.rod(a, c, 0.47, white, 3)
-      b.rod(a, e, 0.5, pearl, 3)
+      glassShell.tri(a, c, d, j < 2 ? glass : facets[(i + j) % 5])
+      glassShell.tri(a, d, e, j < 2 ? blue : facets[(i + j + 2) % 5])
+      b.rod(a, c, 0.29, j < 3 ? slate : pearl, 3)
+      b.rod(a, e, 0.36, white, 3)
+      if (j % 2) b.rod(a, d, 0.26, pearl, 3)
+      else b.rod(c, e, 0.26, pearl, 3)
     }
-  b.drum(0, 0, 0, 8, 24.5, 0x21bfe8, 16, 5.5)
-  b.drum(0, 23, 0, 5, 1.3, cyan, 16, 5.8)
-  b.drum(0, 0, 0, 23, 0.4, cyan, 18)
+  // The rest of the Rain Vortex descends through the basement.
+  b.drum(0, 0, 0, 25, 0.59, 0x25b9d8, 25)
+  b.drum(0, 0.63, 0, 12, 0.5, 0x9af5fd, 22)
+  b.drum(0, 0.72, 0, 7.6, 24, 0x19b8f1, 18, 5.3)
+  b.drum(0, 24, 0, 5.6, 1.58, cyan, 24, 6.63)
+  for (let j = 0; j < 18; j++) {
+    const a = (TAU * j) / 18
+    b.rod(
+      [7.61 * cos(a), 1, 7.61 * sin(a)],
+      [5.68 * cos(a), 25, 5.68 * sin(a)],
+      0.337,
+      j % 3 === 0 ? white : 0x96fffc,
+      4,
+    )
+  }
+  for (let i = 0; i < 4; i++) {
+    const count = 16 + i * 7
+    for (let j = 0; j < count; j++) {
+      const a = (TAU * j) / count,
+        x = (35 + i * 16) * cos(a) - 4,
+        z = (27 + i * 12) * sin(a)
+      if (abs(z) < 11 || abs(x) < 12) continue
+      b.drum(x, 0, z, 8 + i * 0.75, 4 + i * 3, j % 3 === 2 ? 0x297863 : 0x43904b, 7)
+      b.orb(
+        x,
+        4 + i * 3,
+        z,
+        10,
+        4.4 + (j % 3),
+        8,
+        j % 3 === 0 ? 0xaed946 : j % 3 === 1 ? 0x63c444 : 0x1da678,
+        7,
+        4,
+      )
+    }
+  }
+  for (const dir of signs) {
+    for (let j = -7; j <= 7; j++) {
+      const a = (PI * j) / 24 + (dir < 0 ? PI : 0)
+      b.rod([82 * cos(a) - 6, 0, 66 * sin(a)], [64 * cos(a) - 6, 34, 53 * sin(a)], 0.76, ivory, 4)
+    }
+  }
   for (const dir of signs) {
     b.box(-8, 0, dir * 82, 45, 8, 9, slate)
     b.box(-8, 8, dir * 82, 49, 1.5, 12, white)
@@ -794,6 +824,19 @@ function controlTower(b: Batch) {
     b.rod([8.8 * cos(a), 58, 8.8 * sin(a)], [11.7 * cos(a), 68, 11.7 * sin(a)], 0.45, white)
   }
   b.orb(0, 77.6, 0, 3.4, 3.4, 3.4, white, 12, 7)
+  for (let k = 0; k < 24; k++) {
+    const a = (TAU * k) / 24
+    b.rod([11.37 * cos(a), 67.48, 11.37 * sin(a)], [10.61 * cos(a), 63.25, 10.61 * sin(a)], 0.16, dark, 4)
+    if (k % 4 === 0) {
+      b.drum(8.8 * cos(a), 68, 8.8 * sin(a), 0.124, 3.2, slate, 5)
+      b.drum(8.8 * cos(a), 71.2, 8.8 * sin(a), 0.23, 0.47, 0xff5143, 5)
+    }
+    if (k % 3 === 1)
+      b.rod([2.98 * cos(a), 0.28, 2.98 * sin(a)], [2.98 * cos(a), 57, 2.98 * sin(a)], 0.17, 0xb6d6e4, 4)
+  }
+  b.drum(0, 62.92, 0, 11.25, 0.38, 0xeda833, 24)
+  b.drum(0, 0.1, 0, 4.01, 1.32, slate, 12)
+  b.drum(0, 1.44, 0, 4.06, 0.32, pearl, 12)
 }
 
 function stadium(b: Batch) {
@@ -1060,14 +1103,7 @@ function cloudPagoda(b: Batch) {
   b.drum(0, 39, 0, 0.92, 4.1, gold, 7, 0.09)
 }
 
-function landmark(
-  name: string,
-  x: number,
-  z: number,
-  size: number,
-  radius: number,
-  model: Model,
-): Landmark {
+function landmark(name: string, x: number, z: number, size: number, radius: number, model: Model): Landmark {
   return {
     name,
     x,
@@ -1076,6 +1112,21 @@ function landmark(
     radius,
     make() {
       const b = new Batch()
+      if (model === jewel) {
+        const outer = new Batch()
+        jewel(b, outer)
+        const root = b.build(name)
+        const pane = outer.build('Jewel glass lattice').children[0] as T.Mesh
+        const glaze = mat.clone() as T.MeshToonMaterial
+        glaze.transparent = true
+        glaze.opacity = 0.448
+        glaze.depthWrite = false
+        glaze.side = T.DoubleSide
+        pane.material = glaze
+        pane.castShadow = false
+        root.add(pane)
+        return root
+      }
       model(b)
       return b.build(name)
     },

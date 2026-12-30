@@ -1,0 +1,5 @@
+export { birds, whampoa, playground, tanKimSeng, dancer } from './civic-neighbourhood'
+export { hoLimKeng, baba, mariamman } from './civic-heritage'
+export { wealth, maxwell, peoplesPark } from './civic-city'
+export { fire, hillStreet } from './civic-hill'
+export { victoria, station, gallery } from './civic-classical'

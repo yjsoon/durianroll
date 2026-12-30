@@ -1,0 +1,87 @@
+Roll Lah! Singapore | Civic architecture, public art and playgrounds
+
+These are original, stylised game models. No photographs, website artwork,
+third-party 3D models or font files are embedded in the miniatures. They
+combine current streets with some historical details. Dimensions, details,
+colours and placement are approximate. They are unsuitable for surveying.
+
+Map data © OpenStreetMap contributors, Open Database Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+The OSM-derived data, including simplified outlines, are available on the
+same terms. See /map/CREDITS.txt for the source archive, changes and other
+terms. Coordinates in the table below use the map grid in metres. Positive
+x is east and positive z is south of 103.856° E, 1.285° N.
+
+Reference                             x        z       Map way (w) or relation (r)
+Tiong Bahru Bird Corner           -2467      -38       NHB, beside the Link Hotel
+Whampoa Dragon                       77    -4163       w620571814
+Tan Kim Seng Fountain              -201     -678       w256153713, w256153658
+Toa Payoh Dragon Playground        -186    -5196       w657833523
+Ho Lim Keng Temple                -2177       84       w172242419
+Baba House                        -2075      877       w172814143
+Sri Mariamman Temple              -1202      256       w300380459
+Fountain of Wealth                  325    -1080       w121874612, r6802333
+Maxwell Food Centre               -1253      514       w47298639
+Central Fire Station               -782     -790       w172368086
+Victoria Theatre and Concert Hall  -491     -370       r3899820
+Old Hill Street Police Station     -887     -636       r6955290
+People’s Park Complex             -1493      100       w44414589, w326926558
+Tanjong Pagar Railway Station     -1965     1331       w393439098
+National Gallery Singapore         -499     -586       w46595597, w170960936
+Dancing Girl                      -2762      149       w172241919, NHB
+
+We matched the map snapshot to the sources below. We used building parts
+for the People’s Park residential tower, former Supreme Court rotunda and
+railway terminus. Several single-storey or podium estimates in the map
+would have hidden the upper floors. We estimated unmeasured roof heights
+and ornaments from storey counts, plans and photographs. Size classes use
+the longest principal dimension of the model including plinths and attached
+structures. Small items in parks are located within the corresponding
+mapped spaces, where the public marker may identify a nearby road instead.
+We adjusted a few models and their collision outlines to clear nearby trees,
+roads and shelters in the LTA street survey. See /map/streets/CREDITS.txt.
+
+Singapore National Heritage Board, Roots
+https://www.roots.gov.sg/places/places-landing/places/
+The following paths are relative to that directory.
+
+Tiong Bahru Heritage Trail
+landmarks/tiong-bahru-heritage-trail/bird-corner-former-hu-lu-temple
+landmarks/tiong-bahru-heritage-trail/seng-poh-garden-dancing-girl-sculpture
+The cages evoke Wah Heng coffee shop before the site's renovation. The
+Dancing Girl by Lim Nang Seng has a 1.2 m figure above its stone plinth.
+
+Neighbourhood landmarks
+landmarks/toa-payoh-heritage-trail/toa-payoh-dragon-playground
+surveyed-sites/whampoa-dragon-fountain
+surveyed-sites/ho-lim-keng-temple
+museums/nus-baba-house
+The 1979 Toa Payoh playground was designed by Khor Ean Ghee. We used the
+name Ho Lim Keng Temple from NHB for the building marked Ho Lim Kong on
+the map, and retained the two-storey form at the site on Outram Hill.
+
+National monuments
+national-monuments/esplanade-park-memorials
+national-monuments/sri-mariamman-temple
+national-monuments/central-fire-station
+national-monuments/former-hill-street-police-station
+national-monuments/victoria-theatre-and-concert-hall
+national-monuments/former-tanjong-pagar-railway-station
+national-monuments/former-supreme-court
+national-monuments/former-city-hall
+
+Other architectural references
+https://remembersingapore.org/toa-payoh-dragon-playground/
+https://remembersingapore.org/whampoa-dragon-fountain/
+https://www.singaporetravelhub.com/attractions/fountain-of-wealth/
+https://www.sunteccity.com.sg/fountain-of-wealth
+https://en.wikipedia.org/wiki/Maxwell_Food_Centre
+https://en.wikipedia.org/wiki/People%27s_Park_Complex
+https://en.wikipedia.org/wiki/Old_Hill_Street_Police_Station
+https://en.wikipedia.org/wiki/Victoria_Theatre_and_Concert_Hall
+https://en.wikipedia.org/wiki/Sri_Mariamman_Temple,_Singapore
+https://en.wikipedia.org/wiki/Central_Fire_Station,_Singapore
+https://en.wikipedia.org/wiki/National_Gallery_Singapore
+The People’s Park miniature uses the red and white paint scheme from 2025.
+The towers, inscriptions, reliefs and paintwork are simplified for play.

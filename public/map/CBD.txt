@@ -1,0 +1,125 @@
+Roll Lah! Singapore | Downtown towers
+
+This guide covers the office and residential towers around Raffles
+Place, Tanjong Pagar and Marina Bay. Each entry has a set of local
+coordinates, its own shape, windows, colours and roof, and a short
+note in the collection. The game draws all signs from plain text.
+Tenant names help identify the buildings. They imply no endorsement.
+No third-party photographs, commercial logo artwork or 3D assets are
+included in the models.
+
+Map data and changes
+
+© OpenStreetMap contributors. Open Database Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The OSM-derived map and changes remain available under ODbL 1.0.
+Download /map/cbd.json for the tower and podium rings, heights, names,
+source OSM way IDs and corresponding sky.bin indices. For a site with
+one outline the base uses the tower ring. The optional wings array lists
+secondary blocks of different heights. Coordinates alternate x and
+z, in metres east and south of 103.856° E, 1.285° N. See /map/CREDITS.txt
+for the map archive, source licences and processing details.
+
+The game uses the Fly Around SG map and its OSM building parts.
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/public/island/t
+
+For these 39 sites we matched tower parts to the low podiums and trimmed
+small recesses from the outlines. Some podium footprints extend under a
+second tower. The IOI complex and the two Marina One offices each form a
+single pickup. The game folds two extra parts of One Raffles Place Tower 2
+(71374 and 71387) into 71375. Narrow duplicate strips at UOB (71019) and
+the Marina Bay Financial Centre (74496) no longer stand as towers.
+
+Site dimensions and visual references
+
+All heights are approximate and in metres. The models combine a fixed map
+snapshot with architectural references from different years. The floor
+spacing, balconies, signs, garden positions, mechanical equipment and
+construction progress are artistic estimates. These models suit a game.
+They have no surveying or navigation accuracy.
+
+Raffles Place and Chulia Street
+The stepped UOB Plaza towers (280 and 162), triangular One Raffles Place
+towers (280 and 209), octagonal Republic Plaza (280) and exposed cores of
+the OCBC Centre (198) help distinguish neighbouring buildings from above.
+Several original map rows described only the low shopping or bank podium.
+https://en.wikipedia.org/wiki/UOB_Plaza
+https://en.wikipedia.org/wiki/One_Raffles_Place
+https://en.wikipedia.org/wiki/Republic_Plaza_(Singapore)
+https://en.wikipedia.org/wiki/OCBC_Centre
+
+Market Street and Robinson Road
+CapitaLand describes CapitaSpring's 35 m Green Oasis on levels 17 to 20,
+CapitaGreen's wind intake at 242 m and the indoor vertical garden at Six
+Battery Road. The CapitaGreen model uses the intake height. Singapore
+Land Tower uses the refitted double skin and updated skyline height.
+https://www.capitaland.com/sg/en/lease/commercial-space-listing/capitaspring.html
+https://www.capitaland.com/sg/en/lease/commercial-space-listing/capitagreen.html
+https://www.capitaland.com/sg/en/lease/commercial-space-listing/six-battery-road.html
+https://www.capitaland.com/sg/en/lease/commercial-space-listing/capital-tower.html
+https://www.singaporeland.com/portfolio/singapore-land-tower/
+
+Tanjong Pagar, Cecil Street and Shenton Way
+The architect's description of Guoco Tower gives 290 m. The podium in the
+map reaches only 30 m. For Oasia, the red screen, planted courts and open
+crown follow WOHA's design. The three retail levels at Frasers Tower lead
+to its landscaped podium. The 155 m construction scene at 8 Shenton Way
+is illustrative and includes a crane. The planned tower will reach 305 m.
+https://www.som.com/projects/guoco-tower/
+https://www.guocotower.com/
+https://woha.net/project/oasia-hotel-downtown/
+https://en.wikipedia.org/wiki/Oasia_Hotel_Downtown
+https://www.fraserstower.com.sg/home/
+https://www.som.com/projects/8-shenton-way/
+https://en.wikipedia.org/wiki/One_Shenton_Way
+
+Hoe Chiang Road and Anson Road
+The Keppel South Central model (207) includes NBBJ's sloping crown and
+open sky terraces. Newport Tower was under construction in the map.
+Its model shows a planned residential tower with a sky pool, using the
+215 m height of the mapped upper levels rather than a final as-built
+measurement.
+https://www.keppelsouthcentral.com/
+https://www.keppel.com/realestate/sg/file/work/keppel-south-central/ksc-overview-2-10.jpg
+https://www.newportresidences.com.sg/
+https://www.openstreetmap.org/relation/18436712
+
+Battery Road, Collyer Quay and the bay
+The two Bank of China buildings date from 1953 and 2000. The model at
+16 Collyer Quay includes a 13 m mast above a 166 m roof. The Maybank
+crown, folded MYP glazing, dark OUE Bayfront, Ocean Financial Centre
+solar array and the two One Raffles Quay buildings follow the waterfront
+sequence. For the NTUC Centre we retained 163 m from the map and
+Singapore tower list. Published estimates differ.
+https://en.wikipedia.org/wiki/Bank_of_China_Building_(Singapore)
+https://en.wikipedia.org/wiki/Maybank_Tower_(Singapore)
+https://en.wikipedia.org/wiki/Collyer_Quay_Centre
+https://en.wikipedia.org/wiki/Ocean_Financial_Centre
+https://en.wikipedia.org/wiki/One_Raffles_Quay
+https://en.wikipedia.org/wiki/One_Marina_Boulevard
+
+Marina Bay
+The three office towers at Marina Bay Financial Centre have different
+heights (192, 245, 239) and plain text signs for Standard Chartered,
+HSBC and DBS. The Tower 1 terrace references the LeVeL33 brewery at
+149 m. KPF's description also covers the adjacent residences and suites.
+https://www.kpf.com/project/marina-bay-financial-centre
+https://www.mbfc.com.sg/office/tower-1/
+https://www.mbfc.com.sg/office/tower-2/
+https://www.mbfc.com.sg/office/tower-3/
+https://en.wikipedia.org/wiki/Marina_Bay_Financial_Centre
+
+The Sail's pointed roofs are 245 and 215 m. The IOI site has two office
+towers linked by a seven-storey podium. Marina One's offices curve
+towards the Green Heart. Asia Square has two sets of stepped glass bays.
+https://en.wikipedia.org/wiki/The_Sail_@_Marina_Bay
+https://www.centralboulevardtowers.com.sg/
+https://www.marinaone.com.sg/
+https://www.archdaily.com/886215/green-heart-marina-one-singapore-ingenhoven-architects
+https://en.wikipedia.org/wiki/Asia_Square
+
+Additional height and skyline checks
+https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Singapore
+https://commons.wikimedia.org/wiki/File:Skyline_of_Singapore_Central_Business_District_20250903.jpg
