@@ -33,6 +33,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
 | `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
 | `/?road=PIE`, `/?road=Orchard+Rd` | Start a separate roll on an expressway or a named road |
+| `/?road=Benjamin+Sheares+Bridge&cruise=1` | Head towards Marina Bay. Add `+Changi` to the name to face east |
+| `/?road=PIE+Exit+12+Tuas&cruise=1&exit=1` | Take the slip road towards KPE |
+| `/?road=KPE&cruise=1`, `/?road=Chin+Swee+Tunnel&cruise=1` | Start near a tunnel mouth or inside a tunnel |
 | `/?postal=521619` | Start at Block 619A, Tampines Street 61. Hold W to roll through the void deck in a separate Free Play session |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
 | `/?watch=shenton` | Visit the café and footbridge on Shenton Way. Take control at any point in 24 seconds |
@@ -44,6 +47,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - On a touchscreen, drag the left side to roll and the right side to look around. Drag farther on the left to boost.
 - M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
 - Tap **Cruise** or press X on an expressway with a durian up to 3.9 m wide. A or D steers, S brakes, X stops and Shift boosts. On touchscreens use the left stick to steer and tap the speed to stop. Opening a `?road=` link starts a separate Free Play outing with a 2 m durian.
+- Tap an **exit** or press **Z** in Cruise to take the next signed turn. Tap again to cancel before the fork. The durian follows the turn and either joins another carriageway or returns control at the local street. Steer around slower traffic or wait behind it.
 - Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
 - Try **Flats** in the map. Search `Blk 71 Seng Poh Rd`, `174 Lor 1 TPY` or a six-digit postal code. Pick a result for its completion year, number of storeys and pickup size. **Jump** moves your current durian. Opening a postal link starts a separate 85 cm durian and keeps your main save intact.
 - Choose **Void decks** on the map to find a shortcut under a block. Jump there at 2.5 m or smaller and head for the tissue packets, drinks and snacks by the lift. Extra growth waits until you clear the opposite wall or roll back out. Try `/?postal=570308` in Bishan.
@@ -91,7 +95,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
 | `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
-| `npm run test-motorways` | Drive 20 directed through routes, block and release a lane, verify bus assignments and run all ten suggested starts |
+| `npm run test-motorways` | Drive 20 through routes and 210 turns, block and release a lane, verify bus assignments and run all ten suggested starts |
+| `npm run test-motorways -- --traffic` | Repeat the exit audit with moving cars, buses and collisions enabled |
 | `npm run test-expressways` | Check all ten alignments in both directions, signed exits, shared endpoints and road destinations |
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
 | `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |
@@ -105,7 +110,7 @@ Tests substitute disk access, a software renderer or a DOM without page layout w
 
 `npm run capture -- --out /tmp/roll --hud --frames 0,3,15,21,45,78,133,136,139` saves sample frames with the portable renderer. With FFmpeg available, `--video --step 2` records at 30 fps. Add `--full` for the island stage. The capture writes a simplified scoreboard, a raw 48 kHz mono track of pickup effects, timing data for environmental effects and a route and pickup log. Use `--measure --frames none --end 150` for CPU update timings without rasterisation.
 
-To capture a road, try `npm run capture -- --road KPE --hud --step 2 --frames 0,3,7,12 --out /tmp/kpe`. Use `--metres` for a distance from the start of the chosen carriageway. A quoted name such as `--road "PIE Exit 12"` selects the approach to that junction.
+To capture a road, try `npm run capture -- --road KPE --hud --step 2 --frames 0,3,7,12 --out /tmp/kpe`. Use `--metres` for a distance from the start of the chosen carriageway. A quoted name such as `--road "PIE Exit 12"` selects the approach to that junction. Add `--take-exit` to follow the turn. Named crossings and directions such as `--road "Benjamin Sheares Bridge"` and `--road "PIE Changi"` also work.
 
 ## World and limitations
 
@@ -117,15 +122,21 @@ The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to
 
 In 3,232 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 52 additional candidates closed where street fixtures would block the approach. The address search still includes them.
 
-Choose **Map → Roads** to find the AYE, BKE, CTE, ECP, KJE, KPE, MCE, PIE, SLE and TPE. Search by code, exit number or street name. Try `CTE Exit 2`, `Nicoll Hwy` or `Bt Timah Rd`. Each road has a suggested starting point. Pan and tap the alignment to choose a different point. Green signs give the route code. Gold lines mark surface roads and bridges, dashed lines follow tunnels. A selected road turns green.
+Choose **Map → Roads** to find the AYE, BKE, CTE, ECP, KJE, KPE, MCE, PIE, SLE and TPE. Search by code, direction, exit number, crossing or street name. Try `PIE Changi`, `CTE Exit 2 Seletar`, `Kampong Java Tunnel`, `Airport Blvd`, `Nicoll Hwy` or `Bt Timah Rd`. Each road has a suggested starting point. Pan and tap the alignment to choose a different point. Green signs give the route code. Gold lines mark surface roads and bridges, dashed lines follow tunnels. A selected road turns green. A selected exit uses coral for the branch. Zoom in to select slip roads.
 
 ![Map of Singapore with all ten expressways](docs/images/expressways.webp)
 
+| PIE towards Tuas with Exit 12 selected | KPE tunnel towards the MCE |
+| --- | --- |
+| ![PIE at Aljunied](docs/images/aljunied.webp) | ![KPE tunnel](docs/images/kpe.webp) |
+
 The [road extract](public/map/EXPRESSWAYS.txt) contains 321.88 km summed over both directions, including 40.32 km tagged as bridges and 29.99 km of tunnels. Its 211 junctions include 208 with a signed number. The map also traces 304 named major roads and offers 3,917 surface street names. The number of kilometres measures separate carriageways, so a two-way corridor is counted twice.
 
-The through roads have separate levels for flyovers, surface crossings and tunnels. At their shared endpoints Cruise follows the AYE–MCE–KPE and CTE–SLE corridors in either direction. The overhead signs use mapped exit numbers and destinations. Their positions, artwork, flowers, lights and signal arrows are illustrative. Exit ramps inform the signs. Cruise stays on the through road. Saved viewpoints remember the carriageway so a link into a tunnel reopens below the surface.
+The through roads have separate levels for flyovers, surface crossings and tunnels. At their shared endpoints Cruise follows the AYE–MCE–KPE and CTE–SLE corridors in either direction. The overhead signs use mapped exit numbers and destinations. Their positions, artwork, flowers, lights and signal arrows are illustrative. Cruise defaults to the through road. You can take 210 signed turns. The northbound CTE Exit 3 node has no outgoing branch in this extract, so it appears as a sign only. Search covers 42 named bridges, tunnels and flyovers plus the KPE and MCE tunnels. Saved viewpoints remember the carriageway so a link into a tunnel reopens below the surface.
 
-Two streams of traffic follow each direction, with speed changes derived from posted limits and an 80 km/h fallback. Bus numbers use 488 directed sections of OSM bus route relations, matched to 142 services in the local transit snapshot. The schedule and lane choices are simulated. To watch the tunnel approach, try `?road=KPE`. For the Benjamin Sheares Bridge, try `?road=ECP`.
+Through traffic uses the posted limits where available, with fallbacks of 80 km/h on the mainline and 50 km/h on a ramp. Bus numbers come from 971 directed sections of mapped bus routes matched to 154 services in the local transit snapshot. The schedule, lane choices and ride heights are simulated. To watch the tunnel approach, try `?road=KPE`. For the Benjamin Sheares Bridge, try `?road=ECP`.
+
+![Citybound ECP passing the Singapore Flyer on Benjamin Sheares Bridge](docs/images/sheares.webp)
 
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 

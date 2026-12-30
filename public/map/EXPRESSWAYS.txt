@@ -12,7 +12,8 @@ The adapted database and the builder are available under ODbL 1.0.
 Download /map/expressways.bin and /map/build_expressways.py on this
 site. For the base network and coastline see /map/CREDITS.txt.
 
-Build with Python, osmium and Shapely 2 after generating overview.bin.
+Build with Python, osmium and Shapely 2 after generating overview.bin
+and life.bin.
 python public/map/build_expressways.py Singapore.osm.pbf
 
 expressways.bin contains gzip-compressed JSON. The coordinate system is
@@ -32,15 +33,32 @@ are assigned once to the approach. Three of 211 points lack a number.
 Buses lists the first and last vertex, service number, destination and
 source relation ID for each run of adjacent ways in an OSM bus route.
 Only service numbers also in life.bin and forward or unqualified route
-members are included. The snapshot has 488 runs from 227 relations
-covering 142 service numbers. Some destinations are shortened for the
+members are included. The snapshot has 488 runs on the mainlines
+and 483 on connections for 154 services across 239 OSM relations. Some destinations are shortened for the
 display. The game simulates the timing, lane and vehicle assignments.
-These are through segments, not a journey planner or a live feed.
+Very short segments can be omitted when spawning vehicles.
+
+Connectors are tuples ordered by the source route and vertex, label,
+receiving route and vertex, OSM way IDs, line, spans, exit reference,
+mode and bus runs. Route and vertex indices start at zero. The line
+uses decimetres. Spans give vertex, grade, lane count and speed. An
+empty line joins the routes directly. Destination -1 ends on a local
+street. Mode approach describes an inbound line which ends on the
+source road. Through lines continue automatically. Exit lines require
+an explicit turn. Of 217 connectors, 210 are exits, five continue a
+route and two are inbound approaches. Some choices share a tail.
+
+Exit 3 towards Seletar on the CTE has an isolated junction tag
+(node 5726594740) on way 167648617. There is no branching way from
+this node in this snapshot. The game shows its sign and offers no
+turn there. The remaining 210 exits have a path or a direct join.
+A route may have more than one destination on the sign. Each turn
+uses one traced branch, preferring a through connection where possible.
 
 The two full through roads per route use connected endpoints. No new
 road is drawn between two vertices solely because they are nearby.
 A short PIE feeder overlapping the through line near Tuas (way
-1390597685) stays in the base map only. Ramps inform sign destinations.
+1390597685) stays in the base map only.
 Arteries store names, a tunnel flag and simplified primary or trunk
 polylines in metres for the overview. The Roads list combines the
 ordinary road names in life.bin with surface approaches from this
