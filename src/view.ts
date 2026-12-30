@@ -1,3 +1,5 @@
+import { KopiPull, Sparks } from './pickup-fx'
+import { goldenKopi } from './combo'
 import { erp } from './erp'
 import { erpModel } from './erp-art'
 import { portalDistance, pitchAt, level } from './road-level'
@@ -29,7 +31,7 @@ import { floorAt } from './actors'
 import { durian, Expression } from './durian'
 import { LiteRenderer } from './lite'
 import * as T from 'three'
-import { Art, gem, gold, mat } from './art'
+import { Art, gold, mat } from './art'
 import { Game, type Item } from './game'
 import { IslandMap } from './map'
 import { mulberry, clamp, smooth, inPoly, polygonCuts } from './geo'
@@ -56,7 +58,6 @@ export class View {
   )
   private strait = new T.Color(0x39bed2)
   fog = new T.Fog(0xb2e1fa, 120, 740)
-  private sparkle = mulberry(814)
   expression = new Expression(this.shell)
   stickers: T.Object3D[] = []
   shot?: SandsShot
@@ -68,9 +69,8 @@ export class View {
   private lastCarriage = -10
   private seaBlend = 0
   crown?: T.Group
-  particles: { mesh: T.Mesh; velocity: T.Vector3; life: number }[] = []
-  geom = new T.OctahedronGeometry(1)
-  sparks = [0xffdb43, 0xffffff, 0xff685d, 0x23ffee].map((color) => new T.MeshBasicMaterial({ color }))
+  readonly sparks = new Sparks()
+  readonly coffee = new KopiPull()
   zoom = 1
   tilt = 0
   d = 0.6
@@ -161,7 +161,17 @@ export class View {
     sun.shadow.normalBias = 0.012
     sun.shadow.bias = -0.00028
     this.scene.fog = this.fog
-    this.scene.add(sun, sun.target, this.fill, this.sky, this.shell, this.shadow, this.gleam.mesh)
+    this.scene.add(
+      sun,
+      sun.target,
+      this.fill,
+      this.sky,
+      this.shell,
+      this.shadow,
+      this.gleam.mesh,
+      this.sparks.mesh,
+      this.coffee.mesh,
+    )
     if (game.ghost?.shell) this.scene.add(game.ghost.shell)
     this.shadow.rotation.x = -Math.PI / 2
     this.resize()
@@ -192,8 +202,8 @@ export class View {
     this.centreCamera()
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
     this.shell.rotation.set(0, heading - this.game.yaw, 0)
-    this.particles.forEach((p) => p.mesh.removeFromParent())
-    this.particles = []
+    this.sparks.clear()
+    this.coffee.mesh.visible = false
     this.flights.forEach((a) => {
       if (!a.hero) {
         a.obj.position.copy(a.to)
@@ -210,7 +220,7 @@ export class View {
   }
   attach(t: Item, restoring = false) {
     const g = this.game,
-      hero = isSite(t) || isMrt(t) || isAir(t) || t.k === -3
+      hero = t.k === goldenKopi || isSite(t) || isMrt(t) || isAir(t) || t.k === -3
     if (t.k === -1) this.map.removeBuilding(t.idx!)
     if (t.k >= 0 && !t.motion) this.map.propsDirty = true
     if (!restoring) {
@@ -309,24 +319,14 @@ export class View {
       if (highlight && t.k === -9) this.lastPlane = g.elapsed
       if (highlight) this.lastHighlight = g.elapsed
       if (highlight && t.k === -8) this.lastCarriage = g.elapsed
-      const flight = makeFlight(obj, t, from, g.visual, duration, highlight)
+      const flight = makeFlight(obj, t, from, g.visual, duration, highlight || t.k === goldenKopi)
       this.flights.push(flight)
       obj.userData.finalPos = flight.to
       obj.userData.finalRot = flight.orient
       obj.userData.released = true
       obj.userData.flying = true
     }
-    const count = hero ? 15 : 6
-    if (this.particles.length < 60)
-      for (let i = 0; i < count; i++) {
-        const m = new T.Mesh(this.geom, this.sparks[i % this.sparks.length])
-        m.position.set(g.x, this.crest + g.visual * 0.71, g.z)
-        const v = new T.Vector3(Math.sin(i * 2.4), this.sparkle() * 1.55, Math.cos(i * 2.4)).multiplyScalar(
-          g.visual * (hero ? 1.5 : 1.12),
-        )
-        this.scene.add(m)
-        this.particles.push({ mesh: m, velocity: v, life: hero ? 0.61 : 0.41 })
-      }
+    this.sparks.burst(g, this.crest, hero)
   }
   // Only a presented frame has a wall-clock duration. Replay speed, a
   // paused tab and off-screen captures must not change the quality budget.
@@ -370,20 +370,8 @@ export class View {
       const { road, at, lateral } = g.carriage
       this.shadow.rotation.set(-Math.PI / 2 + pitchAt(road, at, lateral), -road.point(at).yaw, 0, 'YXZ')
     } else this.shadow.rotation.set(-Math.PI / 2, 0, 0, 'YXZ')
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i]
-      p.life -= dt
-      if (p.life <= 0) {
-        p.mesh.removeFromParent()
-        this.particles.splice(i, 1)
-        continue
-      }
-      p.velocity.y -= dt * d * 4
-      p.mesh.position.addScaledVector(p.velocity, dt)
-      const size = d * 0.085 * p.life
-      p.mesh.scale.set(size, size * 1.8, size)
-      p.mesh.rotation.z += dt * 7
-    }
+    this.sparks.update(dt, d)
+    this.coffee.update(g, d, ground)
     const cam = this.camera,
       s = Math.sin(yaw),
       c = Math.cos(yaw)
@@ -717,7 +705,7 @@ export class View {
         this.map.actors.root,
         this.gleam.mesh,
         this.sky,
-        ...this.particles.map((p) => p.mesh),
+        this.sparks.mesh,
       ])
       for (const m of this.scene.children)
         if (m.visible && !keep.has(m)) {

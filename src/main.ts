@@ -321,8 +321,7 @@ async function launch() {
         o.userData.d = saved.d
         o.userData.original = saved.s
       }
-      for (const p of view.particles) p.mesh.removeFromParent()
-      view.particles = []
+      view.sparks.clear()
       view.pop = 0
     } else
       for (const id of taken.slice(-30)) {

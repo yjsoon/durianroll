@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { Game, makeProp, rollLimit } from './src/game'
 import { canPull, goldenKopi, meter, Streak } from './src/combo'
 import { pickupTone } from './src/guide'
+import { KopiPull, Sparks } from './src/pickup-fx'
 const g = new Game()
 const snack = (id: string, k = 1, offset = 0) => ({ ...makeProp(id, k, g.x + offset, g.z), indoor: true })
 const c = new Streak()
@@ -35,6 +36,38 @@ g.items = [coffee, box, chair]
 g.take(coffee)
 assert.equal(g.kopiLeft, 6)
 assert(meter(g)?.gold)
+const pull = new KopiPull()
+pull.update(g, g.d, 4.22)
+assert(pull.mesh.visible)
+const mesh = pull.mesh
+const vertex = mesh.geometry.attributes.position
+assert(vertex.count > 0 && Array.from(vertex.array).every(Number.isFinite))
+g.elapsed += 0.35
+g.steady = true
+pull.update(g, g.d, 4.22)
+const angle = mesh.rotation.y
+g.elapsed += 0.42
+pull.update(g, g.d, 4.22)
+assert.equal(mesh.rotation.y, angle)
+g.steady = false
+g.roof = 2.1
+pull.update(g, g.d, 5)
+assert(!mesh.visible)
+g.roof = 0
+const sparks = new Sparks()
+for (let i = 0; i < 16; i++) sparks.burst(g, 0, !!(i % 2))
+sparks.update(0, g.d)
+assert(sparks.mesh.visible)
+assert.equal(sparks.mesh.count, 60)
+const buffer = sparks.mesh.instanceMatrix
+sparks.update(0.45, g.d)
+assert(sparks.mesh.count > 0 && sparks.mesh.count < 60)
+assert(sparks.mesh.instanceMatrix === buffer && Array.from(buffer.array).every(Number.isFinite))
+sparks.update(0.21, g.d)
+assert(!sparks.mesh.visible)
+sparks.burst(g, 0, true)
+sparks.clear()
+assert.equal(sparks.mesh.count, 0)
 g.contact(box)
 assert(!g.taken.has(box.id))
 g.taken.add(chair.id)
@@ -47,6 +80,8 @@ g.contact(box)
 assert(g.taken.has(box.id))
 g.elapsed += 6
 assert.equal(g.kopiLeft, 0)
+pull.update(g, g.d, 4.22)
+assert(!pull.mesh.visible)
 const race = new Game()
 race.countdown = race.quick = true
 race.step(1 / 60, 0, 0)

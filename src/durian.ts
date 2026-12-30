@@ -304,6 +304,7 @@ export function mood(g: Game, time: number): Mood {
   if (g.won || g.showcase > 0) return 'star'
   if (hit < 0.29) return 'ouch'
   if (hit < 0.98 && g.hitPower > 0.51) return 'dizzy'
+  if (g.kopiLeft > 5.15) return 'star'
   if (g.elapsed - g.lastSite < 1.35 || (g.sea && find < 1.3)) return 'star'
   if (find < 0.24) return 'wow'
   if (find < 0.84) return g.findsRevision % 3 === 1 ? 'wink' : 'laugh'
