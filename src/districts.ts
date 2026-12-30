@@ -1,0 +1,67 @@
+import { isAir } from './aviation'
+import { terminals } from './terminals'
+import { civic } from './civic'
+import { landmarks } from './landmarks'
+import type { Item } from './items'
+import { cbd } from './cbd'
+import { isMrt } from './mrt-data'
+
+const sites = [...civic, ...terminals]
+export const attractions = [...landmarks, ...sites]
+export const civicByName = new Map(sites.map((s) => [s.name, s]))
+// T5 is still under construction. Its two main outlines are worksites.
+export const cityReplacements = new Set([...sites.flatMap((s) => s.replace), 129136, 129043])
+
+export function cityItems(): Item[] {
+  return attractions.map((l) => {
+    const detail = civicByName.get(l.name)
+    const radius =
+      l.name === 'Marina Bay Sands'
+        ? 185
+        : l.name === 'The Pinnacle@Duxton'
+          ? 166
+          : Math.max(l.radius, l.size * 0.61)
+    return {
+      id: 'L' + l.name,
+      k: -2,
+      x: l.x,
+      z: l.z,
+      s: l.size,
+      r: detail?.radius ?? radius,
+      name: l.name,
+      yaw: 0,
+      points: detail?.points,
+      height: detail?.height,
+    }
+  })
+}
+export const isSite = (it: Item) => it.k === -2 || (it.k === -1 && cbd.has(it.idx!))
+export const isFind = (it: Item) =>
+  isAir(it) ||
+  it.k === -3 ||
+  it.k >= 45 ||
+  isSite(it) ||
+  isMrt(it) ||
+  [1, 2, 3, 5, 6, 9, 10, 11, 13, 15, 16, 19, 21, 22, 23, 24, 25, 26, 27, 29, 42, 43, 44].includes(it.k)
+export function shortName(t: Item) {
+  if (t.k === -1) return cbd.get(t.idx!)?.short ?? t.name
+  if (t.k === -2) return civicByName.get(t.name)?.short ?? t.name
+  if (t.k === 19 && t.route) return 'Bus ' + t.route
+  if (t.k === -5) return t.name.replace(' MRT · Exit ', ' ')
+  if (t.k === -7) return 'MRT track'
+  if (t.k === -8) return 'MRT carriage'
+  return t.name
+}
+
+export function souvenirKey(t: Item) {
+  if (t.k === -7 || t.k === -8 || isAir(t)) return t.name
+  if (t.k === 19 && t.route) return 'bus/' + t.route + '/' + t.dest
+  if (t.k >= 0) return 'p' + t.k
+  return t.id
+}
+// Item instances may carry a large lane graph or the full coastline. Store
+// only the immutable information needed to reconstruct a find on reload.
+export function keepsake(i: Item): Item {
+  const { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift } = i
+  return { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift }
+}

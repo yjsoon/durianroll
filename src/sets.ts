@@ -1,0 +1,47 @@
+// Small optional goals distributed across a whole run. A set only needs
+// one example of each object, regardless of the service or the exact gate.
+export const sets = [
+  { title: 'Kopi break', items: ['Chope tissue', 'Kopi peng', 'Kaya toast'] },
+  { title: 'Hawker classics', items: ['Chwee kueh', 'Laksa', 'Chicken rice', 'Prawn mee', 'Nasi lemak'] },
+  { title: 'Market day', items: ['Tingkat', 'Pasar bag', 'Auntie’s trolley', 'Community cat'] },
+  { title: 'Downstairs', items: ['Ice cream cart', 'Chess table', 'Laundry rack', 'Letter boxes'] },
+  {
+    title: 'Last train',
+    items: ['Double-decker', 'East West Line viaduct', 'East West Line carriage', 'Redhill MRT'],
+  },
+  { title: 'Skyline club', items: ['UOB Plaza One', 'OCBC Centre', 'Republic Plaza', 'Guoco Tower'] },
+  { title: 'By the bay', items: ['Merlion', 'Esplanade', 'Singapore Flyer', 'Marina Bay Sands'] },
+  {
+    title: 'Boarding now',
+    items: ['Jewel Changi Airport', 'Changi Control Tower', 'Changi Terminal 3', 'Passenger jet'],
+  },
+  { title: 'Island hopper', items: ['Sentosa', 'Pulau Ubin', 'Jurong Island', 'Pulau Tekong'] },
+]
+const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))
+export type CollectionSet = (typeof sets)[number]
+
+// Awards can arrive back to back when a whole district gets picked up.
+// Show them in order. The queue and the animation clock never pause play.
+export class SetProgress {
+  private names = new Set<string>()
+  private queue: { start: number; set: CollectionSet }[] = []
+  count = 0
+  add(name: string, time: number) {
+    const idx = memberships.get(name)
+    if (idx === undefined || this.names.has(name)) return
+    this.names.add(name)
+    const set = sets[idx]
+    if (set.items.every((item) => this.names.has(item))) {
+      this.count++
+      this.queue.push({ start: Math.max(time, (this.queue.at(-1)?.start ?? -10) + 2.65), set })
+    }
+  }
+  clearAwards() {
+    this.queue.length = 0
+  }
+  awardAt(time: number) {
+    const a = this.queue.find((t) => time >= t.start && time < t.start + 2.5)
+    if (!a) return
+    return { title: a.set.title, total: a.set.items.length, age: time - a.start }
+  }
+}

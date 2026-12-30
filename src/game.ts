@@ -1,3 +1,12 @@
+import { AirTraffic, isAir } from './aviation'
+import { SetProgress } from './sets'
+import { fillFraction } from './estate'
+import { Trail } from './trail'
+import { box, polygon, support, surfaces, type Contact } from './contact'
+import { cbdWings, cbd, cbdBase, cbdTower, cbdSkip, setCbdHeights } from './cbd'
+import { cityItems, cityReplacements, keepsake, isFind, souvenirKey, isSite } from './districts'
+import { isMrt, MRT } from './mrt-data'
+import { measureIsland, landingRadius, islandGain, finalSize, type Island } from './islands'
 import { Pavements } from './pavements'
 import { postHeight } from './signs'
 import { celebration } from './finale'
@@ -25,6 +34,7 @@ export type Chunk = {
   l: [number, number][]
   t: [number, number, number][]
 }
+export const rollLimit = 240
 export type Goal = { title: string; time: number; target: number }
 export const trials: Goal[] = [
   { title: 'Market rush', time: 90, target: 3 },
@@ -38,7 +48,14 @@ export const format = (d: number) =>
       ? d.toFixed(2) + ' m'
       : d < 1000
         ? Math.floor(d) + ' m'
-        : (d / 1000).toFixed(2) + ' km'
+        : (Math.floor(d + 1e-7) / 1000).toFixed(3).replace(/0$/, '') + ' km'
+// Round a requirement up to the next display unit. Rounding a size
+// down would promise the player a pickup before it is physically possible.
+export function requirement(metres: number) {
+  if (metres < 1) return Math.ceil(metres * 100 - 1e-6) + ' cm'
+  if (metres < 1000) return Math.ceil(metres * 100 - 1e-6) / 100 + ' m'
+  return Math.ceil(metres - 1e-6) / 1000 + ' km'
+}
 export const spots: [string, number, number][] = [
   ['Tiong Bahru', start.x, start.z],
   ['Chinatown', -1370, 228],
@@ -137,7 +154,7 @@ export class Game {
   readonly taken = new Inventory()
   private blockRadius = new Float64Array(0)
   book = new Map<string, number>()
-  islands: Item[] = []
+  islands: Island[] = []
   special: Item[] = []
   traffic?: Traffic
   actors: Item[] = []
@@ -196,7 +213,7 @@ export class Game {
     }
     // The aisle opens into a broad descending travelator. Bevel the corners
     // so a growing ball rolls through the gate rather than jamming on rails.
-    const r = Math.min(1.25, this.d * 0.42)
+    const r = Math.min(1.53, this.d * 0.47)
     const approach = clamp((u - 30) / 5, 0, 1)
     u = Math.max(-6.84 + r, u)
     if (u < 45) v = clamp(v, -3.32 + r + (3.32 - 2.5) * approach, 6.62 - r - (6.62 - 2.5) * approach)
@@ -217,37 +234,96 @@ export class Game {
   landmarks = 0
   pickup = (_item: Item) => {}
   message = (_s: string) => {}
+  trail = new Trail()
+  roof = 0
+  quick = false
+  countdown = false
+  spotting = false
+  get remaining() {
+    return Math.max(0, (this.trial?.time ?? rollLimit) - this.elapsed)
+  }
+  get jetCount() {
+    return this.finds.filter((i) => i.k === -9).length
+  }
+  get timedOut() {
+    return this.result !== '' && !this.trial && !this.won && this.countdown && this.remaining <= 0
+  }
+  freePlay() {
+    if (this.timedOut) this.result = ''
+    this.countdown = false
+    this.quick = false
+  }
+  cinematic = false
+  boosting = false
+  get fast() {
+    return this.quick || !!this.trial
+  }
+  air?: AirTraffic
+  mrt?: MRT
+  omitted = new Set<number>()
+  large: number[] = []
+  sets = new SetProgress()
+  finds: Item[] = []
+  findsRevision = 0
+  private known = new Set<string>()
+  lastFind = -10
+  lastSite = -10
+  lastSands = -10
+  lastPickup = -10
+  lastHit = -10
+  lastImpact?: Item
+  hitPower = 0
+  hitSide = 0
+  chain = 0
+  bestChain = 0
+  bump = (_t: Item, _energy: number) => {}
+  private seaX = Infinity
+  private seaZ = Infinity
+  private seaD = 0
+  private baseHeight = 0
+  private stepHeight = 0
+  private maxStep = Infinity
+  private climb = 0
   get visual() {
-    return Math.min(this.d, 2800)
+    // In strait view the city stays on its survey grid. Ease the marker's
+    // growth to keep the coastline legible even at planetary sizes.
+    return this.d <= 1900 ? this.d : 1900 * (1 + Math.log(this.d / 1900))
+  }
+  focusIsland?: string
+  get targetIsland() {
+    const id = this.focusIsland
+    return (id && !this.taken.has(id) && this.islands.find((a) => a.id === id)) || this.nextIsland
+  }
+  get nextIsland() {
+    return this.islands.find((i) => !this.taken.has(i.id))
   }
   configure(data: Overview, sky: Sky[], special: Item[]) {
+    setCbdHeights(sky)
     this.sky = sky
-    this.special = special
+    this.mrt = new MRT(sky)
+    this.air = new AirTraffic()
+    this.omitted = new Set([57235, 57247, ...cbdSkip, ...cityReplacements, ...this.mrt.replaced])
+    const sites = cityItems()
+    const provided = new Set(special.map((t) => t.id))
+    this.special = special.map((t) => sites.find((s) => s.id === t.id) ?? t)
+    if (special.some((t) => t.id === 'LMarina Bay Sands'))
+      this.special.push(...sites.filter((s) => !provided.has(s.id)))
     this.taken.indexBuildings(sky.length)
+    this.blocks.clear()
     this.blockRadius = new Float64Array(sky.length)
-    sky.forEach(([x, z, w, b], i) => {
-      this.blockRadius[i] = Math.hypot(w, b) * 0.5
-      if (i === 57235 || i === 57247) return
+    this.large = []
+    sky.forEach(([x, z, w, b, , l, depth], i) => {
+      if (this.omitted.has(i)) return
+      this.blockRadius[i] = Math.max(Math.hypot(w, b), Math.hypot(l || w, depth || b)) * 0.5 + 1
+      if (this.blockRadius[i] > 180) this.large.push(i)
       const k = gridKey(x, z)
       if (!this.blocks.has(k)) this.blocks.set(k, [])
       this.blocks.get(k)!.push(i)
     })
-    // Order every named offshore island by size, then finish on the mainland.
+    for (const tower of cbd.values()) if (sky[tower.index]) this.names.set(tower.index, tower.name)
+    this.islands = []
     for (let i = 0; i < data.islands.length; i++) {
-      if (!data.islands[i]) continue
-      const b = bounds(data.land[i]),
-        s = Math.max(b.w, b.d)
-      this.islands.push({
-        id: 'i' + i,
-        k: -3,
-        name: data.islands[i],
-        x: i ? b.x : -5281,
-        z: i ? b.z : -7693,
-        r: i ? Math.min(b.w, b.d) * 0.37 : 1750,
-        s,
-        yaw: 0,
-        idx: i,
-      })
+      if (data.islands[i]) this.islands.push(measureIsland(ring(data.land[i]), i, data.islands[i]))
     }
     this.islands.sort((a, b) => a.s - b.s)
   }
@@ -258,115 +334,291 @@ export class Game {
         if (list) for (let n = 0; n < list.length; n++) fn(list[n])
       }
   }
+  eligible(t: Item) {
+    if (t.k === -4 || this.taken.has(t.id)) return false
+    if (t.k !== -3) return canTake(this.d, t.s)
+    const island = this.islands.find((i) => i.id === t.id)
+    return (
+      !!island &&
+      this.sea &&
+      canTake(this.d, island.s) &&
+      (island.idx !== 0 || this.collectedIslands === this.islands.length - 1)
+    )
+  }
+  remember(t: Item) {
+    if (!isFind(t)) return
+    const id = souvenirKey(t)
+    if (this.known.has(id)) return
+    this.known.add(id)
+    this.finds.unshift(keepsake(t))
+    this.sets.add(t.name, this.elapsed)
+    this.findsRevision++
+    this.lastFind = this.elapsed
+  }
   take(t: Item) {
-    if (t.k === -4 || this.taken.has(t.id) || !canTake(this.d, t.s)) return
+    if (!this.eligible(t)) return
+    if (t.k === -3) t = this.islands.find((i) => i.id === t.id)!
     this.taken.add(t.id)
     this.count++
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)
-    if (t.k === -2) this.landmarks++
-    if (t.id === 'LMarina Bay Sands') {
-      this.showcase = 6.4
-      this.vx = this.vz = 0
-      this.message('Marina Bay Sands · Got the whole SkyPark!')
+    if (isSite(t)) {
+      this.landmarks++
+      this.lastSite = this.elapsed
+    }
+    if (this.spotting && t.k === -9 && !this.known.has(t.name) && this.jetCount === 2)
+      this.message('All three planes! Next stop, Jewel.')
+    this.remember(t)
+    if (t.s > this.d * 0.03 || isSite(t) || t.k === -3) {
+      this.chain = this.elapsed - this.lastPickup < 1.65 ? this.chain + 1 : 1
+      this.bestChain = Math.max(this.chain, this.bestChain)
+      this.lastPickup = this.elapsed
     }
     if (!this.sea) {
-      const add = growth(this.d, t.s)
+      const add = growth(this.d, t.s) * fillFraction(t.k) * (this.fast ? 1 : this.d < 1.65 ? 0.84 : 0.815)
       if (this.d < 1.65) this.d += add
       else this.bank = Math.min(this.bank + add, this.d * (this.d < 22 ? 0.63 : 0.26))
     }
+    if (t.id === 'LMarina Bay Sands') {
+      this.lastSands = this.elapsed
+      if (this.cinematic) {
+        this.showcase = 6.4
+        this.vx = this.vz = 0
+      }
+      if (this.cinematic) this.message('Marina Bay Sands · Got the whole SkyPark!')
+    }
+    if (!this.sea && this.taken.has('LMarina Bay Sands')) this.bank = Math.max(this.bank, 1600 - this.d)
     if (t.k === -3) {
       this.collectedIslands++
-      const next = this.islands.find((i) => !this.taken.has(i.id))
-      if (next) {
-        this.d = Math.max(this.d * 1.08, next.s * 4)
-        this.message(t.name + '! Next up, ' + next.name)
+      if (t.idx !== 0) {
+        this.bank += islandGain((t as Island).area)
       } else {
-        this.d = 200000
+        this.d = finalSize
+        this.bank = 0
         this.won = true
         this.vx = this.vz = 0
       }
     }
     this.pickup(t)
   }
-  // Resolve only the inward velocity, preserving lateral slide down walls.
-  collide(x: number, z: number, distance: number) {
-    const dx = this.x - x,
-      dz = this.z - z,
-      l = Math.hypot(dx, dz) || 0.0001
-    if (l >= distance) return
-    const nx = dx / l,
-      nz = dz / l,
-      f = Math.min(this.vx * nx + this.vz * nz, 0)
-    this.x += nx * (distance - l)
-    this.z += nz * (distance - l)
-    this.vx -= nx * f
-    this.vz -= nz * f
+  // Opaque structures deflect the normal component of velocity while
+  // leaving tangential steering intact. A hit has a cooldown for feedback,
+  // never for collision detection.
+  private resolve(t: Item, hit: Contact) {
+    const d = this.visual,
+      r = d * 0.49,
+      { distance, nx, nz, top } = hit
+    if (distance > r * 1.58 || this.baseHeight + d <= (hit.bottom || 0)) return
+    const step = top - this.baseHeight
+    const small = t.k >= 0
+    const mobile = isAir(t) || (t.motion && t.k !== 9 && t.k !== 10)
+    // The fixed seats are close enough to the table to form a wedge.
+    // A durian tall enough to reach the seat can roll up it. It must
+    // still grow past 1.8 metres before the seat actually comes away.
+    const rise = small
+      ? this.boosting
+        ? 0.86
+        : t.k === 36 || t.k === 8
+          ? 0.748
+          : 0.57
+      : this.boosting
+        ? 1.12
+        : 0.81
+    // The previous frame's grounded height lets the body travel from roof
+    // to roof without treating its own lift up a wall as a fresh step.
+    const fromSeat = t.k === 12 && this.baseHeight > 0.32 && step <= d * 0.59
+    const canMount = top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32)
+    if (canMount) {
+      // Growing into climbing range halfway through a contact must not
+      // teleport the ball to the roof. While climbing, only advance as
+      // far as the sphere can fit around the upper corner of the step.
+      const lift = Math.min(this.maxStep, support(distance, r, top))
+      this.stepHeight = Math.max(this.stepHeight, lift)
+      if (lift === this.maxStep && lift < top && distance < r) {
+        const h = Math.min(r, top - lift)
+        const shift = Math.sqrt(h * (2 * r - h)) - distance
+        if (shift > 0) {
+          this.x += shift * nx
+          this.z += shift * nz
+        }
+      }
+      return
+    }
+    if (distance >= r) return
+    const force = Math.max(0, -(nx * this.vx + nz * this.vz))
+    const speed = Math.max(1.6, Math.pow(d, 0.77) * 2.1)
+    const power = force / speed
+    const flexible = small && [7, 9, 10, 11, 13, 14, 17, 18, 20, 31, 32, 33, 39, 40, 41].includes(t.k)
+    const soft = flexible && (t.s < d * 1.2 || t.r < d * 0.115)
+    if (soft) {
+      this.stepHeight = Math.max(this.stepHeight, support(distance, r, Math.min(top, 0.18 * d)))
+      if (force > 0) {
+        this.vx += nx * force * 0.021
+        this.vz += nz * force * 0.021
+      }
+    } else {
+      const penetration = r - distance
+      const shift = mobile ? Math.min(penetration, r * 0.29) : penetration
+      this.x += nx * shift
+      this.z += nz * shift
+      const bounce = force * (1 + (power > 0.33 ? 0.32 : 0.0))
+      this.vx += nx * bounce
+      this.vz += nz * bounce
+    }
+    if (
+      power > 0.3 &&
+      this.elapsed - this.lastHit > 0.48 &&
+      (this.lastImpact?.id !== t.id || this.elapsed - this.lastHit > 1.15)
+    ) {
+      this.lastImpact = t
+      this.hitPower = Math.min(1.25, power) * (soft ? 0.52 : 1)
+      this.hitSide = nx * Math.cos(this.yaw) + nz * Math.sin(this.yaw)
+      this.lastHit = this.elapsed
+      this.bump(t, this.hitPower)
+    }
   }
   reach(t: Item) {
     const d = this.visual
     const assist = t.k >= 0 && t.s <= 0.4 && canTake(d, t.s) ? clamp((1.66 - d) * 0.22, 0, 0.225) : 0
-    return d * 0.67 + t.r + assist
+    return d * (t.k >= 0 ? 0.65 : 0.535) + t.r + assist
   }
   contact(t: Item) {
-    if (t.k === -4 || (t.motion && t.motion.fade < 0.27)) return
-    const d = this.visual,
-      dist = Math.hypot(t.x - this.x, t.z - this.z)
     if (
-      dist > this.reach(t) ||
+      t.k === -4 ||
+      (t.motion && t.motion.fade < 0.27) ||
       this.taken.has(t.id) ||
-      (t.lift && t.lift > d + 0.042) ||
+      (t.lift && t.lift > this.d + this.baseHeight + 0.042 && !isMrt(t)) ||
       (t.table && this.taken.has(t.table))
     )
       return
-    if (canTake(this.d, t.s)) {
-      this.take(t)
+    const d = this.visual
+    const dist = Math.hypot(t.x - this.x, t.z - this.z)
+    if (isAir(t) && (t.lift || 0) > d + this.baseHeight) return
+    if (t.k === -3) {
+      if (dist <= landingRadius(t, d)) this.take(t)
       return
     }
-    if (d > 9 || t.k === -3) return
-    if (t.points) {
-      if (t.id === 'market') {
-        const { u, v } = hallLocal(this.x, this.z)
-        if (u > 45.7 && Math.abs(v) < 2.48 && this.d < 5) return
-      }
-      if (this.passages.has(this.x, this.z)) return
-      // Adapted from Fly Around SG World.resolve, with a rolling radius.
-      for (let iteration = 0; iteration < 4; iteration++) {
-        const startX = this.x,
-          startZ = this.z
-        for (let i = 0; i < t.points.length; i++) {
-          const [x, z] = t.points[i],
-            [u, v] = t.points[(i + 1) % t.points.length],
-            a = u - x,
-            b = v - z
-          const p = clamp(((this.x - x) * a + (this.z - z) * b) / (a * a + b * b || 1), 0, 1)
-          this.collide(x + a * p, z + b * p, Math.min(1.7, d * 0.47))
-        }
-        if (this.x === startX && this.z === startZ) break
-      }
-    } else if (t.k === -2) {
-      this.collide(t.x, t.z, t.r + d * 0.46)
-    } else if (t.k >= 0 && t.s > 1.6 * d) {
-      // Thin roadside furniture should never strand a small durian
-      // between two connected sections of the footpath.
-      if (t.k === 41) return
-      const long = [15, 16, 19, 21].includes(t.k)
-      if (long) {
-        const c = Math.cos(t.yaw),
-          s = Math.sin(t.yaw),
-          f = clamp((this.x - t.x) * c - (this.z - t.z) * s, -t.s * 0.34, t.s * 0.34)
-        this.collide(t.x + c * f, t.z - s * f, d * 0.43 + t.s * (t.k === 19 ? 0.1 : 0.18))
-      } else this.collide(t.x, t.z, d * 0.41 + t.r * 0.78)
+    if (dist > Math.max(this.reach(t), d * 0.8 + t.r * 1.6 + 1)) return
+    if (t.k >= 0 && canTake(this.d, t.s)) {
+      if (dist <= this.reach(t)) this.take(t)
+      return
+    }
+    if (t.table) return
+    if (t.id === 'market' && this.d < 5) {
+      const { u, v } = hallLocal(this.x, this.z)
+      if (u > 45.7 && Math.abs(v) < 2.48) return
+    }
+    if (t.k === -1 && t.points && this.d <= 3.6 && this.passages.has(this.x, this.z, t.points)) return
+    const hits = surfaces(t, this.x, this.z, d + this.baseHeight)
+    if (canTake(this.d, t.s)) {
+      const r = d * (isAir(t) ? 0.5 : 0.545)
+      const y = this.baseHeight + d * 0.5
+      if (
+        hits.some((h) =>
+          isAir(t)
+            ? Math.hypot(Math.max(0, h.distance), Math.max(0, (h.bottom || 0) - y, y - h.top)) <= r
+            : h.distance <= r,
+        )
+      )
+        this.take(t)
+      return
+    }
+    for (const hit of hits) this.resolve(t, hit)
+  }
+  buildingSize(i: number) {
+    const [, , w, b, h, width, depth] = this.sky[i]
+    return cbd.get(i)?.height ?? Math.max(3, h, width || w, depth || b)
+  }
+  building(i: number): Item {
+    const [x, z, , , height, , , angle] = this.sky[i]
+    return {
+      x,
+      z,
+      r: this.blockRadius[i],
+      s: this.buildingSize(i),
+      height,
+      k: -1,
+      id: 'b' + i,
+      idx: i,
+      points: cbdBase(i) ?? this.footprints.get(i),
+      yaw: ((angle || 0) * Math.PI) / 180,
+      name: cbd.get(i)?.name ?? (this.names.get(i) || (height > 35 ? 'Tower block' : 'Building')),
+    }
+  }
+  private blockHit = (i: number) => {
+    if (this.taken.buildings[i]) return
+    const block = this.sky[i],
+      d = this.visual,
+      r = this.blockRadius[i]
+    const dx = Math.abs(block[0] - this.x),
+      dz = Math.abs(block[1] - this.z)
+    if (dx > r + d * 0.78 || dz > r + d * 0.78) return
+    if (dx * dx + dz * dz > (r + d * 0.78) ** 2) return
+    const size = this.buildingSize(i)
+    if (canTake(this.d, size) && dx * dx + dz * dz < (d * 0.545) ** 2) {
+      this.take(this.building(i))
+      return
+    }
+    const t = this.building(i)
+    const tower = cbd.get(i)
+    const top = block[4]
+    if (!tower && t.points && d <= 3.6 && this.passages.has(this.x, this.z, t.points)) return
+    const body =
+      t.points && (d <= 58 || tower)
+        ? polygon(this.x, this.z, t.points, tower?.podiumHeight || top)
+        : box(this.x, this.z, t.x, t.z, t.yaw, block[5] || block[2], block[6] || block[3], top)
+    if (canTake(this.d, size)) {
+      if (body.distance <= d * 0.545) this.take(t)
+      return
+    }
+    this.resolve(t, body)
+    if (tower?.podiumHeight) {
+      this.resolve(t, polygon(this.x, this.z, cbdTower(i)!, top))
+      for (const wing of cbdWings(i) ?? []) this.resolve(t, polygon(this.x, this.z, wing.points, wing.height))
+    }
+  }
+  private touchAir = (t: Item) => this.contact(t)
+  private streets() {
+    const d = this.visual
+    this.air?.near(this.x, this.z, d * 0.74 + 80, this.touchAir)
+    // Avoid searching an entire city every 1/60 second in strait view.
+    if (this.sea) {
+      if (Math.hypot(this.x - this.seaX, this.z - this.seaZ) < d * 0.045 && this.d < this.seaD * 1.035) return
+      this.seaX = this.x
+      this.seaZ = this.z
+      this.seaD = this.d
+    }
+    for (const t of this.special) {
+      this.contact(t)
+      if (this.showcase > 0) return
+    }
+    const rail = this.mrt?.near(this.x, this.z, d * 0.78 + 90)
+    if (rail) {
+      for (const t of rail) if (t.k === -8) this.contact(t)
+      for (const t of rail) if (t.k !== -8) this.contact(t)
+    }
+    const reach = d * 0.78 + 180
+    const { x, z } = this
+    this.nearby(x, z, reach, this.blockHit)
+    for (const i of this.large) {
+      const [u, v] = this.sky[i]
+      if (
+        Math.floor(u / 256) < Math.floor((x - reach) / 256) ||
+        Math.floor(u / 256) > Math.floor((x + reach) / 256) ||
+        Math.floor(v / 256) < Math.floor((z - reach) / 256) ||
+        Math.floor(v / 256) > Math.floor((z + reach) / 256)
+      )
+        this.blockHit(i)
     }
   }
   grow(dt: number, inside: boolean) {
     if (this.bank <= 0) return
-    const step = Math.min(
-      this.bank,
-      this.d * (inside ? 0.102 : this.d < 22 ? 0.168 : 0.048) * dt,
-      Math.max(0, (inside ? 3.18 : 1600) - this.d),
-    )
+    const rates = this.fast ? [0.102, 0.168, 0.048, 0.48] : [0.068, 0.085, 0.025, 0.25]
+    const rate = rates[this.sea ? 3 : inside ? 0 : this.d < 22 ? 1 : 2]
+    const cap = inside ? 3.18 : this.sea ? finalSize : 1600
+    const step = Math.min(this.bank, this.d * rate * dt, Math.max(0, cap - this.d))
     this.d += step
     this.bank -= step
+    if (this.bank < 0.00001 || (this.d >= cap && this.sea)) this.bank = 0
   }
   step(dt: number, side: number, forward: number, boost = false) {
     if (this.won) {
@@ -380,23 +632,36 @@ export class Game {
       return
     }
     this.streetTime += dt
+    if (!this.indoors) {
+      this.mrt?.update(this.streetTime, this.taken)
+      this.air?.update(this.streetTime, this.taken)
+    }
     if (this.d < 150) this.moveActors(dt)
+    this.boosting = !!(boost && (side || forward))
     if (side || forward) this.moving = true
     if (!this.moving) return
     this.elapsed += dt
+    if (this.countdown && !this.trial && this.elapsed >= rollLimit) {
+      this.elapsed = rollLimit
+      this.result = 'Time’s up!'
+      return
+    }
     if (this.trial && this.elapsed > this.trial.time) {
       this.result = 'Time’s up!'
       return
     }
-    const d = this.visual,
-      sp =
-        ((this.sea
-          ? 2500
-          : this.indoors
-            ? Math.min(3.45, 1.08 + 0.94 * d)
-            : Math.max(1.85, Math.pow(d, 0.77) * 2.1)) *
-          (boost ? 1.8 : 1)) /
-        Math.max(1, Math.hypot(side, forward))
+    const d = this.visual
+    this.climb *= Math.exp(-dt * 5)
+    const sp =
+      ((this.sea
+        ? 3275
+        : this.indoors
+          ? Math.min(3.45, 1.08 + 0.94 * d)
+          : Math.max(1.85, Math.pow(d, 0.77) * 2.1)) *
+        (boost ? 1.8 : 1) *
+        (this.fast ? 1 : this.sea ? 0.58 : 0.75) *
+        (1 - this.climb * 0.21)) /
+      Math.max(1, Math.hypot(side, forward))
     const f = 1 - Math.exp(-dt * 8),
       c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
@@ -404,17 +669,10 @@ export class Game {
     this.vz += ((side * s - forward * c) * sp - this.vz) * f
     this.x = clamp(this.x + this.vx * dt, -29800, 27500)
     this.z = clamp(this.z + this.vz * dt, -21900, 15000)
-    if (this.sea) {
-      for (const t of this.islands)
-        if (
-          !this.taken.has(t.id) &&
-          Math.hypot(this.x - t.x, this.z - t.z) < t.r + Math.min(930, d * 0.44)
-        ) {
-          this.take(t)
-          break
-        }
-      return
-    }
+    this.trail.stamp(this.x, this.z, d)
+    this.baseHeight = this.roof
+    this.maxStep = this.baseHeight + dt * d * (this.boosting ? 3.85 : 2.16)
+    this.stepHeight = 0
     const { u, v } = hallLocal(this.x, this.z)
     if (!this.onDeck && !this.taken.has('market') && this.d < 5 && u < 48.6 && u > 45 && Math.abs(v) < 2.34)
       this.onDeck = true
@@ -424,53 +682,32 @@ export class Game {
         if (
           !!t.indoor !== hall ||
           t.k === -4 ||
-          Math.abs(t.x - this.x) > t.r + d * 0.67 + 0.225 ||
-          Math.abs(t.z - this.z) > t.r + d * 0.67 + 0.225
+          Math.abs(t.x - this.x) > t.r * 1.6 + d * 0.8 + 1 ||
+          Math.abs(t.z - this.z) > t.r * 1.6 + d * 0.8 + 1
         )
           continue
         this.contact(t)
       }
-    if (hall) {
-      this.constrainHall()
-      this.grow(dt, true)
-      if (this.trial && this.d >= this.trial.target) this.result = 'Steady lah!'
-      return
-    }
-    this.onDeck = false
-    for (const t of this.special) {
-      this.contact(t)
+    if (hall) this.constrainHall()
+    else {
+      this.onDeck = false
+      this.streets()
       if (this.showcase > 0) return
     }
-    this.nearby(this.x, this.z, d * 0.7 + 110, (i) => {
-      const [x, z, w, b, h] = this.sky[i],
-        r = this.blockRadius[i]
-      if (
-        Math.abs(x - this.x) > r + d * 0.67 ||
-        Math.abs(z - this.z) > r + d * 0.67 ||
-        this.taken.buildings[i]
-      )
-        return
-      const pts = this.footprints.get(i),
-        size = Math.max(w, b, h, 3)
-      if (d >= 9 && !canTake(this.d, size)) return
-      if (d < 9 && !pts) return
-      this.contact({
-        x,
-        z,
-        r,
-        s: size,
-        k: -1,
-        id: 'b' + i,
-        idx: i,
-        points: pts,
-        yaw: 0,
-        name: this.names.get(i) || (h > 35 ? 'Tower block' : 'Building'),
-      })
-    })
-    this.grow(dt, false)
-    if (this.d >= 1600 && this.taken.has('LMarina Bay Sands')) {
+    if (this.stepHeight > this.roof + 0.0001)
+      this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
+    this.roof = Math.max(this.stepHeight, this.roof - d * dt * 1.48)
+    this.grow(dt, hall)
+    if (this.sea) {
+      for (const t of this.islands)
+        if (this.eligible(t) && Math.hypot(this.x - t.x, this.z - t.z) <= landingRadius(t, d)) {
+          this.take(t)
+          break
+        }
+    } else if (this.d >= 1600 && this.taken.has('LMarina Bay Sands')) {
       this.sea = true
-      this.d = Math.max(this.d, this.islands[0].s * 4)
+      this.bank = 0
+      this.roof = 0
       this.message('Island time! Follow the gold compass.')
     }
     if (this.trial && this.d >= this.trial.target) this.result = 'Steady lah!'
@@ -557,7 +794,7 @@ export class PassageIndex {
   add(roads: Chunk['r'], id = '') {
     if (id && !this.sources.has(id)) this.sources.set(id, new Set())
     for (const [width, , line] of roads) {
-      const w = Math.max(0.45, width * 0.5 - 0.1)
+      const w = Math.max(0.36, width * 0.275)
       for (let i = 2; i < line.length; i += 2) {
         const a: Pt = [line[i - 2], line[i - 1]],
           b: Pt = [line[i], line[i + 1]]
@@ -580,8 +817,20 @@ export class PassageIndex {
       }
     }
   }
-  has(x: number, z: number) {
+  has(x: number, z: number, facade?: Pt[]) {
     const list = this.cells.get(Math.floor(x / 16) * 1e4 + Math.floor(z / 16))
-    return !!list?.some(([w, a, b]) => segDist(x, z, a, b) < w)
+    if (!list) return false
+    for (const [w, a, b] of list) {
+      const dx = b[0] - a[0],
+        dz = b[1] - a[1]
+      const f = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+      const u = a[0] + dx * f,
+        v = a[1] + dz * f
+      if ((x - u) ** 2 + (z - v) ** 2 >= w * w) continue
+      // An underpass only cuts the building that actually intersects
+      // the road. Nearby parallel facades keep their solid walls.
+      if (!facade || polygon(u, v, facade, 0).distance < 0.35) return true
+    }
+    return false
   }
 }
