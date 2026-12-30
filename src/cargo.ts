@@ -23,7 +23,7 @@ export function rarity(t: Item) {
 export function initialSize(t: Item, d: number) {
   if (t.id === 'LMarina Bay Sands') return 0.365
   if (t.k === -3) return 0.318
-  if (t.k === -9) return 0.421
+  if (t.k === -9) return 0.477
   if (t.k === -8 || t.k === -10) return 0.365
   if (t.k === -6 || t.k === -7) return 0.275
   if (t.k === -5) return 0.191
@@ -37,8 +37,14 @@ const favorite = new Set([2, 6, 9, 10, 13, 15, 17, 19, 24, 45, 48, -6, -7, -8, -
 // Limit repetition of signs, trees and railings, without continually
 // evicting the small pickups players watched land a second ago.
 export function trimCargo(list: T.Object3D[], t: Item, time: number): number {
-  const family = (a: Item) =>
-    a.k === -1 ? (isSite(a) ? 'CBD' : 'block') : a.k === -2 || a.k === -3 ? a.id : a.k
+  const family = (a: Item) => {
+    if (a.k === -1) return isSite(a) ? 'CBD' : 'block'
+    if (a.k === -2 || a.k === -3) return a.id
+    // A full stand of short-haul planes mustn't cost the player their
+    // first widebody or superjumbo.
+    if (a.k === -9) return souvenirKey(a)
+    return a.k
+  }
   const incoming = family(t)
   const cap =
     incoming === 'block'
@@ -156,11 +162,11 @@ export function landing(
     }
   }
   obj.userData.direction = obj.position.clone()
-  obj.position.multiplyScalar(t.k === -3 ? 0.627 : t.k === -1 ? 0.515 : 0.531)
+  obj.position.multiplyScalar(t.k === -3 ? 0.627 : t.k === -9 ? 0.597 : t.k === -1 ? 0.515 : 0.531)
   obj.quaternion.setFromUnitVectors(up, obj.userData.direction)
   obj.rotateY(t.yaw + rand() * 0.7)
   const lift =
-    t.k === -3 ? 0.55 : t.k === -8 || t.k === -7 || t.k === -9 ? 0.38 : t.k === 19 || t.k === 15 ? 0.2 : 0.081
+    t.k === -3 || t.k === -9 ? 0.55 : t.k === -8 || t.k === -7 ? 0.38 : t.k === 19 || t.k === 15 ? 0.2 : 0.081
   obj.rotateX((rand() - 0.5) * lift * 2)
   obj.rotateZ((rand() > 0.5 ? 1 : -1) * lift * (0.35 + rand() * 0.65))
 }
@@ -202,7 +208,7 @@ export function positionCargo(
         : it.id === 'LMarina Bay Sands'
           ? 0.396
           : it.k === -9
-            ? 0.368
+            ? 0.395
             : it.k === -8
               ? 0.286
               : it.k === -2

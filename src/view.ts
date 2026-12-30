@@ -280,7 +280,7 @@ export class View {
       )
       const highlight =
         t.k === -9
-          ? g.elapsed - this.lastPlane > 3.5
+          ? g.elapsed - this.lastPlane > 3.5 || (g.lastFind === g.elapsed && g.finds[0]?.id === t.id)
           : !g.sea &&
             !g.taken.has('LMarina Bay Sands') &&
             (t.k === -8

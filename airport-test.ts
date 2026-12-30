@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { AirTraffic, airSize, types } from './src/aviation'
+import { trimCargo } from './src/cargo'
 import { airGeo } from './src/jets'
 import { Game } from './src/game'
 import { objective } from './src/guide'
@@ -36,6 +37,21 @@ for (const [i, { length, span, height }] of types.entries()) {
   }
   g.contact(t)
   assert(g.taken.has(t.id), t.name)
+}
+// Neighbouring stands can supply a whole row of identical airliners in
+// seconds. Suppress duplicate planes but always show a new class.
+const onPeel: T.Group[] = []
+for (const i of [0, 1, 2]) {
+  const parked = fleet.parked.filter((t) => t.idx === i)
+  assert(parked.length >= 4)
+  for (const item of parked.slice(0, 3)) {
+    assert.equal(trimCargo(onPeel, item, 1), -1)
+    const obj = new T.Group()
+    obj.userData = { item, at: 1 }
+    onPeel.push(obj)
+  }
+  assert.equal(trimCargo(onPeel, parked[3], 3), -2)
+  assert.equal(trimCargo(onPeel, parked[3], 13), 3 * i)
 }
 const empty = new Set<string>()
 for (const a of fleet.parked) {

@@ -216,7 +216,7 @@ export async function filmHud() {
       if (!g.won) {
         const sec = g.fast ? Math.max(0, Math.ceil(240 - g.elapsed)) : Math.floor(g.elapsed)
         const pace =
-          (g.fast ? 'Countdown  ' : 'Free Play  ') +
+          (g.spotting ? 'Plane spotting  ' + g.jetCount + '/3   ' : g.fast ? 'Countdown  ' : 'Free Play  ') +
           Math.floor(sec / 60) +
           ':' +
           String(sec % 60).padStart(2, '0')
