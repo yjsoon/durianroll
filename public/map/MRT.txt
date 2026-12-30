@@ -1,0 +1,92 @@
+Roll Lah! Singapore | Surface MRT map
+
+The game uses the railway alignments and station data in Singapore's MRT
+in 3D by Satvik Sinha and contributors, network snapshot 26 December 2026.
+https://github.com/satviksinha/sg-mrt
+https://github.com/satviksinha/sg-mrt/blob/535f047ad5ace4607837bb9715a427bff5b31b8d/data/LICENSE.md
+
+The derived rail database, including our changes, is available under
+the Open Database License 1.0 (ODbL).
+© OpenStreetMap contributors, Geofabrik extract 23 December 2026
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Contains information from LTA MRT Station Exit accessed on 24 December
+2026 from data.gov.sg, made available under the terms of the Singapore
+Open Data Licence version 1.0.
+https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view
+https://data.gov.sg/open-data-licence
+
+Additional upstream notices
+
+Contains information from HDB Property Information accessed on 24 December
+2026 from data.gov.sg, made available under the terms of the Singapore
+Open Data Licence version 1.0.
+
+Modified ground heights © DLR e.V. 2010–2014 and © Airbus Defence and
+Space GmbH 2014–2018, provided under COPERNICUS by the European Union
+and ESA. All rights reserved.
+
+We used the street and building data documented in CREDITS.txt to locate
+entrance canopies and leave room for traffic. See that file for additional
+map credits, licences and download instructions.
+
+Rebuilding the rail database
+
+Use the Python script mrt.py supplied next to this notice. It needs
+Python 3.10 or newer, Shapely 2.1 and NumPy. Keep the script in the same
+folder as overview.bin, sky.bin, the chunks named in overview.bin and
+the streets/ files listed in streets/index.json. Download the source from
+https://raw.githubusercontent.com/satviksinha/sg-mrt/535f047ad5ace4607837bb9715a427bff5b31b8d/data/network.json
+
+The transformation runs locally and needs no access key.
+
+  python mrt.py network.json mrt.json
+
+The source checksum is verified by the script. The game's copy of the
+result is bundled from src/mrt.json. Coordinates are in decimetres east
+and south of 1.285° N, 103.856° E. Yaw is in radians multiplied by 10,000.
+The station index maps one code to the name and the interchange codes.
+The gate records describe exit names, centres and headings. Platform
+records give the station centre, heading and overall hall width in metres.
+The replaced array lists generic building IDs superseded in this layer.
+Each route has a list of stop distances and one flat array of rail nodes.
+A node contains x, z, rail height and support position in percent along
+the next span, or zero if that span has no pier. The Changi shuttle has a
+common track at Tanah Merah, where the skip count prevents duplicates.
+The portals mask marks an approach to a tunnel or a cut at the start
+(bit 0) and end (bit 1). Other ends are terminal berths.
+
+Coverage and design
+
+The 41 elevated MRT halls and 185 selected street entrances represent
+123 stations across six MRT lines. Station portals inside malls and the
+underground tracks are outside this surface model. We sampled each
+running rail of the elevated North South and East West lines, including
+the Changi Airport branch. The positions are approximate. The game
+adjusts heights, transitions, station footprints and clearances to fit
+a flat street layer. The bridges, trains, stations and signs are original
+stylised models. Train movements and turnbacks are simulated. At some
+interchanges the simulation changes berths during the scheduled pause.
+The data omits underground service and exact switching tracks.
+This map is for play and is unsuitable for navigation or engineering.
+
+The following references informed the vehicle dimensions, liveries,
+station colours, roof shapes, structural details and surface entrances.
+
+https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/rail_network/east_west_line.html
+https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/rail_network/north_south_line.html
+https://landtransportguru.net/train-r151/
+https://landtransportguru.net/train-c151a/
+https://en.wikipedia.org/wiki/Alstom_Movia_R151
+https://landtransportguru.net/redhill-station/
+https://landtransportguru.net/queenstown-station/
+https://landtransportguru.net/jurong-east-station/
+https://landtransportguru.net/expo-station/
+https://landtransportguru.net/tanah-merah-station/
+https://landtransportguru.net/dover-station/
+https://landtransportguru.net/raffles-place-station/
+https://landtransportguru.net/maxwell-station/
+https://landtransportguru.net/outram-park-station/
+https://landtransportguru.net/havelock-station/
+https://landtransportguru.net/tiong-bahru-station/
