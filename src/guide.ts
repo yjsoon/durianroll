@@ -296,7 +296,7 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
   for (const site of g.special) consider(site)
   if (g.air) for (const t of g.air.parked) consider(t)
   if (g.mrt && g.d > 12)
-    for (const rail of g.mrt.near(g.x, g.z, Math.max(200, g.d * 1.25))) {
+    for (const rail of g.mrt.near(g.x, g.z, Math.max(200, g.d * 1.25), false)) {
       if (rail.active && rail.k !== -8) consider(rail)
     }
   // Above street scale, static props disappear. The skyline is always

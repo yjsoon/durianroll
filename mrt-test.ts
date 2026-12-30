@@ -73,6 +73,33 @@ for (let t = 0; t < 480; t += 0.8) {
     }
   }
 }
+// Compare demand-driven updates with a fully advanced network. Probe
+// arbitrary times, the edges of tiny query regions, and a second distant
+// view at the same time after changing the world under a train.
+const local = new MRT([])
+const removed = new Set<string>()
+for (let i = 0; i < 160; i++) {
+  const time = (i * 134.781) % 1400
+  m.update(time, removed)
+  const car = m.trains[i % m.trains.length].cars[i % 6]
+  if (!car.active) continue
+  const x = car.x,
+    z = car.z
+  const check = (x: number, z: number, r: number) => {
+    local.schedule(time, removed)
+    const expected = m.items.filter((t) => t.k === -8 && t.active && (t.x - x) ** 2 + (t.z - z) ** 2 <= r * r)
+    const actual = local.near(x, z, r).filter((t) => t.k === -8)
+    assert.deepEqual(actual, expected)
+  }
+  check(x, z, 0.001)
+  check(x + 36, z - 65, 450)
+  check(0, -4350, 5500)
+  if (i % 3 === 0) {
+    removed.add(i % 2 ? car.id : car.span!)
+    m.update(time, removed)
+    check(x, z, 442)
+  }
+}
 const picked = new Set<string>()
 m.update(0, picked)
 const carriage = m.byId.get('mC:EW02:0:0')!

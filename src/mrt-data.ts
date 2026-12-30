@@ -91,6 +91,7 @@ type Path = {
   pauses: number[]
 }
 type Train = {
+  revision: number
   path: Path
   cars: RailItem[]
   offset: number
@@ -234,7 +235,19 @@ function makeTrains(paths: Path[]) {
         else phase = (reverse ? cycle / (2 * count) : 0) + (code.startsWith('CG') ? distance : 0)
       }
       const offset = (phase + cycle * (i / count)) % cycle
-      trains.push({ cars, speed, dwell, path, cycle, reverse, offset, returnPath, terminal, firstEnd })
+      trains.push({
+        revision: -1,
+        cars,
+        speed,
+        dwell,
+        path,
+        cycle,
+        reverse,
+        offset,
+        returnPath,
+        terminal,
+        firstEnd,
+      })
     }
   }
   return trains
@@ -265,7 +278,7 @@ function trainPosition(path: Path, dwell: number, at: number) {
   }
   return at
 }
-function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>) {
+function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>, x = 0, z = 0, range = Infinity) {
   const { cars, speed, dwell, cycle } = t
   let { path, reverse } = t
   let phase = t.offset + (t.returnPath ? 1 : reverse ? -1 : 1) * time * speed
@@ -291,6 +304,17 @@ function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>) {
   } else phase = (((phase % cycle) + cycle) % cycle) - 72
   const centre = trainPosition(path, dwell, phase)
   const p = path.data
+  if (range !== Infinity) {
+    // A car is at most 57.515 m along this very same polyline from
+    // the centre. Clamp at a portal while part of a train is in tunnel.
+    const at = Math.max(0, Math.min(path.end, centre))
+    const span = segment(path, at)
+    const j = span * 4
+    const f = (at - path.dist[span]) / (path.dist[span + 1] - path.dist[span])
+    const dx = (p[j] + (p[j + 4] - p[j]) * f) * 0.1 - x
+    const dz = (p[j + 1] + (p[j + 5] - p[j + 1]) * f) * 0.1 - z
+    if (dx * dx + dz * dz > (range + 58) ** 2) return false
+  }
   const sign = t.reverse ? -1 : 1
   for (let n = 0; n < 6; n++) {
     const it = cars[n],
@@ -326,6 +350,7 @@ function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>) {
     it.yaw = yaw + (dir ? Math.PI : 0)
     it.tilt = dir ? -span.tilt : span.tilt
   }
+  return true
 }
 export class MRT {
   readonly replaced: Set<number>
@@ -338,6 +363,7 @@ export class MRT {
   private previous?: ReadonlySet<string>
   private last = -1
   private size = -1
+  private revision = 0
   constructor(sky: Sky[]) {
     built ??= build()
     this.cells = built.cells
@@ -349,26 +375,48 @@ export class MRT {
     this.byId = new Map(this.items.map((i) => [i.id, i]))
     this.update(0)
   }
-  update(time: number, taken?: ReadonlySet<string>) {
+  // Gameplay asks for local cars through near(). A timetable jump, a
+  // turnback at a terminal and a collected span invalidate the same cache.
+  schedule(time: number, taken?: ReadonlySet<string>) {
     if (time === this.last && (taken?.size ?? -1) === this.size && taken === this.previous) return
     this.previous = taken
     this.last = time
     this.size = taken?.size ?? -1
-    for (const t of this.trains) placeTrain(t, time, taken)
+    this.revision++
+  }
+  // Full update for inspections that read all 420 cars directly.
+  update(time: number, taken?: ReadonlySet<string>) {
+    this.schedule(time, taken)
+    for (const t of this.trains) {
+      if (t.revision === this.revision) continue
+      placeTrain(t, time, taken)
+      t.revision = this.revision
+    }
   }
   near(x: number, z: number, r: number, includeTrains = true) {
     const out: RailItem[] = []
     const r2 = r * r
-    for (let i = Math.floor((x - r) / cell); i <= Math.floor((x + r) / cell); i++)
-      for (let j = Math.floor((z - r) / cell); j <= Math.floor((z + r) / cell); j++) {
+    // Each car centre lies on a mapped segment. Include the longest
+    // half span plus the shared-track offset at Tanah Merah.
+    const radius = includeTrains ? r + 32 : r
+    const outer = radius * radius
+    let tracks = false
+    for (let i = Math.floor((x - radius) / cell); i <= Math.floor((x + radius) / cell); i++)
+      for (let j = Math.floor((z - radius) / cell); j <= Math.floor((z + radius) / cell); j++) {
         const group = this.cells.get(key(i, j))
-        if (group) for (const a of group) if ((a.x - x) ** 2 + (a.z - z) ** 2 <= r2) out.push(a)
+        if (!group) continue
+        for (const a of group) {
+          const dist = (a.x - x) ** 2 + (a.z - z) ** 2
+          if (a.k === -7 && dist <= outer) tracks = true
+          if (dist <= r2) out.push(a)
+        }
       }
-    if (!includeTrains) return out
+    if (!includeTrains || !tracks) return out
     for (const t of this.trains) {
-      // Any two visible cars in a consist lie within 116 m of each other.
-      const centre = t.cars[2]
-      if (centre.active && (Math.abs(centre.x - x) > r + 116 || Math.abs(centre.z - z) > r + 116)) continue
+      if (t.revision !== this.revision) {
+        if (!placeTrain(t, this.last, this.previous, x, z, r)) continue
+        t.revision = this.revision
+      }
       for (const a of t.cars) if (a.active && (a.x - x) ** 2 + (a.z - z) ** 2 <= r2) out.push(a)
     }
     return out

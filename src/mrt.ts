@@ -62,7 +62,7 @@ export class MRTView {
     }
     this.active.clear()
     for (const m of this.signs.values()) m.visible = false
-    this.network.update(time, taken)
+    this.network.schedule(time, taken)
     const range = Math.min(5700, Math.max(655, d * 9.5))
     const scaled = d > 56 && ground !== atZero
     const all = this.network.near(x, z, range)

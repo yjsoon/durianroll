@@ -878,7 +878,7 @@ export class Game {
     }
     this.streetTime += dt
     if (!this.indoors) {
-      this.mrt?.update(this.streetTime, this.taken)
+      this.mrt?.schedule(this.streetTime, this.taken)
       this.air?.update(this.streetTime, this.taken)
     }
     if (this.d < 150) this.moveActors(dt)
