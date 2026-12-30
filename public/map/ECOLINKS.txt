@@ -1,0 +1,46 @@
+Roll Lah! Singapore | Roads under wildlife bridges
+
+Map © OpenStreetMap contributors. The database, including the additions,
+is available under the Open Database Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/blob/main/src/ecolinks.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_ecolinks.py
+Source extract from BBBike, replication date 26 December 2026
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+Three mapped outlines above the roads
+https://www.openstreetmap.org/way/502258427
+https://www.openstreetmap.org/way/937011211
+https://www.openstreetmap.org/way/1023095823
+
+Four short underpasses tagged as tunnels
+https://www.openstreetmap.org/way/1165406837
+https://www.openstreetmap.org/way/1165406840
+https://www.openstreetmap.org/way/1363176189
+https://www.openstreetmap.org/way/1363176191
+
+Rebuild after life.bin and expressways.bin, before the kerbside audit.
+python -B public/map/build_ecolinks.py Singapore.osm.pbf
+Python 3.11+, osmium, Shapely 2.1+. All distances and coordinates are
+metres east and south from 103.856 E, 1.285 N. Each directed link
+records the road name, lane count, source way and both surface IDs.
+The route compiler checks both ends against the same name and direction
+within 20 cm and keeps the original street indices for unrelated paths.
+Traffic, artwork and the street map use the same alignment. These roads
+run at ground level. They are excluded from the expressway totals.
+
+Deck footprints follow OSM. Clearances and columns are estimates except
+for Bidadari's tagged five-metre height limit, used here as clearance.
+The BKE crossing uses a 75 m collection size and has a roughly 50 m waist.
+Mandai uses a 140 m collection size. Bidadari uses the length along
+the mapped outline. Trees on these structures are illustrative. The
+game does not represent public access to the wildlife corridors.
+Models and planting were drawn for this game. No photos are embedded.
+
+Background on the nature reserves and crossing dimensions
+https://en.wikipedia.org/wiki/Eco-Link@BKE
+https://commons.wikimedia.org/wiki/File:Eco-link_%40_BKE_%2823337731653%29.jpg
+https://www.mandai.com/en/about-mandai/media-centre/mandai-wildlife-bridge-officially-launched-for-wildlife-crossing.html
+https://en.wikipedia.org/wiki/Mandai_Wildlife_Bridge
+https://www.nparks.gov.sg/visit/parks/park-detail/bidadari-park

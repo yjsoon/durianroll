@@ -1,5 +1,6 @@
 import { roadKind, singleDeck } from './fleet'
 import { shelterCenter } from './layby'
+import { stitchRoutes } from './covered-roads'
 import { Verge } from './verge'
 import { outings } from './outings'
 import { clamp, mulberry } from './geo'
@@ -51,8 +52,11 @@ export class Traffic {
   stopsByCell = new Map<number, Network['stops']>()
   stopServices = new Map<string, { street: number; station: Stop }[]>()
   cached = new Map<number, { path: Path; objects: Item[] }>()
-  constructor(public data: Network) {
+  data: Network
+  constructor(source: Network) {
+    const data = (this.data = stitchRoutes(source))
     data.roads.forEach(([, , , line, stations], i) => {
+      if (!line.length) return
       for (const station of stations) {
         const code = station[1]
         if (!this.stopServices.has(code)) this.stopServices.set(code, [])
@@ -118,7 +122,8 @@ export class Traffic {
   street(i: number) {
     const cached = this.cached.get(i)
     if (cached) return cached
-    const [, width, oneWay, line, stops] = this.data.roads[i]
+    const [street, width, oneWay, line, stops] = this.data.roads[i]
+    if (!line.length) return { path: pathFor([]), objects: [] as Item[] }
     const path = pathFor(
       Array.from({ length: line.length / 2 }, (_, n) => ({ x: line[n * 2], z: line[n * 2 + 1] })),
       oneWay ? Math.min(0, -width / 2 + 1.79) : -Math.max(0.98, width / 2 - 1.68),
@@ -207,6 +212,9 @@ export class Traffic {
     let cursor = 0
     for (let f = 11 + rand() * 12; f < path.length - 7; f += 24 + rand() * 13) {
       const a = endpoint(f, side)
+      // The reserve entrance has verges, guardrails and wildlife fencing.
+      // Never spawn snack piles or pedestrian groups on the through road.
+      if (street === 'Mandai Lake Road' && a.x > -8230) continue
       if (!away(a) || (a.x > -2661 && a.x < -2594 && a.z > -103 && a.z < -93.8)) continue
       const cluster = Math.round(f)
       const id = 'edge' + i + '/' + cluster + '/'

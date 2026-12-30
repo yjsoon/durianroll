@@ -1,3 +1,4 @@
+import { paintUnderpasses } from './covered-roads'
 import * as T from 'three'
 import { level } from './road-level'
 import { ways, nearbySignal } from './wayfinding'
@@ -342,6 +343,7 @@ class SurveyTile {
       }
     }
     forecourts(key, group)
+    paintUnderpasses(key, group)
     for (const [x, z, h, word] of ways.words[key] ?? [])
       group(x, z, (a) => lettering(a, x, z, (h * 128) / 180, word))
     if (key === '-2_-1') {

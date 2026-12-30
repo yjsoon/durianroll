@@ -105,6 +105,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
+| `npm run test-ecolinks` | Drive under Mandai and Bidadari in both directions and check bus stop positions |
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
@@ -211,6 +212,7 @@ python public/map/build_changi.py "$TRANSIT/Singapore.osm.pbf"
 python public/map/build_shopfronts.py "$TRANSIT/Singapore.osm.pbf"
 python public/map/build_wayfinding.py "$RIDE"
 python public/map/build_footways.py "$RIDE"
+python -B public/map/build_ecolinks.py "$TRANSIT/Singapore.osm.pbf"
 python -B public/map/build_footbridges.py "$TRANSIT/Singapore.osm.pbf"
 npm run arrivals
 node --import tsx arrivals.ts | python public/map/build_neighbourhoods.py "$TRANSIT/sub25.geojson" "$TRANSIT/trees.geojson" "$TRANSIT/mon.geojson"

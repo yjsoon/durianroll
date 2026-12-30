@@ -12,7 +12,7 @@ type Part = [number, number, number, number, number, number]
 const index = new Map<number, Part[]>()
 const key = (i: number, j: number) => i * 1e5 + j
 const interval = 16
-network.roads.forEach(([name, w, one, d], id) => {
+traffic.data.roads.forEach(([name, w, one, d], id) => {
   const clear = w * 0.5 - 0.32
   for (let i = 2; i < d.length; i += 2) {
     const x = d[i - 2],
@@ -49,9 +49,8 @@ for (let i = 0; i < network.roads.length; i++) {
     total++
     if (item.s < 0.4) tiny++
     const { x: u, z: v } = item
-    for (const [x, z, dx, dz, w, id] of index.get(
-      key(Math.floor(u / interval), Math.floor(v / interval)),
-    ) || []) {
+    for (const [x, z, dx, dz, w, id] of index.get(key(Math.floor(u / interval), Math.floor(v / interval))) ||
+      []) {
       const t = clamp(((u - x) * dx + (v - z) * dz) / (dx * dx + dz * dz || 1), 0, 1)
       const clearance = Math.hypot(x + t * dx - u, z + t * dz - v) - w
       if (clearance >= 0) continue

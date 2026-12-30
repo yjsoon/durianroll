@@ -216,6 +216,8 @@ https://singaride.com/map-data/
 https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json
 
 Expressways, exits and arterial overview
+See ECOLINKS.txt for the three wildlife crossings and four covered
+approaches in /src/ecolinks.json adapted from OpenStreetMap via BBBike.
 See EXPRESSWAYS.txt for the OpenStreetMap extract via BBBike, adapted
 data and decoder for expressways.bin. The builder is build_expressways.py.
 

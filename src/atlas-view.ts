@@ -631,7 +631,7 @@ export class AtlasView {
       }
       if (special && special.route === undefined) {
         for (const [name, width, , r] of g.traffic?.data.roads ?? [])
-          if (name === special.name) path(r, '#098666', Math.max(width, 5 / k))
+          if (r.length && name === special.name) path(r, '#098666', Math.max(width, 5 / k))
         for (const [name, , line] of g.express?.data.arteries ?? [])
           if (name === special.name) path(line, '#098666', Math.max(6, 5 / k))
       }

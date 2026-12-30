@@ -50,6 +50,16 @@ def test(shapes, flag):
         why[ids] |= flag
 
 
+# The reserve crossings use tunnel tags. Their surface road strips are
+# absent from parts of the tiled extract. Check the full covered width.
+green = json.loads((root.parents[1] / "src/ecolinks.json").read_bytes())
+test(
+    [
+        sh.LineString(pts(link["path"])).buffer(1.7 * link["lanes"] + 0.1)
+        for link in green["links"]
+    ],
+    2,
+)
 overview = read("overview")
 streets = set(json.loads((root / "streets/index.json").read_bytes()))
 for key in overview["chunks"]:
