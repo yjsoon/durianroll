@@ -35,6 +35,7 @@ export type Destination = {
   z: number
   kind: Kind
   route?: number
+  roadKey?: string
   ramp?: number
   metres?: number
   pitch?: number

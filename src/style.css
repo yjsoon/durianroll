@@ -1848,6 +1848,23 @@ button.geocard {
 .legend span:nth-child(6)::before {
   background: #954027;
 }
+#selection #driveLink {
+  display: inline-block;
+  min-height: 26px;
+  margin-top: 3px;
+  padding: 1px 8px;
+  background: #f6fff8;
+  border: 1px solid #509b87;
+  color: #075144;
+  box-shadow: none;
+  font-size: 14px;
+  border-radius: 8px;
+  margin-left: 4px;
+}
+#selection #driveLink:hover,
+#selection #driveLink:focus-visible {
+  background: #fff2a5;
+}
 #selection a {
   font-size: 13px;
   color: #135c7b;

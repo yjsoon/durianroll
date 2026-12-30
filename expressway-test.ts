@@ -2,10 +2,15 @@ import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { Expressways } from './src/expressways'
-import { RoadDirectory, safeStreet } from './src/road-directory'
+import { Game } from './src/game'
+import { Traffic } from './src/traffic'
+import { placeGantries } from './src/erp'
+import { cruiseControl, joinRoad, takeExit } from './src/road-level'
+import { RoadDirectory, roadLink, safeStreet } from './src/road-directory'
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
 const express = new Expressways(read('expressways'))
-const directory = new RoadDirectory(read('life'), express)
+const traffic = new Traffic(read('life'))
+const directory = new RoadDirectory(traffic.data, express, placeGantries(traffic, express))
 const chunks = new Set(read('overview').chunks)
 const total = (q: number[]) => q.reduce((a, b) => a + b, 0)
 assert.equal(express.roads.length, 20)
@@ -19,6 +24,54 @@ for (const road of express.roads) {
   assert(Math.abs(pin!.yaw! - road.point(pin!.metres!).yaw) < 0.01)
 }
 assert.equal(directory.interchanges.length, 210)
+// Every published route must open on the correct carriageway. Duplicate
+// numbers and starts on connecting ramps are the awkward cases.
+const player = new Game()
+player.onDeck = false
+player.express = express
+player.d = 2
+const exported = new Set<string>()
+for (const entry of [
+  ...directory.main,
+  ...directory.directions,
+  ...directory.interchanges,
+  ...directory.crossings,
+  ...directory.elevated,
+  ...directory.footbridges,
+  ...directory.gantries,
+  ...directory.streets,
+]) {
+  const url = new URL(roadLink('https://game.invalid/sg?trial=1&at=1,2&watch=full#token', entry)!)
+  assert(url.pathname === '/sg' && !url.hash)
+  assert(!url.searchParams.has('trial') && !url.searchParams.has('at') && !url.searchParams.has('watch'))
+  assert(!exported.has(url.href))
+  exported.add(url.href)
+  const pin = directory.find(url.searchParams.get('road')!)!
+  assert.strictEqual(pin, entry, entry.name)
+  assert.equal(url.searchParams.has('exit'), pin.ramp !== undefined)
+  assert.equal(url.searchParams.has('cruise'), pin.route !== undefined)
+  if (pin.route === undefined) continue
+  ;[player.x, player.z] = pin.landing!
+  player.yaw = pin.yaw!
+  assert(joinRoad(player, pin.route, pin.metres), url.href)
+  cruiseControl(player)
+  assert(player.cruise)
+  if (pin.ramp !== undefined) {
+    takeExit(player)
+    assert.equal(player.turnOff?.road.id, pin.ramp, url.href)
+    assert.equal('https://www.openstreetmap.org/node/' + player.turnOff?.node, pin.source)
+  }
+}
+console.log(exported.size, 'route links, including all 210 ramps')
+for (const q of [
+  'TPE Exit 2 Upper Changi Rd East SLE',
+  'TPE Exit 2 Tampines Ave 7 SLE',
+  'TPE Exit 2 Loyang PIE',
+  'TPE Punggol Road SLE',
+]) {
+  assert(directory.find(q)?.ramp !== undefined, q)
+  assert.equal(directory.search(q)[0], directory.find(q))
+}
 assert.equal(directory.streets.length, 3917)
 assert.equal(directory.elevated.length, 143)
 assert.equal(new Set(express.elevated.map((r) => r.name)).size, 73)

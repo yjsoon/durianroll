@@ -473,6 +473,30 @@ if (mode === 'roads') {
     if (q === 'Orchard Rd') assert($('cruise').hidden)
     key('keydown', 'KeyM')
   }
+  for (const [q, key] of [
+    ['Eco Link', 'Eco-Link@BKE'],
+    ['Orchard Road', 'Orchard Road'],
+    ['ERP BKE', 'ERP Bukit Timah Expressway'],
+    ['TPE Exit 2 Tampines Ave 7 SLE', 'TPE Exit 2 Tampines Avenue 7 SLE'],
+    ['TPE Punggol Rd SLE', 'TPE Punggol Road SLE'],
+    ['Cavenagh Bridge', 'Cavenagh Bridge'],
+  ]) {
+    action('Roads')
+    const input = $('atlasSearch')
+    input.value = q
+    input.oninput()
+    $('placeMatches').querySelector('button').click()
+    const before = [g.x, g.z, g.d, g.count, g.elapsed]
+    $('driveLink').click()
+    const link = new URL($('spotLink').value)
+    assert.equal(link.searchParams.get('road'), key)
+    assert.equal(link.searchParams.has('cruise'), !['Cavenagh Bridge', 'Orchard Road'].includes(q))
+    assert.equal(link.searchParams.has('exit'), q.startsWith('TPE'))
+    assert.equal(link.searchParams.has('at'), false)
+    assert(!link.searchParams.has('pace') && !link.searchParams.has('d'))
+    action('Back to map')
+    assert.deepEqual([g.x, g.z, g.d, g.count, g.elapsed], before)
+  }
   action('Malls')
   const mallSearch = $('atlasSearch')
   for (const [q, first] of [

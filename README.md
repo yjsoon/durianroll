@@ -40,6 +40,8 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?road=Merdeka+Bridge&cruise=1`, `/?road=Esplanade+Bridge+South&cruise=1` | Cross the Kallang Basin or head towards the CBD |
 | `/?road=Fort+Canning+Tunnel&cruise=1` | Follow Fort Canning Link under the hill |
 | `/?road=TPE+Exit+11+SLE&cruise=1&exit=1` | Turn onto Seletar Link |
+| `/?road=TPE+Exit+2+Tampines+Ave+7+SLE&cruise=1&exit=1` | Choose the SLE-bound Exit 2 for Tampines Avenue 7 |
+| `/?road=TPE+Punggol+Rd+SLE&cruise=1&exit=1` | Turn at the Punggol Road junction without a mapped number |
 | `/?road=ERP+ECP&cruise=1` | Roll under an Electronic Road Pricing gantry near the city |
 | `/?road=Eco+Link&cruise=1` | Head north on the BKE and drive under the planted bridge between the reserves |
 | `/?road=Mandai+bridge`, `/?road=Bidadari+bridge` | Look up at the other two wildlife crossings. Roll forward to pass underneath |
@@ -58,6 +60,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - Roll with WASD or the arrow keys. Drag or press Q and E to look. Use the wheel or + and − to zoom. R returns to the arrival heading. Drag up to see the skyline. The pause menu has a steady camera option. Hold Shift or Space to boost.
 - On a touchscreen, drag the left side to roll and the right side to look around. Drag farther on the left to boost.
 - M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. Select **Roads**, zoom in and tap a road or its name to choose a particular stretch. The arrow shows which way you will face. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
+- Choose a search result in **Map → Roads** and tap **Route link** to copy the approach. A fresh outing can follow an exit, cruise along a carriageway or start on a street. Use **Share my view** for your current position, size and heading instead. Both preserve your saved roll.
 - Tap **Cruise** or press X on an expressway or mapped crossing with a durian up to 3.9 m wide. A or D steers, S brakes, X stops and Shift boosts. On touchscreens use the left stick to steer and tap the speed to stop. Opening a `?road=` link starts a separate Free Play outing with a 2 m durian.
 - Tap an **exit** or press **Z** in Cruise to take the next signed turn. Tap again to cancel before the fork. The durian follows the turn and either joins another carriageway or returns control at the local street. Steer around slower traffic or wait behind it.
 - Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
@@ -126,7 +129,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
 | `npm run test-motorways` | Drive 20 through routes, 210 turns and 143 additional crossings, check clearances, block and release a lane and verify bus assignments |
 | `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |
-| `npm run test-expressways` | Check all ten alignments in both directions, signed exits, shared endpoints and road destinations |
+| `npm run test-expressways` | Check 4,434 route links, all ten alignments in both directions, exit targets, shared endpoints and street taps |
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
 | `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |
 | `npm run test-map` | Scene construction, skyline orientations, finite geometry bounds, level-of-detail transitions and minimap invalidation, incremental aerial layers compared with a full rebuild |

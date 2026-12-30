@@ -48,6 +48,18 @@ export const roadWords = (t: string) =>
     .split(/ +/)
     .map((k) => short[k] ?? k)
     .join(' ')
+// Only registered directory entries have an unambiguous launch key.
+// A tap farther along that same road must still use a location link.
+export function roadLink(base: string, place: Destination) {
+  if (!place.roadKey) return
+  const url = new URL(base)
+  url.search = ''
+  url.hash = ''
+  url.searchParams.set('road', place.roadKey)
+  if (place.route !== undefined) url.searchParams.set('cruise', '1')
+  if (place.ramp !== undefined) url.searchParams.set('exit', '1')
+  return url.href
+}
 type Entry = Destination & { words: string }
 type Stroke = { name: string; width: number; line: number[]; extra: boolean }
 const tile = 320
@@ -172,6 +184,7 @@ export class RoadDirectory {
       for (const code of Object.keys(express.data.names)) {
         const start = express.start(code),
           pin = expressPin(start.road, start.at)
+        pin.roadKey = code
         this.main.push(pin)
         for (const key of [code, start.road.name]) this.exact.set(roadWords(key), pin)
       }
@@ -187,8 +200,12 @@ export class RoadDirectory {
         const at = Math.min(210, road.length * 0.24)
         const pin = expressPin(road, at)
         const title = road.data.crossing
+        // Several sections of Jalan Buroh have the same heading. Add the
+        // mapped way ID to the short section instead of changing the usual
+        // destination of the existing eastbound and westbound shortcuts.
+        pin.roadKey = this.exact.has(roadWords(pin.name)) ? pin.name + ' way ' + road.data.source : pin.name
         this.elevated.push(pin)
-        const keys = [pin.name, road.name + ' ' + road.to, road.name + ' ' + road.to + 'bound']
+        const keys = [pin.roadKey, pin.name, road.name + ' ' + road.to, road.name + ' ' + road.to + 'bound']
         if (title) keys.push(title, title + ' ' + road.to, title + ' ' + road.to + 'bound')
         if (road.name === 'West Coast Highway' && road.length > 1000)
           keys.push('West Coast Viaduct', 'West Coast Viaduct ' + road.to, road.name)
@@ -206,6 +223,7 @@ export class RoadDirectory {
         const base = expressPin(road, at)
         const facing = {
           ...base,
+          roadKey: road.code + ' ' + road.to,
           name: base.name + ' (' + road.to + ')',
           words: roadWords(base.name + ' ' + road.to),
         }
@@ -219,13 +237,31 @@ export class RoadDirectory {
         for (const run of namedCrossings(road)) {
           const pin = expressPin(road, (run.start + run.end) / 2)
           const name = run.name.startsWith(road.code + ' ') ? run.name : road.code + ' · ' + run.name
-          const crossing = { ...pin, name, words: roadWords(name + ' ' + road.to + ' ' + road.name) }
+          const crossing = {
+            ...pin,
+            name,
+            roadKey: name + ' ' + road.to,
+            words: roadWords(name + ' ' + road.to + ' ' + road.name),
+          }
           this.crossings.push(crossing)
           register(crossing, [run.name, name, run.name + ' ' + road.to, name + ' ' + road.to])
         }
         for (const exit of road.exits) {
           const pin = exitPin(road, exit)
+          // Use the signed road and its heading, even if the approach
+          // starts on a different expressway. The number by itself can
+          // repeat in one direction (TPE 2), or be absent altogether.
+          const label = exit.name || exit.choice?.name || exit.towards[0] || 'Junction ' + exit.node
+          const prefix = road.code + (exit.ref ? ' Exit ' + exit.ref : '')
+          const full = prefix + ' ' + label
+          pin.roadKey = full + ' ' + road.to
           this.interchanges.push(pin)
+          register(pin, [
+            pin.roadKey,
+            full,
+            prefix + ' ' + road.to + ' ' + label,
+            road.code + ' to ' + label + ' ' + road.to,
+          ])
           if (!exit.ref) continue
           for (const key of [road.code + ' ' + exit.ref, road.code + ' Exit ' + exit.ref]) {
             register(pin, [key, key + ' ' + road.to])
@@ -252,6 +288,7 @@ export class RoadDirectory {
       const label = road && !road.arterial && !road.link ? road.code : g.stop
       const pin: Entry = {
         ...approach,
+        roadKey: 'ERP ' + g.stop,
         name: 'ERP · ' + label,
         kind: 'road',
         x: g.x,
@@ -343,8 +380,17 @@ export class RoadDirectory {
       }
       for (const alias of aliases)
         if (!this.exact.has(roadWords(alias))) this.exact.set(roadWords(alias), entry)
+      if (this.find(name) === entry) entry.roadKey = name
       this.footbridges.push(entry)
     }
+    // Preserve familiar flyover aliases for the elevated level. A surface
+    // route with that same name can still be shared without changing decks.
+    for (const entry of this.streets) {
+      const key = this.find(entry.name) === entry ? entry.name : entry.name + ' surface'
+      if (!this.find(key)) this.exact.set(roadWords(key), entry)
+      if (this.find(key) === entry) entry.roadKey = key
+    }
+    for (const gate of this.gantries) if (this.find(gate.roadKey!) !== gate) delete gate.roadKey
     this.streets.sort(
       (a, b) => Number(this.big.has(b.name)) - Number(this.big.has(a.name)) || a.name.localeCompare(b.name),
     )

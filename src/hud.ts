@@ -3,6 +3,7 @@ import { Directions } from './directions'
 import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
 import { cruiseControl, joinRoad, takeExit, continuation } from './road-level'
+import { roadLink } from './road-directory'
 import { clearViewpoint, rollLink } from './location'
 import { meter } from './combo'
 import { singleDeck } from './fleet'
@@ -794,6 +795,7 @@ export class Hud {
       const highway = place.route !== undefined ? g.express?.all[place.route] : undefined
       const limit = highway && highway.span(place.metres ?? 0).grade < 0 ? 4.5 : 6.3
       const large = highway && g.d > limit
+      const link = place.roadKey && !g.trial ? roadLink(location.href, place) : undefined
       const go = !large && !g.sea && !g.trial && g.showcase === 0
       card.innerHTML =
         '<div><strong>' +
@@ -819,6 +821,7 @@ export class Hud {
                     : 'OSM listing') +
             ' ↗</a>'
           : '') +
+        (link ? '<button id="driveLink" type="button">Route link</button>' : '') +
         '</div>' +
         (g.trial || place.locked
           ? ''
@@ -826,6 +829,7 @@ export class Hud {
         (go
           ? '<button class="primary" id="goTo">' + (kind === 'stop' ? 'Services' : 'Jump') + '</button>'
           : '')
+      if (link) el('driveLink').onclick = () => this.show('share', place)
       if (!g.trial && !place.locked)
         el('track').onclick = () => {
           this.course = cancel ? undefined : place
@@ -945,7 +949,7 @@ export class Hud {
       results()
     }
   }
-  show(which: string) {
+  show(which: string, launch?: Destination) {
     const g = this.g
     if (which === 'challenge' && g.trial) which = 'end'
     this.museum = undefined
@@ -1402,10 +1406,26 @@ export class Hud {
           '</div>'
       }
     } else if (which === 'share') {
-      title = 'Share this spot'
-      const url = rollLink(location.href, g)
+      const route = launch && roadLink(location.href, launch)
+      title = route ? 'Share this route' : 'Share this spot'
+      const url = route ?? rollLink(location.href, g)
+      const message =
+        route && launch
+          ? '<p><b>' +
+            escapeHTML(launch.name) +
+            '</b><br>' +
+            escapeHTML(launch.note ?? '') +
+            '</p><p>' +
+            (launch.ramp !== undefined
+              ? 'Start in Cruise and take this exit.'
+              : launch.route !== undefined
+                ? 'Start in Cruise on this approach.'
+                : 'Start with a fresh durian at this viewpoint.') +
+            ' This link keeps your saved roll separate.</p>'
+          : '<p>Give someone a fresh durian at this location, size and heading. The link keeps your collection, clock and save private.</p>'
       body =
-        '<p>Give someone a fresh durian at this location, size and heading. The link keeps your collection, clock and save private.</p><input readonly type="text" id="spotLink" aria-label="Location link"><div role="status" id="copyState"></div>' +
+        message +
+        '<input readonly type="text" id="spotLink" aria-label="Location link"><div role="status" id="copyState"></div>' +
         action(
           'Copy link',
           async () => {
