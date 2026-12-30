@@ -222,6 +222,10 @@ See RIDE.txt for full upstream attribution and the derived ODbL database.
 https://singaride.com/map-data/
 https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json
 
+LTA Traffic Sign, Traffic Signal Aspect, Taxi Stop and School Zone
+See JUNCTIONS.txt for the LTA and ODbL credits and the inferred labels.
+https://github.com/yjsoon/durianroll/raw/main/public/map/junctions.bin
+
 Expressways, exits and arterial overview
 See ECOLINKS.txt for the three wildlife crossings and four covered
 approaches in /src/ecolinks.json adapted from OpenStreetMap via BBBike.

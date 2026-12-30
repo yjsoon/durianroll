@@ -20,16 +20,21 @@ const id = (i: number, j: number) => i * 1000 + j
 const bin = (v: number) => Math.floor(v / 64)
 export class Corners {
   signs: Corner[] = []
+  readonly supplemental = new Set<Corner>()
   private cells = new Map<number, Corner[]>()
   private built = new Map<number, Item[]>()
-  constructor(data: CornerLayer) {
-    for (const row of Object.values(data))
-      for (const t of row) {
-        if (t[7] !== undefined) this.signs.push(t)
-        const key = id(bin(t[1]), bin(t[2]))
-        if (!this.cells.has(key)) this.cells.set(key, [])
-        this.cells.get(key)!.push(t)
-      }
+  constructor(data: CornerLayer, extra?: CornerLayer) {
+    for (const collection of extra ? [data, extra] : [data])
+      for (const row of Object.values(collection))
+        for (const t of row) {
+          if (t[7] !== undefined) {
+            this.signs.push(t)
+            if (collection === extra) this.supplemental.add(t)
+          }
+          const key = id(bin(t[1]), bin(t[2]))
+          if (!this.cells.has(key)) this.cells.set(key, [])
+          this.cells.get(key)!.push(t)
+        }
   }
   around(x: number, z: number, d: number) {
     const items: Item[] = []

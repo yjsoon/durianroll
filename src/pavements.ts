@@ -1,3 +1,4 @@
+import { Junctions, type JunctionData } from './junctions'
 import { poles } from './wayfinding'
 import { makeProp, type Item } from './items'
 import { local } from './market'
@@ -15,12 +16,34 @@ type Bucket = { features: Feature[]; items?: Item[] }
 // index of the raw features and only assemble the closest bits of path.
 // A railing breaks up bay by bay instead of pulling up an entire street.
 export class Pavements {
+  readonly junctions = new Junctions()
   tiles = new Map<string, Map<number, Bucket>>()
+  // Make roadside objects available as soon as either layer arrives.
+  // A slow or missing supplement never delays the kerb and road paint.
+  loadHeads(poles: JunctionData['poles']) {
+    this.junctions.load(poles)
+    for (const key of this.tiles.keys()) this.addHeads(key)
+  }
+  private addHeads(key: string) {
+    const tile = this.tiles.get(key)!
+    for (const p of this.junctions.add(key)) {
+      const i = grid(Math.floor(p.x / cellSize), Math.floor(p.z / cellSize))
+      let b = tile.get(i)
+      if (!b) {
+        b = { features: [] }
+        tile.set(i, b)
+      }
+      // Late arrivals can meet an already materialised cell.
+      if (b.items) b.items.push(p)
+      else b.features.push(() => [p])
+    }
+  }
   has(x: number, z: number) {
     return this.tiles.has(tileAt(x, z))
   }
   remove(id: string) {
     this.tiles.delete(id)
+    this.junctions.remove(id)
   }
   add(key: string, { bollard, rail, foot }: Pick<SurveyData, 'bollard' | 'rail' | 'foot'>) {
     const cells = new Map<number, Bucket>()
@@ -31,6 +54,7 @@ export class Pavements {
       cells.get(i)!.features.push(make)
     }
     for (const p of poles(key)) add(p.x, p.z, () => [p])
+    this.addHeads(key)
     for (const [i, [x, z]] of bollard.entries()) add(x, z, () => [makeProp('post' + key + '/' + i, 40, x, z)])
     for (const [i, p] of rail.entries())
       for (let j = 2; j < p.length; j += 2) {

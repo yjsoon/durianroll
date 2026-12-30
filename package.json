@@ -32,6 +32,7 @@
     "test-lanes": "node --import tsx lane-test.ts",
     "test-greenery": "node --import tsx greenery-test.ts",
     "test-ecolinks": "node --import tsx ecolink-test.ts",
+    "test-junctions": "node --import tsx junction-test.ts",
     "test-streets": "node --import tsx wayfinding-test.ts",
     "test-collection": "node --import tsx collection-test.ts",
     "test-ui": "node --import tsx ui-test.ts",

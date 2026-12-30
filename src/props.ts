@@ -4,7 +4,7 @@ import { cornerArt, cornerSpecs } from './corner-art'
 import { oldTree } from './fig'
 import { heritageTree, heritageHeight } from './heritage'
 import { poleModel, bridgeModel, streetSpecs } from './crossings'
-import { crossing, signal, overhead } from './wayfinding'
+import { beacon, crossing, signal, overhead } from './wayfinding'
 import { household, householdModel } from './estate'
 import { signGeometry } from './signs'
 import { hawkerFood } from './kopitiam'
@@ -70,6 +70,7 @@ export const specs = [
   ['Heritage tree', heritageHeight, 'So old, still standing tall!'],
   ...cornerSpecs,
   ['ERP gantry', 16, 'Now everybody pass free!'],
+  ['Zebra beacon', 3.18, 'Bright like the sun!'],
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -85,7 +86,7 @@ export function model(k: number) {
     cache.set(k, geo)
     return geo
   }
-  if (k === crossing || k === signal) {
+  if (k === crossing || k === signal || k === beacon) {
     const geo = poleModel(k, true)
     cache.set(k, geo)
     return geo
@@ -362,10 +363,9 @@ export function smallModel(k: number) {
     if (!coarse.has(k)) coarse.set(k, oldTree(true))
     return coarse.get(k)!
   }
-  if (k === crossing || k === signal) {
-    const geo = poleModel(k, true)
-    cache.set(k, geo)
-    return geo
+  if (k === crossing || k === signal || k === beacon) {
+    if (!coarse.has(k)) coarse.set(k, poleModel(k, true, false, false, true))
+    return coarse.get(k)!
   }
   if (roadVehicle(k)) return roadModel(k, 0, true)
   const found = coarse.get(k)

@@ -11,7 +11,7 @@ import {
 import { erp, type Gantry } from './erp'
 // Signed distance, in metres, from the centre of the rolling body to a
 // footprint. Normals always point out of the solid, even on a bad spawn.
-import { crossing, signal, overhead, overpasses, type Overpass } from './wayfinding'
+import { crossing, signal, beacon, overhead, overpasses, type Overpass } from './wayfinding'
 import { buoy, crane, ship, isPort, type PortItem } from './harbour'
 import { isAir, types } from './aviation'
 import { vehicleDimensions } from './fleet'
@@ -216,6 +216,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     if (reach >= o.clearance) hits.push({ ...polygon(x, z, o.points, o.height), bottom: o.clearance })
     return hits
   }
+  if (t.k === beacon) return [circle(dx, dz, reach >= 2.73 ? 0.215 : 0.086, t.s)]
   if (t.k === signal || t.k === crossing) return [circle(dx, dz, reach < t.s * 0.66 ? 0.117 : 0.34, t.s)]
   if (t.points && t.id !== 'LION Orchard') return [polygon(x, z, t.points, h)]
   if (t.k === -2) {

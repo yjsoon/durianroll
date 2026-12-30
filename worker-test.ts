@@ -9,6 +9,7 @@ import { load } from './src/map-loader'
 import type { Overview, Sky, Chunk } from './src/game'
 import type { SurveyData } from './src/survey'
 import { audioFiles } from './src/ambience'
+import type { JunctionData } from './src/junctions'
 import type { CornerLayer } from './src/corners'
 import type { Shop } from './src/shopfronts'
 import type { Forest } from './src/aerial'
@@ -81,13 +82,14 @@ try {
   assert.equal(bad.status, 'rejected')
   assert.equal(counts.get('brief'), 2)
   assert.equal(counts.get('corrupt'), 3)
-  const [sky, life, relief, shops, forest, corners, flats] = await Promise.all([
+  const [sky, life, relief, shops, forest, corners, junctions, flats] = await Promise.all([
     load<{ sky: Sky[] }>('sky'),
     load<Network>('life'),
     load<{ h: number[][] }>('relief'),
     load<Shop[]>('shops'),
     load<Forest>('canopy'),
     load<CornerLayer>('corners'),
+    load<JunctionData>('junctions'),
     load<import('./src/housing').Flat[]>('housing'),
   ])
   const port = await load<import('./src/harbour').HarbourData>('harbour')
@@ -103,6 +105,8 @@ try {
   const highways = await load<import('./src/expressways').ExpressData>('expressways')
   assert(highways.routes.length === 20 && highways.arteries.length > 300)
   assert(flats.length > 10000 && flats.every((r) => sky.sky[r[0]] && /^\d{6}$/.test(r[3])))
+  assert(Object.values(junctions.poles).flat().length > 11000)
+  assert(Object.values(junctions.corners).flat().length > 6000)
   assert(Object.values(corners).flat().length > 10000)
   assert(shops.length >= 5000 && shops.every((s) => sky.sky[s[0]] && s[5]))
   assert(forest.canopy.length + forest.street.length > 10000 && forest.coast)

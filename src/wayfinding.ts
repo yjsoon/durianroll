@@ -3,6 +3,7 @@ import { addFootbridges, type Overpass } from './footbridges'
 export type { Overpass } from './footbridges'
 import layer from './wayfinding.json'
 import type { Item } from './items'
+import type { LampCells } from './junctions'
 import type { Expressways } from './expressways'
 import type { Traffic } from './traffic'
 import { level } from './road-level'
@@ -18,7 +19,8 @@ type Layers = {
 export const ways = layer as unknown as Layers
 export const signal = 59,
   crossing = 60,
-  overhead = 61
+  overhead = 61,
+  beacon = 69
 export const overpasses: Overpass[] = ways.bridges.map(
   ([id, x, z, s, clearance, roof, piers, points], idx) => ({
     id: 'overpass/' + id,
@@ -130,44 +132,58 @@ for (const tile of Object.keys(ways.lights)) {
 export function poles(key: string) {
   return lights.get(key) ?? []
 }
-export function nearbySignal(x: number, z: number, r: number) {
+export function nearbySignal(x: number, z: number, r: number, cellsForTest: LampCells = cells) {
   for (let i = Math.floor((x - r) / 64); i <= Math.floor((x + r) / 64); i++)
     for (let j = Math.floor((z - r) / 64); j <= Math.floor((z + r) / 64); j++) {
-      const list = cells.get(i * 10000 + j)
+      const list = cellsForTest.get(i * 10000 + j)
       if (list) for (const p of list) if (Math.hypot(p.x - x, p.z - z) < r) return true
     }
   return false
 }
 // This is a simulated two-phase intersection, not a live LTA feed.
+export function signalPhase(yaw: number, t: number) {
+  return (t + (Math.abs(Math.sin(yaw)) > 0.707 ? 14 : 0)) % 28
+}
 export function lampState(yaw: number, t: number, pedestrian = false) {
-  const phase = (t + (Math.abs(Math.sin(yaw)) > 0.707 ? 14 : 0)) % 28
+  const phase = signalPhase(yaw, t)
   if (pedestrian) return phase < 8 || (phase < 11 && Math.floor(phase * 3) % 2 === 0) ? 2 : 0
   return phase < 11 ? 2 : phase < 13 ? 1 : 0
 }
 
-export function lightLimit(x: number, z: number, yaw: number, t: number, size: number, gone: Set<string>) {
+export function lightLimit(
+  x: number,
+  z: number,
+  yaw: number,
+  t: number,
+  size: number,
+  gone: Set<string>,
+  extra?: LampCells,
+) {
   let rate = 1
   const dx = Math.cos(yaw),
     dz = -Math.sin(yaw)
   for (let i = Math.floor((x - 20) / 64); i <= Math.floor((x + 20) / 64); i++)
     for (let j = Math.floor((z - 20) / 64); j <= Math.floor((z + 20) / 64); j++) {
-      const list = cells.get(i * 10000 + j)
-      if (!list) continue
-      for (const p of list) {
-        if (p.k !== signal || gone.has(p.id)) continue
-        const a = p.x - x,
-          b = p.z - z
-        const gap = dx * a + dz * b - size * 0.5
-        // Ignore a head that looks across the road or toward another lane.
-        if (
-          gap < 0.32 ||
-          gap > 17 ||
-          Math.abs(dx * b - dz * a) > 8.6 ||
-          dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) > -0.79
-        )
-          continue
-        const state = lampState(p.yaw, t)
-        if (state === 0 || (state === 1 && gap > 6)) rate = Math.min(rate, Math.max(0, (gap - 2.8) / 11))
+      const id = i * 10000 + j
+      for (let k = 0; k < (extra ? 2 : 1); k++) {
+        const list = (k ? extra! : cells).get(id)
+        if (!list) continue
+        for (const p of list) {
+          if (p.k !== signal || gone.has(p.id)) continue
+          const a = p.x - x,
+            b = p.z - z
+          const gap = dx * a + dz * b - size * 0.5
+          // Ignore a head that looks across the road or toward another lane.
+          if (
+            gap < 0.32 ||
+            gap > 17 ||
+            Math.abs(dx * b - dz * a) > 8.6 ||
+            dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw) > -0.79
+          )
+            continue
+          const state = lampState(p.yaw, t)
+          if (state === 0 || (state === 1 && gap > 6)) rate = Math.min(rate, Math.max(0, (gap - 2.8) / 11))
+        }
       }
     }
   return rate

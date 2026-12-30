@@ -62,6 +62,8 @@ const get = (key: string) => {
 function setup() {
   const g = new Game()
   g.configure(overview, sky, [...marketSites(), ...specials])
+  const junctions = read('junctions')
+  g.pavements.loadHeads(junctions.poles)
   g.loadOpenings(read('passages'))
   const chunks = [get('-2_0'), get('-2_-1')]
   for (const c of chunks) {
@@ -69,7 +71,7 @@ function setup() {
     for (const [, , , r, i] of c.b) g.footprints.set(i, ring(r))
   }
   routeKeys.forEach((name, i) => g.pavements.add(name, survey[i]))
-  g.corners = new Corners(read('corners'))
+  g.corners = new Corners(read('corners'), junctions.corners)
   g.traffic = new Traffic(network)
   g.refresh(chunks)
   return g

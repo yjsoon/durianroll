@@ -1,0 +1,80 @@
+Durian Roll | Crossings and street names
+
+Contains information from LTA Traffic Sign (December 2026), LTA Traffic
+Signal Aspect (October 2026), LTA Taxi Stop (July 2026) and LTA School
+Zone (updated 6 June 2024), Land Transport Authority, accessed on
+30 December 2026 from data.gov.sg which is made available under the
+terms of the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+GeoJSON inputs, in order
+LTA Traffic Sign (traffic-sign.geojson)
+https://data.gov.sg/datasets/d_bbf0132c7290d6838f82003972d933d5/view
+LTA Traffic Signal Aspect (signal-aspect.geojson)
+https://data.gov.sg/datasets/d_44cc2bba6131f9057fb92f367eba69ed/view
+LTA Taxi Stop (taxi-stop.geojson)
+https://data.gov.sg/datasets/d_fa1896e73ded89dd513788d501d45033/view
+LTA School Zone (school-zone.geojson)
+https://data.gov.sg/datasets/d_abf023b38d9bc451484e3d67b562bc5c/view
+
+The name matching and placement use © OpenStreetMap contributors
+and the derived street layers of Fly Around SG and Rajiv Cheriyan's
+SingaRide. See CREDITS.txt, RIDE.txt, TRANSPORT.txt and streets/CREDITS.txt.
+https://www.openstreetmap.org/copyright
+Download this adapted database under the Open Database Licence 1.0
+https://github.com/yjsoon/durianroll/raw/main/public/map/junctions.bin
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_junctions.py
+https://opendatacommons.org/licenses/odbl/1-0/
+
+About the models
+
+11,531 extra supports comprise 5,347 ground traffic lights, 2,201
+pedestrian heads, 807 pedestrian heads with a green countdown and
+3,176 flashing zebra beacons. The converter keeps a single item at
+a shared location, preferring the timer. We omit overhead arms and
+filter for space near roads. Of the chosen poles, 424 are shifted up
+to 1.42 m to stand clear. The simulation uses two groups, alternating
+by compass heading on a 28-second cycle. The numeric display, lamp
+animation, car response, sounds and model designs are interpretations.
+Scheduled buses follow their boarding times. A local car checks
+uncollected poles on the loaded tiles when the player is small.
+
+We use 205 older school polygons corroborated by a nearby school sign
+in the December 2026 snapshot. The 422 poles in or beside those zones
+get bright bands for visibility. This does not indicate an active speed
+restriction or the current location of a school.
+
+6,446 extra signs include 5,880 street name panels, 433 directional
+panels and 133 taxi signs, with 5,756 playable map approaches. We
+relocated 924 signs within 2.12 m for road signs or 4.36 m for taxi
+points. Taxi orientation is inferred from the nearest named road.
+
+The LTA points give types, positions and bearings. The lettering is
+inferred. For street names we rank nearby road lines by distance and
+agreement with panel orientation, discarding close ties or poor fits.
+For a check against 2,412 existing plain SingaRide street signs we
+accepted 2,041 names and 1,996 agreed after normalising punctuation
+and case. This is a consistency check in an overlapping area. It is
+not an independent island-wide accuracy estimate. We preserve every
+existing label. Directional signs use the arms of the intersection
+ahead and the arrow type where supplied. We omit complicated panels
+and ambiguous destinations. The arrow check is separate from the
+plain name check above. The map marks inferred labels.
+
+Sign drawing and road safety references, consulted 30 December 2026
+LTA Standard Details of Road Elements, September 2026
+https://www.lta.gov.sg/content/dam/ltagov/industry_innovations/industry_matters/development_construction_resources/Street_Work_Proposals/Standards_and_Specifications/SDRE/SDRE14-20_SNB_1-12_September_2026.pdf
+https://www.lta.gov.sg/content/dam/ltagov/industry_innovations/industry_matters/development_construction_resources/Street_Work_Proposals/Standards_and_Specifications/SDRE/SDRE14-7_DIR_1-8_September_2026.pdf
+https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/road_safety_and_vehicle_rules/driving-rules.html
+https://onemotoring.lta.gov.sg/content/onemotoring/home/driving/road_safety_and_vehicle_rules/road-safety.html
+
+The database is gzip JSON. Each key in poles and corners is a 2,048 m
+cell. Coordinates are metres east and south from 103.856 E, 1.285 N.
+Pole fields are x, z, bearing in degrees clockwise from north, type
+(0 vehicle, 1 pedestrian, 2 countdown, 3 beacon), LTA identifier and
+school flag. The corners arrays use the format in RIDE.txt. Run the
+four GeoJSON files through build_junctions.py as shown in README.md.
+Append --check to compare a rebuild to the supplied database.
+
+Designed for play. Do not use this map for navigation or road safety.
+This game is independent and has no government endorsement.

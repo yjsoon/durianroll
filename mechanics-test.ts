@@ -29,6 +29,8 @@ const traffic = read('life')
 function setup() {
   const g = new Game()
   g.configure(data, sky, [...marketSites(), ...cityItems()])
+  const junctions = read('junctions')
+  g.pavements.loadHeads(junctions.poles)
   g.loadOpenings(read('passages'))
   for (const c of chunks) {
     g.passages.add(c.r)
@@ -38,7 +40,7 @@ function setup() {
     }
   }
   for (let i = 0; i < keys.length; i++) g.pavements.add(keys[i], roads[i])
-  g.corners = new Corners(read('corners'))
+  g.corners = new Corners(read('corners'), junctions.corners)
   g.traffic = new Traffic(traffic)
   return g
 }

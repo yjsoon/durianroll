@@ -3,7 +3,8 @@ import { Art, cream, white, ink } from './art'
 import { featuredSpan, distantSpan } from './bridge-art'
 import { Batch } from './landmarks'
 import { stencil } from './stencil'
-import { crossing, lampState, overhead, overpasses, signal, type Overpass } from './wayfinding'
+import { schoolBand, timerModel, walkCountdown, WalkSignals, zebraModel } from './walk-signals'
+import { beacon, crossing, lampState, overhead, overpasses, signal, type Overpass } from './wayfinding'
 import type { Item } from './items'
 import type { Game } from './game'
 import type { Sightline } from './sightline'
@@ -17,11 +18,19 @@ export const streetSpecs = [
   ['Overhead bridge', 39, 'No need to climb!'],
 ] as const
 
-export function poleModel(k: number, lit: boolean) {
+export function poleModel(k: number, lit: boolean, timer = false, school = false, coarse = false) {
+  if (k === beacon) return zebraModel(lit, coarse, school)
   const ped = k === crossing,
     h = ped ? 2.84 : 3.85,
     a = new Art()
   a.cyl(grey, 0, h * 0.5, 0, 0.114, h)
+  if (coarse) {
+    a.box(casing, 0, ped ? 2.428 : 3.191, 0.215, 0.54, ped ? 0.831 : 1.277, 0.263)
+    const geo = a.geo()
+    return geo.scale(1 / h, 1 / h, 1 / h)
+  }
+  if (timer && ped) timerModel(a)
+  if (school) schoolBand(a, ped ? 2.465 : 2.95)
   a.cyl(0x263943, 0, 0.22, 0, 0.238, 0.44)
   a.cyl(0xf9eaac, 0, 0.51, 0, 0.12, 0.14)
   a.cyl(0x1d2e38, 0, 0.67, 0, 0.12, 0.18)
@@ -56,6 +65,8 @@ const lensY = (ped: boolean, i: number) => (ped ? 2.616 - i * 0.18 : 3.59 - i * 
 // The body and the coloured lens are separate so all moving lights share
 // a single instanced draw, including the portable Canvas renderer.
 export class Lamps {
+  hidden = new Set<string>()
+  private walk: WalkSignals
   private mesh = new T.InstancedMesh(
     new T.CircleGeometry(0.131, 12),
     new T.MeshBasicMaterial({ side: T.DoubleSide }),
@@ -64,6 +75,7 @@ export class Lamps {
   private ob = new T.Object3D()
   private color = new T.Color()
   constructor(scene: T.Scene) {
+    this.walk = new WalkSignals(scene)
     this.mesh.count = 0
     this.mesh.frustumCulled = false
     scene.add(this.mesh)
@@ -72,12 +84,24 @@ export class Lamps {
     const mesh = this.mesh,
       ob = this.ob
     mesh.count = 0
-    if (!g.indoors && g.d < 63) {
+    this.walk.begin()
+    if (!g.indoors && g.d < 63 && !g.won) {
       for (const p of g.items) {
-        if ((p.k !== signal && p.k !== crossing) || g.taken.has(p.id)) continue
-        if (Math.hypot(p.x - g.x, p.z - g.z) > 142) continue
+        if (
+          (p.k !== signal && p.k !== crossing && p.k !== beacon) ||
+          g.taken.has(p.id) ||
+          this.hidden.has(p.id)
+        )
+          continue
+        const gap = Math.hypot(p.x - g.x, p.z - g.z)
+        if (gap > 142) continue
         const ped = p.k === crossing
         const state = lampState(p.yaw, g.streetTime, ped)
+        if (p.k !== signal) {
+          this.walk.show(p, g, state, g.streetTime, gap)
+          if (p.k === beacon || (gap <= 39 && g.d <= 13)) continue
+          if (state === 0 && walkCountdown(p.yaw, g.streetTime)) continue
+        }
         ob.position.set(
           p.x + Math.sin(p.yaw) * 0.397,
           lensY(ped, state) + 0.039,
@@ -90,6 +114,7 @@ export class Lamps {
         if (mesh.count >= 720) break
       }
     }
+    this.walk.end()
     mesh.visible = !!mesh.count
     if (mesh.count) {
       mesh.instanceMatrix.needsUpdate = true

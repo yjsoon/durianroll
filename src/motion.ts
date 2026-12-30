@@ -1,3 +1,4 @@
+import type { Pavements } from './pavements'
 import { lightLimit } from './wayfinding'
 import { clamp, smooth } from './geo'
 import type { Motion, Item, Path } from './items'
@@ -59,7 +60,7 @@ export function advance(
   it: Item,
   t: number,
   dt: number,
-  player: { x: number; z: number; d: number; taken?: Set<string> },
+  player: { x: number; z: number; d: number; taken?: Set<string>; pavements?: Pavements },
 ) {
   const m = it.motion!,
     p = m.path,
@@ -93,7 +94,15 @@ export function advance(
   }
   // Vehicles are driven along directed centreline geometry. Queue for the
   // player and use a smooth braking zone at stops. Only local traffic ticks.
-  if (dt && player.d < 4.5 && (m.fade > 0.1 || m.headway !== undefined)) {
+  // Keep red queues through the 15.4 m signal pickup. At street height
+  // the durian can hold up a car, afterwards let it roll over the lane.
+  const courteous = player.d < 4.5
+  if (
+    dt &&
+    (courteous ||
+      (it.k !== 19 && player.d < 22 && Math.abs(player.x - it.x) < 113 && Math.abs(player.z - it.z) < 113)) &&
+    (m.fade > 0.1 || m.headway !== undefined)
+  ) {
     const c = Math.cos(it.yaw),
       s = Math.sin(it.yaw),
       dx = player.x - it.x,
@@ -101,8 +110,11 @@ export function advance(
       forward = c * dx - s * dz,
       lateral = Math.abs(s * dx + c * dz)
     const gap = forward - it.s * 0.49 - player.d * 0.57
-    const yieldToPlayer = forward > 0 && lateral < 0.47 * player.d + (it.k === 19 ? 1.41 : 1.04)
-    const limit = it.k !== 19 && player.taken ? lightLimit(it.x, it.z, it.yaw, t, it.s, player.taken) : 1
+    const yieldToPlayer = courteous && forward > 0 && lateral < 0.47 * player.d + (it.k === 19 ? 1.41 : 1.04)
+    const limit =
+      it.k !== 19 && player.taken
+        ? lightLimit(it.x, it.z, it.yaw, t, it.s, player.taken, player.pavements?.junctions.cells)
+        : 1
     const follow = m.headway === undefined ? 1 : clamp((m.headway - 1.45) / 9.5, 0, 1)
     const rate = Math.min(
       limit,

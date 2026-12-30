@@ -1,7 +1,7 @@
 import { blockId, flatName, type Flat } from './housing'
 import { ionVisit } from './orchard'
 import { malls } from './malls'
-import { cornerId } from './corners'
+import { cornerId, type Corner } from './corners'
 import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
 import type { Chunk } from './game'
@@ -14,6 +14,10 @@ import { expressPin, minimumRoadWidth, safeStreet } from './road-directory'
 import { drawPaths, drawExpressways } from './radar'
 import { start } from './market'
 
+const signAreas = new WeakMap<Corner, string>()
+const govt = 'https://data.gov.sg/datasets/'
+const signSource = govt + 'd_bbf0132c7290d6838f82003972d933d5/view'
+const taxiSource = govt + 'd_fa1896e73ded89dd513788d501d45033/view'
 type Kind =
   | 'district'
   | 'food'
@@ -398,9 +402,14 @@ export class AtlasView {
     if ((kind === 'sign' || (query.trim().length >= 2 && kind === 'all')) && g.corners) {
       // Keep one result per street, with the nearest legible sign.
       const closest = new Map<string, Destination>()
-      for (const [k, x, z, , size, street, style, bx, bz] of g.corners.signs) {
+      for (const t of g.corners.signs) {
+        const [k, x, z, , size, street, style, bx, bz] = t
         if (!street || bx === undefined || bz === undefined) continue
-        const area = neighbourhood(x, z)?.title ?? ''
+        let area = signAreas.get(t)
+        if (area === undefined) {
+          area = neighbourhood(x, z)?.title ?? ''
+          signAreas.set(t, area)
+        }
         const taxi = k === 64
         const name = taxi ? street + ' · ' + (g.traffic?.nearest(x, z, 36) || area) : street
         const kindName = taxi ? 'Taxi sign' : style ? 'Heritage sign' : 'Street sign'
@@ -408,6 +417,7 @@ export class AtlasView {
         const old = closest.get(name)
         if (old && Math.hypot(old.x - g.x, old.z - g.z) <= Math.hypot(x - g.x, z - g.z)) continue
         const id = cornerId(k, x, z)
+        const mapped = g.corners.supplemental.has(t)
         closest.set(name, {
           x,
           z,
@@ -417,12 +427,13 @@ export class AtlasView {
           landing: [bx, bz],
           note:
             kindName +
+            (mapped && !taxi ? ' · Estimated label' : '') +
             ' · ' +
             area +
             ' · ' +
             (g.taken.has(id) ? 'Collected' : 'Collect at ' + requirement(size * 4)),
           yaw: Math.atan2(x - bx, bz - z),
-          source: 'https://singaride.com/map-data/',
+          source: mapped ? (taxi ? taxiSource : signSource) : 'https://singaride.com/map-data/',
         })
       }
       found.push(...closest.values())

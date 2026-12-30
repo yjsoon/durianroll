@@ -11,11 +11,12 @@ import { soffit, type VoidDeck } from './void-deck'
 import { Housing, type Flat } from './housing'
 import { cornerArt } from './corner-art'
 import { StreetPlates } from './plates'
+import type { JunctionData } from './junctions'
 import { Corners, type CornerLayer } from './corners'
 import { Bending } from './bend'
 import { Shopfronts, type Shop } from './shopfronts'
 import { Lamps, Overpasses, poleModel } from './crossings'
-import { ways, signal, crossing, fitFootbridges } from './wayfinding'
+import { ways, beacon, signal, crossing, fitFootbridges } from './wayfinding'
 import { Aerodrome } from './aerodrome'
 import { Strait } from './strait'
 import { HarbourView } from './harbour-view'
@@ -56,6 +57,17 @@ import { MRTView } from './mrt'
 import { load } from './map-loader'
 export { load }
 const walkKeys = new Set(walks)
+// Use the projected trunk, low roots or crown, whichever intersects
+// the shot. A tree on the far side of the ball must stay visible.
+function streetTreeWidth(s: Item, height: number) {
+  const h = height / s.s
+  if (s.crown) {
+    const [radius, kind] = s.crown
+    return ((kind >= 7 || h > (kind === 6 ? 0.66 : 0.39) ? 1.22 : 0.092) * radius) / s.s
+  }
+  if (s.k === 18 && h < 0.19) return 0.118
+  return h < 0.39 ? 0.067 : 0.4
+}
 const streetKeys = new Set(measured)
 const near = (x: number, z: number, x1: number, z1: number, r: number) =>
   Math.abs(x - x1) < r && Math.abs(z - z1) < r
@@ -613,6 +625,13 @@ export class IslandMap {
       .catch(() => {
         /* Keep flat terrain if the height layer is unavailable. */
       })
+    const extra = load<JunctionData>('junctions')
+      .then(({ poles, corners }) => {
+        this.game.pavements.loadHeads(poles)
+        this.dirty = true
+        return corners
+      })
+      .catch(() => undefined)
     const [life, highways, passages, port] = await Promise.all([
       network ?? load<Network>('life'),
       load<ExpressData>('expressways').catch(() => undefined),
@@ -626,9 +645,17 @@ export class IslandMap {
       this.harbour = new HarbourView(this.scene, this.game, port)
     }
     this.game.loadOpenings(passages)
-    void load<CornerLayer>('corners')
-      .then((data) => {
+    const baseCorners = load<CornerLayer>('corners').catch(() => ({}))
+    void baseCorners.then((data) => {
+      if (!this.game.corners) {
         this.game.corners = new Corners(data)
+        this.dirty = true
+      }
+    })
+    void Promise.all([baseCorners, extra])
+      .then(([data, plus]) => {
+        if (!plus) return
+        this.game.corners = new Corners(data, plus)
         this.dirty = true
       })
       .catch(() => {
@@ -776,7 +803,6 @@ export class IslandMap {
     this.airport.update(g, this.floor)
     this.overpasses.update(g, this.floor)
     this.gantries.update(g, this.floor)
-    this.lamps.update(g)
     this.railway.root.visible = !this.inAisle && !g.won && d < 2500
     if (this.railway.root.visible) this.railway.update(x, z, d, g.streetTime, g.taken, this.floor)
     if (g.sea && this.relief?.overview && !this.land[0].userData.atlas) {
@@ -1084,14 +1110,18 @@ export class IslandMap {
           : k === 39
             ? 0.13
             : k === 17 || k === 18 || k === 65
-              ? h < s.s * 0.43
-                ? 0.05
-                : 0.36
-              : k === 20
-                ? 0.042
-                : k === 21
-                  ? 0.446
-                  : 0.31) * s.s
+              ? streetTreeWidth(s, h + edge)
+              : k === signal || k === crossing || k === beacon
+                ? h + edge > s.s * 0.68
+                  ? s.timer
+                    ? 0.219
+                    : 0.125
+                  : 0.046
+                : k === 20
+                  ? 0.042
+                  : k === 21
+                    ? 0.446
+                    : 0.31) * s.s
       // A railing and a bike can carry the durian. Their nominal length
       // isn't their height. Keep supports visible underneath the ball.
       const top =
@@ -1118,6 +1148,7 @@ export class IslandMap {
               d * 0.48,
             )
           : f > 0 && f < dist + w && h - edge < top && lateral < edge + w)
+      if (hide && (k === signal || k === crossing || k === beacon)) this.lamps.hidden.add(s.id)
       if (k === 35) {
         const plate = this.stopSigns.signs.get(s.id)
         if (plate) plate.visible = !hide
@@ -1149,7 +1180,9 @@ export class IslandMap {
     this.central.cover(cam, target, d, shader)
     this.shopfronts?.screen(cam, target, d)
     if (this.railway.root.visible) this.railway.cover(cam, target, d)
+    this.lamps.hidden.clear()
     if (d < 60) this.cutProps(cam, target, d)
+    this.lamps.update(g)
     if (shader) return
     if (!this.cut.size && (d < 24 || d > 780 || g.sea)) return
     const dx = cam.x - target.x,
@@ -1252,9 +1285,11 @@ export class IslandMap {
       const key =
         s.k === 35
           ? -1000 - pad - (coarse ? 100 : 0)
-          : s.sign !== undefined
-            ? 200 + s.sign
-            : s.k + (coarse ? 100 : 0)
+          : !coarse && (s.k === signal || s.k === crossing || s.k === beacon) && (s.timer || s.school)
+            ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
+            : s.sign !== undefined
+              ? 200 + s.sign
+              : s.k + (coarse ? 100 : 0)
       let m = this.props.get(key)
       if (!m) {
         m =
@@ -1265,8 +1300,8 @@ export class IslandMap {
                   ? shelter(pad, coarse)
                   : s.k === 63
                     ? cornerArt(63, coarse)
-                    : s.k === signal || s.k === crossing
-                      ? poleModel(s.k, false)
+                    : s.k === signal || s.k === crossing || s.k === beacon
+                      ? poleModel(s.k, false, s.timer, s.school, coarse)
                       : coarse
                         ? smallModel(s.k)
                         : model(s.k),
@@ -1296,6 +1331,7 @@ export class IslandMap {
         s.k !== 41 &&
         s.k !== signal &&
         s.k !== crossing &&
+        s.k !== beacon &&
         !coarse &&
         !s.lift &&
         blobs.count < 1600 &&

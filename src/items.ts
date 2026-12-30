@@ -39,6 +39,8 @@ export type Item = {
   height?: number
   idx?: number
   sign?: number
+  school?: boolean
+  timer?: boolean
   rail?: number
   indoor?: boolean
   lift?: number
@@ -71,7 +73,7 @@ export function makeProp(
       s *
       ([17, 18, 20, 14, 35, 38, 62, 65].includes(k)
         ? 0.094
-        : [39, 40, 63, 64].includes(k)
+        : [39, 40, 63, 64, 69].includes(k)
           ? 0.064
           : k === 41
             ? 0.18

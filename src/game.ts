@@ -251,7 +251,7 @@ export class Game {
       this.objects = this.objects.filter((t) => !t.motion?.highway).concat(stream)
       this.actors = this.actors.filter((t) => !t.motion?.highway).concat(stream)
     }
-    if (dt && this.d < 4.5 && (!inside || exiting)) giveWay(this.actors, this)
+    if (dt && this.d < 22 && (!inside || exiting)) giveWay(this.actors, this)
     for (const it of this.actors) {
       if ((!!it.indoor !== inside && !exiting) || this.taken.has(it.id)) continue
       if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
@@ -321,7 +321,8 @@ export class Game {
       this.motorwayTraffic?.around(this) ?? [],
       under,
       this.pavements.around(x, z, d).filter((it) => {
-        if (!this.express || (it.k !== 40 && it.k !== 41 && it.k !== 59 && it.k !== 60)) return true
+        if (!this.express || (it.k !== 40 && it.k !== 41 && it.k !== 59 && it.k !== 60 && it.k !== 69))
+          return true
         let clear = true
         this.express.around(
           it.x,

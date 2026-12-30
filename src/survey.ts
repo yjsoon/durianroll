@@ -1,9 +1,8 @@
 import { paintUnderpasses } from './covered-roads'
 import * as T from 'three'
-import { level } from './road-level'
-import { ways, nearbySignal } from './wayfinding'
+import { ways } from './wayfinding'
 import { lettering } from './road-paint'
-import { Art, mat, white, gold, ink } from './art'
+import { Art, mat, white } from './art'
 import { forecourts } from './layby'
 import { lanes, arrows } from './markings'
 import adjustments from './kerb-shifts.json'
@@ -28,8 +27,7 @@ export type SurveyData = {
   bus: [number, number, number, string][]
   shelter: number[][]
 }
-const yellow = 0xffc126,
-  slate = 0x34535a
+const yellow = 0xffc126
 const tint = new T.Color()
 function strip(a: Art, c: number, x: number, z: number, u: number, v: number, y: number, w: number, off = 0) {
   const dx = u - x,
@@ -399,6 +397,8 @@ class SurveyTile {
             )
         }
       })
+    // Crossings own the paint only. A static copy of a pole at the first
+    // point of each line would survive collection or sit out in traffic.
     data.cross.forEach((line, i) => {
       const signal = data.signals.includes(i)
       group(line[0], line[1], (a) => {
@@ -424,36 +424,6 @@ class SurveyTile {
                 0.56,
               )
             }
-          }
-          if (j !== 2 || nearbySignal(x, z, 5)) continue
-          // A crossing can also be mapped under an elevated junction.
-          // Don't let its decorative lamp head break through a slip lane.
-          let buried = false
-          this.g.express?.around(
-            x,
-            z,
-            18,
-            ({ road }, at, lateral, gap) => {
-              if (
-                !buried &&
-                road.span(at).grade >= 0 &&
-                gap < road.width(at) + 0.47 &&
-                level(road, at, lateral) < 3.4
-              )
-                buried = true
-            },
-            true,
-          )
-          if (buried) continue
-          a.cyl(slate, x, 1.441, z, 0.104, 2.88)
-          if (signal) {
-            const angle = Math.atan2(dx, dz)
-            a.box(ink, x, 2.322, z, 0.352, 0.94, 0.314, angle)
-            for (const [k, c] of [0xf8532e, 0x704923, 0x1e6a5e].entries())
-              a.sphere(c, x + (0.16 * dx) / len, 2.611 - 0.283 * k, z + (0.16 * dz) / len, 0.217)
-          } else {
-            for (let n = 0; n < 5; n++) a.cyl(white, x, 0.365 + n * 0.536, z, 0.115, 0.26)
-            a.sphere(gold, x, 2.91, z, 0.379)
           }
         }
       })

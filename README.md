@@ -125,6 +125,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
 | `npm run test-ecolinks` | Check both directions at Mandai and Bidadari, six stops and saved BKE collections |
 | `npm run test-greenery` | Test 115,947 tree positions against road widths and traffic, check the six forest banks and collect trees |
+| `npm run test-junctions` | Lane clearance, light phases, approach directions, countdown strokes, removal, map searches and delayed data |
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
@@ -202,6 +203,8 @@ The [bus stop directory](public/map/TRANSPORT.txt) lists 5,208 stops. There are 
 
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
+Look for the green man counting down or the striped amber beacons at a zebra crossing. Roll up a red light and the waiting cars can go. The [extra LTA layer](public/map/JUNCTIONS.txt) adds 11,531 collectible poles and 6,446 signs from four data.gov.sg datasets. Street names inferred from the road network are marked **Estimated label** in the map. You can still search the full street name.
+
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
 
 The [harbour](public/map/HARBOUR.txt) has 916 vessels, including 30 that move, 506 cranes, 250 buoys and 5,406 lifts of containers. The layout comes from the working port layer in Fly Around SG. Positions, routes and speeds illustrate a busy port. They do not track live traffic. Water responds to speed, steering, ship impacts and pickups. You can still cross the strait freely.
@@ -215,6 +218,8 @@ Map © OpenStreetMap contributors. The derived OSM database is available under O
 The repository includes the generated files. To regenerate them, use the linked Fly Around SG snapshot as `BASE`. Use Python 3.11+ with Shapely 2.1+, NumPy, SciPy, ContourPy 1.3+, pyproj 3 and osmium. In a separate `TRANSIT` folder, save the [NEA Hawker Centres GeoJSON](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) as `hawker.json`, [stops.min.json](https://data.busrouter.sg/v1/stops.min.json) as `stops.json` and [services.min.json](https://data.busrouter.sg/v1/services.min.json) as `services.json`. The latter two come from [Chee Aun’s SG Bus Data](https://github.com/cheeaun/sgbusdata), © LTA. For rail and aviation, use the pinned network.json in [MRT.txt](public/map/MRT.txt) and the BBBike extract in [CHANGI.txt](public/map/CHANGI.txt). Use the same .osm.pbf for expressways, shopfronts and the additional footbridges. Save the three GeoJSON files in [NEIGHBOURHOODS.txt](public/map/NEIGHBOURHOODS.txt) as `sub25.geojson`, `trees.geojson` and `mon.geojson` in `TRANSIT`. Extract all five [SingaRide archives](https://singaride.com/map-data/) into a shared `RIDE` directory, preserving the `data/` and `tiles/` folders.
 
 Save the [LTA Bus Stop GeoJSON](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view) in `TRANSIT` as `ltastops.geojson`. For residential blocks add [the HDB downloads](public/map/HDB.txt) to `TRANSIT` as `hdb.csv` and `hdb-buildings.geojson`.
+
+Save the [four LTA GeoJSON files](public/map/JUNCTIONS.txt) in `TRANSIT` as `traffic-sign.geojson`, `signal-aspect.geojson`, `taxi-stop.geojson` and `school-zone.geojson`.
 
 New snapshots can change IDs and service totals. Use an isolated checkout for regeneration.
 
@@ -252,6 +257,8 @@ node --import tsx deck-approach-test.ts --apply
 python -B public/map/build_passages.py "$BASE"
 python -B public/map/build_stops.py
 python -B public/map/build_platforms.py "$TRANSIT/ltastops.geojson"
+python -B public/map/build_junctions.py "$TRANSIT/traffic-sign.geojson" "$TRANSIT/signal-aspect.geojson" "$TRANSIT/taxi-stop.geojson" "$TRANSIT/school-zone.geojson"
+npm run test-junctions
 npm run test-ecolinks
 npm run test-greenery
 npm run test-passages
