@@ -157,6 +157,7 @@ if (roadName) {
     assert(g.turnOff, 'No connected exit ahead')
   }
 }
+g.toll = () => overlay?.toll(driver.duration)
 const pickLog: any[] = []
 g.pickup = (it) => {
   view.attach(it)

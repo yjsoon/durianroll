@@ -18,6 +18,8 @@ const localLabels: Record<number, string> = {
   48: 'Sheares Avenue approach',
 }
 export const erpName = 'ERP gantry'
+export const freePass = 'ERP · $0.00 · Durian exempt lah!'
+export const passTone = 1250
 export type Gantry = Item & {
   idx: number
   span: number

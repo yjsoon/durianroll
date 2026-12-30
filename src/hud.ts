@@ -1,3 +1,4 @@
+import { freePass, passTone } from './erp'
 import { Directions } from './directions'
 import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
@@ -155,7 +156,10 @@ export class Hud {
       if (power > 0.32) this.beep(knockTone(power))
     }
     g.message = (s) => this.notify(s)
-    g.toll=()=>{this.beep(1250);this.notify('ERP · $0.00 · Durian exempt lah!')}
+    g.toll = () => {
+      this.beep(passTone)
+      this.notify(freePass)
+    }
   }
   setPace() {
     const button = el('pace')

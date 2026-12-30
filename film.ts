@@ -1,5 +1,6 @@
 /** Offline counterpart of the DOM scoreboard. It uses the same size,
  * traffic, neighbourhood and pickup rules as Hud. The MP4 has no controls. */
+import { freePass, passTone } from './src/erp'
 import { meter } from './src/combo'
 import { GlobalFonts, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -41,9 +42,14 @@ export async function filmHud() {
     cues = new Cues()
   const pulses: [number, number][] = []
   const count = new Intl.NumberFormat('en-SG')
+  let lastToll = -100
   let titleAt = 0,
     lastKnock = -10
   return {
+    toll(t: number) {
+      lastToll = t
+      pulses.push([t, passTone])
+    },
     pickup(it: Item, g: Game, t: number) {
       const announce = ticker.add(it, g)
       if (announce) titleAt = t
@@ -204,6 +210,14 @@ export async function filmHud() {
           p.fillStyle = cue.armed ? '#163649' : paper
           p.fillText(txt, (1024 - length) / 2 + 16, h - 38)
         }
+      }
+      if (time - lastToll < 3.2) {
+        font(19)
+        const txt = freePass
+        const length = len(txt) + 37
+        box((1024 - length) / 2, h * 0.78 - 27, length, 36, 18, pill)
+        p.fillStyle = paper
+        p.fillText(txt, (1024 - length) / 2 + 18, h * 0.78 - 9)
       }
       const service = nearbyBus(g)
       if (service) {
