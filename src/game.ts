@@ -1,3 +1,4 @@
+import { erp, frames, crossedERP, type Gantry } from './erp'
 import { deckContacts, deckLimit, planDeck, type VoidDeck } from './void-deck'
 import { setFlatHeights, type Housing } from './housing'
 import type { Corners } from './corners'
@@ -172,6 +173,9 @@ export class Game {
   traffic?: Traffic
   express?: Expressways
   footbridges = overpasses
+  gantries: Gantry[] = []
+  toll = (_gate: Gantry) => {}
+  private lastToll = -99
   motorwayTraffic?: ExpressTraffic
   carriage?: RoadPoint
   cruise = false
@@ -510,7 +514,7 @@ export class Game {
     }
     this.remember(t)
     if (t.k === goldenKopi) this.kopiEnd = this.elapsed + kopiDuration
-    const notable = isSite(t) || t.k === -3 || t.k === goldenKopi
+    const notable = isSite(t) || t.k === -3 || t.k === goldenKopi || t.k === erp
     if ((!this.sea && t.s > this.d * 0.03) || notable) {
       this.points += this.streak.hit(t, this.elapsed, notable)
       this.bestChain = Math.max(this.chain, this.bestChain)
@@ -644,7 +648,7 @@ export class Game {
       return
     }
     if (dist > Math.max(this.reach(t), d * 0.8 + t.r * 1.6 + 1) && !this.kopiLeft) return
-    if (t.k >= 0 && t.k !== overhead && canTake(this.d, t.s)) {
+    if (t.k >= 0 && t.k !== overhead && t.k !== erp && canTake(this.d, t.s)) {
       if (dist <= this.reach(t) || canPull(this, t, dist)) this.take(t)
       return
     }
@@ -829,6 +833,8 @@ export class Game {
       return
     }
     const d = this.visual
+    const oldX = this.x,
+      oldZ = this.z
     this.climb *= Math.exp(-dt * 5)
     const sp =
       ((this.sea
@@ -878,6 +884,25 @@ export class Game {
     else {
       this.onDeck = false
       if (!highway) this.streets()
+      if (!this.sea && !this.tunnel)
+        for (const gate of this.gantries) {
+          if (
+            this.taken.has(gate.id) ||
+            Math.abs(gate.x - this.x) > d + gate.r + 2 ||
+            Math.abs(gate.z - this.z) > d + gate.r + 2
+          )
+            continue
+          if (!highway) this.contact(gate)
+          if (
+            this.d <= 3.9 &&
+            this.elapsed - this.lastToll > 2 &&
+            Math.abs(gate.clearance - frames[gate.idx].h - this.highwayY) < 1.6 &&
+            crossedERP(gate, oldX, oldZ, this.x, this.z)
+          ) {
+            this.lastToll = this.elapsed
+            this.toll(gate)
+          }
+        }
       if (this.carriage) roadContact(this)
       if (this.showcase > 0) return
     }

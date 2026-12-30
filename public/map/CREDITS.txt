@@ -42,6 +42,20 @@ The l rows contain street lamp positions. The t rows contain x, z and
 estimated tree height. Heights, labels and footprints may be approximate.
 The map is intended for play and is unsuitable for navigation or surveying.
 
+Electronic Road Pricing gantries
+Contains information from ERP Gantry, September 2026, LTA DataMall,
+made available under the Singapore Open Data Licence 1.0.
+https://datamall.lta.gov.sg/content/dam/datamall/datasets/Geospatial/ERPGantry_Sep2026.zip
+https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+Fly Around SG projected both ends and matched OpenStreetMap toll points
+to omit virtual sites. Run python3 public/map/build_erp.py /path/to/fly-around-sg
+from the source root. The 60 rows in /map/erp.json list x, z, x2, z2 and
+clearance in metres. These are physical frames, including pairs. They
+do not represent 60 separate charging zones. The game matches nearby
+streets, adjusts the posts for traffic and uses a default clearance
+of 5.6 m where the survey has no measurement. © OpenStreetMap
+contributors, ODbL 1.0. Rates and charges in the game are fictional.
+
 Detailed streets, market and aerial map
 The street bundle under streets/ covers all 193 available 2,048 m chunks.
 It includes 202,763 LTA kerb polylines, 417,196 lane markings, 107,783

@@ -155,6 +155,7 @@ export class Hud {
       if (power > 0.32) this.beep(knockTone(power))
     }
     g.message = (s) => this.notify(s)
+    g.toll=()=>{this.beep(1250);this.notify('ERP · $0.00 · Durian exempt lah!')}
   }
   setPace() {
     const button = el('pace')
@@ -1014,7 +1015,7 @@ export class Hud {
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
    <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b></div>
-   <p>Try Map → Roads. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
+   <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
    <p>Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
@@ -1508,6 +1509,7 @@ export class Hud {
     } else {
       title = 'Map data & credits'
       body = `<p>Roll Lah! uses a map derived from <a href="https://github.com/garfield-oo7/fly-around-sg" target="_blank">Fly Around SG</a> by garfield-oo7 and contributors. Map © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> under ODbL 1.0.</p>
+   <p>Physical <a href="/map/erp.json" target="_blank">ERP frames</a> use LTA DataMall ERP Gantry, September 2026, under the Singapore Open Data Licence and © OpenStreetMap contributors (ODbL 1.0) via Fly Around SG. Prices are fictional.</p>
    <p>Contains LTA, HDB and <a href="https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view" target="_blank">NEA hawker centre data</a> under the Singapore Open Data Licence. Also uses Google Open Buildings heights, Meta and WRI canopy data, ESA WorldCover and GEDTM30 terrain.</p>
    <p>Expressways, exits, bus segments and major roads use OpenStreetMap via BBBike. Solid gold traces surface roads and bridges. Dashes follow tunnels. <a href="/map/EXPRESSWAYS.txt" target="_blank">Road data and licence</a>.</p>
    <p>Street names, taxi points, trees, paving, road markings, signals, pedestrian bridges and building details use the <a href="https://singaride.com/map-data/" target="_blank">SingaRide map</a> by Rajiv Cheriyan, including LTA and Overture Maps contributors. Signal cycles are simulated. <a href="/map/RIDE.txt" target="_blank">Credits and adapted data under ODbL 1.0</a>.</p>

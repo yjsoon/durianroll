@@ -16,7 +16,11 @@ import { relaxed as turns } from './src/drive'
 import { heading } from './src/market'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-if (['cruise', 'roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(process.argv[2]))
+if (
+  ['erp', 'cruise', 'roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(
+    process.argv[2],
+  )
+)
   Object.assign(globalThis, { Path2D })
 const mode = process.argv[2]
 if (!mode) {
@@ -27,6 +31,7 @@ if (!mode) {
     'postal',
     'roads',
     'cruise',
+    'erp',
     'wrongPostal',
     'countdown',
     'airport',
@@ -75,6 +80,7 @@ if (
     'deck',
     'roads',
     'cruise',
+    'erp',
     'restore',
     'trial',
     'shared',
@@ -162,27 +168,29 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'cruise'
-    ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
-    : mode === 'roads'
-      ? '?road=PIE'
-      : mode === 'deck' || mode === 'shenton'
-        ? '?watch=' + mode
-        : mode === 'postal'
-          ? '?postal=521619'
-          : mode === 'wrongPostal'
-            ? '?postal=000000'
-            : mode === 'shared'
-              ? '?at=1.27850,103.84966&heading=30&d=2'
-              : mode === 'airport'
-                ? '?changi=1'
-                : mode === 'replay'
-                  ? '?watch=mbs'
-                  : mode === 'trial'
-                    ? '?trial=0'
-                    : mode === 'freeRoll'
-                      ? '?pace=free'
-                      : ''
+  mode === 'erp'
+    ? '?road=ERP+ECP&cruise=1'
+    : mode === 'cruise'
+      ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
+      : mode === 'roads'
+        ? '?road=PIE'
+        : mode === 'deck' || mode === 'shenton'
+          ? '?watch=' + mode
+          : mode === 'postal'
+            ? '?postal=521619'
+            : mode === 'wrongPostal'
+              ? '?postal=000000'
+              : mode === 'shared'
+                ? '?at=1.27850,103.84966&heading=30&d=2'
+                : mode === 'airport'
+                  ? '?changi=1'
+                  : mode === 'replay'
+                    ? '?watch=mbs'
+                    : mode === 'trial'
+                      ? '?trial=0'
+                      : mode === 'freeRoll'
+                        ? '?pace=free'
+                        : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -287,6 +295,15 @@ const jump = async () => {
   assert(!$('menu').open, 'jump did not resume')
 }
 await step(3)
+if (mode === 'erp') {
+  const g = game!
+  assert(g.outing && !g.countdown && g.cruise)
+  assert.equal(g.carriage?.road.code, 'ECP')
+  for (let i = 0; i < 55 && !$('toasts').textContent.includes('exempt'); i++) await step(6)
+  assert($('toasts').textContent.includes('$0.00') && !$('toasts').hidden)
+  assert(!g.taken.has('erp/52'))
+  assert.equal(data.get('sgMarketSave'), existing)
+}
 if (mode === 'cruise') {
   const g = game!
   assert(g.outing && !g.quick && !g.countdown && !g.indoors && g.cruise)
@@ -362,6 +379,7 @@ if (mode === 'roads') {
     ['Merdeka Bridge', 'Merdeka Bridge · Nicoll Highway'],
     ['Fort Canning Tunnel', 'Fort Canning Link'],
     ['West Coast Hwy East', 'West Coast Highway Viaduct'],
+    ['ERP BKE', 'ERP · BKE'],
     ['Orchard Rd', 'Orchard Road'],
   ]) {
     const input = $('atlasSearch')
@@ -376,6 +394,7 @@ if (mode === 'roads') {
     await jump()
     await step(3)
     if (q === 'Orchard Rd') assert.equal(g.traffic!.nearest(g.x, g.z, 12), 'Orchard Road')
+    else if (q === 'ERP BKE') assert.equal(g.carriage?.road.code, 'BKE')
     else if (g.carriage?.road.arterial) {
       assert.equal(g.tunnel, q === 'Fort Canning Tunnel')
       assert.equal($('cruise').hidden, false)

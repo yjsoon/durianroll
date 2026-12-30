@@ -1,3 +1,5 @@
+import { erp } from './erp'
+import { erpModel } from './erp-art'
 import { portalDistance, pitchAt, level } from './road-level'
 import { deckLimit, soffit } from './void-deck'
 import { makeFlight, placeFlights, type Flight } from './flight'
@@ -224,6 +226,7 @@ export class View {
     }
     let mesh: T.Object3D
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
+    else if (t.k === erp) mesh = new T.Mesh(erpModel(this.game.gantries[t.idx!]), mat)
     else if (t.k === overhead) mesh = new T.Mesh(bridgeModel(t, true), mat)
     else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
@@ -539,6 +542,7 @@ export class View {
     if (cut) {
       this.map.shopfronts?.cover(this.sightline)
       this.map.overpasses.cover(this.sightline)
+      this.map.gantries.cover(this.sightline)
       this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
       this.sightline.use(this.map.horizon)
       for (const mesh of this.map.central.root.children) this.sightline.use(mesh)

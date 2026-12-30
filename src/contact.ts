@@ -1,3 +1,4 @@
+import { erp, type Gantry } from './erp'
 // Signed distance, in metres, from the centre of the rolling body to a
 // footprint. Normals always point out of the solid, even on a bad spawn.
 import { crossing, signal, overhead, overpasses, type Overpass } from './wayfinding'
@@ -169,6 +170,25 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
   const dx = x - t.x,
     dz = z - t.z,
     h = t.height ?? landmarkHeights[t.name] ?? t.s
+  if (t.k === erp && 'clearance' in t) {
+    const g = t as Gantry
+    const hits = [-1, 1].map((sign) => {
+      const offset = sign * g.span * 0.5
+      return box(
+        x,
+        z,
+        t.x + offset * Math.cos(t.yaw),
+        t.z - offset * Math.sin(t.yaw),
+        t.yaw,
+        0.72,
+        0.91,
+        g.height,
+      )
+    })
+    if (reach >= g.clearance)
+      hits.push({ ...box(x, z, t.x, t.z, t.yaw, g.span + 0.8, 1.55, g.height), bottom: g.clearance })
+    return hits
+  }
   if (t.k === overhead) {
     const o = 'piers' in t ? (t as Overpass) : overpasses[t.idx!]
     if (!o) return []

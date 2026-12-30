@@ -1,3 +1,4 @@
+import type { Gantry } from './erp'
 import type { Destination } from './atlas-view'
 import type { Network } from './traffic'
 import type { Carriageway, Expressways } from './expressways'
@@ -146,9 +147,10 @@ export class RoadDirectory {
   elevated: Entry[] = []
   interchanges: Entry[] = []
   streets: Entry[] = []
+  gantries: Entry[] = []
   private exact = new Map<string, Entry>()
   private big = new Set<string>()
-  constructor(network: Network, express?: Expressways) {
+  constructor(network: Network, express?: Expressways, gates: Gantry[] = []) {
     const chosen = new Map<string, { score: number; entry: Entry }>()
     if (express) {
       for (const code of Object.keys(express.data.names)) {
@@ -216,6 +218,47 @@ export class RoadDirectory {
       }
       for (const [name] of express.data.arteries) this.big.add(name)
     }
+    // Paired frames share their approach. Lead with the long, unobstructed
+    // ECP, BKE and KPE straights instead of putting players on a slip road.
+    const routes = new Set<string>()
+    for (const g of [...gates].sort((a, b) => Number(b.idx === 52) - Number(a.idx === 52))) {
+      const road = g.routeId !== undefined ? express?.all[g.routeId] : undefined
+      const at = g.metres ?? 0
+      if (
+        g.stop === 'Singapore' ||
+        g.stop.endsWith('approach') ||
+        (road && (at < 36 || road.link?.mode === 'exit'))
+      )
+        continue
+      if (routes.has(g.stop)) continue
+      routes.add(g.stop)
+      const approach = road ? expressPin(road, Math.max(2, at - 125)) : undefined
+      const label = road && !road.arterial && !road.link ? road.code : g.stop
+      const pin: Entry = {
+        ...approach,
+        name: 'ERP · ' + label,
+        kind: 'road',
+        x: g.x,
+        z: g.z,
+        landing: approach?.landing ?? [g.x + Math.sin(g.yaw) * 10, g.z + Math.cos(g.yaw) * 10],
+        yaw: approach?.yaw ?? -g.yaw,
+        note: (road ? 'Cruise under' : 'Roll under') + ' · Collect at ' + Math.ceil(4 * g.s) + ' m',
+        words: roadWords('ERP gantry ' + label + ' ' + g.stop),
+        source: '/map/CREDITS.txt',
+      }
+      this.gantries.push(pin)
+      for (const key of [
+        'ERP',
+        'ERP gantry',
+        'ERP ' + label,
+        'ERP ' + g.stop,
+        label + ' ERP',
+        g.stop + ' ERP',
+      ]) {
+        const words = roadWords(key)
+        if (!this.exact.has(words)) this.exact.set(words, pin)
+      }
+    }
     // Target a straight section of the widest through road instead of
     // the shortened slip lane which often shares its name.
     const select = (name: string, width: number, line: number[], extra = false) => {
@@ -266,7 +309,7 @@ export class RoadDirectory {
   }
   search(q: string) {
     const text = roadWords(q)
-    if (!text) return [...this.main, ...this.streets, ...this.crossings, ...this.elevated]
+    if (!text) return [...this.main, ...this.streets, ...this.crossings, ...this.elevated, ...this.gantries]
     const primary = this.exact.get(text)
     const parts = text.split(' ')
     const code = parts[0].toUpperCase()
@@ -289,7 +332,7 @@ export class RoadDirectory {
     )
     if (primary?.route !== undefined || /\bexit\b|\b(?:pie|aye|cte|kpe|mce|bke|kje|sle|ecp|tpe)\b/.test(text))
       results.push(...this.interchanges.filter(matches))
-    results.push(...this.streets.filter(matches))
+    results.push(...this.gantries.filter(matches), ...this.streets.filter(matches))
     return results
   }
 }

@@ -21,7 +21,7 @@ export function fillFraction(k: number) {
   if (k === 65) return 0.272
   if (k === 66 || k === 67) return 0.57
   if (k === 59 || k === 60) return 0.14
-  if (k === 61) return 0.18
+  if (k === 61 || k === 68) return 0.18
   if (k === 62) return 0.26
   return density[k - 45] ?? 1
 }

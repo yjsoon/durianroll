@@ -1,3 +1,5 @@
+import { placeGantries } from './erp'
+import { GantryView } from './erp-art'
 import { deckArt, serviceBays } from './deck-art'
 import { soffit, type VoidDeck } from './void-deck'
 import { Housing, type Flat } from './housing'
@@ -286,7 +288,11 @@ export class IslandMap {
   housingReady?: Promise<void>
   private directory?: RoadDirectory
   get roads() {
-    return (this.directory ??= new RoadDirectory(this.game.traffic!.data, this.game.express))
+    return (this.directory ??= new RoadDirectory(
+      this.game.traffic!.data,
+      this.game.express,
+      this.game.gantries,
+    ))
   }
   central: Central
   airport: Aerodrome
@@ -404,6 +410,7 @@ export class IslandMap {
   private doors?: Promise<void>
   lamps: Lamps
   overpasses: Overpasses
+  gantries: GantryView
   survey: Survey
   ready = false
   constructor(
@@ -417,6 +424,7 @@ export class IslandMap {
     this.survey = new Survey(game)
     this.lamps = new Lamps(scene)
     this.overpasses = new Overpasses(scene)
+    this.gantries = new GantryView(scene)
     scene.add(this.plates.root, this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
     const things = marketSites().concat(cityItems())
     this.specials.set('market', market())
@@ -614,6 +622,7 @@ export class IslandMap {
       this.highway = new ExpressView(this.game.express, this.scene)
       this.game.footbridges = fitFootbridges(this.game.express, this.game.traffic)
     }
+    this.game.gantries = placeGantries(this.game.traffic, this.game.express)
     this.update(0)
     this.ready = true
   }
@@ -698,6 +707,7 @@ export class IslandMap {
     this.central.update(g, this.floor)
     this.airport.update(g, this.floor)
     this.overpasses.update(g, this.floor)
+    this.gantries.update(g, this.floor)
     this.lamps.update(g)
     this.railway.root.visible = !this.inAisle && !g.won && d < 2500
     if (this.railway.root.visible) this.railway.update(x, z, d, g.streetTime, g.taken, this.floor)

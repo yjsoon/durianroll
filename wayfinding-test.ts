@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { Expressways } from './src/expressways'
 import { Traffic } from './src/traffic'
-import { level } from './src/road-level'
+import { level, joinRoad, cruiseControl } from './src/road-level'
+import { erp, frames, placeGantries, crossedERP } from './src/erp'
+import { erpModel } from './src/erp-art'
+import { laneOffset } from './src/express-traffic'
+import { RoadDirectory } from './src/road-directory'
 import { fitFootbridges } from './src/wayfinding'
 import { Game } from './src/game'
 import { readFileSync } from 'node:fs'
@@ -164,3 +168,83 @@ for (let j = 1; j < len - 1; j += 0.5) {
   }
 }
 console.log(changed, 'kerbside corrections, Shenton Way road, plaza, footpath and both zigzags passed')
+
+const framesInGame = placeGantries(traffic, network)
+const roadList = new RoadDirectory(traffic.data, network, framesInGame)
+assert.equal(framesInGame.length, 60)
+assert.equal(specs[erp][0], 'ERP gantry')
+assert.equal(roadList.search('ERP')[0], roadList.find('ERP ECP'))
+assert(roadList.gantries.length >= 33)
+const rolling = new Game()
+rolling.onDeck = rolling.countdown = false
+rolling.gantries = framesInGame
+for (const gate of framesInGame) {
+  const { x, z, yaw, idx, span, s } = gate
+  const u = Math.cos(yaw),
+    v = Math.sin(yaw)
+  assert(crossedERP(gate, x + v * 5, z + u * 5, x - v * 7, z - u * 7))
+  assert(
+    !crossedERP(gate, x + v * 4 + u * span, z + u * 4 - v * span, x - v * 7 + u * span, z - u * 7 - v * span),
+  )
+  assert.equal(surfaces(gate, x, z, 2).length, 2)
+  assert.equal(surfaces(gate, x, z, gate.clearance + 0.01).length, 3)
+  const mesh = erpModel(gate, false)
+  mesh.computeBoundingBox()
+  assert(Math.abs(mesh.boundingBox!.max.y - gate.height) < 0.002)
+  assert(erpModel(gate).attributes.position.count > 1000)
+  const modelBounds = erpModel(gate)
+  modelBounds.computeBoundingBox()
+  assert(modelBounds.boundingBox!.max.x <= 0.501)
+  for (const sign of [-1, 1]) {
+    const a = x + u * sign * span * 0.5,
+      b = z - v * sign * span * 0.5
+    assert(traffic.verge.allows({ x: a, z: b, s: 0.33 }), gate.id)
+    assert(surfaces(gate, a, b, 2).some((hit) => hit.distance < 0))
+    network.around(
+      a,
+      b,
+      17,
+      ({ road }, at, _, gap) => {
+        if (road.span(at).grade < 0 || level(road, at) > gate.height + 1.5) return
+        assert(gap >= Math.abs(laneOffset(road, at, 0)) + 1.65, gate.id + ' touches ' + road.code)
+      },
+      true,
+    )
+  }
+  assert(frames[idx].h >= 4.5 && gate.clearance >= 4.5)
+  rolling.x = x
+  rolling.z = z
+  rolling.d = s * 4 - 0.01
+  rolling.contact(gate)
+  assert(!rolling.taken.has(gate.id))
+  rolling.x = x
+  rolling.z = z
+  rolling.d = s * 4
+  rolling.contact(gate)
+  assert(rolling.taken.has(gate.id))
+}
+for (const label of ['ECP', 'KPE', 'BKE', 'Sheares Ave']) {
+  const pin = roadList.find('ERP ' + label)!
+  const run = new Game()
+  run.gantries = framesInGame
+  run.express = network
+  run.x = pin.landing![0]
+  run.z = pin.landing![1]
+  run.yaw = pin.yaw!
+  run.onDeck = run.countdown = false
+  run.d = 2
+  assert(joinRoad(run, pin.route, pin.metres))
+  cruiseControl(run)
+  const passed: string[] = []
+  run.toll = (it) => passed.push(it.id)
+  for (let i = 0; i < 420; i++) run.step(1 / 30, 0, 0)
+  assert.equal(passed.length, 1, label)
+  assert(!run.taken.has(passed[0]))
+}
+console.log(
+  'Verified',
+  framesInGame.length,
+  'ERP frames, both posts, clearance, collection,',
+  roadList.gantries.length,
+  'approaches and four free passes',
+)

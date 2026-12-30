@@ -31,6 +31,7 @@ const stories: Record<number, string> = {
   64: 'Look for a blue taxi sign on the pavement beside a taxi stand or stopping point.',
   65: 'A shower of pink blossoms gives these trumpet trees their nickname, Singapore sakura. Try the roads around Orchard.',
   66: 'A red hydrant with silver outlets for fire hoses. Look near a kerb and keep an eye out for its white stripe.',
+  68: 'Electronic Road Pricing. Roll under the beam for a free pass, then come back big enough to take the whole gantry. Each frame has its own size.',
   67: 'A green bin with a hood to keep out the afternoon rain.',
   59: 'A traffic light at a mapped junction. The amber light gives approaching drivers a moment to slow down.',
   60: 'A button box at a pedestrian crossing. The green light blinks before it changes.',

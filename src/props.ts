@@ -1,3 +1,5 @@
+import { erp } from './erp'
+import { erpModel } from './erp-art'
 import { cornerArt, cornerSpecs } from './corner-art'
 import { oldTree } from './fig'
 import { heritageTree, heritageHeight } from './heritage'
@@ -65,6 +67,7 @@ export const specs = [
   ...streetSpecs,
   ['Heritage tree', heritageHeight, 'So old, still standing tall!'],
   ...cornerSpecs,
+  ['ERP gantry', 16, 'Now everybody pass free!'],
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -72,6 +75,7 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (k === erp) return erpModel()
   if (k === overhead) return bridgeModel(undefined, true)
   if (k === heritageTree) {
     const geo = oldTree()
@@ -399,6 +403,7 @@ export function bus(route: string, dest: string) {
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
   if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, true)
+  if (k === erp) return erpModel()
   if (k === overhead) return bridgeModel(undefined, true)
   if (k === heritageTree) {
     if (!coarse.has(k)) coarse.set(k, oldTree(true))
