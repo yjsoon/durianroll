@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "test": "node --import tsx test.ts",
+    "test-cable": "node --import tsx cable-test.ts",
     "test-delivery": "node --import tsx delivery-test.ts",
     "test-ramp": "node --import tsx market-roll-test.ts",
     "stress": "node --import tsx stress.ts",

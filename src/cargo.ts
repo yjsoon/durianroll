@@ -11,7 +11,7 @@ import type { Item } from './items'
 // push them below a pixel. Buildings remain in scale before contact.
 export const maxCargo = 86
 export function rarity(t: Item) {
-  if (t.k === -12) return 6
+  if (t.k === -16 || t.k === -12) return 6
   if (t.k === -13) return 5
   if (t.k === -3) return 10
   if (t.id === 'LMarina Bay Sands') return 9
@@ -25,6 +25,7 @@ export function rarity(t: Item) {
 }
 export function initialSize(t: Item, d: number) {
   if (t.id === 'LMarina Bay Sands') return 0.365
+  if (t.k === -16) return 0.356
   if (t.k === -3) return 0.318
   if (t.k === -12) return 0.431
   if (t.k === -15) return clamp((t.s / d) * 1.65, 0.199, 0.323)
@@ -49,7 +50,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
     if (a.k === -2 || a.k === -3) return a.id
     // A full stand of short-haul planes mustn't cost the player their
     // first widebody or superjumbo.
-    if (a.k === -9 || a.k === -12) return souvenirKey(a)
+    if (a.k === -16 || a.k === -9 || a.k === -12) return souvenirKey(a)
     return a.k
   }
   const incoming = family(t)
@@ -202,7 +203,7 @@ export function positionCargo(
   d: number,
   winning: boolean,
   game?: Game,
-  held=false,
+  held = false,
 ) {
   const loaded = smooth(0.75, 4.25, d)
   const impact = game ? game.elapsed - game.lastHit : 10

@@ -22,6 +22,7 @@ import { civicByName, isSite, keepsake } from './districts'
 import { malls } from './malls'
 import { mallModel } from './mall-art'
 import { cbdSticker } from './cbd'
+import { gondolaModel } from './cable-sites'
 import { isPort } from './harbour'
 import { portModel } from './ships'
 import { isAir } from './aviation'
@@ -253,6 +254,7 @@ export class View {
         t.k === goldenKopi ||
         isSite(t) ||
         isMrt(t) ||
+        t.k === -16 ||
         isAir(t) ||
         t.k === -3
     if (t.k === -1) this.map.removeBuilding(t.idx!)
@@ -290,7 +292,10 @@ export class View {
     else if (t.k === 35) mesh = new T.Mesh(shelter(t.platform?.[0], true), mat)
     else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
-    else if (isPort(t)) mesh = portModel(t.idx!, g.port!.byId.get(t.id))
+    else if (t.k === -16) {
+      mesh = gondolaModel(t.idx!, true)
+      mesh.scale.setScalar(1 / t.s)
+    } else if (isPort(t)) mesh = portModel(t.idx!, g.port!.byId.get(t.id))
     else if (isAir(t)) mesh = airModel(t, true, g.air?.byId.get(t.id)?.livery)
     else if (isMrt(t)) mesh = mrtModel(t, 'sticker')
     else if (t.k === -3) mesh = souvenir(this, t)

@@ -1,3 +1,5 @@
+import { CableView } from './cable-view'
+import { cableArea } from './ropeway'
 import { obscuresStop } from './platform'
 import { shelter } from './shelter'
 import { Woodland } from './woodland'
@@ -315,6 +317,7 @@ export class IslandMap {
       this.game.gantries,
     ))
   }
+  ropes?: CableView
   central: Central
   airport: Aerodrome
   railway: MRTView
@@ -819,6 +822,15 @@ export class IslandMap {
     this.aerial?.update(this.floor)
     this.central.update(g, this.floor, this.details)
     this.airport.update(g, this.floor)
+    const onLine = !g.indoors && !g.won && d < 960 && cableArea(x, z, d < 40 ? 620 : 1290)
+    if (onLine) {
+      if (!this.ropes) {
+        this.ropes = new CableView()
+        this.scene.add(this.ropes.root)
+      }
+      this.ropes.update(g, this.floor)
+    }
+    if (this.ropes) this.ropes.root.visible = onLine
     this.overpasses.update(g, this.floor)
     this.gantries.update(g, this.floor)
     this.railway.root.visible = !this.inAisle && !g.won && d < 2500

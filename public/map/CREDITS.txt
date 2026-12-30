@@ -163,6 +163,8 @@ https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view
 https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view
 
 Terrain
+See CABLE.txt for the Mount Faber and Sentosa lines, stations and the
+30 m ridge view in ridges.bin.
 GEDTM30, Yu-Feng Ho and colleagues, OpenGeoHub, June 2025.
 https://zenodo.org/records/15689805
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/

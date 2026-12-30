@@ -1,3 +1,5 @@
+import { cabinNames, hang } from './ropeway'
+import { gondolaModel, carStories } from './cable-sites'
 import { batteryBus, singleDeck } from './fleet'
 import { bridgeSite } from './bridge-sites'
 import { bridgeModel } from './crossings'
@@ -186,6 +188,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k) ? -0.57 : 0.16,
     )
   }
+  cabinNames.forEach((name, i) => add(name, hang, () => gondolaModel(i), carStories[i], false, -0.62))
   if (g.port) {
     // A class may have several lengths and beams. Quote the smallest
     // actual example, rather than promising the average will always fit.

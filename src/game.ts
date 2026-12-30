@@ -1,3 +1,4 @@
+import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Delivery } from './spill'
 import { Flick } from './flick'
 import { Traction } from './traction'
@@ -227,6 +228,7 @@ export class Game {
   readonly flick = new Flick()
   readonly traction = new Traction()
   readonly play = new Play()
+  cables?: CableTraffic
   afterSchool?: AfterSchool
   actors: Item[] = []
   stock: Item[] = opening()
@@ -576,6 +578,7 @@ export class Game {
     this.sky = sky
     this.mrt = new MRT(sky)
     this.air = new AirTraffic()
+    this.cables = new CableTraffic()
     this.omitted = new Set([57235, 57247, ...cbdSkip, ...mallSkip, ...cityReplacements, ...this.mrt.replaced])
     const sites = cityItems()
     const provided = new Set(special.map((t) => t.id))
@@ -819,6 +822,10 @@ export class Game {
       return
     const d = this.visual
     const dist = Math.hypot(t.x - this.x, t.z - this.z)
+    if (t.k === gondola) {
+      if (touchesCabin(dist, this.baseHeight, d, t)) this.take(t)
+      return
+    }
     if (isAir(t) && (t.lift || 0) > d + this.baseHeight) return
     if (t.k === -3) {
       if (dist <= landingRadius(t, d)) this.take(t)
@@ -949,6 +956,7 @@ export class Game {
   private streets() {
     const d = this.visual
     this.air?.near(this.x, this.z, d * 0.74 + 80, this.touchVehicle)
+    this.cables?.contact(this.streetTime, this.taken, this.x, this.z, d, this.touchVehicle)
     this.port?.nearMoving(this.x, this.z, d * 0.56, this.taken, this.touchVehicle)
     // Avoid searching an entire city every 1/60 second in strait view.
     if (this.sea) {

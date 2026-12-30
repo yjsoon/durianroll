@@ -170,6 +170,7 @@ export function caption(t: Item) {
   if (t.k === -12) return t.name === 'Fast ferry' ? 'Last boat to Batam!' : 'All aboard, lah!'
   if (t.k === -13) return 'Who’s lifting who?'
   if (t.k === -14) return 'Steady, buoy!'
+  if (t.k === -16) return t.idx === 1 ? 'Got the round one!' : 'No queue for Sentosa!'
   if (t.k === -15) return 'Special delivery!'
   if (t.k === -9) return 'Last call for boarding!'
   if (t.k === -10) return 'Next stop, Jewel!'

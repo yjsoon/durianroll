@@ -1,0 +1,47 @@
+Durian Roll | Singapore Cable Car
+
+Map © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://www.openstreetmap.org/way/28755868
+https://www.openstreetmap.org/way/364599223
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+The lines are approximately 1,733 m and 886 m from station to station
+in plan. We simplify the turn at Imbiah and add a ridge support following
+the example in Fly Around SG. Its survey provides terminal footprints
+and the ground the line crosses. The harbour pylon and hill mast draw on
+the reference dimensions in src/landmarks/cableline.ts. Fly Around SG is
+MIT licensed. Copyright (c) 2026 garfield-oo7 and Fly Around SG contributors.
+https://github.com/garfield-oo7/fly-around-sg
+https://github.com/garfield-oo7/fly-around-sg/blob/main/DATA_LICENSES.md
+
+Ridge view uses a crop of the 30 m height field adapted in Fly Around SG
+from GEDTM30 by Yu-Feng Ho and colleagues, OpenGeoHub, June 2025.
+https://zenodo.org/records/15689805
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+The ground grid stores decimetres. We drape roads and sampled tree crowns
+over it. See CREDITS.txt for the sources of the road and canopy layers.
+
+Station names, SkyOrb cabins and the Bells of Happiness at Faber Peak
+were checked against the operator's public information.
+https://mountfaberleisure.com/attraction/singapore-cable-car/
+https://mountfaberleisure.com/attraction/skyorb-cable-car-cabin/
+https://mountfaberleisure.com/attraction/mount-faber-peak/
+
+The game uses original miniature models. Lines have two sides, a level
+run through each station and a parabolic dip between supports. Heights,
+clearances, extra masts, speeds, colours and schedules are approximations
+for play. The ordinary roll uses local ground until the terrain rises at
+city scale. The two outings use height above sea level and cutaway roofs.
+The map is for entertainment and has no connection to the operator.
+
+Derived database under ODbL 1.0, also included in the source repository
+https://github.com/yjsoon/durianroll/blob/main/src/cable.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/ridges.bin
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_cable.py
+
+Run python public/map/build_cable.py PATH_TO_FLY_AROUND_SG Singapore.osm.pbf
+from the repository root. Install numpy, shapely 2 and osmium. Use the same
+input map versions as the Durian Roll survey to preserve feature IDs.
+The contact and continuity tests are in npm run test-cable.

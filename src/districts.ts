@@ -1,3 +1,5 @@
+import { cableSites } from './cable-sites'
+import { gondola } from './ropeway'
 import { bridgeSite } from './bridge-sites'
 import { isPort } from './harbour'
 import { isAir } from './aviation'
@@ -10,7 +12,7 @@ import { malls } from './malls'
 import { cbd } from './cbd'
 import { isMrt } from './mrt-data'
 
-const sites = [...civic, ...terminals]
+const sites = [...civic, ...terminals, ...cableSites]
 export const attractions = [...landmarks, ...sites]
 export const civicByName = new Map(sites.map((s) => [s.name, s]))
 // T5 is still under construction. Its two main outlines are worksites.
@@ -44,6 +46,7 @@ export const isSite = (it: Item) =>
   (it.k === 61 && !!bridgeSite(it)) ||
   (it.k === -1 && (cbd.has(it.idx!) || malls.has(it.idx!)))
 export const isFind = (it: Item) =>
+  it.k === gondola ||
   isPort(it) ||
   isAir(it) ||
   it.k === -3 ||
@@ -64,7 +67,7 @@ export function shortName(t: Item) {
 }
 
 export function souvenirKey(t: Item) {
-  if (t.k === -7 || t.k === -8 || isAir(t) || isPort(t)) return t.name
+  if (t.k === gondola || t.k === -7 || t.k === -8 || isAir(t) || isPort(t)) return t.name
   if (t.k === 19 && t.route) return 'bus/' + t.route + '/' + t.dest
   if (t.k === 61 && bridgeSite(t)) return t.id
   if (t.k >= 0) return 'p' + t.k
