@@ -90,6 +90,8 @@ export function pickupTone(t: Item, g: Game) {
   // Give larger things more weight without turning repeated pickups
   // into a tune. The slight variation is stable across replays.
   const variation = ((g.count * 137) % 167) / 167
+  if (t.k === 58) return 1340
+  if (t === g.streak.item && g.chain >= 2 && t.k !== -3 && !isSite(t)) return 474 + g.streak.multiplier * 59
   if (t.k === -8) return 410
   if (t.k === -7) return 336
   if (isSite(t)) return t.id === 'LMarina Bay Sands' ? 1175 : 920 + variation * 161
@@ -140,7 +142,7 @@ export class Ticker {
     if (g.sea && t.k !== -3 && t.k !== -9) return false
     const landmark = isSite(t) || t.k <= -9 || t.k === -3 || t.k === -8 || t.k === -6
     const score =
-      t.id === 'LMarina Bay Sands' || t.k === -3
+      t.id === 'LMarina Bay Sands' || t.k === -3 || t.k === 58
         ? 8
         : t.k === -9 || t.k === -8
           ? 7

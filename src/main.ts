@@ -65,6 +65,8 @@ async function launch() {
         finds: game.finds,
         trail: game.trail.strokes,
         bestChain: game.bestChain,
+        points: game.points,
+        kopiLeft: game.kopiLeft,
         roof: game.roof,
         x,
         z,

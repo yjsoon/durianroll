@@ -162,6 +162,9 @@ export function readRoll(slot: string, g: Game) {
       (s.quick === undefined && saves.getItem('sgPace') === 'quick'),
     trail,
     finds,
+    points: Number.isSafeInteger(s.points) ? Math.max(0, s.points) : 0,
+    kopiEnd:
+      s.onDeck === true && Number.isFinite(s.kopiLeft) ? s.elapsed + Math.max(0, Math.min(6, s.kopiLeft)) : 0,
     bestChain: Number.isInteger(s.bestChain) ? Math.max(0, s.bestChain) : 0,
     roof: Number.isFinite(s.roof) ? Math.max(0, Math.min(350, s.roof)) : 0,
     elapsed: s.elapsed as number,

@@ -56,6 +56,7 @@ export const specs = [
   ['Prawn mee', 0.19, 'Wah, the broth!'],
   ...household,
   ...moreCars,
+  ['Golden kopi', 0.15, 'Six seconds of snack power!'],
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -80,6 +81,43 @@ export function model(k: number) {
     return cache.get(k)!
   }
   switch (k) {
+    case 58:
+      a.add(new T.CylinderGeometry(0.284, 0.207, 0.664, 16), 0xffac13, 0, 0.348, 0, 1, 1, 1)
+      a.cyl(0xa45124, 0, 0.662, 0, 0.575, 0.11)
+      a.cyl(0xffea66, 0, 0.73, 0, 0.63, 0.069)
+      a.cyl(cream, 0, 0.79, 0, 0.542, 0.068)
+      a.cyl(red, 0.034, 0.896, 0, 0.056, 0.248, 0.056, -0.17)
+      a.cyl(0xffdf47, 0, 0.274, 0, 0.492, 0.385)
+      for (let i = 0; i < 5; i++) {
+        const angle = (2 * Math.PI * i) / 5
+        a.add(
+          gem,
+          0x863e22,
+          0.217 * Math.sin(angle),
+          0.298,
+          0.217 * Math.cos(angle),
+          0.246,
+          0.26,
+          0.15,
+          0,
+          angle,
+          0,
+        )
+        a.add(
+          gem,
+          cream,
+          0.26 * Math.sin(angle),
+          0.32,
+          0.26 * Math.cos(angle),
+          0.09,
+          0.142,
+          0.109,
+          0,
+          angle,
+          0.38,
+        )
+      }
+      break
     case 40:
       a.cyl(0x324a57, 0, 0.49, 0, 0.126, 0.98)
       a.cyl(0xffc117, 0, 0.8, 0, 0.13, 0.142)

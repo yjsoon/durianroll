@@ -1,5 +1,6 @@
 /** Offline counterpart of the DOM scoreboard. It uses the same size,
  * traffic, neighbourhood and pickup rules as Hud. The MP4 has no controls. */
+import { meter } from './src/combo'
 import { GlobalFonts, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { format, type Game, type Item } from './src/game'
@@ -43,8 +44,9 @@ export async function filmHud() {
     lastKnock = -10
   return {
     pickup(it: Item, g: Game, t: number) {
-      if (ticker.add(it, g)) {
-        titleAt = t
+      const announce = ticker.add(it, g)
+      if (announce) titleAt = t
+      if (announce || it === g.streak.item) {
         if (!pulses.length || t - pulses.at(-1)![0] > 0.048) pulses.push([t, pickupTone(it, g)])
       }
     },
@@ -204,23 +206,39 @@ export async function filmHud() {
       p.translate(843, service ? 106 : 73)
       filmRail(p as unknown as CanvasRenderingContext2D, g, sheet as unknown as CanvasImageSource)
       p.restore()
+      const combo = meter(g)
       if (g.sea && g.nextIsland) {
         p.save()
         p.translate(17, 158)
         comparison(p as unknown as CanvasRenderingContext2D, g, g.nextIsland)
         p.restore()
       } else if (!g.won) {
-        const pace = g.fast ? 'Quick Roll' : 'Free Roll'
+        const sec = g.fast ? Math.max(0, Math.ceil(240 - g.elapsed)) : Math.floor(g.elapsed)
+        const pace =
+          (g.fast ? 'Countdown  ' : 'Free Play  ') +
+          Math.floor(sec / 60) +
+          ':' +
+          String(sec % 60).padStart(2, '0')
         font(14, false)
         box(20, 152, len(pace) + 23, 23, 14, paper)
         p.fillStyle = navy
         p.fillText(pace, 31, 164)
       }
+      if (combo) {
+        const top = g.sea ? 244 : 182
+        font(15)
+        const w = Math.max(137, len(combo.label) + 20)
+        box(20, top, w, 35, 16, navy)
+        p.fillStyle = combo.gold ? gold : paper
+        p.fillText(combo.label, 32, top + 12)
+        box(32, top + 23, w - 25, 5, 3, '#435f71')
+        box(32, top + 23, (w - 25) * combo.fill, 5, 3, combo.gold ? gold : '#62ebbe')
+      }
       const win = g.sets.awardAt(g.elapsed)
       if (win && !g.won) {
         p.save()
         p.globalAlpha = Math.min(1, win.age * 7, (2.5 - win.age) * 5)
-        p.translate(21 - 18 * (1 - p.globalAlpha), g.sea ? 264 : 203)
+        p.translate(21 - 18 * (1 - p.globalAlpha), (g.sea ? 264 : 203) + (combo ? 43 : 0))
         font(17)
         const n = len(win.title)
         box(-2, -18, n + 82, 36, 18, navy)

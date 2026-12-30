@@ -1,3 +1,4 @@
+import { canPull, goldenKopi, kopiDuration, Streak, pullRadius } from './combo'
 import { AirTraffic, isAir } from './aviation'
 import { SetProgress } from './sets'
 import { fillFraction } from './estate'
@@ -274,7 +275,15 @@ export class Game {
   lastImpact?: Item
   hitPower = 0
   hitSide = 0
-  chain = 0
+  streak = new Streak()
+  get chain() {
+    return this.streak.count
+  }
+  points = 0
+  kopiEnd = 0
+  get kopiLeft() {
+    return this.onDeck && this.d < 9 ? clamp(this.kopiEnd - this.elapsed, 0, kopiDuration) : 0
+  }
   bestChain = 0
   bump = (_t: Item, _energy: number) => {}
   private seaX = Infinity
@@ -368,8 +377,10 @@ export class Game {
     if (this.spotting && t.k === -9 && !this.known.has(t.name) && this.jetCount === 2)
       this.message('All three planes! Next stop, Jewel.')
     this.remember(t)
-    if (t.s > this.d * 0.03 || isSite(t) || t.k === -3) {
-      this.chain = this.elapsed - this.lastPickup < 1.65 ? this.chain + 1 : 1
+    if (t.k === goldenKopi) this.kopiEnd = this.elapsed + kopiDuration
+    const notable = isSite(t) || t.k === -3 || t.k === goldenKopi
+    if ((!this.sea && t.s > this.d * 0.03) || notable) {
+      this.points += this.streak.hit(t, this.elapsed, notable)
       this.bestChain = Math.max(this.chain, this.bestChain)
       this.lastPickup = this.elapsed
     }
@@ -497,9 +508,9 @@ export class Game {
       if (dist <= landingRadius(t, d)) this.take(t)
       return
     }
-    if (dist > Math.max(this.reach(t), d * 0.8 + t.r * 1.6 + 1)) return
+    if (dist > Math.max(this.reach(t), d * 0.8 + t.r * 1.6 + 1) && !this.kopiLeft) return
     if (t.k >= 0 && canTake(this.d, t.s)) {
-      if (dist <= this.reach(t)) this.take(t)
+      if (dist <= this.reach(t) || canPull(this, t, dist)) this.take(t)
       return
     }
     if (t.table) return
@@ -641,6 +652,7 @@ export class Game {
     if (side || forward) this.moving = true
     if (!this.moving) return
     this.elapsed += dt
+    this.streak.expire(this.elapsed)
     if (this.countdown && !this.trial && this.elapsed >= rollLimit) {
       this.elapsed = rollLimit
       this.result = 'Time’s up!'
@@ -677,13 +689,14 @@ export class Game {
     if (!this.onDeck && !this.taken.has('market') && this.d < 5 && u < 48.6 && u > 45 && Math.abs(v) < 2.34)
       this.onDeck = true
     const hall = this.indoors
+    const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
     if (d < 150)
       for (const t of this.items) {
         if (
           !!t.indoor !== hall ||
           t.k === -4 ||
-          Math.abs(t.x - this.x) > t.r * 1.6 + d * 0.8 + 1 ||
-          Math.abs(t.z - this.z) > t.r * 1.6 + d * 0.8 + 1
+          Math.abs(t.x - this.x) > t.r * 1.6 + extent ||
+          Math.abs(t.z - this.z) > t.r * 1.6 + extent
         )
           continue
         this.contact(t)

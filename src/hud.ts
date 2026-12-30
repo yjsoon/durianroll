@@ -1,3 +1,4 @@
+import { meter } from './combo'
 import { singleDeck } from './fleet'
 import { sets } from './sets'
 import { isSite, shortName } from './districts'
@@ -56,7 +57,7 @@ const logo = `<div class="logo" aria-label="Roll Lah!"><span data-text="Roll">Ro
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
- <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
+ <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><div id="service" hidden></div><div id="target" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
@@ -147,6 +148,7 @@ export class Hud {
           ? 'Switch to Countdown (F)'
           : 'Switch to faster movement and growth (F)'
     this.clock()
+    this.updateCombo()
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
   }
   togglePace() {
@@ -176,6 +178,16 @@ export class Hud {
     const text = time(seconds)
     if (c.textContent !== text) c.textContent = text
     el('pace').classList.toggle('urgent', g.countdown && seconds <= 15)
+  }
+  private updateCombo() {
+    const m = meter(this.g),
+      row = el('combo')
+    row.hidden = !m
+    if (!m) return
+    row.classList.toggle('hot', m.gold)
+    const text = row.querySelector('b')!
+    if (text.textContent !== m.label) text.textContent = m.label
+    row.querySelector('i')!.style.transform = 'scaleX(' + m.fill.toFixed(3) + ')'
   }
   private shown = -1
   private railUpdated = -10
@@ -300,11 +312,12 @@ export class Hud {
       if (code) this.guide[code] = true
       this.lastModel = code ?? t.name
     }
-    if (!this.ticker.add(t, g)) return
+    const announce = this.ticker.add(t, g)
+    if (announce || t === g.streak.item) this.beep(pickupTone(t, g))
+    if (!announce) return
     const m = el('pickup')
     m.innerHTML =
       icon('star') + '<b>' + escapeHTML(label(t)) + '</b><span>' + escapeHTML(caption(t)) + '</span>'
-    this.beep(pickupTone(t, g))
   }
   update(t: number) {
     const g = this.g
@@ -316,6 +329,7 @@ export class Hud {
     this.lastMap = t
     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
     this.clock()
+    this.updateCombo()
     const [n, unit] = format(g.d).split(' ')
     el('size').innerHTML = n + ' <small>' + unit + '</small>'
     el('progress').style.width = 100 * progress(g.d) + '%'
@@ -755,7 +769,8 @@ export class Hud {
       title = 'Take five, lah'
       body = `<p>Collect things up to a quarter of your diameter. Right now that’s <b>${format(g.d / 4)}</b>.</p>
    <p>${g.sea ? 'Follow the compass to the next island. Singapore comes last.' : g.taken.has('LMarina Bay Sands') ? 'Reach 1.6 km to start island hopping.' : 'At 1.36 km you can pick up Marina Bay Sands. Collect it and reach 1.6 km to unlock island hopping.'}</p>
-   <p>${g.sets.count} of ${sets.length} sets this roll · Best streak ${g.bestChain}</p>
+   <p>${g.sets.count} of ${sets.length} sets this roll · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
+   <p>Chain pickups within two seconds for up to 12× points. Switch things up after three of a kind. Look for a golden kopi in the market.</p>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right to look around.</p><div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Look around</span><b>Drag · Q / E</b><span>Boost</span><b>Shift</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b></div>
    ${action('Resume', resume, 'primary')}
    ${
@@ -833,6 +848,9 @@ export class Hud {
         g.collectedIslands +
         ' islands</p><p>Best streak ' +
         g.bestChain +
+        ' · ' +
+        g.points.toLocaleString() +
+        ' pts' +
         '. Take this durian into Free Play and keep rolling as long as you like.</p>' +
         action(
           'Continue in Free Play',
@@ -873,6 +891,9 @@ export class Hud {
         sets.length +
         ' sets this roll · Best streak ' +
         g.bestChain +
+        ' · ' +
+        g.points.toLocaleString() +
+        ' pts' +
         '</p>' +
         (g.trial
           ? action('Try again', () => this.restart(trials.indexOf(g.trial!)), 'primary') +

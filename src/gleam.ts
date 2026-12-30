@@ -21,11 +21,7 @@ export class Gleam {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
     geo.computeVertexNormals()
-    this.mesh = new T.InstancedMesh(
-      geo,
-      new T.MeshBasicMaterial({ color: 0xfffaab, side: T.DoubleSide }),
-      36,
-    )
+    this.mesh = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ color: 0xfffaab, side: T.DoubleSide }), 36)
     this.mesh.frustumCulled = false
     this.mesh.count = 0
   }
@@ -52,6 +48,23 @@ export class Gleam {
         continue
       const distance = Math.hypot(it.x - g.x, it.z - g.z)
       if (distance > Math.min(7.7, g.d * 6.6)) continue
+      if (it.k === 58) {
+        // A little crown of sparks marks the one special cup.
+        for (let j = 0; j < 4 && m.count < 36; j++) {
+          const angle = t * 3 + j * Math.PI * 0.5
+          ob.position.set(
+            it.x + Math.sin(angle) * 0.12,
+            floorAt(it) + 0.17 + 0.071 * Math.sin(angle * 2 + t * 3),
+            it.z + Math.cos(angle) * 0.12,
+          )
+          ob.scale.setScalar(0.041 + 0.012 * Math.cos(angle * 3))
+          ob.quaternion.copy(cam.quaternion)
+          ob.rotateZ(angle * 0.69)
+          ob.updateMatrix()
+          m.setMatrixAt(m.count++, ob.matrix)
+        }
+        continue
+      }
       const phase = (t * 0.69 + i * 0.3839) % 1
       if (phase > 0.462) continue
       const f = Math.sin((phase / 0.462) * Math.PI)
