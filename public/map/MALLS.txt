@@ -1,0 +1,59 @@
+Roll Lah! Singapore | Shopping streets
+
+Map © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+See CREDITS.txt for the source database, estimated building heights and
+licences. Source snapshot of Fly Around SG by garfield-oo7 and contributors
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+
+Download the adapted data and recipe under ODbL 1.0
+https://github.com/yjsoon/durianroll/blob/main/src/mall-plans.json
+/map/build_malls.py
+After regenerating the base map, use Python 3.10+ and Shapely 2.1+
+python -B public/map/build_malls.py /path/to/fly-around-sg
+
+The JSON uses the sky.bin index of the footprint as key. x and z are in
+metres east and south from the game origin. Horizontal ring positions
+are in centimetres relative to x and z, as alternating x, z values.
+Height is in metres above the local street. A level records the source
+way ID, lower and upper height, ring and a name where available.
+"merged" lists separate building records included in a single pickup.
+The script clips wings to their podium and checks the original footprint
+against the game tiles. Tower outlines and heights are from the snapshot.
+Heights, podium splits and outlines are approximate. A game of this
+scale omits small plant rooms, interior courtyards and roof equipment.
+The orange rear volume at Bugis+ is inferred from the long street edge.
+
+The game treats selected complexes as units. For example, Raffles City
+includes the Stamford, Fairmont and office towers. Older shopping streets
+can span many separate parcels. The western arcade and the east end of
+Bugis Junction are separate finds. Neighbouring buildings, including
+independent hotels, are generally separate. Use the game for exploration
+rather than real-world directions, clearances or building dimensions.
+
+Design references
+https://woha.net/project/iluma/
+https://en.wikipedia.org/wiki/Bugis%2B
+https://en.wikipedia.org/wiki/Bugis_Junction
+https://en.wikipedia.org/wiki/Shaw_House_and_Centre
+https://en.wikipedia.org/wiki/Tangs
+https://en.wikipedia.org/wiki/Lucky_Plaza
+https://en.wikipedia.org/wiki/Wisma_Atria
+https://en.wikipedia.org/wiki/Ngee_Ann_City
+https://en.wikipedia.org/wiki/The_Paragon,_Singapore
+https://en.wikipedia.org/wiki/Orchard_Gateway
+https://en.wikipedia.org/wiki/Orchard_Central
+https://en.wikipedia.org/wiki/Plaza_Singapura
+https://en.wikipedia.org/wiki/Raffles_City_Singapore
+https://en.wikipedia.org/wiki/Great_World,_Singapore
+https://en.wikipedia.org/wiki/Jurong_Point
+https://en.wikipedia.org/wiki/Westgate,_Singapore
+https://en.wikipedia.org/wiki/Jem_(shopping_mall)
+https://en.wikipedia.org/wiki/Tampines_Mall
+https://en.wikipedia.org/wiki/Nex,_Singapore
+https://en.wikipedia.org/wiki/Compass_One
+
+The decorations, sculptures, colours, lettering and window layouts are
+original interpretations. No photographic textures, logos, third-party
+shop drawings or 3D models are embedded. Names identify locations.
