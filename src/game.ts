@@ -1,3 +1,4 @@
+import type { Groves } from './groves'
 import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
 import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
@@ -176,6 +177,7 @@ export class Game {
   islands: Island[] = []
   special: Item[] = []
   traffic?: Traffic
+  groves?: Groves
   express?: Expressways
   footbridges = overpasses
   gantries: Gantry[] = []
@@ -302,6 +304,7 @@ export class Game {
           !spot || Math.abs(spot.lateral) > spot.road.width(spot.at) + (canopy ? Math.min(4, t.s * 0.3) : 0.3)
         )
       }),
+      this.groves?.around(x, z, d) ?? [],
       this.motorwayTraffic?.around(this) ?? [],
       under,
       this.pavements.around(x, z, d).filter((it) => {

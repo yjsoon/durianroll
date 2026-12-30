@@ -110,7 +110,7 @@ def banks(way, ax, pts, a, b, hazard):
         )
         reach = 20 if way == 502258427 else 21 if way == 937011211 else 15
 
-        def at(p, depth, lateral):
+        def at(p, depth, lateral, dx=dx, dz=dz):
             return [
                 round(p[0] + depth * dx - lateral * dz, 2),
                 round(p[1] + depth * dz + lateral * dx, 2),

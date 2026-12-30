@@ -1,0 +1,54 @@
+Roll Lah! Singapore | Roadside trees
+
+Greenery on the ten expressways and near Eco-Link@BKE, Mandai Wildlife
+Bridge and Eco-Link @ Bidadari. In all, 115,947 additional tree samples
+in 1,236 cells. The downloadable data are at /map/greenery.bin. Attribution
+and earlier processing are documented in /map/CREDITS.txt.
+
+Estimated canopy heights from High Resolution Canopy Height Maps, Meta
+and World Resources Institute, 2024. Source imagery © 2016 Maxar.
+https://registry.opendata.aws/dataforgood-fb-forests/
+Land classes from ESA WorldCover 10 m 2021 v200, Zanaga et al.
+© ESA WorldCover project 2021. Contains modified Copernicus Sentinel
+data (2021) processed by the WorldCover consortium.
+https://doi.org/10.5281/zenodo.7254221
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+The input is the processed canopy survey from Fly Around SG by
+garfield-oo7 and contributors. The base distributes local maxima plus
+inferred samples in dense forest. Tree positions, height and species are
+estimates. This is an illustration of the roadside landscape. The
+measurements do not identify individual trees or confirm their species.
+https://github.com/garfield-oo7/fly-around-sg/blob/main/scripts/island/trees.py
+
+The selection uses the OpenStreetMap-derived street and building
+database, LTA road outlines, the SingaRide survey, and the local railway
+and heritage layers. See CREDITS.txt, RIDE.txt, EXPRESSWAYS.txt and
+NEIGHBOURHOODS.txt. Map © OpenStreetMap contributors. Database,
+including our adaptations, available under Open Database Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/blob/main/public/map/greenery.bin
+
+Conversion
+From the repository root, after the street, building, railway, heritage
+and bridge layers, run the following with NumPy and Shapely 2.1+.
+python -B public/map/build_verges.py path/to/fly-around-sg
+npm run test-greenery
+
+Each gzip-compressed JSON key is i_j. Every five consecutive integers
+describe one tree. The first two are east and south coordinates, in
+metres from the corner (i*256, j*256). The next three are height in
+metres, crown radius in decimetres and a source category 0 through 8.
+Origin 103.856 E, 1.285 N. Height is rounded and capped at 27 m.
+Classes 7 and 8 indicate forest and mangrove cover. Class 6 is used
+for palm silhouettes. The classes are visual approximations.
+
+Only use samples before the source tile's t0 boundary. Select within
+186 m in forest and 112 m otherwise. Clear buildings, water polygons,
+the existing street trees, kerbs, vehicle lanes, bridges, rail lines
+and stations. Thin across tile boundaries with priority to taller crowns.
+The game retains separate, individually named NParks heritage trees.
+At larger sizes the street version gives way to clusters in canopy.bin.
+These share the trail that clears trees as the durian rolls over them.

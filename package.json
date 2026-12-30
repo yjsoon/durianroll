@@ -29,6 +29,7 @@
     "test-shops": "node --import tsx shopfront-test.ts",
     "test-corners": "node --import tsx corner-test.ts",
     "test-lanes": "node --import tsx lane-test.ts",
+    "test-greenery": "node --import tsx greenery-test.ts",
     "test-ecolinks": "node --import tsx ecolink-test.ts",
     "test-streets": "node --import tsx wayfinding-test.ts",
     "test-collection": "node --import tsx collection-test.ts",

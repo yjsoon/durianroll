@@ -1,3 +1,5 @@
+import { Woodland } from './woodland'
+import { Groves, type Greenery } from './groves'
 import { lowerFloor, upperTrim } from './passage-art'
 import type { Passage, PassageRow } from './passages'
 import { placeGantries } from './erp'
@@ -297,6 +299,7 @@ function terrain(r: number[], y: number, color: number) {
 }
 export class IslandMap {
   aerial?: AerialCity
+  woodland?: Woodland
   highway?: ExpressView
   housing?: Housing
   housingReady?: Promise<void>
@@ -631,6 +634,15 @@ export class IslandMap {
       })
       .catch(() => {
         /* Basic blocks and their collision heights are always available. */
+      })
+    void load<Greenery>('greenery')
+      .then((data) => {
+        this.game.groves = new Groves(data)
+        this.woodland = new Woodland(this.scene)
+        this.dirty = true
+      })
+      .catch(() => {
+        /* Basic street trees still come with each neighbourhood. */
       })
     void load<Forest>('canopy')
       .then((data) => {
@@ -1147,10 +1159,16 @@ export class IslandMap {
       ob = this.sample
     for (const m of this.props.values()) m.count = 0
     this.plates.begin()
+    this.woodland?.begin()
     this.stopSigns.begin()
     this.obstacles.length = 0
     const exiting = this.indoor && hallLocal(g.x, g.z).u >= 20
     for (const s of g.items) {
+      if (s.crown) {
+        if (!this.indoor && !g.taken.has(s.id))
+          this.woodland?.draw(s, Math.hypot(s.x - g.x, s.z - g.z), d, this.obstacles)
+        continue
+      }
       if (s.motion || (!!s.indoor !== this.indoor && (!exiting || s.s < 0.4))) continue
       if (
         (s.s < 0.6 && Math.hypot(g.x - s.x, g.z - s.z) > Math.max(12, d * 4) && s.id.startsWith('a')) ||
@@ -1230,6 +1248,7 @@ export class IslandMap {
         blobs.setMatrixAt(blobs.count++, ob.matrix)
       }
     }
+    this.woodland?.finish()
     this.plates.finish(g.x, g.z)
     this.stopSigns.finish()
     blobs.instanceMatrix.clearUpdateRanges()

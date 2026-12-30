@@ -159,6 +159,8 @@ use an area-adjusted rectangle along the longest facade.
 Download the final conversion script from /map/refine.py.
 
 Vegetation
+See VERGES.txt for 115,947 additional samples along major roads and the
+wildlife crossings. Processing in build_verges.py, data in greenery.bin.
 The canopy and land-cover data are licensed under Creative Commons
 Attribution 4.0. The base game derived tree locations and heights from the
 canopy and mapped tree locations. Roll Lah! further samples and rounds

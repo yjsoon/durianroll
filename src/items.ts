@@ -34,6 +34,7 @@ export type Item = {
   yaw: number
   name: string
   r: number
+  crown?: [radius: number, kind: number]
   points?: Pt[]
   height?: number
   idx?: number
