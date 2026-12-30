@@ -1,3 +1,4 @@
+import type { Shopfronts } from './shopfronts'
 import { overhead, overpasses } from './wayfinding'
 import type { TrialGhost } from './ghost'
 import { canPull, goldenKopi, kopiDuration, Streak, pullRadius } from './combo'
@@ -142,6 +143,7 @@ class Inventory extends Set<string> {
   }
 }
 export class Game {
+  shops?: Shopfronts
   passages = new PassageIndex()
   pavements = new Pavements()
   bank = 0
@@ -204,6 +206,7 @@ export class Game {
     this.items = this.stock.concat(
       extras(x, z, d, chunks),
       this.pavements.around(x, z, d),
+      this.shops?.goods(this) ?? [],
       traffic.filter((it) => it.k !== -4 || !it.id.startsWith('edge') || !this.pavements.has(it.x, it.z)),
     )
   }
@@ -592,6 +595,7 @@ export class Game {
       for (const wing of cbdWings(i) ?? []) this.resolve(t, polygon(this.x, this.z, wing.points, wing.height))
     }
   }
+  private touchDoor = (t: Item, hit: Contact) => this.resolve(t, hit)
   private touchAir = (t: Item) => this.contact(t)
   private streets() {
     const d = this.visual
@@ -610,6 +614,7 @@ export class Game {
     if (!this.sea)
       for (const br of overpasses)
         if (Math.abs(br.x - this.x) < d + br.r && Math.abs(br.z - this.z) < d + br.r) this.contact(br)
+    if (!this.sea) this.shops?.contact(this, this.touchDoor)
     const rail = this.mrt?.near(this.x, this.z, d * 0.78 + 90)
     if (rail) {
       for (const t of rail) if (t.k === -8) this.contact(t)

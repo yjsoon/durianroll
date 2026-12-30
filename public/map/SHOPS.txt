@@ -1,0 +1,27 @@
+Roll Lah! Singapore | Shopfronts
+
+Map © OpenStreetMap contributors, Open Database Licence 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+The shop layer uses public-facing business names and point coordinates
+from that Singapore extract, matched to the adapted street and building
+database described in CREDITS.txt, RIDE.txt and streets/CREDITS.txt.
+The 5,485 matches include cafés, hawker food, provision shops, florists
+and other services across 3,653 buildings. The game draws up to 63 nearby
+signs at once. Names may have changed. Building matches, shop width,
+orientation, level and entrance positions are estimates. The shop signs,
+display windows, pavements, colours, awnings, stock and exterior artwork
+are original illustrations. No endorsement is implied.
+
+Download the adapted database and converter under ODbL 1.0
+https://github.com/yjsoon/durianroll/raw/main/public/map/shops.bin
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_shopfronts.py
+
+shops.bin contains gzip-compressed JSON. Each row contains a sky.bin
+building index, x, z, outward yaw in radians, width, name, shop category,
+OSM node ID and an estimate of the clear distance to a road in metres.
+The origin is 103.856 E, 1.285 N with positive x east and positive z south.
+The angle is zero looking south. To inspect an original node, append
+the node ID to https://www.openstreetmap.org/node/

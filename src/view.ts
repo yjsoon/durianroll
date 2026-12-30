@@ -427,6 +427,7 @@ export class View {
     if (this.victory) this.victory.pose(g.winTime)
     const cut = !(this.renderer instanceof LiteRenderer)
     if (cut) {
+      this.map.shopfronts?.cover(this.sightline)
       this.map.overpasses.cover(this.sightline)
       this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
       this.sightline.use(this.map.horizon)

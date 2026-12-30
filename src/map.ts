@@ -1,3 +1,4 @@
+import { Shopfronts, type Shop } from './shopfronts'
 import { Lamps, Overpasses, poleModel } from './crossings'
 import { ways, signal, crossing } from './wayfinding'
 import { Aerodrome } from './aerodrome'
@@ -340,6 +341,7 @@ export class IslandMap {
   hall = new Hall()
   actors = new Actors()
   stopSigns = new StopSigns()
+  shopfronts?: Shopfronts
   lamps: Lamps
   overpasses: Overpasses
   survey: Survey
@@ -499,6 +501,14 @@ export class IslandMap {
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
+    void load<Shop[]>('shops')
+      .then((rows) => {
+        this.game.shops = this.shopfronts = new Shopfronts(rows, this.scene)
+        this.dirty = true
+      })
+      .catch(() => {
+        /* Street tiles still have their windows and doors. */
+      })
     void load<Forest>('canopy')
       .then((data) => {
         this.aerial = new AerialCity(this.scene, this.game, data)
@@ -762,6 +772,7 @@ export class IslandMap {
           this.details.set(id, b)
         }
     const proximity = (i: number) => Math.abs(g.sky[i][0] - x) + Math.abs(g.sky[i][1] - z)
+    this.shopfronts?.update(g, this.details)
     this.nearbyFacades.sort((a, b) => proximity(a[4]) - proximity(b[4]))
     const m = this.horizon
     const matrices = m.instanceMatrix.array

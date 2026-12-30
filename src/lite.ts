@@ -10,6 +10,7 @@ const gamma = Uint8Array.from({ length: 1024 }, (_, i) =>
 )
 type Level = { w: number; h: number; bytes: Uint8ClampedArray; lower?: Level }
 const samples = new WeakMap<T.Texture, Level>()
+const versions = new WeakMap<T.Texture, number>()
 // The web renderer gets mipmaps from Three. Match them here so rows of HDB
 // windows and tiny shophouse roofs don't sparkle as the camera pulls back.
 function mip(tex: Level) {
@@ -35,7 +36,8 @@ function mip(tex: Level) {
 function texture(map: T.Texture | undefined) {
   if (!map?.image?.getContext) return
   let t = samples.get(map)
-  if (!t) {
+  if (!t || versions.get(map) !== map.version) {
+    versions.set(map, map.version)
     const c = map.image as HTMLCanvasElement,
       ctx = c.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
