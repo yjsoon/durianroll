@@ -41,8 +41,13 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?road=Fort+Canning+Tunnel&cruise=1` | Follow Fort Canning Link under the hill |
 | `/?road=TPE+Exit+11+SLE&cruise=1&exit=1` | Turn onto Seletar Link |
 | `/?road=ERP+ECP&cruise=1` | Roll under an Electronic Road Pricing gantry near the city |
+| `/?road=Bedok+arch&cruise=1` | Follow the PIE west under the red arch at Bedok Town Park |
+| `/?road=CTE+Exit+6+AYE&cruise=1&exit=1` | Turn off the southbound CTE towards Bukit Timah Road |
+| `/?road=Helix`, `/?road=Henderson+Waves` | Look across Marina Bay or up from Henderson Road |
+| `/?mall=ION+Orchard`, `/?mall=Bugis+plus` | Visit the canopy outside ION or the white faceted screen on Victoria Street |
 | `/?postal=521619` | Start at Block 619A, Tampines Street 61. Hold W to roll through the void deck in a separate Free Play session |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
+| `/?watch=bugis` | Start on Victoria Street and roll under the shopping link. Take over at any point during the 22 seconds |
 | `/?watch=shenton` | Visit the café and footbridge on Shenton Way. Take control at any point in 24 seconds |
 | `/?watch=deck` | Roll through Block 619A. Take over during the 18-second route or after the turn back |
 | `/?watch=full` | Follow a guided roll to the very last island |
@@ -50,7 +55,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 
 - Roll with WASD or the arrow keys. Drag or press Q and E to look. Use the wheel or + and − to zoom. R returns to the arrival heading. Drag up to see the skyline. The pause menu has a steady camera option. Hold Shift or Space to boost.
 - On a touchscreen, drag the left side to roll and the right side to look around. Drag farther on the left to boost.
-- M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
+- M, the minimap and the location name open the map. Drag to pan. Pinch, scroll or use the buttons to zoom. Tap a place to track it on the compass or jump there. Select **Roads**, zoom in and tap a road or its name to choose a particular stretch. The arrow shows which way you will face. The gold dots on the small map mark eligible pickups. At sea, gold diamonds on the large map mark islands you can collect now. The list shows the required size for the others.
 - Tap **Cruise** or press X on an expressway or mapped crossing with a durian up to 3.9 m wide. A or D steers, S brakes, X stops and Shift boosts. On touchscreens use the left stick to steer and tap the speed to stop. Opening a `?road=` link starts a separate Free Play outing with a 2 m durian.
 - Tap an **exit** or press **Z** in Cruise to take the next signed turn. Tap again to cancel before the fork. The durian follows the turn and either joins another carriageway or returns control at the local street. Steer around slower traffic or wait behind it.
 - Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
@@ -60,6 +65,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. The hawker directory searches 122 NEA centres by name.
 - A second pickup within two seconds starts a streak. Mix in something different after three of a kind. The multiplier goes up to ×12 and affects points only. A golden kopi pulls nearby small food and paper items towards the durian for six seconds.
 - A landmark goes into the finds rail while you keep rolling. C opens your collection. Drag a model or focus it and use arrow keys to rotate it. Bus tickets keep the service and destination you picked up. Try matching a Comfort blue taxi, taxi sign and street name sign for the **Flag down a cab** set.
+- Find the four **Window shopping** buildings on the map under **Malls**. Look for Tang Plaza opposite ION, then head east past Wisma Atria to Ngee Ann City. Cavenagh, Jubilee and Helix bridges complete **River crossings**.
 - Beat a timed challenge to save a ghost on this device. Race your own best time or hide your ghost in the pause menu.
 - Escape pauses. The menu includes controls, credits, restart, the guided replay and any earlier street save. The main roll, collection and personal bests save in the browser when storage is available. Trials and Plane Spotting leave the main roll intact.
 - Open `/?watch=mbs` to watch the same game steered by an input driver. Continue with **Island finale** or use `/?watch=full` for both stages. The replay starts muted, has speed and pause controls and leaves player saves untouched.
@@ -73,6 +79,15 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | **Tampines Street 61** | **Inside the void deck** |
 | ![A durian facing the number plate at Block 619A](docs/images/tampines.webp) | ![A resident and a cat passing between the lift and the letterboxes](docs/images/void-deck.webp) |
 | Look for the block number and the postal code above the opening. | Hold Shift and W to reach the far side. Look back with Q or E. |
+| **Orchard Road** | **Victoria Street** |
+| ![Tube bridge linking Orchard Gateway and the Emerald side of the street](docs/images/gateway.webp) | ![A van crossing in front of the Bugis+ façade](docs/images/bugis.webp) |
+| `?road=Orchard+Gateway+Bridge` | `?watch=bugis` |
+| **Ngee Ann City** | **Marina Bay Residences** |
+| ![The two towers and the entrance of Ngee Ann City](docs/images/ngee-ann.webp) | ![Covered driveway under Marina Bay Residences](docs/images/driveway.webp) |
+| Visit the towers from the pavement with `?mall=Ngee+Ann+City`. | A small durian fits through the driveway. Come back when you are big enough for the entire tower. |
+| **Pan-Island Expressway** | **Marina Bay** |
+| ![A green bus approaching the arch at Bedok Town Park](docs/images/bedok-arch.webp) | ![The Helix Bridge and the three towers of Marina Bay Sands](docs/images/helix.webp) |
+| `?road=Bedok+arch&cruise=1` | `?road=Helix` |
 | **Marina Bay** | **Singapore Strait** |
 | ![The SkyPark being collected at Marina Bay](docs/images/bay.webp) | ![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp) |
 | A 1.36 km durian can pick up the hotel. Smaller ones can still pass between the towers. | Roll over each marker at the size shown. The gold compass leads to an eligible island. |
@@ -91,6 +106,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
+| `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
+| `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
 | `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
 | `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |
 | `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
@@ -106,7 +123,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
 | `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |
 | `npm run test-map` | Scene construction, skyline orientations, finite geometry bounds, level-of-detail transitions and minimap invalidation, incremental aerial layers compared with a full rebuild |
-| `npm run audit-roads` | 206,328 centreline polylines sampled at intervals of at most 1.5 m for a 60 cm ball intersecting building walls |
+| `npm run audit-roads` | 8,127,540 samples across 206,328 polylines. Check centre and lane offsets, both endpoints and the contact position at a door for a 60 cm durian |
 | `npm run audit-verges`, `npm run audit-surfaces` | Generated roadside props and local paths checked against road, coast, water and building data. The surface check uses Python dependencies listed below |
 
 Run `node --import tsx ui-test.ts freeRoll /tmp/maps` to retain minimap snapshots along the input test route. It simulates the thumbstick and camera at uneven intervals, pauses, resumes and verifies that winning retains the collection and clears the free roll. It never sets the player's position or size.
@@ -127,6 +144,10 @@ The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to
 
 In 3,232 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 52 additional candidates closed where street fixtures would block the approach. The address search still includes them.
 
+The [ground-floor plans](public/map/PASSAGES.txt) cover road links, shelters and driveways, including ten custom CBD towers. A road ending at a wall stays blocked there. In a passage the durian can hit either wall or a pier. Growth in excess of the clearance is stored until it rolls out. Basement access roads are represented at street level.
+
+The [shopping directory](public/map/MALLS.txt) has 30 places. ION uses four outlines for the street level, upper floors, canopy and tower. The other 29 sites add 64 upper sections. Signage and window designs are illustrations. Building spans set the collection sizes.
+
 Choose **Map → Roads** to find the AYE, BKE, CTE, ECP, KJE, KPE, MCE, PIE, SLE and TPE. Search by code, direction, exit number, crossing or street name. Try `PIE Changi`, `CTE Exit 2 Seletar`, `Kampong Java Tunnel`, `Airport Blvd`, `Nicoll Hwy` or `Bt Timah Rd`. Each road has a suggested starting point. Pan and tap the alignment to choose a different point. Green signs give the route code. Gold lines mark surface roads and bridges, dashed lines follow tunnels. A selected road turns green. A selected exit uses coral for the branch. Zoom in to select slip roads.
 
 ![Map of Singapore with all ten expressways](docs/images/expressways.webp)
@@ -145,6 +166,8 @@ Beyond the expressways, Cruise follows 143 directed bridge, viaduct and underpas
 | --- | --- |
 | ![Flower planters on the viaduct above the West Coast Highway junctions](docs/images/coast.webp) | ![The durian approaching a free ERP gantry near the city](docs/images/erp.webp) |
 
+There are 530 [pedestrian and cycling crossings](public/map/FOOTBRIDGES.txt), including 375 drawn from OpenStreetMap and 155 from the SingaRide survey. The new layer includes 71 decks across eight expressways. Search **Roads** for ten named viewpoints including Alexandra Arch, J-Walk, both Bukit Timah truss bridges and the Orchard Gateway link. Approach at street level and grow to collect them. Clearance, support positions and appearance are estimates.
+
 Search **ERP** for 34 places to approach the 60 physical frames from [LTA DataMall](public/map/CREDITS.txt). A small durian can roll under the beam for free. Watch the posts. Come back at the size shown in the directory to collect the whole gantry. The game uses fixed frame positions and has no live pricing.
 
 Through traffic uses the posted limits where available, with fallbacks of 80 km/h on the mainline and 50 km/h on a ramp. Bus numbers come from 1,503 directed sections of mapped bus routes matched to 264 services in the local transit snapshot. The schedule, lane choices and ride heights are simulated. To watch the tunnel approach, try `?road=KPE`. For the Benjamin Sheares Bridge, try `?road=ECP`.
@@ -161,7 +184,7 @@ Map © OpenStreetMap contributors. The derived OSM database is available under O
 
 ## Rebuild the optional data pipeline
 
-The repository includes the generated files. To regenerate them, use the linked Fly Around SG snapshot as `BASE`. Use Python 3.10+ with Shapely 2.1+, NumPy, SciPy, ContourPy 1.3+, pyproj 3 and osmium. In a separate `TRANSIT` folder, save the [NEA Hawker Centres GeoJSON](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) as `hawker.json`, [stops.min.json](https://data.busrouter.sg/v1/stops.min.json) as `stops.json` and [services.min.json](https://data.busrouter.sg/v1/services.min.json) as `services.json`. The latter two come from [Chee Aun’s SG Bus Data](https://github.com/cheeaun/sgbusdata), © LTA. For rail and aviation, use the pinned network.json in [MRT.txt](public/map/MRT.txt) and the BBBike extract in [CHANGI.txt](public/map/CHANGI.txt). The same .osm.pbf supplies the shopfronts. Save the three GeoJSON files in [NEIGHBOURHOODS.txt](public/map/NEIGHBOURHOODS.txt) as `sub25.geojson`, `trees.geojson` and `mon.geojson` in `TRANSIT`. Extract all five [SingaRide archives](https://singaride.com/map-data/) into a shared `RIDE` directory, preserving the `data/` and `tiles/` folders.
+The repository includes the generated files. To regenerate them, use the linked Fly Around SG snapshot as `BASE`. Use Python 3.11+ with Shapely 2.1+, NumPy, SciPy, ContourPy 1.3+, pyproj 3 and osmium. In a separate `TRANSIT` folder, save the [NEA Hawker Centres GeoJSON](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) as `hawker.json`, [stops.min.json](https://data.busrouter.sg/v1/stops.min.json) as `stops.json` and [services.min.json](https://data.busrouter.sg/v1/services.min.json) as `services.json`. The latter two come from [Chee Aun’s SG Bus Data](https://github.com/cheeaun/sgbusdata), © LTA. For rail and aviation, use the pinned network.json in [MRT.txt](public/map/MRT.txt) and the BBBike extract in [CHANGI.txt](public/map/CHANGI.txt). Use the same .osm.pbf for expressways, shopfronts and the additional footbridges. Save the three GeoJSON files in [NEIGHBOURHOODS.txt](public/map/NEIGHBOURHOODS.txt) as `sub25.geojson`, `trees.geojson` and `mon.geojson` in `TRANSIT`. Extract all five [SingaRide archives](https://singaride.com/map-data/) into a shared `RIDE` directory, preserving the `data/` and `tiles/` folders.
 
 For residential blocks add [the HDB downloads](public/map/HDB.txt) to `TRANSIT` as `hdb.csv` and `hdb-buildings.geojson`.
 
@@ -170,6 +193,7 @@ New snapshots can change IDs and service totals. Use an isolated checkout for re
 ```sh
 python public/map/build_map.py "$BASE" public/map
 python public/map/refine.py "$BASE"
+python -B public/map/build_malls.py "$BASE"
 python public/map/streets/build_streets.py "$BASE" public/map/streets
 cp public/map/streets/index.json src/street-files.json
 python public/map/streets/validate.py public/map/streets
@@ -187,6 +211,7 @@ python public/map/build_changi.py "$TRANSIT/Singapore.osm.pbf"
 python public/map/build_shopfronts.py "$TRANSIT/Singapore.osm.pbf"
 python public/map/build_wayfinding.py "$RIDE"
 python public/map/build_footways.py "$RIDE"
+python -B public/map/build_footbridges.py "$TRANSIT/Singapore.osm.pbf"
 npm run arrivals
 node --import tsx arrivals.ts | python public/map/build_neighbourhoods.py "$TRANSIT/sub25.geojson" "$TRANSIT/trees.geojson" "$TRANSIT/mon.geojson"
 python public/map/build_corners.py "$RIDE"
@@ -194,6 +219,10 @@ node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$
 npm run curbs
 python public/map/build_stops.py
 node --import tsx deck-approach-test.ts --apply
+python -B public/map/build_passages.py "$BASE"
+npm run test-passages
+npm run test-malls
+npm run audit-roads
 npm run audit-decks
 npm run audit-surfaces
 npm run badges
