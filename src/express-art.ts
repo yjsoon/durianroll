@@ -1,0 +1,427 @@
+import * as T from 'three'
+import { Art, white, ink, gem } from './art'
+import type { Carriageway, Expressways } from './expressways'
+import { gantry, speedBoard, portal } from './express-signs'
+import { level, portalDistance, structures } from './road-level'
+import type { Game } from './game'
+
+const slice = 120,
+  cool = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+// Clear only the rectangular mouth in the surface depth buffer. This
+// lets traffic and the lining occlude streets above a tunnel without
+// removing any scenery outside the opening. The software path uses the
+// same two triangles and the same draw order.
+const mouthMaterial = new T.MeshBasicMaterial({
+  colorWrite: false,
+  depthFunc: T.AlwaysDepth,
+})
+mouthMaterial.userData.mouth = true
+mouthMaterial.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <project_vertex>',
+    '#include <project_vertex>\n gl_Position.z = gl_Position.w;',
+  )
+}
+const col = new T.Color()
+type Section = { x: number; y: number; z: number; c: number; s: number; w: number; at: number }
+function cross(r: Carriageway, at: number) {
+  const p = r.point(at)
+  return { x: p.x, z: p.z, y: level(r, at), c: Math.cos(p.yaw), s: Math.sin(p.yaw), w: r.width(at), at }
+}
+function curve(
+  art: Art,
+  p: Section,
+  q: Section,
+  color: number,
+  lo: number,
+  hi: number,
+  bottom: number,
+  top: number,
+  lo2 = lo,
+  hi2 = hi,
+) {
+  const i = art.p.length / 3
+  const x = p.x + p.c * lo,
+    z = p.z + p.s * lo
+  const u = q.x + q.c * lo2,
+    v = q.z + q.s * lo2
+  const dx = p.c * (hi - lo),
+    dz = p.s * (hi - lo),
+    dy = top - bottom
+  const a = u - x,
+    b = q.y - p.y,
+    c = v - z
+  const nx = dy * c - dz * b,
+    ny = dz * a - dx * c,
+    nz = dx * b - dy * a
+  const normal = Math.hypot(nx, ny, nz) || 1
+  art.p.push(
+    x,
+    p.y + bottom,
+    z,
+    x + dx,
+    p.y + top,
+    z + dz,
+    u,
+    q.y + bottom,
+    v,
+    q.x + q.c * hi2,
+    q.y + top,
+    q.z + q.s * hi2,
+  )
+  col.set(color)
+  for (let j = 0; j < 4; j++) {
+    art.c.push(col.r, col.g, col.b)
+    art.n.push(nx / normal, ny / normal, nz / normal)
+  }
+  art.i.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
+}
+function lamp(a: Art, p: Section, yaw: number, sign: number) {
+  const x = p.x + (p.w + 0.95) * p.c * sign,
+    z = p.z + (p.w + 0.95) * p.s * sign,
+    h = p.y
+  a.box(0x4c6064, x, h + 0.63, z, 0.28, 1.26, 0.28, -yaw)
+  a.box(0x8d9fa2, x, h + 5.3, z, 0.16, 10.6, 0.16, -yaw)
+  a.box(
+    0xa1acad,
+    x - 1.18 * sign * p.c,
+    h + 10.52,
+    z - 1.18 * sign * p.s,
+    2.77,
+    0.14,
+    0.16,
+    -yaw,
+    -sign * 0.33,
+  )
+  a.box(0x4b5e64, x - 2.89 * sign * p.c, h + 10.95, z - 2.89 * sign * p.s, 1.44, 0.18, 0.56, -yaw)
+  a.box(0xffedbf, x - 2.89 * sign * p.c, h + 10.83, z - 2.89 * sign * p.s, 1.21, 0.08, 0.48, -yaw)
+}
+function structure(a: Art, p: Section, q: Section, side: number) {
+  const wall = (color: number, offset: number, bottom: number, top: number, far = offset) =>
+    curve(
+      a,
+      p,
+      q,
+      color,
+      (p.w + offset) * side,
+      (p.w + far) * side,
+      bottom,
+      top,
+      (q.w + offset) * side,
+      (q.w + far) * side,
+    )
+  wall(0xb0b8b7, 0.34, 0, 0.24, 0.43)
+  wall(0xd6d6c9, 0.43, 0.24, 0.89, 0.63)
+  wall(0xeae8d9, 0.63, 0.89, 0.89, 0.97)
+  wall(0x98a2a0, 0.97, 0.89, -0.28)
+  wall(0x435158, 0.94, -0.28, -0.92)
+  wall(0xf4e3bd, 0.45, 0.42, 0.48, 0.52)
+  wall(0x4b626a, 0.7, 1.06, 1.19, 0.79)
+}
+function tube(a: Art, p: Section, q: Section, at: number) {
+  const code = Math.floor(at / 8)
+  curve(a, p, q, 0x354555, -p.w - 0.98, p.w + 0.98, 6.82, 6.82, -q.w - 0.98, q.w + 0.98)
+  for (const sign of [-1, 1]) {
+    const wall = (color: number, offset: number, bottom: number, top: number, far = offset) =>
+      curve(
+        a,
+        p,
+        q,
+        color,
+        (p.w + offset) * sign,
+        (p.w + far) * sign,
+        bottom,
+        top,
+        (q.w + offset) * sign,
+        (q.w + far) * sign,
+      )
+    wall(0x3b505c, 0.2, 0, 0.25)
+    wall(0x9aacae, 0.2, 0.25, 0.25, 1.04)
+    wall(0x58727c, 1.02, 0.24, 1.13)
+    wall(0x219682, 1.02, 1.13, 1.64)
+    wall(code % 5 ? 0xe3e7d9 : 0xd4dbd6, 1.02, 1.64, 4.75)
+    wall(0xf9c153, 1.02, 4.75, 4.94)
+    wall(0x9baeb0, 1.02, 4.94, 5.8)
+    wall(0x455767, 1.02, 5.8, 6.84, -0.44)
+    wall(0x253d50, -1.05, 6.8, 6.54, -1.34)
+    wall(0xadc1bb, -1.34, 6.54, 6.54, -1.47)
+    wall(0x253d50, -1.47, 6.54, 6.8, -1.75)
+  }
+}
+function fittings(a: Art, r: Carriageway, s: number) {
+  const p = cross(r, s),
+    angle = -Math.atan2(p.s, p.c)
+  for (const sign of [-1, 1]) {
+    const offset = (p.w - 1.22) * sign,
+      x = p.x + offset * p.c,
+      z = p.z + offset * p.s
+    a.box(0x243744, x, p.y + 6.47, z, 0.61, 0.25, 4.2, angle)
+    a.box(0xfffada, x, p.y + 6.3, z, 0.44, 0.13, 3.85, angle)
+    const edge = (p.w + 1) * sign
+    a.box(0x789295, p.x + edge * p.c, p.y + 3.18, p.z + edge * p.s, 0.066, 5.54, 0.1, angle)
+  }
+  if (s % 48 === 0) {
+    const x = p.x - (p.w + 0.88) * p.c,
+      z = p.z - (p.w + 0.88) * p.s
+    a.box(0x415d65, x, p.y + 1.83, z, 0.14, 3.06, 1.67, angle)
+    a.box(0x128771, x + 0.09 * p.c, p.y + 1.78, z + 0.09 * p.s, 0.1, 2.94, 1.32, angle)
+    a.box(0xb7ffc1, x + 0.1 * p.c, p.y + 3.68, z + 0.1 * p.s, 0.24, 0.41, 1.64, angle)
+    a.box(0xc34336, x - 2.4 * p.s, p.y + 1.43, z + 2.4 * p.c, 0.16, 1.53, 1.19, angle)
+    a.box(
+      0xfffbe8,
+      x - 2.4 * p.s + 0.09 * p.c,
+      p.y + 1.76,
+      z + 2.4 * p.c + 0.09 * p.s,
+      0.105,
+      0.4,
+      0.86,
+      angle,
+    )
+  }
+  if (s % 96 === 0) {
+    const lanes = r.span(s).lanes
+    for (let k = 0; k < lanes; k++) {
+      const lane = p.w * (((k + 0.5) * 2) / lanes - 1),
+        x = p.x + p.c * lane,
+        z = p.z + p.s * lane
+      a.box(ink, x, p.y + 6.15, z, 1.38, 1.29, 0.28, angle)
+      for (const side of [-1, 1])
+        a.box(
+          0x59fa8b,
+          x + side * p.c * 0.21 - p.s * 0.17,
+          p.y + 5.99,
+          z + side * p.s * 0.21 + p.c * 0.17,
+          0.68,
+          0.114,
+          0.114,
+          angle,
+          side * 0.78,
+        )
+      a.box(0x5aff91, x - p.s * 0.17, p.y + 6.24, z + p.c * 0.17, 0.142, 0.75, 0.13, angle)
+    }
+  }
+}
+
+function deck(root: T.Group, r: Carriageway, start: number, end: number) {
+  const cuts = [start, end],
+    a = new Art(),
+    inner = new Art()
+
+  for (let i = r.index(start); i < r.distance.length && r.distance[i] < end; i++)
+    if (r.distance[i] > start) cuts.push(r.distance[i])
+  for (let f = Math.floor(start / 9) * 9; f < end; f += 9) {
+    if (f > start) cuts.push(f)
+    if (f + 3 > start && f + 3 < end) cuts.push(f + 3)
+  }
+  for (const s of structures(r))
+    if (s.tunnel) {
+      for (const [at, reverse] of [
+        [s.start, false],
+        [s.end, true],
+      ] as const) {
+        if (at >= start && at < end) portal(root, a, r, at, reverse)
+      }
+    }
+  for (const exit of r.exits) {
+    const at = exit.at - 170
+    if (at >= start && at < end && (exit.ref || exit.towards[0] || exit.name)) {
+      if (Math.abs(portalDistance(r, at)) > 28) gantry(root, a, r, at, exit)
+    }
+  }
+  for (let i = Math.ceil(start / 600); i * 600 < end; i++) {
+    const s = i * 600
+    if (s < 30 || Math.abs(portalDistance(r, s)) < 45 || r.exits.some((e) => Math.abs(e.at - 170 - s) < 150))
+      continue
+    gantry(root, a, r, s)
+  }
+  for (let i = Math.ceil((start - 44) / 425); i * 425 + 44 < end; i++) {
+    const s = i * 425 + 44
+    if (Math.abs(portalDistance(r, s)) > 14) speedBoard(root, a, r, s, r.span(s).speed)
+  }
+  for (let s = Math.ceil(start / 12) * 12; s < end; s += 12) {
+    if (r.span(s).grade < 0) {
+      fittings(inner, r, s)
+      continue
+    }
+    const p = cross(r, s),
+      yaw = r.point(s).yaw
+    if (s % 36 === 0) lamp(a, p, yaw, 1)
+    if (p.y > 5.6 && s % 36 === 0) {
+      const h = p.y - 1.16
+      a.box(0x87918e, p.x, h - 0.24, p.z, p.w * 1.63, 0.95, 1.6, -yaw)
+      for (const side of [-1, 1]) {
+        const off = side * p.w * 0.47
+        a.box(0xa6a9a0, p.x + off * p.c, h * 0.5 - 0.21, p.z + off * p.s, 1.54, h + 0.44, 1.6, -yaw)
+      }
+    }
+    if (p.y < 0.2 && s % 24 === 0) {
+      const off = p.w + 1.22
+      a.add(
+        gem,
+        s % 48 === 0 ? 0x5da749 : 0x7ab348,
+        p.x + off * p.c,
+        0.58,
+        p.z + off * p.s,
+        1.58,
+        0.88,
+        3.6,
+        -yaw,
+      )
+    }
+  }
+  cuts.sort((a, b) => a - b)
+  let p = cross(r, start)
+  for (const at of cuts) {
+    if (at <= p.at + 0.001) continue
+    const q = cross(r, at),
+      middle = (p.at + at) * 0.5,
+      span = r.span(middle)
+    const tunnel = span.grade < 0,
+      fly = !tunnel && Math.max(p.y, q.y) > 0.2
+    const art = tunnel ? inner : a
+    const band = (color: number, offset: number, w: number, y: number, offset2 = offset) =>
+      curve(art, p, q, color, offset - w / 2, offset + w / 2, y, y, offset2 - w / 2, offset2 + w / 2)
+    curve(art, p, q, tunnel ? 0x46545e : 0x747e85, -p.w - 0.59, p.w + 0.59, 0, 0, -q.w - 0.59, q.w + 0.59)
+    if (tunnel) tube(inner, p, q, middle)
+    if (fly) {
+      curve(a, p, q, 0x77807e, -p.w - 0.97, p.w + 0.97, -0.92, -0.92, -q.w - 0.97, q.w + 0.97)
+      for (const side of [-1, 1]) structure(a, p, q, side)
+    }
+    for (const side of [-1, 1]) {
+      const edge = (sign: number, w: number) => sign * (w - 0.25)
+      band(white, edge(side, p.w), 0.142, 0.027, edge(side, q.w))
+      band(tunnel ? 0x34444b : 0x555f65, (p.w + 0.2) * side, 0.59, 0.018, (q.w + 0.2) * side)
+      if (!fly && !tunnel) {
+        const x = side * (p.w + 0.66),
+          z = side * (q.w + 0.66)
+        if (side === 1) {
+          curve(a, p, q, 0xb2b9ae, x, x, 0, 0.52, z, z)
+          curve(a, p, q, 0xdddcca, x, x + 0.47, 0.52, 0.52, z, z + 0.47)
+          curve(a, p, q, 0x647780, x + 0.12, x + 0.12, 0.63, 0.78, z + 0.12, z + 0.12)
+        }
+      }
+    }
+    if (middle % 9 < 3) {
+      for (let lane = 1; lane < span.lanes; lane++) {
+        const factor = (lane * 2) / span.lanes - 1
+        band(tunnel ? 0xfffbe4 : white, p.w * factor, 0.155, 0.033, q.w * factor)
+      }
+    }
+    p = q
+  }
+  if (a.i.length) root.add(a.mesh(false))
+  if (inner.i.length) {
+    const dark = new T.Mesh(inner.geo(), cool)
+    root.add(dark)
+  }
+}
+
+type Patch = { root: T.Group; road: Carriageway; start: number; end: number }
+export class ExpressView {
+  root = new T.Group()
+  private openings = new T.Group()
+  private portals: { mesh: T.Mesh; road: Carriageway; at: number; sign: number }[] = []
+  private patches = new Map<string, Patch>()
+  private wanted = new Map<string, Patch>()
+  private x = Infinity
+  private z = Infinity
+  constructor(
+    private data: Expressways,
+    scene: T.Scene,
+  ) {
+    this.openings.renderOrder = 1
+    this.root.add(this.openings)
+    for (const road of data.roads)
+      for (const span of structures(road)) {
+        if (!span.tunnel) continue
+        for (const sign of [1, -1]) {
+          const at = sign === 1 ? span.start : span.end
+          if (at < 0 || at > road.length) continue
+          const p = road.point(at)
+          const mesh = new T.Mesh(new T.PlaneGeometry(road.width(at) * 2 + 1.91, 6.69), mouthMaterial)
+          mesh.rotation.y = -p.yaw + (sign === 1 ? 0 : Math.PI)
+          mesh.position.set(p.x, level(road, at) + 3.3, p.z)
+          this.portals.push({ mesh, road, at, sign })
+          this.openings.add(mesh)
+        }
+      }
+    scene.add(this.root)
+  }
+  get hasOpening() {
+    return this.root.visible && this.openings.visible
+  }
+  prepareLens(g: Game) {
+    this.openings.visible = false
+    if (!this.root.visible) return
+    const active = g.carriage
+    for (const { mesh, road, at, sign } of this.portals) {
+      const distance = active?.road === road ? (at - active.at) * sign : Infinity
+      const beside =
+        active &&
+        !g.tunnel &&
+        road.code === active.road.code &&
+        Math.hypot(g.x - mesh.position.x, g.z - mesh.position.z) < 155
+      mesh.visible = (distance > -55 && distance < 200) || !!beside
+      if (mesh.visible) this.openings.visible = true
+    }
+  }
+  update(g: Game) {
+    const { x, z, d } = g
+    this.root.visible = !g.indoors && !g.sea && d <= 120
+    if (!this.root.visible) return
+    if (Math.hypot(x - this.x, z - this.z) > 33) {
+      this.x = x
+      this.z = z
+      const selected = this.wanted
+      selected.clear()
+      this.data.around(x, z, 414, ({ road }, at, _, dist) => {
+        const reach = Math.sqrt(414 ** 2 - dist ** 2) + 9
+        const start = Math.floor(Math.max(0, at - reach) / slice),
+          end = Math.floor(Math.min(road.length, at + reach) / slice)
+        for (let j = start; j <= end; j++) {
+          const key = road.id + ':' + j
+          if (selected.has(key)) continue
+          const a = slice * j,
+            b = Math.min(road.length, a + slice)
+          if (b - a < 0.01) continue
+          let block = this.patches.get(key)
+          if (!block) {
+            const root = new T.Group()
+            root.renderOrder = 2
+            block = { road, start: a, end: b, root }
+            deck(root, road, a, b)
+            this.root.add(root)
+          }
+          selected.set(key, block)
+        }
+      })
+      for (const [key, item] of this.patches)
+        if (!selected.has(key)) {
+          item.root.removeFromParent()
+          item.root.traverse((c) => {
+            if (!(c instanceof T.Mesh)) return
+            c.geometry.dispose()
+            if (c.material.map) {
+              c.material.map.dispose()
+              c.material.dispose()
+            }
+          })
+        }
+      this.wanted = this.patches
+      this.patches = selected
+    }
+    const active = g.carriage
+    for (const { root, road, start, end } of this.patches.values()) {
+      const connected =
+        active && (active.road === road || active.road.next === road || active.road.prev === road)
+      const tube = portalDistance(road, (start + end) * 0.5) > (end - start) * 0.5 + 2
+      root.visible =
+        (!tube ||
+          !!connected ||
+          (active?.road.code === road.code &&
+            !g.tunnel &&
+            portalDistance(road, (start + end) * 0.5) < 235)) &&
+        (!g.tunnel || !!connected)
+    }
+  }
+}

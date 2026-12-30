@@ -1,3 +1,4 @@
+import { portalDistance, pitchAt, level } from './road-level'
 import { deckLimit, soffit } from './void-deck'
 import { makeFlight, placeFlights, type Flight } from './flight'
 import { roadModel } from './vehicles'
@@ -35,6 +36,7 @@ const axis = new T.Vector3(),
   temp = new T.Vector3()
 export class View {
   renderer: T.WebGLRenderer | LiteRenderer
+  private mouth = false
   private boom = new Boom()
   private sightline = new Sightline()
   camera = new T.PerspectiveCamera(62, 1, 0.04, 1250)
@@ -137,7 +139,7 @@ export class View {
   }
   floorHeight() {
     const g = this.game
-    return g.roof + (g.indoors ? hallFloor(hallLocal(g.x, g.z).u) : 0)
+    return g.roof + g.highwayY + (g.indoors ? hallFloor(hallLocal(g.x, g.z).u) : 0)
   }
   constructor(
     public game: Game,
@@ -328,7 +330,7 @@ export class View {
     this.pop *= Math.exp(-8 * dt)
     if (g.won && !this.victory) this.victory = new Finale(this)
     const ground = this.floorHeight() + (this.map.relief?.at(x, z) || 0)
-    if (g.indoors || !dt || ground > this.crest) this.crest = ground
+    if (g.carriage || g.indoors || !dt || ground > this.crest) this.crest = ground
     else this.crest += (ground - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)
     if (!this.wake) {
@@ -336,6 +338,7 @@ export class View {
       this.scene.add(this.wake.root)
     }
     const wet = this.wake.update(g, this.map.relief?.at(x, z) || 0, t)
+    if (g.carriage) this.wake.root.visible = false
     this.shadow.visible = !g.won
     this.shadow.material.opacity = wet ? 0.21 : 0.32
     this.shell.position.set(x, this.crest + 0.065 + d * 0.537, z)
@@ -350,11 +353,15 @@ export class View {
     this.shadow.position.set(
       x,
       (this.map.relief?.at(x, z) || 0) +
-        (g.indoors ? hallFloor(hallLocal(x, z).u) : 0) +
+        (g.indoors ? hallFloor(hallLocal(x, z).u) : g.highwayY) +
         Math.max(0.123, d * 0.0012),
       z,
     )
     this.shadow.scale.setScalar(d * 1.26)
+    if (g.carriage) {
+      const { road, at } = g.carriage
+      this.shadow.rotation.set(-Math.PI / 2 + pitchAt(road, at), -road.point(at).yaw, 0, 'YXZ')
+    } else this.shadow.rotation.set(-Math.PI / 2, 0, 0, 'YXZ')
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
       p.life -= dt
@@ -389,7 +396,13 @@ export class View {
         Math.max(d * 2.855, 5340),
         this.seaBlend,
       ) * this.zoom
-    const { radius, lift: rise } = this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)
+    const route = g.carriage,
+      depth = route ? portalDistance(route.road, route.at) : -Infinity
+    let inTube = depth > 26
+    if (route) pitch -= pitchAt(route.road, route.at) * Math.cos(route.road.point(route.at).yaw - yaw)
+    const { radius, lift: rise } = route
+      ? { radius: desired, lift: 0 }
+      : this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)
     this.rise = dt
       ? this.rise + (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 10 : 4.5)))
       : rise
@@ -404,11 +417,53 @@ export class View {
       dist = radius * Math.cos(a)
     // Keep the lens below a low ceiling. Preserve framing, especially
     // when the durian reaches its largest diameter under a void deck.
-    if (g.d <= deckLimit && !indoor && this.crest < soffit) {
+    if (!route && g.d <= deckLimit && !indoor && this.crest < soffit) {
       const low = g.underBlock ?? g.deckAt(x - s * dist, z + c * dist, g.d)
       if (low && y > soffit - 0.36) {
         dist = Math.max(dist, radius * 0.88)
         y = soffit - 0.36
+        pitch = Math.atan2(y - this.crest - 0.065 - d * 0.559, dist) - aimOffset
+      }
+    }
+    if (route && depth > -dist - 2) {
+      // The tunnel has a physical roof. Push the lens in if it would
+      // leave the bore while the user is looking across the traffic.
+      const forward = route.road.point(route.at).yaw
+      const sideways = Math.sin(forward - yaw)
+      const room = route.road.width(route.at) + 0.4 - Math.sign(sideways) * route.lateral
+      const cap = room / Math.max(0.001, Math.abs(sideways))
+      if (cap < dist) {
+        // Lift the eye as it meets a wall. Even with the player right
+        // against the kerb, the eye stays inside on both renderers.
+        const next = Math.max(0.22, cap)
+        y =
+          this.crest +
+          0.065 +
+          d * 0.559 +
+          Math.max(Math.tan(pitch + aimOffset) * next, Math.sqrt(Math.max(0, (d * 2.73) ** 2 - next ** 2)))
+        dist = next
+      }
+      const back = route.at - dist * Math.cos(forward - yaw)
+      y = Math.min(y, level(route.road, back) + 5.38)
+      pitch = Math.atan2(y - this.crest - 0.065 - d * 0.559, dist) - aimOffset
+    }
+    if (!indoor && g.express && d < 6.3 && !g.tunnel) {
+      // Pass under a raised carriageway without the camera going up
+      // through the concrete, including when the player is on a side road.
+      let cap = y
+      for (const f of [1, 0.65, 0.3]) {
+        const eye = x - s * dist * f,
+          south = z + c * dist * f
+        g.express.around(eye, south, 17, ({ road }, at, _, gap) => {
+          if (road === route?.road || gap > road.width(at) + 2.6) return
+          const roof = level(road, at) - 1.88
+          if (roof < this.crest + d * 0.5 + 0.75) return
+          const floor = this.crest + d * 0.5
+          cap = Math.min(cap, floor + (roof - floor) / f)
+        })
+      }
+      if (cap < y) {
+        y = cap
         pitch = Math.atan2(y - this.crest - 0.065 - d * 0.559, dist) - aimOffset
       }
     }
@@ -420,6 +475,16 @@ export class View {
     )
     // Keep the play space stable on a bump. Widen the lens only as
     // movement actually builds up, easing back when boost is released.
+    if (route && depth >= -35 && depth <= 55) {
+      // Once both the eye and the forward view are inside, there is
+      // no exterior to draw. Looking back must still show the city.
+      const course = route.road.point(route.at).yaw
+      const heading = Math.cos(yaw - course)
+      const change = portalDistance(route.road, route.at + 1) - depth
+      const towards = change * heading
+      const lens = depth - towards * dist
+      inTube = lens > 0 && (towards > 0.54 || depth > 36)
+    }
     const targetFov =
       g.steady || !g.boosting || g.sea
         ? 0
@@ -433,6 +498,11 @@ export class View {
     cam.updateProjectionMatrix()
     this.fog.near = Math.max(155, Math.min(1030, d * 12), d * 5)
     this.fog.far = Math.max(1080, Math.min(2250, d * 23 + 810), d * 13.5)
+    if (route && depth > 0) {
+      const factor = smooth(0, 61, depth)
+      this.fog.near = T.MathUtils.lerp(this.fog.near, 62, factor)
+      this.fog.far = T.MathUtils.lerp(this.fog.far, 285, factor)
+    }
     if (g.sea) {
       this.fog.near = Math.max(22000, radius * 1.38)
       this.fog.far = Math.max(48000, radius * 2.65)
@@ -448,6 +518,7 @@ export class View {
     }
     if (this.victory) this.victory.pose(g.winTime)
     const cut = !(this.renderer instanceof LiteRenderer)
+    this.map.highway?.prepareLens(g)
     if (cut) {
       this.map.shopfronts?.cover(this.sightline)
       this.map.overpasses.cover(this.sightline)
@@ -484,7 +555,7 @@ export class View {
     sun.position.set(x - r * 0.84, r * (1.76 - 0.69 * finale), z + r * (2.23 * finale - 0.45))
     this.fill.intensity = 1.93 + 0.34 * finale
     sun.target.position.set(x, 0, z)
-    const shadows = d < 75 && !this.simplifyShadows
+    const shadows = d < 75 && !this.simplifyShadows && !inTube
     if (sun.castShadow !== shadows) {
       sun.castShadow = shadows
       this.renderer.shadowMap.enabled = sun.castShadow
@@ -573,7 +644,42 @@ export class View {
       this.renderer.setPixelRatio(this.pendingRatio)
       this.pendingRatio = 0
     }
-    this.renderer.render(this.scene, cam)
+    // Surface meshes are intentionally absent underground. Restore
+    // visibility immediately after rendering, including after a jump.
+    const opening = this.map.highway?.hasOpening ?? false
+    if (opening !== this.mouth) {
+      this.mouth = opening
+      this.shell.traverse((o) => {
+        if (o instanceof T.Group) o.renderOrder = opening ? 3 : 0
+      })
+      this.map.actors.root.renderOrder = opening ? 3 : 0
+      this.scene.userData.opening = opening
+    }
+    if (inTube && this.map.highway) {
+      const surface: T.Object3D[] = []
+      const keep = new Set<T.Object3D>([
+        this.shell,
+        this.sunlight,
+        this.fill,
+        this.sunlight.target,
+        this.shadow,
+        this.map.highway.root,
+        this.map.actors.root,
+        this.gleam.mesh,
+        this.sky,
+        ...this.particles.map((p) => p.mesh),
+      ])
+      for (const m of this.scene.children)
+        if (m.visible && !keep.has(m)) {
+          surface.push(m)
+          m.visible = false
+        }
+      try {
+        this.renderer.render(this.scene, cam)
+      } finally {
+        for (const m of surface) m.visible = true
+      }
+    } else this.renderer.render(this.scene, cam)
     this.observeFrame(frameTime, d)
   }
   private observeFrame(frameTime: number, d: number) {

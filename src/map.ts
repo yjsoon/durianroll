@@ -22,6 +22,9 @@ import measured from './street-files.json'
 import { Hall } from './hall'
 import { Actors, floorAt } from './actors'
 import { arrival } from './outings'
+import { ExpressView } from './express-art'
+import { ExpressTraffic } from './express-traffic'
+import { joinRoad } from './road-level'
 import { Expressways, type ExpressData } from './expressways'
 import { RoadDirectory } from './road-directory'
 import { Traffic, type Network } from './traffic'
@@ -278,6 +281,7 @@ function terrain(r: number[], y: number, color: number) {
 }
 export class IslandMap {
   aerial?: AerialCity
+  highway?: ExpressView
   housing?: Housing
   housingReady?: Promise<void>
   private directory?: RoadDirectory
@@ -603,7 +607,11 @@ export class IslandMap {
       .catch(() => {
         /* Individual trees are still part of each street tile. */
       })
-    if (highways) this.game.express = new Expressways(highways)
+    if (highways) {
+      this.game.express = new Expressways(highways)
+      this.game.motorwayTraffic = new ExpressTraffic(this.game.express)
+      this.highway = new ExpressView(this.game.express, this.scene)
+    }
     this.game.traffic = new Traffic(life)
     this.update(0)
     this.ready = true
@@ -657,6 +665,7 @@ export class IslandMap {
     g.vx = g.vz = 0
     g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
+    joinRoad(g)
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)
@@ -668,6 +677,7 @@ export class IslandMap {
       d = g.visual
     this.prepare()
     this.hall.update(g)
+    this.highway?.update(g)
     if (this.indoor !== g.indoors) {
       this.indoor = g.indoors
       this.dirty = true

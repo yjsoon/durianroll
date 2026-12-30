@@ -59,6 +59,7 @@ export class LiteRenderer {
   h = 0
   image!: ImageData
   buf!: Uint32Array
+  private clearing = false
   depth!: Float32Array
   projected = new Float32Array(0)
   view = new T.Matrix4()
@@ -118,14 +119,31 @@ export class LiteRenderer {
       )
     }
     const transparent: T.Mesh[] = []
+    const passes: T.Mesh[][] | undefined = scene.userData.opening ? [[], [], [], []] : undefined
     scene.traverseVisible((o) => {
       if (!(o instanceof T.Mesh) || o.material.isShaderMaterial) return
       if (o.material.transparent) {
         transparent.push(o)
         return
       }
+      if (passes) {
+        let p = o.parent
+        while (p && !(p instanceof T.Group)) p = p.parent
+        const pass = p?.renderOrder ?? 0
+        if (pass >= 1 && pass <= 3) {
+          passes[pass].push(o)
+          return
+        }
+      }
       this.draw(o)
     })
+    if (passes)
+      for (const pass of passes)
+        for (const o of pass) {
+          this.clearing = !!(o.material as T.Material).userData.mouth
+          this.draw(o)
+          this.clearing = false
+        }
     for (const obj of transparent) this.draw(obj)
     this.ctx.putImageData(this.image, 0, 0)
   }
@@ -422,6 +440,10 @@ export class LiteRenderer {
         if (!wide && (U < 0 || V < 0 || U + V > 1)) continue
         const W = 1 - U - V,
           iz = U * a + V * b + W * c
+        if (this.clearing) {
+          depth[off] = 0
+          continue
+        }
         if (iz <= depth[off]) continue
         if (tex && uv) {
           const A = (U * a * uv[i] + V * b * uv[j] + W * c * uv[k]) / iz,
