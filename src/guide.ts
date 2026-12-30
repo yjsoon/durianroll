@@ -49,6 +49,8 @@ export function place(g: Game) {
   if (g.showcase > 0) return 'Marina Bay'
   const { x, z } = g
   if (g.traffic && g.d < 55) {
+    const point = g.express?.nearest(x, z, 14, (r, at) => r.span(at).grade === 0)
+    if (point && Math.abs(point.lateral) < point.road.width(point.at)) return point.road.code
     const street = g.traffic.nearest(x, z, Math.min(25, Math.max(16, g.d)))
     if (street && street.length < 25) return street
     for (const [u, v, s] of g.traffic.data.centres)

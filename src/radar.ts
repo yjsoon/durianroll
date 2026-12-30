@@ -1,4 +1,5 @@
 import { canTake, type Item, type Game, type Chunk } from './game'
+import type { Expressways } from './expressways'
 import type { IslandMap } from './map'
 
 type Bounds = { left: number; right: number; top: number; bottom: number; path?: Path2D }
@@ -49,6 +50,44 @@ export function drawPaths(ctx: CanvasRenderingContext2D, x: number, z: number, r
     }
     return true
   }
+}
+
+export function drawExpressways(
+  p: CanvasRenderingContext2D,
+  path: ReturnType<typeof drawPaths>,
+  express: Expressways,
+  k: number,
+  target?: number,
+  mini = false,
+) {
+  p.save()
+  p.lineJoin = 'round'
+  p.lineCap = 'round'
+  const route = express.roads[target ?? -1]
+  for (const underground of [true, false]) {
+    p.lineCap = underground ? 'butt' : 'round'
+    p.setLineDash(underground ? [12 / k, 9 / k] : [])
+    for (const border of [true, false]) {
+      for (const { line, road, tunnel, width } of express.paints) {
+        if (underground !== tunnel || (tunnel && (mini || k < 0.6) && road.id % 2)) continue
+        const picked = road.code === route?.code
+        const edge = border ? (mini ? 1.3 : 2.6) / k : 0
+        const color = picked
+          ? border
+            ? '#fffef3'
+            : '#058062'
+          : tunnel
+            ? border
+              ? '#fffde9'
+              : '#5a7894'
+            : border
+              ? '#ac7843'
+              : '#ffd45c'
+        path(line, color, Math.max(width, (mini ? 2.65 : picked ? 7 : 4.8) / k) + edge)
+      }
+    }
+  }
+  p.restore()
 }
 
 // The physical pickups stay where they are. Use one visible dot for a
@@ -140,6 +179,7 @@ export class RadarBase {
         }
         for (const [b, , line] of chunk.r) path(line, '#fffbea', Math.max(b, 2))
       }
+      if (g.express && !g.sea) drawExpressways(p, path, g.express, w / (2 * r), undefined, true)
       const outline = market && g.special.find((site) => site.id === 'market')?.points
       if (outline) path(outline.flat(), '#fcaf72')
     }

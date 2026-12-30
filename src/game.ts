@@ -22,6 +22,7 @@ import { clamp, segDist, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { opening } from './stock'
 import { moveTraffic, giveWay } from './lanes'
+import type { Expressways } from './expressways'
 import type { Traffic } from './traffic'
 export { opening, makeProp, type Item }
 import { marketOutline } from './market-shell'
@@ -167,6 +168,7 @@ export class Game {
   islands: Island[] = []
   special: Item[] = []
   traffic?: Traffic
+  express?: Expressways
   actors: Item[] = []
   stock: Item[] = opening()
   private objects: Item[] = []

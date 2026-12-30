@@ -200,3 +200,7 @@ cycling path, plaza and boardwalk also use this map.
 See RIDE.txt for full upstream attribution and the derived ODbL database.
 https://singaride.com/map-data/
 https://github.com/yjsoon/durianroll/raw/main/src/wayfinding.json
+
+Expressways, exits and arterial overview
+See EXPRESSWAYS.txt for the OpenStreetMap extract via BBBike, adapted
+data and decoder for expressways.bin. The builder is build_expressways.py.

@@ -90,6 +90,8 @@ try {
     load<CornerLayer>('corners'),
     load<import('./src/housing').Flat[]>('housing'),
   ])
+  const highways = await load<import('./src/expressways').ExpressData>('expressways')
+  assert(highways.routes.length === 20 && highways.arteries.length > 300)
   assert(flats.length > 10000 && flats.every((r) => sky.sky[r[0]] && /^\d{6}$/.test(r[3])))
   assert(Object.values(corners).flat().length > 10000)
   assert(shops.length >= 5000 && shops.every((s) => sky.sky[s[0]] && s[5]))

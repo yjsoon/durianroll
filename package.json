@@ -12,6 +12,7 @@
     "curbs": "node --import tsx curbs.ts | python public/map/build_curbs.py",
     "audit-surfaces": "node --import tsx curbs.ts --check | python public/map/build_curbs.py --check",
     "audit-verges": "node --import tsx verge-test.ts",
+    "test-expressways": "node --import tsx expressway-test.ts",
     "test-worker": "node --import tsx worker-test.ts",
     "test-buses": "node --import tsx bus-test.ts",
     "test-audio": "node --import tsx audio-test.ts",

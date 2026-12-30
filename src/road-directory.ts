@@ -1,0 +1,183 @@
+import type { Destination } from './atlas-view'
+import type { Network } from './traffic'
+import type { Carriageway, Expressways } from './expressways'
+
+const short: Record<string, string> = {
+  rd: 'road',
+  st: 'street',
+  ave: 'avenue',
+  av: 'avenue',
+  blk: 'block',
+  pkwy: 'parkway',
+  dr: 'drive',
+  hwy: 'highway',
+  ctrl: 'central',
+  ctr: 'centre',
+  cres: 'crescent',
+  pl: 'place',
+  lor: 'lorong',
+  bt: 'bukit',
+  jln: 'jalan',
+  upp: 'upper',
+  kg: 'kampong',
+  expwy: 'expressway',
+  exp: 'expressway',
+  cl: 'close',
+  nth: 'north',
+  sth: 'south',
+  tp: 'tanjong',
+  tg: 'tanjong',
+  sq: 'square',
+  e: 'east',
+  w: 'west',
+}
+export const roadWords = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/ +/)
+    .map((k) => short[k] ?? k)
+    .join(' ')
+type Entry = Destination & { words: string }
+export function expressPin(road: Carriageway, at: number): Entry {
+  const { x, z, yaw } = road.point(at)
+  const upcoming = road.exits.find((e) => e.at >= at && e.ref)
+  const section = road.span(at)
+  const note = [
+    'Towards ' + road.to,
+    section.name || (section.grade < 0 ? 'Tunnel' : ''),
+    upcoming ? 'Exit ' + upcoming.ref : '',
+    section.speed ? section.speed + ' km/h' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return {
+    name: road.code + ' · ' + road.name,
+    kind: 'road',
+    x,
+    z,
+    yaw,
+    landing: [x, z],
+    note,
+    words: roadWords(road.code + ' ' + road.name),
+    route: road.id,
+    metres: at,
+    source: 'https://www.openstreetmap.org/way/' + road.data.source,
+  }
+}
+export function exitPin(road: Carriageway, exit: Carriageway['exits'][number]): Entry {
+  // Land before the junction so the player can see the advance board.
+  const at = Math.max(0, exit.at - 230)
+  const pin = expressPin(road, at)
+  const { x, z } = road.point(exit.at)
+  const name = road.code + (exit.ref ? ' Exit ' + exit.ref : '') + (exit.name ? ' · ' + exit.name : '')
+  const destinations = exit.towards.join(' · ')
+  return {
+    ...pin,
+    name,
+    x,
+    z,
+    note: 'Towards ' + road.to + (destinations ? ' · ' + destinations : ''),
+    source: 'https://www.openstreetmap.org/node/' + exit.node,
+    words: roadWords(name + ' ' + road.name + ' ' + destinations + ' ' + road.to),
+  }
+}
+export class RoadDirectory {
+  main: Entry[] = []
+  interchanges: Entry[] = []
+  streets: Entry[] = []
+  private exact = new Map<string, Entry>()
+  private big = new Set<string>()
+  constructor(network: Network, express?: Expressways) {
+    const chosen = new Map<string, { score: number; entry: Entry }>()
+    if (express) {
+      for (const code of Object.keys(express.data.names)) {
+        const start = express.start(code),
+          pin = expressPin(start.road, start.at)
+        this.main.push(pin)
+        for (const key of [code, start.road.name]) this.exact.set(roadWords(key), pin)
+      }
+      for (const road of express.roads) {
+        for (const exit of road.exits) {
+          const pin = exitPin(road, exit)
+          this.interchanges.push(pin)
+          if (!exit.ref) continue
+          for (const key of [road.code + ' ' + exit.ref, road.code + ' Exit ' + exit.ref]) {
+            if (!this.exact.has(roadWords(key))) this.exact.set(roadWords(key), pin)
+          }
+        }
+      }
+      for (const [name] of express.data.arteries) this.big.add(name)
+    }
+    // Target a straight section of the widest through road instead of
+    // the shortened slip lane which often shares its name.
+    const select = (name: string, width: number, line: number[], extra = false) => {
+      if (!name) return
+      for (let i = 2; i < line.length; i += 2) {
+        const x = line[i - 2],
+          z = line[i - 1],
+          dx = line[i] - x,
+          dz = line[i + 1] - z
+        const length = Math.hypot(dx, dz)
+        if (length < 1) continue
+        const score = Math.min(22, width) * 3 + Math.min(145, length) + (extra ? 0 : 200)
+        if ((chosen.get(name)?.score ?? -1) >= score) continue
+        const u = x + dx * 0.5,
+          v = z + dz * 0.5
+        chosen.set(name, {
+          score,
+          entry: {
+            kind: 'road',
+            name,
+            x: u,
+            z: v,
+            yaw: Math.atan2(dx, -dz),
+            landing: [u, v],
+            words: roadWords(name),
+            note: this.big.has(name) ? 'Major road' : 'Street',
+          },
+        })
+      }
+    }
+    for (const [name, width, , line] of network.roads) select(name, width, line)
+    // Never place a surface player over a tunnel or a checkpoint queue.
+    if (express)
+      for (const [name, tunnel, line] of express.data.arteries) {
+        if (!tunnel && !/checkpoint|Laluan Tambak|Malaysia|underpass|tunnel/i.test(name))
+          select(name, 6, line, true)
+      }
+    for (const { entry } of chosen.values()) {
+      this.streets.push(entry)
+      if (!this.exact.has(entry.words)) this.exact.set(entry.words, entry)
+    }
+    this.streets.sort(
+      (a, b) => Number(this.big.has(b.name)) - Number(this.big.has(a.name)) || a.name.localeCompare(b.name),
+    )
+  }
+  find(q: string) {
+    return this.exact.get(roadWords(q))
+  }
+  search(q: string) {
+    const text = roadWords(q)
+    if (!text) return [...this.main, ...this.streets]
+    const primary = this.exact.get(text)
+    const parts = text.split(' ')
+    const code = parts[0].toUpperCase()
+    const main = this.main.find((t) => t.name.startsWith(code + ' ·'))
+    if (main && parts.length === 1) {
+      const exits = this.interchanges.filter((t) => t.name.startsWith(code + ' ') && t !== primary)
+      exits.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+      return [main, ...exits]
+    }
+    const matches = (p: Entry) =>
+      p !== primary &&
+      parts.every((w) => (/^[0-9]/.test(w) ? p.words.split(' ').includes(w) : p.words.includes(w)))
+    const results: Entry[] = primary ? [primary] : []
+    results.push(...this.main.filter(matches))
+    if (primary?.route !== undefined || /\bexit\b|\b(?:pie|aye|cte|kpe|mce|bke|kje|sle|ecp|tpe)\b/.test(text))
+      results.push(...this.interchanges.filter(matches))
+    results.push(...this.streets.filter(matches))
+    return results
+  }
+}

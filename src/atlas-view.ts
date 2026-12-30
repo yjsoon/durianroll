@@ -6,7 +6,8 @@ import { landingPlace, downtownItems, stationVisits } from './visits'
 import { distanceLabel } from './finds'
 import { requirement, format, spots, type Game } from './game'
 import type { IslandMap } from './map'
-import { drawPaths } from './radar'
+import { expressPin } from './road-directory'
+import { drawPaths, drawExpressways } from './radar'
 import { start } from './market'
 
 type Kind =
@@ -22,11 +23,14 @@ type Kind =
   | 'sign'
   | 'shop'
   | 'block'
+  | 'road'
 export type Destination = {
   name: string
   x: number
   z: number
   kind: Kind
+  route?: number
+  metres?: number
   id?: string
   note?: string
   source?: string
@@ -81,6 +85,7 @@ const colors: Record<Kind, string> = {
   shop: '#8754ae',
   block: '#c34935',
   sign: '#067352',
+  road: '#086b53',
 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const contains = (r: Rect, p: Point) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h
@@ -175,6 +180,12 @@ export class AtlasView {
   private cx = -1200
   private cz = -3960
   private zoom = 1
+  private roadFocus = false
+  focusRoads(value: boolean) {
+    if (this.roadFocus === value) return
+    this.roadFocus = value
+    this.select()
+  }
   private anchors: Destination[]
   private hits: Pin[] = []
   private captions: { r: Rect; t: Destination }[] = []
@@ -288,6 +299,7 @@ export class AtlasView {
   search(query: string, kind: string) {
     const words = query.trim().toLowerCase().split(/\s+/)
     const { game: g } = this.map
+    if (kind === 'road') return g.sea ? [] : this.map.roads.search(query)
     const matches = (s: string) => words.every((w) => s.includes(w))
     const found = this.anchors.filter(
       (t) => (kind === 'all' || kind === t.kind) && matches(t.words ?? t.name.toLowerCase()),
@@ -355,17 +367,30 @@ export class AtlasView {
         if (t) found.push(t)
       }
     }
-    return found.sort((a, b) => Math.hypot(g.x - a.x, g.z - a.z) - Math.hypot(g.x - b.x, g.z - b.z))
+    found.sort((a, b) => Math.hypot(g.x - a.x, g.z - a.z) - Math.hypot(g.x - b.x, g.z - b.z))
+    if (!g.sea && kind === 'all' && query.trim().length >= 2 && !/^\d+$/.test(query.trim())) {
+      const roads = this.map.roads
+      const exact = roads.find(query)
+      if (exact) found.unshift(exact)
+      const more = roads.search(query).filter((t) => t !== exact)
+      if (exact?.route !== undefined) found.splice(1, 0, ...more)
+      else found.push(...more)
+    }
+    return found
   }
   locate(t: Destination) {
     this.cx = t.x
     this.cz = t.z
     this.zoom =
-      t.kind === 'district'
-        ? 8
-        : t.kind === 'sign' || t.kind === 'shop' || t.kind === 'block' || t.kind === 'tree'
-          ? 60
-          : 35
+      t.kind === 'road'
+        ? t.route !== undefined
+          ? 15
+          : 43
+        : t.kind === 'district'
+          ? 8
+          : t.kind === 'sign' || t.kind === 'shop' || t.kind === 'block' || t.kind === 'tree'
+            ? 60
+            : 35
     this.select(t)
   }
   showIsland(id: string) {
@@ -417,10 +442,6 @@ export class AtlasView {
         range = d
       }
     }
-    if (near && range < 15) {
-      this.select(near.t)
-      return
-    }
     for (const { r, t } of this.captions)
       if (contains(r, point)) {
         this.select(t)
@@ -429,6 +450,18 @@ export class AtlasView {
     if (near) {
       this.select(near.t)
       return
+    }
+    const { game: g } = this.map
+    if (!g.sea && g.express) {
+      const spot = g.express.nearest(
+        this.cx + (point.x - this.middle.x) / this.k,
+        this.cz + (point.y - this.middle.y) / this.k,
+        Math.min(180, 10 + 11 / this.k),
+      )
+      if (spot) {
+        this.select(expressPin(spot.road, spot.at))
+        return
+      }
     }
     this.cx += (point.x - this.middle.x) / this.k
     this.cz += (point.y - this.middle.y) / this.k
@@ -470,9 +503,22 @@ export class AtlasView {
         for (const site of g.special)
           if (site.points && !g.taken.has(site.id)) path(site.points.flat(), '#e3b491')
       }
-      for (const [, width, , r] of g.traffic?.data.roads ?? []) {
+      const special = this.chosen?.kind === 'road' ? this.chosen : undefined
+      for (const [name, width, , r] of g.traffic?.data.roads ?? []) {
         if (width < (this.zoom < 1.6 ? 9.9 : this.zoom < 4 ? 7 : 0)) continue
         path(r, '#fff9df', Math.max(width, (width > 9 ? 2.7 : 1.64) / k))
+      }
+      if (g.express) {
+        if (this.zoom >= 1.9 || this.roadFocus)
+          for (const [, tunnel, line] of g.express.data.arteries)
+            if (!tunnel) path(line, '#fff7cd', Math.max(6, 3.1 / k))
+        drawExpressways(p, path, g.express, k, special?.route)
+      }
+      if (special && special.route === undefined) {
+        for (const [name, width, , r] of g.traffic?.data.roads ?? [])
+          if (name === special.name) path(r, '#098666', Math.max(width, 5 / k))
+        for (const [name, , line] of g.express?.data.arteries ?? [])
+          if (name === special.name) path(line, '#098666', Math.max(6, 5 / k))
       }
     }
     p.restore()
@@ -485,9 +531,15 @@ export class AtlasView {
     this.hits.length = this.captions.length = 0
     this.base()
     const pins = this.anchors.slice()
-    if (this.chosen?.kind === 'sign' || this.chosen?.kind === 'shop' || this.chosen?.kind === 'block')
+    if (
+      this.chosen?.kind === 'road' ||
+      this.chosen?.kind === 'sign' ||
+      this.chosen?.kind === 'shop' ||
+      this.chosen?.kind === 'block'
+    )
       pins.push(this.chosen)
-    if (!g.sea && this.zoom >= 10 && g.traffic) {
+    const focus = this.roadFocus || this.chosen?.kind === 'road'
+    if (!g.sea && this.zoom >= (focus ? 28 : 10) && g.traffic) {
       for (const [x, z, code, name] of g.traffic.stopsAround(this.cx, this.cz, (w * 0.53) / this.k)) {
         pins.push({ x, z, name, code, note: 'Bus stop ' + code, kind: 'stop' })
       }
@@ -509,6 +561,7 @@ export class AtlasView {
     p.lineJoin = 'round'
     const selected = (t: Destination) => this.chosen?.name === t.name && this.chosen.x === t.x
     for (const t of pins) {
+      if (!selected(t) && focus && !g.sea && t.kind !== 'district' && t.kind !== 'stop') continue
       if (
         !selected(t) &&
         ((t.kind === 'rail' && this.zoom < 4.2) ||
@@ -574,6 +627,61 @@ export class AtlasView {
       }
     }
     if (this.chosen) caption(this.chosen, this.at(this.chosen.x, this.chosen.z))
+    if (!g.sea && g.express && (this.zoom >= 1.6 || focus)) {
+      // The badge is also a button. Its jump point is the part of the
+      // alignment currently on-screen, even after panning to the far end.
+      p.font = '900 21px Nunito,sans-serif'
+      const used = new Set<string>()
+      const preferred = ['MCE', 'KPE', 'CTE', 'PIE', 'ECP', 'AYE', 'SLE', 'BKE', 'KJE', 'TPE']
+      for (const road of [...g.express.roads].sort(
+        (a, b) => preferred.indexOf(a.code) - preferred.indexOf(b.code),
+      )) {
+        if (used.has(road.code)) continue
+        const middle = road.length * 0.5
+        const ranked: number[] = [middle]
+        for (let m = 0; m < road.length; m += Math.min(620, 80 / this.k)) ranked.push(m)
+        ranked.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))
+        const offsets = [
+          [0, 0],
+          [0, 32],
+          [0, -32],
+          [41, 6],
+          [-41, 6],
+          [17, 58],
+          [-17, 58],
+        ]
+        outer: for (const [dx, dy] of offsets)
+          for (const at of ranked) {
+            const { x, z } = road.point(at),
+              o = this.at(x, z)
+            if (o.x < 0 || o.x > w || o.y < 0 || o.y > h) continue
+            const c = { x: o.x + dx, y: o.y + dy }
+            const r = { x: c.x - 29, y: c.y - 15, w: 58, h: 30 }
+            if (!disjoint(r)) continue
+            if (dx || dy) {
+              p.beginPath()
+              p.moveTo(o.x, o.y)
+              p.lineTo(c.x, c.y)
+              p.strokeStyle = '#006d51'
+              p.lineWidth = 3.6
+              p.stroke()
+            }
+            p.beginPath()
+            p.roundRect(r.x, r.y, r.w, r.h, 7)
+            p.fillStyle = '#006d51'
+            p.strokeStyle = paper
+            p.lineWidth = 3
+            p.fill()
+            p.stroke()
+            p.fillStyle = paper
+            p.fillText(road.code, c.x, c.y + 1)
+            taken.push(r)
+            this.captions.push({ t: expressPin(road, at), r })
+            used.add(road.code)
+            break outer
+          }
+      }
+    }
     for (const { t, c } of this.hits) {
       if (selected(t) || t.kind === 'stop') continue
       if (t.kind === 'district' && ((this.zoom < 2.3 && this.anchors.indexOf(t) >= 13) || this.zoom > 10))
@@ -594,7 +702,7 @@ export class AtlasView {
           const dx = line[i] - line[i - 2],
             dz = line[i + 1] - line[i - 1],
             d = Math.hypot(dx, dz)
-          if (d <= (names.get(name)?.d ?? 0)) continue
+          if (d * this.k < 15 || d <= (names.get(name)?.d ?? 0)) continue
           const a = Math.atan2(dz, dx)
           const priority = Math.hypot(x - this.cx, z - this.cz) / width
           names.set(name, { p: this.at(x, z), d, a: Math.abs(a) > Math.PI / 2 ? a + Math.PI : a, priority })
@@ -605,7 +713,7 @@ export class AtlasView {
       p.font = '900 21px Nunito,sans-serif'
       for (const [name, { p: c, a }] of [...names].sort((a, b) => a[1].priority - b[1].priority)) {
         const width = p.measureText(name).width + 8
-        if (width > w * 0.4) continue
+        if (width > w * 0.4 || width > names.get(name)!.d * this.k * 1.82) continue
         const dx = Math.abs(Math.cos(a)) * width * 0.5 + 10,
           dy = Math.abs(Math.sin(a)) * width * 0.5 + 10
         const r = { x: c.x - dx, y: c.y - dy, w: 2 * dx, h: 2 * dy }

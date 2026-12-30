@@ -25,13 +25,16 @@ async function launch() {
   let watching = !!tour || full || params.get('watch') === 'mbs'
   game.spotting = !watching && params.get('changi') === '1'
   let here = (watching && !tour) || game.spotting ? undefined : readLocation(params)
+  const route = !watching && !game.spotting && !here ? params.get('road')?.trim() : undefined
   const postal =
-    (!watching || tour) && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
+    (!watching || tour) && !route && !game.spotting && !here && /^\d{6}$/.test(params.get('postal') ?? '')
       ? params.get('postal')
       : null
   game.outing = !!here
   const trial =
-    watching || game.spotting || here || postal ? null : (params.get('trial') ?? session.getItem('sgTrial'))
+    watching || game.spotting || here || route || postal
+      ? null
+      : (params.get('trial') ?? session.getItem('sgTrial'))
   // The first street edition saved a position on the old ground plane.
   // Keep it available as its own slot while new games start upstairs.
   const streetSlot = params.get('save') === 'street'
@@ -69,6 +72,12 @@ async function launch() {
   }
   // Address lookup runs entirely against the bundled directory. Ordinary
   // starts don't wait for it, and an unknown code leaves the usual save active.
+  const road = route ? map.roads.find(route) : undefined
+  if (road?.landing) {
+    const [x, z] = road.landing
+    here = { x, z, yaw: road.yaw ?? 0, d: 2, hall: false }
+    game.outing = true
+  }
   if (postal) await map.housingReady
   const home = postal ? map.housing?.byPostal.get(postal) : undefined
   if (home && (!tour || home[11])) {
@@ -163,7 +172,7 @@ async function launch() {
     if (tour) url.search = streetStarts[tour]
     if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
     if (mode !== undefined) {
-      for (const k of ['changi', 'at', 'heading', 'deck', 'd', 'postal']) url.searchParams.delete(k)
+      for (const k of ['changi', 'at', 'heading', 'deck', 'd', 'postal', 'road']) url.searchParams.delete(k)
     }
     if (mode === undefined) url.searchParams.delete('trial')
     else url.searchParams.set('trial', String(mode))
@@ -175,7 +184,7 @@ async function launch() {
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
-    for (const k of ['at', 'heading', 'deck', 'd', 'postal']) url.searchParams.delete(k)
+    for (const k of ['at', 'heading', 'deck', 'd', 'postal', 'road']) url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
     if (mode === 'changi') {
       session.removeItem('sgTrial')
@@ -279,7 +288,14 @@ async function launch() {
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
   if (game.outing)
-    hud.notify(home ? flatName(home) + ' · ' + home[5] : 'Shared location · Your saved roll is safe.')
+    hud.notify(
+      road
+        ? road.name
+        : home
+          ? flatName(home) + ' · ' + home[5]
+          : 'Shared location · Your saved roll is safe.',
+    )
+  else if (route) hud.notify('Road unavailable. Open the map and choose Roads to search.')
   else if (postal)
     hud.notify(map.housing ? 'No block found for that postal code.' : 'Block addresses are unavailable.')
   if (game.spotting) hud.notify('Catch 3 types of jet. Gold planes on the radar are in reach.')

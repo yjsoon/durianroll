@@ -1,0 +1,41 @@
+Roll Lah! Singapore | Expressways and main roads
+
+Map © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Open Database Licence 1.0
+https://opendatacommons.org/licenses/odbl/1-0/
+Singapore extract via BBBike
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+The PBF header reports a replication timestamp of 26 December 2026 UTC.
+The adapted database and the builder are available under ODbL 1.0.
+Download /map/expressways.bin and /map/build_expressways.py on this
+site. For the base network and coastline see /map/CREDITS.txt.
+
+Build with Python, osmium and Shapely 2 after generating overview.bin.
+python public/map/build_expressways.py Singapore.osm.pbf
+
+expressways.bin contains gzip-compressed JSON. The coordinate system is
+the local metre grid used by the base map, east and south positive.
+The names table gives the most common name for each highway reference.
+Each of the 20 routes follows a single one-way carriageway from its
+start node to its end node. Source is the first OSM way ID. Pairs in
+line are in decimetres. Entries in spans give vertex index, grade
+(negative for a tunnel, positive for bridge level), lane count, posted
+speed in km/h and structure name. Zero lanes or speed means missing.
+The divider array gives a conservative distance in decimetres to the
+midpoint between opposing alignments. These gaps help place traffic.
+Exits list vertex index, signed exit reference if available, junction
+name, destination strings and the OSM node ID. Four shared branch nodes
+are assigned once to the approach. Three of 211 points lack a number.
+
+The two full through roads per route use connected endpoints. No new
+road is drawn between two vertices solely because they are nearby.
+A short PIE feeder overlapping the through line near Tuas (way
+1390597685) stays in the base map only. Ramps inform sign destinations.
+Arteries store names, a tunnel flag and simplified primary or trunk
+polylines in metres for the overview. The Roads list combines the
+ordinary road names in life.bin with surface approaches from this
+layer. Checkpoint branches and tunnels are excluded from these extra
+surface destinations. These details represent a snapshot for play.
+Actual signs, layouts and speed limits can change.

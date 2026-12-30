@@ -16,7 +16,7 @@ import { relaxed as turns } from './src/drive'
 import { heading } from './src/market'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-if (['shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(process.argv[2]))
+if (['roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(process.argv[2]))
   Object.assign(globalThis, { Path2D })
 const mode = process.argv[2]
 if (!mode) {
@@ -25,6 +25,7 @@ if (!mode) {
     'trial',
     'shared',
     'postal',
+    'roads',
     'wrongPostal',
     'countdown',
     'airport',
@@ -67,9 +68,18 @@ const existing = JSON.stringify({
   yaw: 2.479,
 })
 if (
-  ['replay', 'shenton', 'deck', 'restore', 'trial', 'shared', 'airport', 'postal', 'wrongPostal'].includes(
-    mode,
-  )
+  [
+    'replay',
+    'shenton',
+    'deck',
+    'roads',
+    'restore',
+    'trial',
+    'shared',
+    'airport',
+    'postal',
+    'wrongPostal',
+  ].includes(mode)
 )
   data.set('sgMarketSave', existing)
 const tiles: string[] = []
@@ -150,23 +160,25 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   return c.getContext('2d')
 } as any
 const query =
-  mode === 'deck' || mode === 'shenton'
-    ? '?watch=' + mode
-    : mode === 'postal'
-      ? '?postal=521619'
-      : mode === 'wrongPostal'
-        ? '?postal=000000'
-        : mode === 'shared'
-          ? '?at=1.27850,103.84966&heading=30&d=2'
-          : mode === 'airport'
-            ? '?changi=1'
-            : mode === 'replay'
-              ? '?watch=mbs'
-              : mode === 'trial'
-                ? '?trial=0'
-                : mode === 'freeRoll'
-                  ? '?pace=free'
-                  : ''
+  mode === 'roads'
+    ? '?road=PIE'
+    : mode === 'deck' || mode === 'shenton'
+      ? '?watch=' + mode
+      : mode === 'postal'
+        ? '?postal=521619'
+        : mode === 'wrongPostal'
+          ? '?postal=000000'
+          : mode === 'shared'
+            ? '?at=1.27850,103.84966&heading=30&d=2'
+            : mode === 'airport'
+              ? '?changi=1'
+              : mode === 'replay'
+                ? '?watch=mbs'
+                : mode === 'trial'
+                  ? '?trial=0'
+                  : mode === 'freeRoll'
+                    ? '?pace=free'
+                    : ''
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -271,6 +283,51 @@ const jump = async () => {
   assert(!$('menu').open, 'jump did not resume')
 }
 await step(3)
+if (mode === 'roads') {
+  const g = game!
+  assert(g.outing && !g.quick && !g.countdown && !g.indoors)
+  assert.equal(g.d, 2)
+  assert.equal(g.express!.nearest(g.x, g.z)?.road.code, 'PIE')
+  const snapshot = async (id: string) => {
+    await step(2)
+    if (process.env.ATLAS_DIR) {
+      mkdirSync(process.env.ATLAS_DIR, { recursive: true })
+      writeFileSync(process.env.ATLAS_DIR + '/' + id + '.png', backings.get($('atlas')).toBuffer('image/png'))
+    }
+  }
+  key('keydown', 'KeyM')
+  await snapshot('nation')
+  action('Roads')
+  await snapshot('roads')
+  const names = Array.from($('placeMatches').querySelectorAll('b'), (b: any) => b.textContent.split(' ')[0])
+  assert.equal(names.slice(0, 10).sort().join(' '), 'AYE BKE CTE ECP KJE KPE MCE PIE SLE TPE')
+  for (const [q, first] of [
+    ['pan island expwy', 'PIE · Pan-Island'],
+    ['CTE Exit 2', 'CTE Exit 2 · Havelock Road'],
+    ['MCE', 'MCE · Marina Coastal'],
+    ['Orchard Rd', 'Orchard Road'],
+  ]) {
+    const input = $('atlasSearch')
+    input.value = q
+    input.oninput()
+    const match = $('placeMatches').querySelector('button')
+    assert(match?.textContent.includes(first), q + ' -> ' + match?.textContent)
+    match.click()
+    await snapshot(first.split(' ')[0])
+    assert($('selection').textContent.includes(first))
+    $('goTo').click()
+    await jump()
+    await step(3)
+    if (q === 'Orchard Rd') assert.equal(g.traffic!.nearest(g.x, g.z, 12), 'Orchard Road')
+    else assert(g.express!.nearest(g.x, g.z, 10, (road) => road.code === first.slice(0, 3)))
+    key('keydown', 'KeyM')
+  }
+  close()
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('pause').click()
+  action('Back to my roll')
+  assert(changed && !changed.includes('road='))
+}
 if (mode === 'postal') {
   const g = game!
   assert(g.outing && !g.countdown && !g.indoors && !g.trial)

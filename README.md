@@ -32,6 +32,7 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
 | `/?changi=1` | Catch three types of aircraft in a separate, untimed outing with a 175 m durian |
 | `/?at=1.27850,103.84966&heading=30&d=2` | Start a separate roll on Shenton Way facing north-east, with a 2 m durian |
+| `/?road=PIE`, `/?road=Orchard+Rd` | Start a separate roll on an expressway or a named road |
 | `/?postal=521619` | Start at Block 619A, Tampines Street 61. Hold W to roll through the void deck in a separate Free Play session |
 | `/?trial=0`, `/?trial=1`, `/?trial=2` | Race to 3 m, 48 m or 1.2 km |
 | `/?watch=shenton` | Visit the café and footbridge on Shenton Way. Take control at any point in 24 seconds |
@@ -89,6 +90,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
 | `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
+| `npm run test-expressways` | Check all ten alignments in both directions, signed exits, shared endpoints and road destinations |
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
 | `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |
 | `npm run test-map` | Scene construction, skyline orientations, finite geometry bounds, level-of-detail transitions and minimap invalidation, incremental aerial layers compared with a full rebuild |
@@ -110,6 +112,12 @@ Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprin
 The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to game buildings. It uses HDB Existing Building, HDB Property Information and OpenStreetMap addresses. The storey counts inform window rows and 112 height corrections. The illustrated number plates face useful viewing spots, which can differ from the actual entrances.
 
 In 3,232 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 52 additional candidates closed where street fixtures would block the approach. The address search still includes them.
+
+Choose **Map → Roads** to find the AYE, BKE, CTE, ECP, KJE, KPE, MCE, PIE, SLE and TPE. Search by code, exit number or street name. Try `CTE Exit 2`, `Nicoll Hwy` or `Bt Timah Rd`. Each road has a suggested starting point. Pan and tap the alignment to choose a different point. Green signs give the route code. Gold lines mark surface roads and bridges, dashed lines follow tunnels. A selected road turns green.
+
+![Map of Singapore with all ten expressways](docs/images/expressways.webp)
+
+The [road extract](public/map/EXPRESSWAYS.txt) contains 321.88 km summed over both directions, including 40.32 km tagged as bridges and 29.99 km of tunnels. Its 211 junctions include 208 with a signed number. The map also traces 304 named major roads and offers 3,917 surface street names. The number of kilometres measures separate carriageways, so a two-way corridor is counted twice.
 
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
@@ -141,6 +149,7 @@ python public/map/build_lanes.py
 python public/map/build_yellow.py
 python public/map/build_canopy.py
 python public/map/mrt.py "$TRANSIT/network.json" src/mrt.json
+python public/map/build_expressways.py "$TRANSIT/Singapore.osm.pbf"
 python public/map/build_changi.py "$TRANSIT/Singapore.osm.pbf"
 python public/map/build_shopfronts.py "$TRANSIT/Singapore.osm.pbf"
 python public/map/build_wayfinding.py "$RIDE"

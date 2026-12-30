@@ -22,6 +22,8 @@ import measured from './street-files.json'
 import { Hall } from './hall'
 import { Actors, floorAt } from './actors'
 import { arrival } from './outings'
+import { Expressways, type ExpressData } from './expressways'
+import { RoadDirectory } from './road-directory'
 import { Traffic, type Network } from './traffic'
 import { Art, mat, polygon, cream, white } from './art'
 import { Game, ring, type Overview, type Chunk, type Sky, type Item, marketSites } from './game'
@@ -278,6 +280,10 @@ export class IslandMap {
   aerial?: AerialCity
   housing?: Housing
   housingReady?: Promise<void>
+  private directory?: RoadDirectory
+  get roads() {
+    return (this.directory ??= new RoadDirectory(this.game.traffic!.data, this.game.express))
+  }
   central: Central
   airport: Aerodrome
   railway: MRTView
@@ -550,8 +556,9 @@ export class IslandMap {
       .catch(() => {
         /* Keep flat terrain if the height layer is unavailable. */
       })
-    const [life] = await Promise.all([
+    const [life, highways] = await Promise.all([
       network ?? load<Network>('life'),
+      load<ExpressData>('expressways').catch(() => undefined),
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
@@ -596,6 +603,7 @@ export class IslandMap {
       .catch(() => {
         /* Individual trees are still part of each street tile. */
       })
+    if (highways) this.game.express = new Expressways(highways)
     this.game.traffic = new Traffic(life)
     this.update(0)
     this.ready = true
