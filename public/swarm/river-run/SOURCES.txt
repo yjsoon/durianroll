@@ -1,0 +1,71 @@
+Singapore River Run | map and gameplay notes
+
+Map © OpenStreetMap contributors. Download the adapted database at
+/swarm/river-run/river.json, under the Open Database Licence 1.0 (ODbL).
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+The database licence is separate from the game code. Government data
+retains the Singapore Open Data Licence 1.0. No agency endorses this game.
+https://data.gov.sg/open-data-licence
+
+Rebuild offline: python3 tools/swarm/river-run/pack.py from the project root.
+Inputs are the game's public/map snapshots at c160550367f817788d02df6f09e82b80e377e7fc.
+Coordinates in metres: X east = (longitude - 103.856) × 111291.6,
+Z south = (1.285 - latitude) × 110574.6. Y is a game height, not a datum.
+
+Banks, buildings and crossings
+
+• overview.bin water ring 25, -1_-1.bin roads and sky.bin centres and
+  dimensions: Fly Around SG, garfield-oo7 and contributors, 21 December
+  2026 Geofabrik snapshot. Includes estimated Google Open Buildings 2.5D
+  Temporal v1 heights under the ODbL option. See /map/CREDITS.txt,
+  /FLY_LICENSE.txt and https://sites.research.google/gr/open-buildings/temporal/
+  https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/DATA_LICENSES.md
+• Contains information from the LTA DataMall geospatial datasets,
+  September 2026, under the Singapore Open Data Licence. See
+  /map/streets/CREDITS.txt for the transformations and source archive.
+  https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+• Contains information from URA Master Plan 2025 SDCP conserved buildings,
+  conservation areas and land use layers, accessed 30 December 2026 via
+  data.gov.sg under the Singapore Open Data Licence. See /map/ROWS.txt
+  for the layer URLs and coverage test. The shophouse survey incorporates
+  SingaRide by Rajiv Cheriyan (30 December 2026; ODbL, Google Open Buildings
+  source heights CC BY 4.0). https://singaride.com/map-data/ · /map/RIDE.txt
+  https://creativecommons.org/licenses/by/4.0/
+
+The two sides follow the reservoir outline independently from Robertson
+Quay downstream of Pulau Saigon to the Fullerton, before the Merlion. The
+pack trims tiny cut-ins and closes the ends. The game rounds corners,
+extends the view past the playable ends and fits a fairway by hand within
+the water, rather than running a line between distant landmarks. The dry
+trail starts on the left bank, crosses Read and reaches the Boat Quay
+shophouses and hotel on the right. The civic bank opposite stays green.
+
+Downstream order and river history checked against the National Heritage
+Board's Singapore River Walk (2018) and URA's Singapore River material:
+https://www.roots.gov.sg/-/media/Roots/Files/singapore-river-walk/nhb_singpaore-river-walk_2018.ashx
+https://www.ura.gov.sg/Conservation-Portal/Explore/History?bldgid=SRB
+
+Crossings, in order (references checked 31 December 2026):
+  Alkaff: approximate OSM midpoint 1.29012 N, 103.83995 E, estimated axis
+  across the bend. https://mapcarta.com/W1160839034
+  Clemenceau: mean of the two LTA footpaths in streets/-1_-1.bin.
+  Ord: local road axis from -1_-1.bin.
+  Read: estimated from the break in the kerbs at the two approaches.
+  Coleman and Elgin: same paired LTA footpath method as Clemenceau.
+  Cavenagh: reuse the game's featured span, path, supports and clearance
+  (OSM way 534684103; 26 December 2026 BBBike extract). The path gives
+  the main span, not the whole structure. See /map/FOOTBRIDGES.txt.
+Where road and water edges disagree, intersect the axis with the rounded
+banks and add 6.5 m at each end for the promenade. Widths, piers, ceilings
+and elevations are illustrative, including Cavenagh's game clearance.
+
+The 55 Boat Quay profiles are widths and heights selected by street and
+conservation flag in rows.bin, repeated along the playable frontage, not
+an address-by-address reconstruction. The skyline uses a local selection
+of 279 candidates, screened against the new banks and hotel. Shop signs,
+colours, roofs, seating, characters, cargo, vessels, schedules and sounds
+are original game interpretations. The low river lip, all six jetty sites,
+stairs, sloping pontoons, Read Bridge approach ramps and Ord sprint gate
+are for play. No live boat or tide information. Do not use for navigation,
+clearance decisions or accessibility planning.
