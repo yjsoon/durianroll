@@ -16,6 +16,7 @@ import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { restoreResume, saveResume } from './swarm/rail-resume'
 import { announce, hold } from './swarm/quota-rescue'
+import { guardRoll, keepGuide, progress } from './swarm/parallel-save'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
@@ -154,6 +155,7 @@ async function launch() {
   // Keep it available as its own slot while new games start upstairs.
   const streetSlot = requested.get('save') === 'street'
   const slot = streetSlot ? 'sgSave' : 'sgMarketSave'
+  const roll = guardRoll(slot)
   if (trial !== null) game.trial = trials[Number(trial)]
   game.countdown =
     !watching && !game.spotting && !game.outing && !game.trial && (!preference || preference === 'countdown')
@@ -304,19 +306,20 @@ async function launch() {
   }
   const save = (leaving = false) => {
     if (watching) return
-    saves.setItem('sgGuide', JSON.stringify(guide))
+    keepGuide(guide)
     hud.keepsakes?.flush()
     if (game.spotting || game.outing) return
     if (game.won) {
-      saves.removeItem(slot)
+      roll.clear()
       return
     }
     // A one-off pace in a launch URL is lost on a trip, even before the
     // player takes the first step. Keep it with this roll, not their defaults.
     if (game.trial || (!game.moving && game.elapsed === 0 && !(leaving && params.has('pace')))) return
     const { x, z, d, bank, yaw, count, elapsed, landmarks, sea, collectedIslands } = game
-    saves.setItem(
-      slot,
+    // An idle tab never writes, and a tab the player has left never
+    // replaces a roll that another tab has since continued.
+    roll.save(progress(game), () =>
       JSON.stringify({
         version: 4,
         deliveries: [...game.delivery.opened],
@@ -369,9 +372,9 @@ async function launch() {
     if (changing) return
     if (mode === undefined) {
       // A reset can follow a discovery before the six-second autosave.
-      saves.setItem('sgGuide', JSON.stringify(guide))
+      keepGuide(guide)
       hud.keepsakes?.flush()
-      if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
+      if (!game.trial && !game.spotting && !game.outing) roll.clear()
     } else save(true)
     if (!force && held(() => restart(mode, true))) return
     changing = true
@@ -543,7 +546,9 @@ async function launch() {
     hud.picked(t)
     if (t.k === -3) save()
   }
-  const restored = !watching && !game.spotting && !game.outing && !game.trial && readRoll(slot, game)
+  const rolling = !watching && !game.spotting && !game.outing && !game.trial
+  const restored = rolling && readRoll(slot, game)
+  if (rolling) roll.loaded(restored ? progress(restored) : undefined)
   if (restored) {
     const {
       taken,
@@ -913,9 +918,18 @@ async function launch() {
     if ((usingPad || game.countdown) && game.moving && !watch && !hud.paused) pause()
     else clear()
   })
+  // Another tab continued or reset this roll while the player was away.
+  // Pick it up here instead of playing on from a copy that can't be saved.
+  const catchUp = () => {
+    if (changing || document.hidden || !roll.superseded) return
+    changing = true
+    location.reload()
+  }
   addEventListener('focus', () => {
     inFocus = true
+    catchUp()
   })
+  addEventListener('pageshow', catchUp)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hud.ambient?.quiet()
@@ -923,7 +937,7 @@ async function launch() {
       pad.release()
       if (!watch && !hud.paused && game.moving) pause()
       if (!changing) save()
-    }
+    } else catchUp()
   })
   addEventListener('pagehide', (event) => {
     hud.cableTouch?.clear()

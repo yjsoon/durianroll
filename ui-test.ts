@@ -2527,8 +2527,10 @@ if (mode === 'offshore') {
   $('track').click()
   await step(3)
   assert(!$('target').hidden && !$('menu').open)
+  // An idle tab leaves the slot as stored. Another tab may be rolling it.
+  const untouched = data.get('sgMarketSave')
   window.dispatchEvent(new window.Event('pagehide'))
-  assert.equal(JSON.parse(data.get('sgMarketSave')!).sticky.length, 1)
+  assert.equal(data.get('sgMarketSave'), untouched)
   const g = game!
   const goal = g.focusIsland
   const chart = $('scaleChart')
@@ -2549,6 +2551,10 @@ if (mode === 'offshore') {
     assert.equal(g.focusIsland, goal)
     g.d = 3500
   }
+  // A pace change is the player's own. That save drops the invalid stickers.
+  $('pace').click()
+  window.dispatchEvent(new window.Event('pagehide'))
+  assert.equal(JSON.parse(data.get('sgMarketSave')!).sticky.length, 1)
 }
 if (mode === 'invalid') {
   assert.equal(game!.d, 0.6)

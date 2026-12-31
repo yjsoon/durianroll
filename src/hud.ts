@@ -35,6 +35,7 @@ import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item
 import { collection, ticket, Turntable } from './collection'
 import { Keepsakes } from './swarm/keepsakes/history'
 import { directions, shelf } from './swarm/keepsakes/shelf'
+import { keepGuide } from './swarm/parallel-save'
 import { haul } from './haul'
 import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
@@ -1418,7 +1419,7 @@ export class Hud {
       const result = which === 'result'
       if (result) {
         if (cable.newBest) saves.setItem(cable.key, String(cable.best))
-        saves.setItem('sgGuide', JSON.stringify(this.guide))
+        keepGuide(this.guide)
         this.keepsakes?.flush()
       }
       title = result ? g.result : cable.line.title
