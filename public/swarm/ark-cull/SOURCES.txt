@@ -1,0 +1,5 @@
+Ark Cull does not introduce art, audio, map data or other external assets.
+
+It partitions the seeded Mandai geometry already in Durian Roll. The existing
+route and artwork credits are in /swarm/mandai-wings/SOURCES.txt. The mesh builder
+uses Durian Roll's existing Art class and Three.js geometry and bounds.
