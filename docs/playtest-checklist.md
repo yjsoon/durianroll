@@ -11,6 +11,8 @@ Follow these checks in the playable build after changing the map, movement or mo
 - [x] Bump the red stool in the market when small. Come back when the hint says it fits. Check the bonus, Flick, bounced fruit, golden kopi, streak expiry and personal best.
 - [x] Leave the market, reach Marina Bay Sands at 1.36 km or larger, keep rolling and collect the surrounding islands. Confirm twenty-one offshore places before the mainland. Check timed and untimed play.
 
+- [x] Roll off the Bayfront boardwalk, release, bob, reverse and climb out. Check the camera, rim and visible submerged cargo at the Merlion, under the Helix and around Sentosa. Compare steering, dip and recovery at 20, 30, 60 and 120 Hz. Confirm that pausing the renderer leaves physics unchanged. Run `npm run test-buoyancy`, `npm run test-shore` and `npm run test-water`.
+
 ## Life at street level
 
 - [x] Watch a bus through a full junction. It must keep its size and use a smooth curve. Try a second heading near a stop and wait while stationary. `5be05e0`, site 21.

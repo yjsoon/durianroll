@@ -84,6 +84,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for eight short, untime
 
 - Roll with WASD or the arrow keys. Drag or press Q and E to look. Use the wheel or + and − to zoom. R returns to the arrival heading. Tap T to look back. Drag up to see the skyline. The pause menu has a steady camera option. Hold Shift or Space to boost.
 - Hold a direction for about four seconds to build momentum. Take a wide turn to carry that speed, ease off to coast or reverse to brake. A full run gives you 49% extra speed on the street and a gentler increase between tables and at sea. Boost still works on top. Steady camera removes the lens change and speed streaks.
+- At Bayfront, keep rolling after finding the otters. Let go in the water and watch the durian bob. It coasts farther here and turns in a wider arc. Pull back to brake, then steer into the bank to climb out. You can still pick things up while floating.
 - On a touchscreen, drag the left side to roll and the right side to look around. Drag farther on the left to boost. Double-tap on the right to turn around.
 - Standard gamepad 🎮 · Tap any button and release to connect. Roll and look with the left and right sticks. Boost with A or RT, Flick with X, turn with B, reset the camera with the right stick button. Use the D-pad to zoom (left or right) or to move through menus. A selects and B closes. Menu pauses, View opens your collection and Y opens the map. LB toggles Cruise and RB takes an exit. Vibration is optional in Pause on compatible controllers. The right stick spins a model. LB and RB browse the turntable. The browser may restrict gamepad access in embedded pages.
 - Try a **Flick** in the first aisle. Hold B or rest a finger on the right side before touching the left stick. Aim with the movement controls and release when the ring turns mint. Collect three different kinds of things in one dash for 300 points. Pull back to brake. Low obstacles give you a ramp and tall ones knock you back. Flick works on land outside cruise and slide rides.
@@ -154,6 +155,12 @@ Choose **Neighbourhood walks** from Pause or Time trials for eight short, untime
 | **Eco-Link@BKE** | **The forest over the BKE** |
 | ![Durian in the Woodlands lanes approaching the wildlife bridge](docs/images/eco-link.webp) | ![Planted hourglass bridge from above](docs/images/eco-air.webp) |
 | `?road=Eco+Link&cruise=1` | Find all three in the **Wildlife crossings** set. |
+| **Holiday snaps** | **A shower at Merlion Park** |
+| ![Souvenir trail at Merlion Park](docs/images/holiday-snaps.webp) | ![Rolling into the spray from the Merlion](docs/images/merlion-park.webp) |
+| Start at `/?walk=merlion` and take the camera along the river. | Roll into the falling jet. The stream breaks on the fruit and starts again as you leave. |
+| **Floating in the bay** | **A ride with the otters** |
+| ![Waterline showing the lower spikes under the surface](docs/images/underwater.webp) | ![Otters and other finds riding the durian towards the Helix](docs/images/floating.webp) |
+| Wait for the ripples to spread out. Try a slow turn, then boost. | Start at `/?walk=otters`. Keep going past the jetty and head for the Helix. |
 | **Ferry chase** | **Pasir Panjang** |
 | ![Spray coming off the durian as a fast ferry draws alongside](docs/images/ferry.webp) | ![A container terminal and green quay cranes along the waterfront](docs/images/port.webp) |
 | Turn hard in the strait to throw spray outside the bend. | In **Port call**, follow the gold marker. If no new type fits yet, it points to cargo that will help you grow. |
@@ -194,6 +201,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-bay` | Check the detailed and fallback Merlions, fountain contact, expressions and collection at 34.4 m |
+| `npm run test-buoyancy` | Compare entry, rebound, braking and shore exit at 20, 30, 60 and 120 Hz with and without drawing frames. Match the translucent surface against 50,310 shoreline samples. |
+| `npm run test-shore` | Test both quay edges, the wooden promenade, bridge decks and 16 overhead spans. |
 | `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Roll through all three ArtScience Museum ponds both ways. Check bridges, removed islands, sound, turns, ripple lifetime and pause |
 | `npm run test-harbour` | Check 7,078 port objects, hull clearances and motion. Steer through Port call at 20, 30 and 60 Hz |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
@@ -241,6 +250,10 @@ To capture a road, try `npm run capture -- --road KPE --hud --step 2 --frames 0,
 For the BKE underpass try `npm run capture -- --road "Eco Link" --clock 1 --metres 819 --hud --step 2 --frames 0,2,4,5,7,9,11 --out /tmp/bke`. The clock sets the starting time for traffic in seconds. The camera uses the same pitch as the location button in the game.
 
 ## World and limitations
+
+**Water** uses the same map for contact and the translucent surface. A spherical cap gives the displaced volume. Speed, waves and new cargo change how deeply the durian sits. Its vertical motion stays independent of the camera and building collisions. Water drag eases at larger scales so island hopping stays responsive. Street-level ponds and individual walkway edges disappear with their scenery.
+
+The WebGL renderer draws wind streaks on the existing sea and reservoir surfaces. A 32 by 32 grid around the player carries the bow wave and lets the shore show through. A small depth adjustment and a colour gradient keep the lower spikes and their cargo visible through that grid. The software renderer uses the same waves and contact tests with simpler per-triangle shading. There is no underwater map or live tide feed.
 
 The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 46 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles run on simulated schedules. The four terminals use mapped footprints. Terminal 5 is shown under construction. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). The cutaway has 83 cooked-food stalls upstairs and 259 market stalls below, matching [NEA’s stall counts](https://data.gov.sg/datasets/d_68a42f09f350881996d83f9cd73ab02f/view). Ten food stalls face the playable aisle. The layout, menus, prices, furniture, bridge across the light well and exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.
 
