@@ -18,7 +18,7 @@ interface Part {
   points: T.BufferAttribute
 }
 const shapes = new WeakMap<T.Object3D, Part[]>()
-function parts(root: T.Object3D) {
+export function parts(root: T.Object3D) {
   let entries = shapes.get(root)
   if (entries) return entries
   const result: Part[] = []

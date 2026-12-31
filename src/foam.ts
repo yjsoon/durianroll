@@ -55,6 +55,7 @@ export class Foam {
     ww: number,
     opacity: number,
     rim = false,
+    tint?: T.Color,
   ) {
     if (this.n >= cap * 4 || opacity < 0.018) return
     const i = this.n
@@ -64,8 +65,8 @@ export class Foam {
     p.setXYZ(i + 1, x + dx + wx, y, z + dz + wz)
     p.setXYZ(i + 2, u + du, v, w + dw)
     p.setXYZ(i + 3, u + du + wu, v, w + dw + ww)
-    const a = rim ? white : aqua,
-      b = white
+    const a = tint ?? (rim ? white : aqua),
+      b = tint ?? white
     const fade = (rim ? 0.86 : 0.095) * opacity
     c.setXYZW(i, a.r, a.g, a.b, fade)
     c.setXYZW(i + 1, b.r, b.g, b.b, opacity)

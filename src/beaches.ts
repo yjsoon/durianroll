@@ -178,7 +178,9 @@ export class Beaches {
       rgba[j * 4] = wet ? 77 : 249
       rgba[j * 4 + 1] = wet ? 210 : 188
       rgba[j * 4 + 2] = wet ? 183 : 104
-      rgba[j * 4 + 3] = wet ? 150 * smooth(-14, -1, d) : 255
+      // Lite shades an entire triangle from one vertex. Keep the signed
+      // shore-distance wash quiet enough to see the surface and wake.
+      rgba[j * 4 + 3] = wet ? 26 + 42 * smooth(-14, -1, d) : 255
     }
     geo.setAttribute('position', new T.BufferAttribute(position, 3))
     geo.setAttribute('normal', new T.BufferAttribute(normal, 3))

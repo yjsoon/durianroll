@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Art, white } from './art'
 import { corgi, hen, mynah, rooster } from './neighbours'
+import { flightFeathers } from './swarm/hitchhikers/wing'
 
 // One metre in the model is one nominal item span. Right is +X and
 // +Z is the flank closest to the camera in the collection viewer.
@@ -117,9 +118,15 @@ export function pet(kind: number, phase?: number, riding = false) {
       const rootX = fore > 0 ? 0.152 : -0.249,
         z = side * 0.103,
         step = t + (fore * side > 0 ? Math.PI : 0)
-      const x = phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
+      const paddle = riding && fore > 0
+      const stride = phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
+      const x = stride + (paddle ? 0.069 + 0.054 * sin(step) : 0)
       const high =
-        phase === undefined ? 0 : (short ? 0.052 : 0.076) * Math.max(0, cos(step)) + (riding ? 0.047 : 0)
+        phase === undefined
+          ? 0
+          : paddle
+            ? 0.044 + 0.048 * cos(step) + 0.022 * sin(step)
+            : (short ? 0.052 : 0.076) * Math.max(0, cos(step)) + (riding ? 0.047 : 0)
       const ankle: Pt = [rootX + x, 0.054 + high, z]
       const knee: Pt = [rootX + 0.39 * x - fore * (short ? 0.027 : 0.042), 0.51 * h + 0.49 * high, z]
       link(a, fore < 0 ? fur : bib, [rootX, h, z], knee, fore < 0 ? 0.153 : 0.117, 0.108)
@@ -192,7 +199,7 @@ export function pet(kind: number, phase?: number, riding = false) {
   return a.geo()
 }
 
-export function bird(kind: number, phase?: number, riding = false, peck = 0) {
+export function bird(kind: number, phase?: number, riding = false, peck = 0, fanOut?: number) {
   const a = new Art(),
     t = phase ?? 0.31
   const chicken = kind === hen || kind === rooster,
@@ -251,8 +258,13 @@ export function bird(kind: number, phase?: number, riding = false, peck = 0) {
   for (const s of sides) {
     // Each wing hinges at the shoulder. The tips unfold on the ride.
     const shoulder: Pt = [0.087, h + 0.107, s * 0.133]
-    const flap = riding ? 0.54 + 0.46 * sin(t * 2 + s * 0.085) : 0.017 * (1 + sin(t * 2))
     const k = a.p.length
+    if (fanOut !== undefined) {
+      flightFeathers(a, detail, s, shoulder[1], fanOut)
+      rot(a, k, shoulder, -s * (1 - fanOut) * 0.8, 0, s * (0.76 - 1.86 * fanOut))
+      continue
+    }
+    const flap = riding ? 0.54 + 0.46 * sin(t * 2 + s * 0.085) : 0.017 * (1 + sin(t * 2))
     a.add(soft, wing, -0.032, h + 0.042, s * 0.148, 0.507, 0.241, 0.126, 0, 0.033)
     for (let f = 0; f < 4; f++) {
       const x = -0.222 + 0.039 * f
@@ -366,7 +378,7 @@ export function bird(kind: number, phase?: number, riding = false, peck = 0) {
 // The long tail starts behind the pelvis, stays clear of the leading
 // hand and ends in a loose curl. Brows and a pale cheek ruff surround
 // the darker skin of the face.
-export function monkey(phase?: number) {
+export function monkey(phase?: number, riding = false) {
   const a = new Art(),
     t = phase ?? 0.14
   const hair = 0x836454,
@@ -399,8 +411,9 @@ export function monkey(phase?: number) {
       const x = fore === 1 ? 0.142 : -0.16,
         z = fore === 1 ? 0.083 : 0.078
       const wave = t + (fore * s === 1 ? Math.PI : 0)
-      const reach = phase === undefined ? fore * 0.016 : 0.086 * sin(wave)
-      const y = 0.028 + (phase === undefined ? 0 : 0.055 * Math.max(0, cos(wave)))
+      const grip = riding && fore === 1 ? (1 + sin(wave)) * 0.5 : 0
+      const reach = phase === undefined ? fore * 0.016 : 0.086 * sin(wave) + 0.14 * grip
+      const y = 0.028 + (phase === undefined ? 0 : 0.055 * Math.max(0, cos(wave))) + 0.113 * grip
       const foot: Pt = [x + reach, y, z * s],
         anchor: Pt = fore === 1 ? [...shoulder] : [...hip]
       anchor[2] = z * s

@@ -315,9 +315,12 @@ export function walker(style: number, phase: number, waiting = false, riding = f
     const ax = hx - forward * (running ? 0.065 : 0.014),
       az = (width - 0.003) * sign
     const wave = riding && !shade && !bag && !cup
-    const swing = Math.sin(phase * 2 + sign)
+    // Free palm above the head, then elbows down to catch balance.
+    // The other arm counterbalances unless it already holds something.
+    const raise = running || s === 5 ? forward : t
+    const swing = Math.sin(phase * 2 + sign * 0.38)
     const upper = wave
-      ? 1.69 + 0.42 * forward
+      ? 1.72 + 0.98 * raise
       : shade
         ? 0.16
         : bag
@@ -326,7 +329,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
             ? -0.22
             : -forward * (running ? 0.88 : 0.54) - 0.13
     const lower = wave
-      ? 2.64 + 0.54 * swing
+      ? 2.18 + 0.94 * raise + 0.36 * swing
       : shade
         ? 1.78
         : bag
@@ -336,10 +339,10 @@ export function walker(style: number, phase: number, waiting = false, riding = f
             : upper + (running ? 1.46 : 0.33)
     const ex = ax + 0.145 * Math.sin(upper),
       ey = sy - 0.145 * Math.cos(upper),
-      ez = az + (wave ? 0.094 : 0.034) * sign
+      ez = az + (wave ? 0.116 - 0.026 * raise : 0.034) * sign
     const wx = ex + 0.136 * Math.sin(lower),
       wy = ey - 0.136 * Math.cos(lower),
-      wz = ez + (wave ? 0.045 + 0.048 * swing : 0.02) * sign
+      wz = ez + (wave ? 0.055 + 0.081 * swing : 0.02) * sign
     // An upraised arm has no vertical section to loft. Turn the
     // sleeve all the way around the shoulder and cap both ends.
     const elbow: XYZ = [ex, ey, ez]
@@ -364,7 +367,10 @@ export function walker(style: number, phase: number, waiting = false, riding = f
     const v: XYZ = [wx, wy, wz]
     stroke(a, skirt ? shirt : skin, elbow, v, 0.072)
     a.add(pebble, skirt ? shirt : skin, ex, ey, ez, 0.073)
-    a.add(pebble, skin, ...v, 0.071, 0.086, 0.068)
+    if (wave) {
+      a.add(pebble, skin, ...v, 0.081, 0.123, 0.098, 0, lower)
+      a.add(dot, skin, wx + 0.041, wy, wz - sign * 0.019, 0.054, 0.064, 0.05)
+    } else a.add(pebble, skin, ...v, 0.071, 0.086, 0.068)
     if (bag) groceries(a, ...v)
     if (shade) parasol(a, ...v)
     if (running && sign === 1)

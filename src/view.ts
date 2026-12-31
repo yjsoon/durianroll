@@ -3,6 +3,8 @@ import { boat } from './swarm/wok-hei/food'
 import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
 import { pocketLandmark } from './landmarks'
 import { LoadContact } from './load-contact'
+import { feetOut } from './swarm/cargo-tumble/trophies'
+import { Clearance } from './swarm/cargo-tumble/clearance'
 import { Pile } from './cargo-draw'
 import { pocketRow } from './pocket-row'
 import { pocketBlock } from './pocket-block'
@@ -50,6 +52,7 @@ import { flyerPool } from './flyer-plan'
 import { surfaceHeight } from './buoyancy'
 import { Waterline } from './waterline'
 import { Wake } from './wake'
+import { WetWheels } from './swarm/wet-wheels'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
@@ -81,6 +84,7 @@ export class View {
   sunlight = new T.DirectionalLight(0xfff1d2, 2)
   shell = durian()
   readonly support = new LoadContact(this.shell)
+  private clearance = new Clearance()
   gleam = new Gleam()
   match = new MatchView()
   readonly skip = new Skipping()
@@ -124,6 +128,8 @@ export class View {
   markerGroup = new T.Group()
   waves = new T.Group()
   wake?: Wake
+  private wetWheels?: WetWheels
+  ferryTour = false
   private coast = new Coast()
   archipelago(t: number) {
     const g = this.game
@@ -253,12 +259,14 @@ export class View {
   }
   arrive() {
     this.wake?.clear(this.game)
+    this.wetWheels?.clear()
     this.homeYaw = this.game.yaw
     this.centreCamera()
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
     this.settleFruit()
     this.ride.reset()
     this.support.reset()
+    this.clearance.reset()
     this.skip.reset()
     this.chute = 0
     this.match.reset()
@@ -375,6 +383,7 @@ export class View {
       }
     } else return
     if (t.rail !== undefined) mesh.scale.set(t.rail / t.s, 2.6 / t.s, 2.6 / t.s)
+    if (t.k === 8) feetOut(mesh)
     mesh.traverse((o) => {
       o.castShadow = false
       o.receiveShadow = false
@@ -478,7 +487,7 @@ export class View {
     this.shell.scale.setScalar(d * (1 + this.pop + ride.impact * 0.035))
     this.expression.update(g, t, dt)
     placeFlights(this.flights, this.shell, cam, dt, t, false)
-    animateRiders(this.stickers, t)
+    animateRiders(this.stickers, t, g)
     positionCargo(this.stickers, d, false, g)
     this.pile?.update()
     this.sparks.update(dt, d)
@@ -723,10 +732,16 @@ export class View {
     if (this.victory) this.victory.pose(g.winTime)
     this.expression.update(g, t, dt)
     placeFlights(this.flights, this.shell, cam, dt, t, g.won)
-    animateRiders(this.stickers, t)
+    animateRiders(this.stickers, t, g)
     positionCargo(this.stickers, d, g.won, g)
     this.kopi?.update(dt)
-    this.support.place(this.grounding, this.stickers, d, dt, wet || g.sea || g.won || g.showcase > 0)
+    const free = wet || g.sea || g.won || g.showcase > 0
+    this.support.place(this.grounding, this.stickers, d, dt, free)
+    if (free) this.clearance.reset()
+    else this.clearance.fit(this, terrain, dt)
+    if (wet && !g.portRun && !this.ferryTour)
+      this.wetWheels ??= new WetWheels(this.scene, this.renderer instanceof LiteRenderer)
+    this.wetWheels?.update(g, this.shell, this.stickers, d, terrain + surfaceHeight(d), this.grounding.floor)
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
     this.pile?.update()
     const cut = !(this.renderer instanceof LiteRenderer)

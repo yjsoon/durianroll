@@ -1,4 +1,5 @@
 import { parkFlat } from './park-art'
+import { representative, trophy } from './swarm/cargo-tumble/trophies'
 import { keruing, petai, rhododendron, taro } from './forest-art'
 import { isLiving, isRider } from './neighbours'
 import { dabao, firstKueh } from './kueh'
@@ -110,7 +111,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
     const a = list[i].userData.item as Item
     if (family(a) === incoming) {
       doubles++
-      if (first < 0) first = i
+      if (first < 0 && !representative(list, i)) first = i
     }
   }
   if (doubles >= (t.k === -12 ? 1 : cap)) {
@@ -134,7 +135,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
   for (let i = 0; i < list.length; i++) {
     const data = list[i].userData,
       a = data.item as Item
-    if (a.k === -3 || a.id === 'LMarina Bay Sands') continue
+    if (a.k === -3 || a.id === 'LMarina Bay Sands' || representative(list, i)) continue
     const age = Math.max(0, time - data.at)
     const same = (copies.get(souvenirKey(a)) ?? 1) > 1
     const value =
@@ -162,6 +163,7 @@ export function clearSeat(v: T.Vector3, size: number) {
   return v.y < 0.75 || Math.abs(v.x + 0.064) > 0.315 || Math.abs(v.z) > 0.19 + size * 0.53
 }
 const candidate = new T.Vector3(),
+  localAxis = new T.Vector3(),
   ax = new T.Vector3()
 const inv = new T.Quaternion(),
   up = new T.Vector3(0, 1, 0)
@@ -185,6 +187,7 @@ export function landing(
     s = Math.sin(yaw),
     speed = Math.hypot(vx, vz)
   ax.set(vz, 0, -vx).normalize()
+  localAxis.copy(ax).applyQuaternion(inv)
   const n = stickers.length
   const side = n % 2 ? -1 : 1
   const big = rarity(t) >= 5
@@ -215,11 +218,14 @@ export function landing(
     let separation = 2.2
     for (const o of stickers) {
       const dir = o.userData.direction as T.Vector3
-      const width = (size + o.userData.original) * (o.userData.rider ? (alive ? 1.28 : 1.13) : 1)
+      const space = o.userData.rider ? (alive ? 1.28 : 1.13) : trophy(o.userData.item?.k) ? 1.16 : 1
+      const width = (size + o.userData.original) * space
       const score = (1 - candidate.dot(dir)) / (width * width)
       if (score < separation) separation = score
     }
-    const mark = separation * (1 + (near ? shoulder : 0) + rand() * 0.007)
+    // Put a stool in the rolling track rather than at the end of the axle.
+    const track = t.k === 8 ? 1 - 0.94 * candidate.dot(localAxis) ** 2 : 1
+    const mark = separation * track * (1 + (near ? shoulder : 0) + rand() * 0.007)
     if (mark > best) {
       best = mark
       obj.position.copy(candidate)
@@ -228,7 +234,7 @@ export function landing(
   obj.userData.direction = obj.position.clone()
   const long = t.k === -12 || t.k === -8 || t.k === -7 || t.k === 19
   obj.position.multiplyScalar(
-    alive
+    trophy(t.k) ? 0.548 : alive
       ? 0.536
       : narrow.has(t.k) || (t.k >= keruing && t.k <= taro) || t.k === 123
         ? 0.523
@@ -320,7 +326,7 @@ export function positionCargo(list: T.Object3D[], d: number, winning: boolean, g
                           ? 0.211
                           : 0.165
     const shrink = Math.min(1, a.d / d) ** 0.114
-    const size = Math.max(base, a.original * shrink)
+    const size = Math.max(trophy(it.k) ? 0.262 : base, a.original * shrink)
     o.scale.setScalar(size)
   }
 }

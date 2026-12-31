@@ -163,6 +163,11 @@ function tail(path: Knot[], motion?: Gait) {
     // Ripple along the chain by rotating each link instead of stretching it.
     if (cat) {
       turn.set(0.39 * sin(phase - 1.9 * f), 0.28 * cos(phase - 2.1 * f), 0.137 * sin(phase * 2 - 2.1 * f))
+      if (motion.carried) {
+        // Lift the hook on a startle; the white tip flicks after the root.
+        turn.z += f * (0.53 + 0.69 * sin(phase - 0.38 * f))
+        turn.x += 0.38 * sin(phase * 2 - f) * f
+      }
     } else {
       turn.set(0, 0.48 * sin(phase - 2.3 * f + 0.85), 0.039 * cos(phase * 2 - 2.5 * f))
     }

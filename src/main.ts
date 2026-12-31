@@ -194,6 +194,7 @@ async function launch() {
     document.fonts.ready,
   ])
   const view = interior ?? new View(game)
+  view.ferryTour = tour === 'ferry'
   const [data, { sky }, network] = await dataLoading
   el('loadtext').textContent = 'Loading buildings and streets…'
   const map = new IslandMap(view.scene, game, data, sky)
