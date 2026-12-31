@@ -26,6 +26,8 @@ mall and entrance databases, recipes, sources and additional credits.
 
 Visitor references for station levels, destinations and service patterns:
 https://landtransportguru.net/orchard-station/
+The playable interchange is Orchard NS22/TE14. The next link describes
+nearby Orchard Boulevard TE13, one stop along the line.
 https://www.lta.gov.sg/map/mrt/TEL/TE13.html
 https://www.lta.gov.sg/content/ltagov/en/newsroom/2024/9/media-replies/public-transport---keeping-it-convenient--affordable.html
 

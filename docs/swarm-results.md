@@ -4,7 +4,7 @@ All ten branches from the [December assignments](ten-teams.md) are ancestors of 
 
 ## Try an outing
 
-Open **Pause → Day trips** or **Time trials → Day trips**. Choose a card or filter the twelve by stamp. **Back to my roll** returns to the slot you left. These are separate outings. A stamp survives a restart, but leaving a trip abandons that outing. For local play append `?trip=<slug>` to the game URL. The slug is the last part of each branch name.
+Open **Pause → Day trips** or **Time trials → Day trips**. Choose a card or filter the outings by stamp. **Back to my roll** returns to the slot you left. These are separate outings. A stamp survives a restart, but leaving a trip abandons that outing. For local play append `?trip=<slug>` to the game URL. The slug is the last part of each branch name.
 
 | Project and guide | Branch and incoming tip | What to try | Check from main |
 | --- | --- | --- | --- |

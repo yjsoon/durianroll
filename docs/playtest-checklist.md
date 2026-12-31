@@ -44,7 +44,7 @@ Follow these checks in the playable build after changing the map, movement or mo
 
 ## Day trips
 
-- [x] From Time trials and Pause, check all twelve pictured trips. Toggle All, Stamped and To try. Check partial and complete stamp counts. Verify countdown and Free Play with the market and street slots. Visit, pause, exit and resume the same game. A trip stamp never consumes the original clock.
+- [x] From Time trials and Pause, check all fifteen pictured trips. Toggle All, Stamped and To try. Check partial and complete stamp counts. Verify countdown and Free Play with the market and street slots. Visit, pause, exit and resume the same game. A trip stamp never consumes the original clock.
 - [x] At Orchard, enter through Exit 7. Miss departures and catch the next train in each direction. Take lifts and both sets of escalators. Turn the camera towards the tracks on the way down and towards the brown line on the way up. Verify the name on a postcard while underground.
 - [x] At Jewel, find a gold suitcase on each carousel, gather three orchids and wait at the Skytrain marker. Leave with cargo attached. Steer a large load out through the bridge. Verify that two far-apart taps never reverse the camera. Lose graphics while rolling. Resume by controller without exiting the trip.
 - [x] At Robertson Quay, cross Read Bridge and find the letter at the Fullerton. Follow a wake for two seconds. On the giant return take eight bumboats. Verify the map, pause and audio controls, the depth of the water and the removal of old wakes.
@@ -54,7 +54,7 @@ Follow these checks in the playable build after changing the map, movement or mo
 - [x] Load, undo and reload a ship at Pasir Panjang. Miss the tug and intercept it on a later turn. Check the giant exit. Follow all three spotting pads at Seletar.
 - [x] Complete three deliveries at Tekka and turn back for trays. Serve three iced orders, then the three hot cups. Compare against the ordinary roll. Check the no-added-sugar choice.
 - [x] Land a Trick lines jump, find five Soundwalk events, and take 14, 2B and 15A in Junction Rally. Check the missed-window or missed-turn cases.
-- [ ] Verify all twelve day trips on a real touch phone, including the stamp grid, landscape rotation and account-gated live-site entry. Portrait renders and DOM dispatch cover only part of this test.
+- [ ] Verify all fifteen day trips on a real touch phone, including the stamp grid, landscape rotation and account-gated live-site entry. Portrait renders and DOM dispatch cover only part of this test.
 
 ## Release checks
 

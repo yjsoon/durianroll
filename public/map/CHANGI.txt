@@ -6,6 +6,12 @@ https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
 
+The game includes the extracted geometry in src/changi.json.
+https://github.com/yjsoon/durianroll/blob/main/src/changi.json
+The source download changes over time. This layer does not record a date
+or checksum for the original BBBike file. Use the packaged geometry from
+the same game revision to reproduce the playable airport.
+
 The snapshot has three runways, 796 taxiway ways, 179 apron polygons,
 298 parking lines, 132 gate points and 87 jet bridge ways. The four
 terminal outlines include their piers. Gate numbers and pier layouts

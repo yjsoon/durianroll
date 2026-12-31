@@ -253,7 +253,8 @@ See PASSAGES.txt for the CBD driveways and arcade plans at
 https://github.com/yjsoon/durianroll/blob/main/src/cbd-arcades.json
 
 Shopping streets and upper floors
-See MALLS.txt for the 29 sites, adapted data, sources and layout.
+MALLS.txt describes the 29 plans in mall-plans.json plus the separate
+ION Orchard model in orchard.json. It includes data sources and layout.
 
 Additional footbridges and cycle crossings
 See FOOTBRIDGES.txt for the OSM extract, measured paths, inferred

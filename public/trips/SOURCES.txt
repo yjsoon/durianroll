@@ -70,5 +70,15 @@ Junction Rally   /   ECP to KPE and PIE
 /map/expressways.bin
 https://www.lta.gov.sg/content/ltagov/en/getting_around/driving_in_singapore/expressways.html
 
+Feathers over Mandai   /   Bird Paradise
+/swarm/mandai-wings/SOURCES.txt
+
+Last ferry to Lazarus   /   Marina South Pier and St John’s
+/swarm/southern-ferry/SOURCES.txt
+/swarm/southern-ferry/shore.json
+
+Start the Kallang Wave   /   Stadium MRT and the National Stadium
+/swarm/kallang-wave/SOURCES.txt
+
 Design notes and source references for each trip
 https://github.com/yjsoon/durianroll/tree/main/tools/swarm

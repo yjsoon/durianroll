@@ -26,7 +26,8 @@ for the map archive, source licences and processing details.
 The game uses the Fly Around SG map and its OSM building parts.
 https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/public/island/t
 
-For these 39 sites we matched tower parts to the low podiums and trimmed
+The packaged index contains 46 sites. For the original 39 we matched
+tower parts to the low podiums and trimmed
 small recesses from the outlines. Some podium footprints extend under a
 second tower. The IOI complex and the two Marina One offices each form a
 single pickup. The game folds two extra parts of One Raffles Place Tower 2
