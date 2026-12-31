@@ -96,6 +96,9 @@ export class Relief {
     }
     uv.needsUpdate = true
   }
+  private distance(s: Patch) {
+    return Math.hypot(this.nextX - ox - span * (s.i + 0.5), this.nextZ - oz - span * (s.j + 0.5))
+  }
   private ensure(x: number, z: number, sea: boolean) {
     if (!this.requested && performance.now() >= this.retryAt) {
       this.requested = true
@@ -111,21 +114,28 @@ export class Relief {
           this.requested = false
         })
     }
-    if (sea || Math.hypot(x - this.nextX, z - this.nextZ) < 450) return
-    this.nextX = x
-    this.nextZ = z
+    // Offshore, only the shared overview is drawn. Evict once through
+    // the normal distance check and invalidate any outstanding decodes.
+    if (sea ? this.nextX === Infinity : Math.hypot(x - this.nextX, z - this.nextZ) < 450) return
+    this.nextX = sea ? Infinity : x
+    this.nextZ = sea ? Infinity : z
     for (const s of this.patches) {
-      const dist = Math.hypot(x - ox - span * (s.i + 0.5), z - oz - span * (s.j + 0.5))
+      const dist = this.distance(s)
       if (dist < 6100 && !s.detail && !s.pending) {
         s.pending = true
         void tileReader
           .read(s.id)
-          .then((img) => this.apply(s, tile(img)))
+          .then((img) => {
+            if (this.distance(s) <= 7550) this.apply(s, tile(img))
+          })
           .catch(() => {})
           .finally(() => {
             s.pending = false
           })
       } else if (dist > 7550 && s.detail) {
+        // The last uploaded map also lives in this patch's material uniforms.
+        // A hidden patch won't draw again to replace that reference.
+        s.mesh.material.dispose()
         s.detail.dispose()
         this.apply(s)
       }

@@ -1,5 +1,6 @@
 import { lionCopy } from './merlion'
 import { boat } from './swarm/wok-hei/food'
+import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
 import { pocketLandmark } from './landmarks'
 import { LoadContact } from './load-contact'
 import { Pile } from './cargo-draw'
@@ -188,6 +189,7 @@ export class View {
     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
     if (renderer instanceof T.WebGLRenderer) {
+      renderer.domElement.addEventListener('webglcontextlost', () => releaseBuffers(renderer, this.scene, this.shell))
       this.pile = new Pile((sheet) => this.waterline.use(sheet))
       this.shell.add(this.pile.root)
     }
@@ -225,10 +227,12 @@ export class View {
   private boostFov = 0
   resize() {
     this.pendingRatio = 0
-    this.renderer.setPixelRatio(
-      Math.min(devicePixelRatio, this.ratioCap, Math.sqrt(2500000 / (innerWidth * innerHeight))),
-    )
-    this.renderer.setSize(innerWidth, innerHeight)
+    const ratio = Math.min(devicePixelRatio, this.ratioCap, Math.sqrt(2500000 / (innerWidth * innerHeight)))
+    if (this.renderer instanceof T.WebGLRenderer) sizeCanvas(this.renderer, innerWidth, innerHeight, ratio)
+    else {
+      this.renderer.setPixelRatio(ratio)
+      this.renderer.setSize(innerWidth, innerHeight)
+    }
     this.camera.aspect = innerWidth / innerHeight
     this.camera.fov = this.baseFov = this.camera.aspect < 0.9 ? clamp(52 / this.camera.aspect, 69, 98) : 62
     this.camera.updateProjectionMatrix()

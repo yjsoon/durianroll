@@ -94,13 +94,17 @@ export class LiteRenderer {
   }
   setSize(width: number, height: number) {
     const c = this.domElement
-    c.width = this.w = Math.max(1, Math.round(width * this.ratio))
-    c.height = this.h = Math.max(1, Math.round(height * this.ratio))
     c.style.width = width + 'px'
     c.style.height = height + 'px'
+    const w = Math.max(1, Math.round(width * this.ratio))
+    const h = Math.max(1, Math.round(height * this.ratio))
+    // Even assigning the same canvas dimensions erases a paused frame.
+    if (w === this.w && h === this.h) return
+    c.width = this.w = w
+    c.height = this.h = h
     this.image = this.ctx.createImageData(this.w, this.h)
     this.buf = new Uint32Array(this.image.data.buffer)
-    this.depth = new Float32Array(this.buf.length)
+    if (this.depth?.length !== this.buf.length) this.depth = new Float32Array(this.buf.length)
   }
   render(scene: T.Scene, camera: T.PerspectiveCamera) {
     camera.updateMatrixWorld()
