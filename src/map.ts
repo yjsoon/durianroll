@@ -91,6 +91,7 @@ function streetTreeWidth(s: Item, height: number) {
   const h = height / s.s
   if (s.crown) {
     const [radius, kind] = s.crown
+    if (kind >= 10) return ((h > (kind === 13 ? 0.61 : 0.36) ? 1.13 : 0.15) * radius) / s.s
     if (kind === 9) return ((h > 0.386 ? 1.23 : h < 0.12 ? 0.28 : 0.132) * radius) / s.s
     return ((kind >= 7 || h > (kind === 6 ? 0.66 : 0.39) ? 1.22 : 0.092) * radius) / s.s
   }
@@ -802,13 +803,23 @@ export class IslandMap {
       .catch(() => {
         /* Basic blocks and their collision heights are always available. */
       })
-    void load<Greenery>('greenery')
+    const groves = (this.game.groves = new Groves())
+    for (const name of ['greenery', 'park-canopy'])
+      void load<Greenery>(name)
+        .then((data) => {
+          groves.add(data)
+          this.dirty = true
+        })
+        .catch(() => {
+          /* Basic street trees still come with each neighbourhood. */
+        })
+    void load<Greenery>('park-meadow')
       .then((data) => {
-        this.game.groves = new Groves(data)
-        this.dirty = true
+        if (this.woodland) this.woodland.meadow = data
+        this.propsDirty = true
       })
       .catch(() => {
-        /* Basic street trees still come with each neighbourhood. */
+        /* Low flowers and grasses have no collisions. */
       })
     void load<Forest>('canopy')
       .then((data) => {
@@ -1482,6 +1493,7 @@ export class IslandMap {
     for (const m of this.props.values()) m.count = 0
     this.plates.begin()
     this.woodland?.begin()
+    if (!this.indoor) this.woodland?.grass(g.x, g.z, d)
     this.stopSigns.begin()
     this.obstacles.length = 0
     this.hoods.length = 0

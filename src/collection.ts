@@ -20,6 +20,8 @@ import { harbourTypes } from './harbour'
 import { portModel } from './ships'
 import { types, airSize } from './aviation'
 import { airModel } from './jets'
+import { parkSpecies } from './groves'
+import { parkSpecimen } from './park-canopy'
 import { parkFlat } from './park-art'
 import { forestModel, trailMarker } from './forest-art'
 import { specs, model, bus } from './props'
@@ -279,6 +281,24 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
           : [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k)
             ? -0.57
             : 0.16,
+    )
+  }
+  // The layer varies from 5 to 26 metres. Show the smallest specimen
+  // a player can actually collect for each silhouette.
+  const treeStories = [
+    'A shower of yellow flowers breaks up the green of a park canopy. The smallest examples fit at 20 m.',
+    'Look for the pink clusters on the high branches. They stand out against the paths in Bishan.',
+    'A curved stem and a fan of long fronds. Head for the coast to find one by a beach path.',
+    'Tall and narrow with tiers of fine foliage. Look along the shore at East Coast Park.',
+  ]
+  for (const [i, story] of treeStories.entries()) {
+    add(
+      parkSpecies[i + 1],
+      5,
+      () => parkSpecimen(i + 11),
+      story + ' The game estimates the species and height.',
+      false,
+      -0.51,
     )
   }
   add(

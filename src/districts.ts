@@ -7,6 +7,7 @@ import { terminals } from './terminals'
 import { civic } from './civic'
 import { jelutongTower } from './forest-tower'
 import { landmarks } from './landmarks'
+import { parkKind, parkSpecies } from './groves'
 import type { Item } from './items'
 import { ionBase, ionRadius } from './orchard'
 import { malls } from './malls'
@@ -58,6 +59,8 @@ export const isFind = (it: Item) =>
     1, 2, 3, 5, 6, 9, 10, 11, 13, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 35, 39, 42, 43, 44,
   ].includes(it.k)
 export function shortName(t: Item) {
+  const kind = parkKind(t)
+  if (kind !== undefined) return parkSpecies[kind - 10]
   if (t.k === -1) return cbd.get(t.idx!)?.short ?? malls.get(t.idx!)?.short ?? t.name
   if (t.k === -2) return civicByName.get(t.name)?.short ?? t.name
   if (t.k === 19 && t.route) return 'Bus ' + t.route
@@ -68,6 +71,8 @@ export function shortName(t: Item) {
 }
 
 export function souvenirKey(t: Item) {
+  const kind = parkKind(t)
+  if (kind !== undefined && kind !== 10) return t.name
   if (t.k === gondola || t.k === -7 || t.k === -8 || isAir(t) || isPort(t)) return t.name
   if (t.k === 19 && t.route) return 'bus/' + t.route + '/' + t.dest
   if (t.k === 35) return t.name
@@ -78,6 +83,6 @@ export function souvenirKey(t: Item) {
 // Item instances may carry a large lane graph or the full coastline. Store
 // only the immutable information needed to reconstruct a find on reload.
 export function keepsake(i: Item): Item {
-  const { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift } = i
-  return { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift }
+  const { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift, crown } = i
+  return { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift, crown }
 }

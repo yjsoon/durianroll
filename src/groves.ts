@@ -1,14 +1,51 @@
-/** Dense trees by major roads. Coordinates are integer metres in 256 m
- * cells. Decode only the neighbourhood in view and reuse the same objects
+/** Roadside and urban park trees use integer metres in 256 m cells.
+ * Decode only the neighbourhood in view and reuse the same objects
  * for obstacle response, collection, bending, and display. */
 import { makeProp, type Item } from './items'
 import { clamp } from './geo'
 
 export type Greenery = Record<string, number[]>
 const cell = 256
+export const parkSpecies = [
+  'Rain tree',
+  'Yellow flame',
+  'Pink trumpet tree',
+  'Coconut palm',
+  'Casuarina',
+] as const
+
+// Validate older saves as well as the current map. Some k17/18 trees use
+// a different crown or carry only the species' default geometry.
+export function parkKind(t: Item): number | undefined {
+  if ((t.k !== 17 && t.k !== 18) || !Array.isArray(t.crown)) return
+  const [radius, kind] = t.crown
+  if (
+    Number.isFinite(radius) &&
+    radius > 0 &&
+    radius <= 7.4 &&
+    Number.isInteger(kind) &&
+    kind >= 10 &&
+    kind <= 14
+  )
+    return kind
+}
+
 export class Groves {
   private ready = new Map<string, Item[]>()
-  constructor(private raw: Greenery) {}
+  private raw: Greenery
+  constructor(data: Greenery = {}) {
+    this.raw = { ...data }
+  }
+  // Layers arrive independently. Keep decoded cells outside their overlap
+  // and preserve roadside-before-park pickup order in a shared cell.
+  add(layer: Greenery) {
+    for (const [key, list] of Object.entries(layer)) {
+      const prev = this.raw[key]
+      if (!prev) this.raw[key] = list
+      else this.raw[key] = list[4] >= 10 ? prev.concat(list) : list.concat(prev)
+      this.ready.delete(key)
+    }
+  }
   private unpack(i: number, j: number, key: string) {
     const cached = this.ready.get(key)
     if (cached) return cached
@@ -21,14 +58,15 @@ export class Groves {
       const h = data[k + 2],
         kind = data[k + 4]
       const t = makeProp(
-        'grove/' + x + '/' + z,
-        kind === 6 ? 17 : 18,
+        (kind >= 10 ? 'park/' : 'grove/') + x + '/' + z,
+        kind === 6 || kind === 13 ? 17 : 18,
         x,
         z,
         ((x * 17 + z * 7) % 131) * 0.154,
         h,
       )
       t.crown = [clamp(data[k + 3] * 0.1, 1.2, Math.min(7.4, h * 0.61)), kind]
+      if (kind >= 10 && kind <= 14) t.name = parkSpecies[kind - 10]
       items.push(t)
     }
     if (this.ready.size >= 48) this.ready.delete(this.ready.keys().next().value!)

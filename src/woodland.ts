@@ -1,8 +1,9 @@
-/** Street-scale roadside trees. Spend geometry on the first rows the
- * player drives past. Beyond those, vary the tint and width of two simple
- * volumes. Both passes are instanced and share the same ground position. */
+/** Street-scale trees and park meadows. Spend geometry on the closest
+ * rows and keep the same ground position across instanced passes. */
 import type { VisibleRows } from './visible-rows'
 import * as T from 'three'
+import type { Greenery } from './groves'
+import { parkCanopy, parkForm, parkGrass } from './park-canopy'
 import { rainforestTree } from './forest-canopy'
 import { Art, mat } from './art'
 import { smooth } from './geo'
@@ -11,6 +12,7 @@ import type { Item } from './items'
 const ico = new T.IcosahedronGeometry(0.5)
 const stalk = new T.CylinderGeometry(0.38, 0.55, 1, 5, 1, true)
 function tree(form: number) {
+  if (form >= 10) return parkCanopy(form)
   if (form >= 5) return rainforestTree(form)
   const a = new Art()
   const forest = form === 1 || form === 2
@@ -85,6 +87,7 @@ function batch(geo: T.BufferGeometry, material: T.Material, count: number) {
   return m
 }
 export class Woodland {
+  meadow?: Greenery
   private models = new Map<number, T.InstancedMesh>()
   private shade = batch(
     new T.CircleGeometry(1, 8).rotateX(-Math.PI / 2),
@@ -99,16 +102,56 @@ export class Woodland {
     this.shade.count = 0
     for (const m of this.models.values()) m.count = 0
   }
+  // Soft verges need no gameplay items or camera obstacles. Both batches
+  // reuse the same instancing and frustum selection as the tree crowns.
+  grass(x: number, z: number, d: number) {
+    if (!this.meadow || d >= 17) return
+    const amount = 1 - smooth(9, 17, d)
+    const reach = 74
+    const ob = this.tmp
+    for (let i = Math.floor((x - reach) / 256); i <= Math.floor((x + reach) / 256); i++) {
+      for (let j = Math.floor((z - reach) / 256); j <= Math.floor((z + reach) / 256); j++) {
+        const pts = this.meadow[i + '_' + j]
+        if (!pts) continue
+        for (let k = 0; k < pts.length; k += 2) {
+          const u = i * 256 + pts[k],
+            v = j * 256 + pts[k + 1]
+          const gap = (u - x) ** 2 + (v - z) ** 2
+          if (gap > reach ** 2) continue
+          const seed = Math.abs(u * 179 + v * 223 + u * v * 3)
+          const scale = amount * (1 - smooth(44 ** 2, reach ** 2, gap)) * (0.81 + (seed % 17) * 0.032)
+          if (scale < 0.08) continue
+          const flowers = (seed >> 3) % 7 < 2,
+            key = flowers ? -2 : -1
+          let mesh = this.models.get(key)
+          if (!mesh) {
+            mesh = batch(parkGrass(flowers), mat, 336)
+            this.models.set(key, mesh)
+            mesh.name = flowers ? 'Park wildflowers' : 'Park grass'
+            this.scene.add(mesh)
+          }
+          if (mesh.count >= mesh.instanceMatrix.count) continue
+          ob.rotation.set(0, (seed % 157) * 0.04, 0)
+          ob.position.set(u, -0.059, v)
+          ob.scale.set(scale, scale, scale)
+          ob.updateMatrix()
+          mesh.setMatrixAt(mesh.count++, ob.matrix)
+        }
+      }
+    }
+  }
   draw(it: Item, distance: number, d: number, obstacles: Obstacle[]) {
     const [r, kind] = it.crown!
-    const dense = kind >= 7,
+    const park = kind >= 10,
+      dense = !park && kind >= 7,
       h = it.s
     const maxDistance = 268 + Math.min(100, d * 1.84)
     const fade = (1 - smooth(maxDistance - 91, maxDistance, distance)) * (1 - smooth(90, 150, d))
     if (fade < 0.045) return
     const seed = Math.abs(Math.round(it.x * 17 + it.z * 37))
-    const form =
-      kind === 9
+    const form = park
+      ? parkForm(kind, distance, d, seed)
+      : kind === 9
         ? distance > 38 + (seed % 19) || d > 18
           ? 7
           : 5 + ((seed >> 2) % 2)
@@ -121,9 +164,21 @@ export class Woodland {
               : 0
     let mesh = this.models.get(form)
     if (!mesh) {
-      mesh = batch(tree(form), mat, form === 4 ? 2800 : 1100)
+      // The densest far rain-tree stand holds about 1,140 instances.
+      const count = park
+        ? form === 30
+          ? 1450
+          : form >= 30
+            ? 700
+            : form >= 20
+              ? 384
+              : 112
+        : form === 4
+          ? 2800
+          : 1100
+      mesh = batch(tree(form), mat, count)
       this.models.set(form, mesh)
-      mesh.name = 'Roadside foliage ' + form
+      mesh.name = (park ? 'Park foliage ' : 'Roadside foliage ') + form
       this.scene.add(mesh)
     }
     if (mesh.count >= mesh.instanceMatrix.count) return

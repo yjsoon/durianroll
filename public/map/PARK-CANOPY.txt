@@ -1,0 +1,110 @@
+Durian Roll | Singapore park trees and wildflowers
+
+The urban park layer adds 32,010 illustrated trees. Around the open lawns
+at Bishan–Ang Mo Kio Park, look for umbrella-shaped rain trees, golden
+yellow flames and the pink blooms of trumpet trees. Along the coast,
+look for the curving trunks of coconut palms and the narrower crowns of
+casuarinas. These are game interpretations of common forms. The canopy
+samples estimate positions and heights. Species, flowering cycles and the
+17,697 clusters of low grass and wildflowers are artistic choices.
+
+Government data
+Contains information from the following data.gov.sg datasets accessed
+on 31 December 2026, made available under the terms of the Singapore
+Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+National Parks Board
+NParks Parks and Nature Reserves
+https://data.gov.sg/datasets/d_77d7ec97be83d44f61b85454f844382f/view
+Save as nparks_reserves.geojson
+NParks Tracks_New
+https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view
+Save as public_tracks.geojson
+Park Facilities
+https://data.gov.sg/datasets/d_14d807e20158338fd578c2913953516e/view
+Save as park_facilities.geojson
+
+Urban Redevelopment Authority
+Master Plan 2025 SDCP Park layer NEW
+https://data.gov.sg/datasets/d_3fad8acbb848e6a3aad053cc438815da/view
+Save as mp25_parks.geojson
+Master Plan 2025 Nature Reserve and National Park Boundary Layer
+https://data.gov.sg/datasets/d_2adb77a24a0bf1a51f026ba6633e2480/view
+Save as nature_plan.geojson
+
+Additional map sources
+Inferred canopy samples from Fly Around SG by garfield-oo7 and
+contributors, revision c8254746c3e579b1c9bb9a5f6f60780d47d1383d.
+https://github.com/garfield-oo7/fly-around-sg
+Estimated heights from High Resolution Canopy Height Maps by Meta
+and World Resources Institute, 2024. Source imagery © 2016 Maxar.
+https://registry.opendata.aws/dataforgood-fb-forests/
+Land classes from ESA WorldCover 10 m 2021 v200, Zanaga et al.
+© ESA WorldCover project 2021. Contains modified Copernicus Sentinel
+data (2021) processed by the WorldCover consortium.
+https://doi.org/10.5281/zenodo.7254221
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+The positioning pass also uses Durian Roll's water, street and building
+database, railway, pavements, grounds, heritage trees, reserve trails and
+the SingaRide survey. Source details and credits are in /map/CREDITS.txt,
+RIDE.txt, EXPRESSWAYS.txt, GROUNDS.txt, NEIGHBOURHOODS.txt, VERGES.txt,
+FOREST.txt and HABITATS.txt. Map © OpenStreetMap contributors. The
+database including our adaptations is available under the Open Database
+Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/blob/main/public/map/park-canopy.bin
+https://github.com/yjsoon/durianroll/blob/main/public/map/park-meadow.bin
+
+Illustration references
+The existing NParks heritage tree register in src/heritage.json includes
+rain trees, yellow flames and trumpet trees. Surveyed heritage trees retain
+their own locations and models. NParks highlights the coconut palms and
+casuarinas at East Coast Park and Townsville stylo, a small wildflower, at
+Bishan–Ang Mo Kio Park. All meshes were drawn in code for the game.
+https://www.nparks.gov.sg/visit/parks/east-coast-park
+https://www.nparks.gov.sg/visit/parks/bishan-ang-mo-kio-park
+https://www.nparks.gov.sg/florafaunaweb/flora/5/0/5056
+
+Conversion
+Put the five GeoJSON files in a single folder. Keep the layers listed
+above in public/map. From the Durian Roll repository root, install
+the Node development dependencies with npm ci. Use Python 3.11 or
+newer with NumPy, Shapely 2.1 or newer and pyproj. The original build
+used Python 3.12.14, NumPy 2.6.0, Shapely 2.2.0, GEOS 3.14.1 and pyproj
+3.7.2. No Python packages or map service credentials are needed to play.
+
+python -B public/map/build_park_canopy.py path/to/fly-around-sg path/to/data
+node --import tsx park-canopy-test.ts
+npm run test-walks
+
+Pass --check to the Python command for byte comparison. Both outputs
+are optional gzip-compressed JSON. Keys name 256 m cells i_j. Position
+values are integer metres east and south of the cell corner, relative
+to the map origin 103.856 E, 1.285 N.
+
+park-canopy.bin uses groups of five integers per tree. Each group gives
+local x, local z, height in metres, crown radius in decimetres and form
+10 rain tree, 11 yellow flame, 12 pink trumpet tree, 13 coconut palm or
+14 casuarina. park-meadow.bin uses x,z pairs for soft grass and flowers.
+The engine selects the flowers by a deterministic position hash.
+
+A park requires at least 540 m of public walking tracks under one name.
+Combine existing NParks outlines and URA park polygons of at least
+5,000 square metres. Take only the first t0 samples from each 512 m Fly
+Around SG tile within this mask and 141 m of the tracks. Round heights
+to 5–26 m, omitting shorter samples. Reject trunks near marked paths,
+facilities, housing, roads, courts, water and the existing reserve and
+verge trees. Retain taller samples first, with a minimum 9.3 m between
+new trunks. The soft layer takes separate samples along both sides of
+the same walks. Those plants have no collision body.
+
+Input SHA-256
+1db0f51908570cc2a0aebf7a366745ea16ebcdfe1d6bcef41d3363448bfee3fb  nparks_reserves.geojson
+294af65effe1a8a8788a953a40f7b6efebb730cc9e05b4d2aeeb34398625c41e  mp25_parks.geojson
+ea6a66622881d314482340c58b50b581f86bd0e7e2fec60b900122a5e8ca15f6  park_facilities.geojson
+9b7d3781cf93e5efd1ffbcfaf6d7d2448add6f8fb275f29e2d689b1755449a95  nature_plan.geojson
+b9aff1b3702d60e5adb87cdd02f41dc6e838bdce0983b2ac22deb1ba00ab0d4d  public_tracks.geojson

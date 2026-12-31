@@ -108,6 +108,16 @@ try {
   assert(port.movers.every((m) => port.routes[m[1]].length >= 2))
   const greenery = await load<import('./src/groves').Greenery>('greenery')
   assert(Object.keys(greenery).length > 1000)
+  for (const [key, stride, target] of [
+    ['park-canopy', 5, 32010],
+    ['park-meadow', 2, 17697],
+  ] as const) {
+    const extra = await load<import('./src/groves').Greenery>(key)
+    assert.equal(
+      Object.values(extra).reduce((n, q) => n + q.length / stride, 0),
+      target,
+    )
+  }
   assert(Object.values(greenery).every((rows) => rows.length > 0 && rows.length % 5 === 0))
   const [areaNames, elevations, heights] = await load<import('./src/rows').Streetscape>('rows')
   assert(areaNames.includes('Joo Chiat Road') && elevations.length > 7100 && heights.length > 600)

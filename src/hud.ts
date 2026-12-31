@@ -2078,6 +2078,7 @@ export class Hud {
    <p>Estate paths and courts use Fly Around SG and OpenStreetMap. Contains HDB Car Parks Outlines and Carpark Information, URA Parking Lot, NParks Park Facilities and NEA Recycling Bins via data.gov.sg. <a href="/map/GROUNDS.txt" target="_blank">Sources, estimates and licences</a>.</p>
    <p>Walkers and animals are simulated. Paths and neighbourhood types use NParks, URA and LTA data via data.gov.sg, Fly Around SG, SingaRide and OpenStreetMap. <a href="/map/HABITATS.txt" target="_blank">Paths, estimates and sources</a>.</p>
    <p>Park names and visit points use NParks paths, parks and nature reserves and URA Master Plan 2025 parks via data.gov.sg. <a href="/map/PARKS.txt" target="_blank">Park names and sources</a>.</p>
+   <p>Extra park trees use estimated canopy positions and heights. Flowering, species and grass are illustrative. <a href="/map/PARK-CANOPY.txt" target="_blank">Park canopy data and licences</a>.</p>
    <p><a href="/map/CRUMBS.txt" target="_blank">Small street finds</a> follow mapped public footpaths, parks and estate approaches. The items are invented.</p>
    <p>The <a href="/map/FOREST.txt" target="_blank">rainforest trails</a> use NParks paths and amenities, URA reserve boundaries and trees from Fly Around SG. The forest and wildlife are illustrated.</p>
    <p>Roof styles and building uses draw on OpenStreetMap and URA’s Master Plan 2025 Building layer. <a href="/map/SKYLINE.txt" target="_blank">Roof and building data</a>.</p>
