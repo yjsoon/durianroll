@@ -22,6 +22,7 @@
     "test-expressways": "node --import tsx expressway-test.ts",
     "test-passages": "node --import tsx passage-test.ts",
     "test-malls": "node --import tsx mall-test.ts",
+    "test-links": "node tools/check-links.mjs",
     "test-worker": "node --import tsx worker-test.ts",
     "test-fleet": "node --import tsx fleet-test.ts",
     "test-buses": "node --import tsx bus-test.ts",

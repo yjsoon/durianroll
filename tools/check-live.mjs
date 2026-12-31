@@ -17,7 +17,7 @@ async function walk(dir = '') {
   return paths
 }
 const files = await walk()
-const routes = ['', '?trip=night-lap', '?f1=1', '?night=1', '?watch=full', '?trip=little-india']
+const routes = ['', '?pace=free', '?trip=night-lap', '?f1=1', '?night=1', '?watch=full', '?trip=little-india']
 const queue = routes.slice()
 for (const file of files) {
   if (file === 'index.html') continue
@@ -33,6 +33,11 @@ for (const file of files) {
       'trips/night-lap.webp',
       'durian.svg',
       'cover.jpg',
+      'apple-touch-icon.png',
+      'game.webmanifest',
+      'icon-192.png',
+      'icon-512.png',
+      'masked-512.png',
       'guide.pdf',
       'DATA_LICENSES.md',
       'notices.txt',
@@ -51,6 +56,8 @@ const mime = {
   '.css': /^text\/css$/,
   '.bin': /^application\/octet-stream$/,
   '.pdf': /^application\/pdf$/,
+  '.webmanifest': /^application\/(manifest\+)?json$/,
+  '.png': /^image\/png$/,
   '.jpg': /^image\/jpeg$/,
   '.webp': /^image\/webp$/,
   '.svg': /^image\/svg\+xml$/,
