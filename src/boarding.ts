@@ -79,19 +79,22 @@ export class PlatformQueue {
     depart.stride = off > 0 && off < 1 ? off * 3.48 : 0
     depart.yaw = -1.02 * (1 - smooth(0, 0.08, off) + smooth(0.91, 1, off))
     for (const bus of parked) {
-      if (stop.placard?.[2] !== bus.route || Math.cos(bus.yaw - stop.yaw) < 0.9) continue
+      if (!bus.route || !stop.placard || Math.cos(bus.yaw - stop.yaw) < 0.9) continue
       const x = bus.x - this.x,
         z = bus.z - this.z
       const behind = x * c - z * s,
         across = x * s + z * c
       if (Math.abs(behind) > 2 || across < 2.5 || across > 7.6) continue
+      // The highlighted number is only one service. A through bus can
+      // call here too, e.g. 123 at the 33 shelters on Tiong Bahru Road.
+      if (stop.placard[2] !== bus.route && !stop.placard[1].split(' ').includes(bus.route)) continue
       const phase = bus.motion!.boarding!
       const tx = behind + bus.s * 0.411,
         tz = across - bus.s * 0.113
       this.boarding = doorFraction(phase) > 0.01
       if (phase > 0.11) {
         const p = clamp((phase - 0.11) / 0.608, 0, 1)
-        const x0 = behind + exitDoor(bus.route!),
+        const x0 = behind + exitDoor(bus.route),
           z0 = tz + 0.053
         depart.visible = true
         depart.along = x0 + (-0.34 - x0) * p * p

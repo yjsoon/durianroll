@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import { createCanvas } from '@napi-rs/canvas'
 import { Matrix4, Vector3 } from 'three'
 import { Actors } from '../../../src/actors'
+import { PlatformQueue } from '../../../src/boarding'
 import { busBody, distantBus } from '../../../src/bus-body'
 import { Game } from '../../../src/game'
 import { Traffic } from '../../../src/traffic'
@@ -47,7 +48,18 @@ for (const [route, dest, origin, ...calls] of [
     assert(m.boarding && m.fade === 1)
     const { x, z } = stops.get(code)!
     assert(Math.hypot(bus.x - x, bus.z - z) < 12, code)
-    assert.equal(city.around(x, z, 1.15, t + 1).filter((it) => it.id === bus.id).length, 1)
+    const scene = city.around(x, z, 1.15, t + 1)
+    assert.equal(scene.filter((it) => it.id === bus.id).length, 1)
+    const stop = scene.find((it) => it.id === 'stop' + code)!
+    const q = new PlatformQueue(stop)
+    q.tick(game, [bus])
+    assert(q.boarding && q.exit.visible, `${route} not boarding at ${code}`)
+    if (code === '10151' && route === '123') {
+      assert.equal(stop.placard![2], '33')
+      const wrong = new PlatformQueue(stop)
+      wrong.tick(game, [{ ...bus, route: '12' }])
+      assert(!wrong.boarding && !wrong.exit.visible, '12 is not 123')
+    }
   }
   const exit = wait + 2.35 + (course.end - start + halts.length * m.dwell!) / m.speed
   // After the final dwell only the last 21 m may dissolve. Don't mistake
