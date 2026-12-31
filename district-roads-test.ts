@@ -11,6 +11,7 @@ import { Relief } from './src/relief'
 import { lineLength, segDist, type Pt } from './src/geo'
 import { Survey, type SurveyData } from './src/survey'
 import paintMask from './src/paint-mask.json'
+import gaps from './src/lane-gaps.json'
 import shifts from './src/kerb-shifts.json'
 const read = (id: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + id + '.bin')).toString())
 Object.assign(globalThis, {
@@ -159,3 +160,28 @@ survey.root.traverseVisible((m) => {
 })
 assert(outside > 100)
 console.log(clipped, 'trimmed paths,', removed, 'stray markings and', arrows, 'arrows omitted')
+
+// Each estimated divider must fit an ordinary cell. Check the full
+// segment clearance from every stop, including the adjacent tiles.
+const stops = read('life').stops as [number, number, string, ...unknown[]][]
+let count = 0,
+  total = 0
+for (const [key, lines] of Object.entries(gaps)) {
+  const [i, j] = key.split('_').map(Number)
+  const local = stops.filter(
+    ([x, z]) => Math.abs(x - (i + 0.5) * 2048) < 1210 && Math.abs(z - (j + 0.5) * 2048) < 1210,
+  )
+  for (const line of lines) {
+    const p = path(line)
+    const length = lineLength(p)
+    assert(length > 0 && length < 120.2)
+    for (let t = 1; t < p.length; t++)
+      for (const [x, z, code] of local)
+        assert(segDist(x, z, p[t - 1], p[t]) > 52, 'divider near stop ' + code)
+    total += length
+    count++
+  }
+}
+assert.equal(count, 540)
+assert(total > 47870 && total < 47895)
+console.log(count, 'divider fragments and', Math.round(total), 'm clear of surveyed stops')

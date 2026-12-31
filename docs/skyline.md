@@ -8,7 +8,7 @@ The nearest facades, openings, shops, street furniture and void decks keep their
 
 The WebGL horizon uses six triangles per distant box. The vertex shader picks the two walls facing the camera and keeps the roof unchanged. The software path uses ten triangles before backface culling. Both use the same UVs. The distant buildings share a 32-byte-per-building cache of plan dimensions, bearing, height, raw terrain elevation, palette and panel layout. It warms during play in batches of 288 records and invalidates when optional layers arrive. A direct jump populates missing entries on demand.
 
-The optional 46 KiB compressed `roofline.bin` supplies matched OpenStreetMap roof shapes, colours, finishes, equipment and URA building categories. The [source notes and rebuild command](../public/map/SKYLINE.txt) document matching thresholds and licences. Colours, plants, water tanks, solar panels and window patterns are stylised. A panel on a roof in the game is not evidence that one exists on the building.
+The optional 46 KiB compressed `roofline.bin` supplies matched OpenStreetMap roof shapes, colours, finishes, equipment and URA building categories. The [source notes and rebuild command](../public/map/SKYLINE.txt) document matching thresholds and licences. Colours, plants, water tanks, solar panels and window patterns are stylised. Check the individual OSM tags before treating any specific roof feature as a real installation.
 
 ## Roads
 
@@ -18,6 +18,13 @@ A WebGL draw in `src/district-roads.ts` extends streets into the district view. 
 - From 68 m, connected strips follow the source polylines. The lane texture repeats along the line, sharing vertices at bends. The estimated stripe counts, verge colours and kerbs are illustrative.
 - Above 145 m the strips follow the same triangulated height field as [the ground](../src/relief.ts). Long spans get extra samples. The island atlas takes over at 240 m. Existing lower resolution roads can appear at the edge of loaded chunks or across a steep ridge.
 - The road batch reuses the playthrough’s cleared-land mask. WebGL samples at world coordinates. The software renderer recovers the same coordinates from the camera ray and depth, independent of the lane texture repeats.
+
+### Street paint
+
+The local pass uses the [LTA survey](../public/map/streets/CREDITS.txt). Two small, reproducible tables handle gaps between the survey and the roads visible in the game. They only affect the pavement mesh. Traffic, stop positions, collision and pickup sizes keep their source records.
+
+- `src/paint-mask.json` suppresses stray marks such as a yellow turning loop in a grass field near Chin Swee Road. A trimmed line follows its original coordinates until it leaves the road.
+- `src/lane-gaps.json` adds estimated white dashes along 26.3 km of otherwise unmarked stretches on 53 named roads. The builder checks full asphalt coverage, signals, turnoffs, crossings, traffic lanes and bus stops. It leaves approaches and ambiguous stretches clear. See the [street layer notes](../public/map/streets/README.txt) for limitations, thresholds and four camera views.
 
 ## Checks
 
@@ -33,6 +40,13 @@ npm run test-render
 ```
 
 The skyline test checks data keys, roof orientation and coverage, removal, frustum changes and the reverse instance table. The road test rotates the camera through 360 degrees at each scale band. It verifies the terrain-relative heights, the change from street to district rendering and the location of every marked road pixel in a software render against an independent camera ray.
+
+Optional map checks require Python 3.10+, NumPy and Shapely 2.1+. These commands compare the tables against the checked-in map layers.
+
+```sh
+python3 public/map/build_paint_mask.py --check
+python3 public/map/build_lane_gaps.py --check
+```
 
 For visual checks, try these coordinates in the local view harness. All distances are metres, using east and south from 1.285° N, 103.856° E. Yaw and tilt are in radians.
 

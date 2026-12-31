@@ -13,6 +13,14 @@ cycle paths, parking areas and separate through roads. See ../CREDITS.txt,
 ../GROUNDS.txt, ../ECOLINKS.txt and ../EXPRESSWAYS.txt for the source
 snapshots, modifications, links and additional terms.
 
+Estimated white dividers for otherwise unmarked stretches are available
+under ODbL 1.0 at
+https://github.com/yjsoon/durianroll/raw/main/src/lane-gaps.json
+The converter and verification mode are in /map/build_lane_gaps.py.
+These game-only estimates also check signs, signals, route widths, stop
+locations, turnoffs and crossings. See ../RIDE.txt, ../JUNCTIONS.txt
+and ../TRANSPORT.txt for SingaRide, LTA, OpenStreetMap and stop credits.
+
 Contains information from the Land Transport Authority (LTA) DataMall
 geospatial datasets, September 2026, made available under the Singapore
 Open Data Licence. No government agency endorses this project.

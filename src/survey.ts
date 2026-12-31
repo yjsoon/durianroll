@@ -12,6 +12,7 @@ import { forecourts } from './layby'
 import { lanes, arrows } from './markings'
 import adjustments from './kerb-shifts.json'
 import paintMask from './paint-mask.json'
+import laneGaps from './lane-gaps.json'
 import { offsetLine, type Pt } from './geo'
 import type { Game } from './game'
 
@@ -71,6 +72,7 @@ function strip(a: Art, c: number, x: number, z: number, u: number, v: number, y:
 }
 const corrections: Record<string, number[][]> = adjustments
 const clipped: Record<string, { lane: Record<number, number[][]>; arrow: number[] }> = paintMask
+const dividers: Record<string, number[][]> = laneGaps
 
 export function kerbStroke(line: number[], cm: number) {
   if (!cm) return line
@@ -407,6 +409,9 @@ class SurveyTile {
     }
     for (const [i, [x, z, heading, c]] of data.arrow.entries())
       if (!mask?.arrow.includes(i)) group(x, z, (a) => arrow(a, x, z, heading, c))
+    // Only ordinary white dashes on otherwise unmarked divided roads.
+    // Keep them in the same cached pavement cells as the measured lines.
+    for (const p of dividers[key] ?? []) span(p, (a) => paint(a, p, 'B'))
     for (const p of data.foot)
       span(p, (a) => {
         for (let j = 2; j < p.length; j += 2)

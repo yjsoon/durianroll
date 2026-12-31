@@ -106,3 +106,37 @@ This version checks 417,196 lane lines and 107,783 arrows on 193 tiles,
 omits 144 lines and 44 arrows and trims 32 further lines. To check the
 fragment positions and the rendered park at Outram, run
 node --import tsx district-roads-test.ts from the project root.
+
+Estimated lane dividers
+Run python public/map/build_lane_gaps.py after the paint mask, traffic,
+junction and wayfinding layers. Append --check to verify the generated
+table without overwriting it. This pass uses the same dependencies as the
+paint mask. The optional dashes are illustrative. They change no speed
+limits, traffic paths, stopping positions or routing.
+
+Keep unmarked lengths over 44 m on one-way roads with a nominal width
+of 2 to 5 lanes at 3.4 m each. Sample the centreline at 3 m intervals.
+Avoid junctions, other roads, approach markings, kerbs and stops, and
+omit any road with separate inferred through lanes. Add only dashed
+white dividers. Recheck that the rounded lines have at least 20 cm of
+asphalt on each side and stay further than these minimum clearances.
+
+    1 m from rails, kerbs and footpaths
+    6 m from lane paint and arrows
+   18 m from crossings, signals and painted words
+   24 m from expressways and major viaducts
+   52 m from stop positions
+
+The renderer draws src/lane-gaps.json with the ordinary B stroke in
+short pieces per street tile. These 540 pieces cover 26.3 km of road
+centrelines on 53 named roads. This is an estimate of the portion of
+the game with missing paint. It cannot measure actual lane counts or
+the extent of recent road works.
+
+Examples to inspect in a local game camera, using x, z, diameter and
+clockwise yaw in radians. Set tilt to zero and street time to 5 s.
+
+  Ang Mo Kio Avenue 6       -1499  -11282  6.0  5.90
+  Airport Boulevard         14646   -7658  6.0  0.39
+  Tampines Avenue 12         9800   -8609  4.8  4.16
+  Pasir Panjang Drive 14    -7961     790  8.0  2.11
