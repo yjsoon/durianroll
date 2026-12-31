@@ -1,0 +1,32 @@
+diff --git a/src/aerodrome.ts b/src/aerodrome.ts
+index 8a8b4c4..4e952cd 100644
+--- a/src/aerodrome.ts
++++ b/src/aerodrome.ts
+@@ -4,6 +4,7 @@ import { airportAngle, changi } from './changi'
+ import airport from './changi.json'
+ import { shuttleRoutes, type Aircraft } from './aviation'
+ import { JetWake } from './jet-wake'
++import { JetLamps } from './swarm/jet-lamps'
+ import { smooth } from './geo'
+ import { airGeo } from './jets'
+ import { Batch } from './landmarks'
+@@ -285,6 +286,7 @@ export class Aerodrome {
+     depthWrite: false,
+   })
+   private visible = new Map<string, Actor>()
++  readonly lamps = new JetLamps(this.root, this.visible)
+   private marker = new Beacon()
+   // A small bobbing arrow and halo anchor the radar fix to a real wing.
+   // Both are depth tested, so a building can still occlude them.
+diff --git a/src/view.ts b/src/view.ts
+index 9a7f967..29b489a 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -922,6 +922,7 @@ export class View {
+     this.map.rows.select(cam, shadows)
+     this.map.actors.sightline = this.sightline
+     this.map.actors.update(g, cam.position, this.crest, cam)
++    this.map.airport.lamps.update(g, cam, this.fog)
+     if (g.kampong.active.length) this.flockArt ??= new FlockArt()
+     this.flockArt?.draw(g.kampong, this.scene, (x, z) => this.map.relief?.at(x, z) ?? 0)
+     // Setting the drawing buffer size clears its contents. Commit any change
