@@ -1,0 +1,48 @@
+diff --git a/src/map.ts b/src/map.ts
+index 6e3393b..84685c9 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -29,6 +29,7 @@ import type { JunctionData } from './junctions'
+ import { Corners, type CornerLayer } from './corners'
+ import { Bending } from './bend'
+ import { Shopfronts, type Shop } from './shopfronts'
++import { ShopLife } from './swarm/shop-life'
+ import { Lamps, Overpasses, poleModel } from './crossings'
+ import { ways, beacon, signal, crossing, fitFootbridges } from './wayfinding'
+ import { Aerodrome } from './aerodrome'
+@@ -585,6 +586,7 @@ export class IslandMap {
+   stopSigns = new StopSigns()
+   plates = new StreetPlates()
+   shopfronts?: Shopfronts
++  readonly shopLife: ShopLife
+   private doors?: Promise<void>
+   lamps: Lamps
+   overpasses: Overpasses
+@@ -608,6 +610,7 @@ export class IslandMap {
+     scene.add(this.districtRoads.mesh)
+     this.woodland = new Woodland(this.scene)
+     this.lamps = new Lamps(scene)
++    this.shopLife = new ShopLife(scene)
+     this.overpasses = new Overpasses(scene)
+     this.gantries = new GantryView(scene)
+     scene.add(this.plates.root, this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
+@@ -1512,6 +1515,7 @@ export class IslandMap {
+     if (this.hoods.length) this.cutRoofs(cam, target, d)
+     this.central.cover(cam, target, d, shader)
+     this.shopfronts?.screen(cam, target, d)
++    this.shopLife.update(g, this.details)
+     if (this.railway.root.visible) this.railway.cover(cam, target, d)
+     this.lamps.hidden.clear()
+     if (d < 60) this.cutProps(cam, target, d)
+diff --git a/src/view.ts b/src/view.ts
+index 6dd9c19..b9e5a68 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -758,6 +758,7 @@ export class View {
+     }
+     this.sightline.use(this.map.roofline.mesh)
+     for (const frame of this.map.openFrames) this.sightline.use(frame)
++    for (const { mesh } of this.map.shopLife.built.values()) this.sightline.use(mesh)
+     if (cut) {
+       this.map.shopfronts?.cover(this.sightline)
+       this.map.overpasses.cover(this.sightline)
