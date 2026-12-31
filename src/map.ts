@@ -40,7 +40,7 @@ import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
 import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
-import { signGeometry, signMaterial, warmSignAtlas } from './signs'
+import { signGeometry, streetPlates, warmSignAtlas } from './signs'
 import { lettering } from './road-paint'
 import { DistrictRoads, endsSurvey, roadBand } from './district-roads'
 import { HorizonData } from './horizon-data'
@@ -512,6 +512,7 @@ export class IslandMap {
     if (!this.inAisle) this.survey.warmOne()
   }
   sample = new T.Object3D()
+  private platesAtNight?: T.MeshLambertMaterial
   horizon = skylineBatch()
   readonly roofline = new Roofline()
   private roofsByBlock?: RoofData
@@ -1653,7 +1654,8 @@ export class IslandMap {
       }
       if (
         s.motion ||
-        s === g.service.dish || s === g.service.lime ||
+        s === g.service.dish ||
+        s === g.service.lime ||
         isMatchBall(s.k) ||
         (!!s.indoor !== this.indoor && (!exiting || (s.s < 0.4 && !(d < 3.8 && s.id.startsWith('produce/')))))
       )
@@ -1721,7 +1723,11 @@ export class IslandMap {
       if (!m) {
         m =
           s.sign !== undefined
-            ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 16)
+            ? new T.InstancedMesh(
+                signGeometry(s.sign),
+                (this.platesAtNight ??= streetPlates(g.trail.night)),
+                16,
+              )
             : new T.InstancedMesh(
                 car
                   ? roadModel(s.k, trim, coarse)

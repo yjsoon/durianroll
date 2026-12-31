@@ -567,6 +567,7 @@ export class Game {
   trial?: Goal
   ghost?: TrialGhost
   steady = false
+  night = false
   result = ''
   won = false
   sea = false

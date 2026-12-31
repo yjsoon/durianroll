@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { warmCbdAtlas } from './cbd-atlas'
+import { warmCbdAtlas, cbdMaterial } from './cbd-atlas'
+import { nightOffices, officeAtlas } from './night/offices'
 import { malls } from './malls'
 import { mallModel } from './mall-art'
 import { cbdWings, cbd, cbdModel, cbdBase, cbdTower } from './cbd'
@@ -11,6 +12,26 @@ import { standIns } from './districts'
 // also lives in the guide and in souvenirs, and must survive a district jump.
 export class Central {
   root = new T.Group()
+  private offices?: T.MeshLambertMaterial
+  private afterDark = false
+  lightOffices(enabled: boolean) {
+    if (this.afterDark === enabled) return
+    this.afterDark = enabled
+    if (!this.offices) return
+    // Sightline may have cloned this material for the camera cutout. Both
+    // share one uniform and must sample the same artwork after each toggle.
+    const map = enabled ? officeAtlas() : cbdMaterial().map
+    this.offices.userData.windowLights.value = +enabled
+    this.offices.map = map
+    this.offices.userData.afterDark = enabled
+    for (const mesh of this.buildings.values()) {
+      const m = mesh.material as T.MeshLambertMaterial
+      if (m !== this.offices && m.userData.windowLights) {
+        m.map = map
+        m.userData.afterDark = enabled
+      }
+    }
+  }
   private buildings = new Map<number, T.Mesh>()
   private civic = new Map<string, T.Group>()
   private visible = new Map<number, T.Mesh>()
@@ -25,6 +46,9 @@ export class Central {
     let m = this.buildings.get(id)
     if (!m) {
       m = malls.has(index) ? mallModel(index, far) : cbdModel(index, far)
+      if (!malls.has(index) && typeof document !== 'undefined') {
+        m.material = this.offices ??= nightOffices(this.afterDark)
+      }
       m.visible = false
       this.buildings.set(id, m)
       this.root.add(m)

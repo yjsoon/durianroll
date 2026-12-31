@@ -805,7 +805,7 @@ function draw(g: CanvasRenderingContext2D, k: number, W: number, H: number) {
 }
 
 const cache = new Map<number, T.BufferGeometry>()
-let paint: T.Material | undefined
+let paint: T.MeshLambertMaterial | undefined
 const rows = 8
 // Share the canvas between idle work in the market and a direct street
 // start. Never upload a partial texture or draw the same plate twice.
@@ -856,6 +856,25 @@ function* paintSigns() {
     )
   }
   m.customProgramCacheKey = () => 'traffic-sign'
+  return m
+}
+// The map has its own control for reflective plates. No bright posts,
+// flipped lettering or atlas changes in the collection and the pile.
+export function streetPlates(night: { value: number }) {
+  const base = signMaterial()
+  const m = base.clone()
+  m.userData.afterDark = true
+  m.onBeforeCompile = (shader, renderer) => {
+    base.onBeforeCompile(shader, renderer)
+    shader.uniforms.reflectAtNight = night
+    shader.fragmentShader =
+      'uniform float reflectAtNight;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'if(gl_FrontFacing && vMapUv.y>.125) outgoingLight+=diffuseColor.rgb*.61*reflectAtNight;\n#include <opaque_fragment>',
+      )
+  }
+  m.customProgramCacheKey = () => 'reflective-sign'
   return m
 }
 export const signCount = SIZE.length

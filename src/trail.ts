@@ -8,6 +8,7 @@ const unit = 32,
   h = 1200
 export type Stroke = [number, number, number]
 export class Trail {
+  readonly night = { value: 0 }
   private memory?: Uint8Array
   private previous?: Stroke
   private image?: T.DataTexture
@@ -76,6 +77,7 @@ export class Trail {
     }
     const getMask = () => this.texture
     material.onBeforeCompile = (shader) => {
+      shader.uniforms.landNight = this.night
       shader.uniforms.rolledLand = { value: getMask() }
       shader.vertexShader =
         'varying vec2 rollUV;\n' +
@@ -87,7 +89,7 @@ export class Trail {
       `,
         )
       shader.fragmentShader =
-        'uniform sampler2D rolledLand; varying vec2 rollUV;\n' +
+        'uniform float landNight; uniform sampler2D rolledLand; varying vec2 rollUV;\n' +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
           `
@@ -100,6 +102,9 @@ export class Trail {
           diffuseColor.rgb=mix(original,ground,cleared*.80);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.875,.505),.36*smoothstep(.16,.39,cleared)*(1.-smoothstep(.39,.61,cleared)));
         }
+        // Determine cleared greenery in daylight, then cool the terrain.
+        // Tinting before this test can make a cleared area look intact.
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.093,.15,.36),landNight);
       `,
         )
     }

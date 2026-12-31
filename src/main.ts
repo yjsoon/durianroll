@@ -160,6 +160,10 @@ async function launch() {
   game.countdown =
     !watching && !game.spotting && !game.outing && !game.trial && (!preference || preference === 'countdown')
   game.quick = !outing && (game.countdown || preference === 'quick')
+  // Shared night links change the view for this visit only. A race has
+  // its own permanent night sky and never changes the ordinary preference.
+  const lighting = requested.get('night')
+  game.night = !outing && (lighting === '1' || (lighting !== '0' && saves.getItem('sgNight') === 'on'))
   const steady = saves.getItem('sgSteady')
   game.steady =
     steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
@@ -795,6 +799,10 @@ async function launch() {
     if (!e.repeat && e.code === 'KeyX') {
       if (!watch) cruiseControl(game)
       hud.lastMap = -1
+      return
+    }
+    if (!e.repeat && e.code === 'KeyN') {
+      hud.toggleNight()
       return
     }
     if (!e.repeat && e.code === 'KeyF') {

@@ -20,6 +20,9 @@ if (waterline.w > 0.) {
 }
 `
 const fragment = `
+if (lantern > .0) {
+  outgoingLight += diffuseColor.rgb * vec3(1., .85, .54) * lantern;
+}
 if (waterline.w > 0.) {
   vec2 a = waterOffset.xz;
   float phase = shallow.y;
@@ -36,9 +39,10 @@ if (waterline.w > 0.) {
 }
 #include <opaque_fragment>
 `
-const prefix = 'uniform vec4 waterline;uniform vec2 shallow;varying vec3 waterOffset;\n'
+const prefix = 'uniform float lantern;uniform vec4 waterline;uniform vec2 shallow;varying vec3 waterOffset;\n'
 
 export class Waterline {
+  readonly lantern = { value: 0 }
   private level = new T.Vector4(0, 0, 0, 0)
   private depth = new T.Vector2()
   private materials = new WeakMap<T.Material, T.Material>()
@@ -61,6 +65,7 @@ export class Waterline {
         next.onBeforeCompile = (shader, renderer) => {
           original.onBeforeCompile(shader, renderer)
           shader.uniforms.waterline = { value: this.level }
+          shader.uniforms.lantern = this.lantern
           shader.uniforms.shallow = { value: this.depth }
           shader.vertexShader = prefix + shader.vertexShader.replace('#include <project_vertex>', vertex)
           shader.fragmentShader =

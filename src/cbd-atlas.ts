@@ -108,6 +108,17 @@ export function entrance(variant: number): Patch {
 }
 
 const frames = Object.keys(panels) as Skin[]
+// Share the exact pane layout with the window lights. The rest of the
+// sheet belongs to lettering, roof finishes and flat vertex colours.
+export function officePanels(
+  draw: (x: number, y: number, type: Pattern, cols: number, levels: number, index: number) => void,
+) {
+  frames.forEach((key, index) => {
+    const [x, y] = slot(index)
+    const [type, , , , cols, levels] = panels[key]
+    draw(x, y, type, cols, levels, index)
+  })
+}
 const labels = Object.keys(signs) as Lettering[]
 const rows = new Map(frames.map((name, i) => [name, slot(i)]))
 // The six sign rows are full. Use the spare cell after the four doors.

@@ -85,6 +85,11 @@ export class LiteRenderer {
   far = 500
   fogStart = 100
   fogEnd = 350
+  private night = false
+  private litInterior = 0
+  private mistR = 193
+  private mistG = 238
+  private mistB = 246
   setPixelRatio(r: number) {
     this.ratio = Math.min(r, Math.sqrt(440000 / (innerWidth * innerHeight)))
     if (this.w) this.setSize(innerWidth, innerHeight)
@@ -118,6 +123,12 @@ export class LiteRenderer {
     const f = scene.fog as T.Fog
     this.fogStart = f.near
     this.fogEnd = f.far
+    this.night = !!scene.userData.night
+    this.litInterior = scene.userData.litInterior ?? 0
+    const haze = this.night ? f.color.getHex() : 0xc1eef6
+    this.mistR = haze >> 16
+    this.mistG = (haze >> 8) & 255
+    this.mistB = haze & 255
     const w = this.w,
       h = this.h
     this.depth.fill(0)
@@ -138,9 +149,13 @@ export class LiteRenderer {
       const a = f * f * (3 - 2 * f)
       this.buf.fill(
         this.backdrop ??
-          (scene.background
-            ? 0xffd2be39
-            : 0xff000000 | ((255 - 9 * a) << 16) | ((169 + 56 * a) << 8) | (46 + 137 * a)),
+          (this.night
+            ? scene.background
+              ? 0xff583512
+              : 0xff000000 | ((73 + 63 * a) << 16) | ((23 + 66 * a) << 8) | (13 + 68 * a)
+            : scene.background
+              ? 0xffd2be39
+              : 0xff000000 | ((255 - 9 * a) << 16) | ((169 + 56 * a) << 8) | (46 + 137 * a)),
         y * w,
         y * w + w,
       )
@@ -148,7 +163,7 @@ export class LiteRenderer {
     const transparent: T.Mesh[] = []
     const passes: T.Mesh[][] | undefined = scene.userData.opening ? [[], [], [], []] : undefined
     scene.traverseVisible((o) => {
-      if (!(o instanceof T.Mesh) || o.material.isShaderMaterial) return
+      if (!(o instanceof T.Mesh) || o.material.isShaderMaterial || o.name === 'Twilight') return
       if (o.material.transparent) {
         transparent.push(o)
         return
@@ -260,6 +275,20 @@ export class LiteRenderer {
       toon = !!(material as unknown as T.MeshToonMaterial).isMeshToonMaterial,
       lit = !!material.isMeshLambertMaterial || toon,
       cf = a.color?.normalized ? 1 / 255 : 1
+    // Match the cool city light without touching unlit bulbs, lit rooms
+    // or the player. Tint once for the mesh rather than for every pixel.
+    if (this.night && lit && !material.userData.waterline && !material.userData.afterDark) {
+      const t = this.litInterior
+      this.tint.r *= 0.159 + 0.755 * t
+      this.tint.g *= 0.233 + 0.39 * t
+      this.tint.b *= 0.475 - 0.075 * t
+    }
+    if (this.night && this.cleared) {
+      this.tint.r *= 0.093
+      this.tint.g *= 0.15
+      this.tint.b *= 0.36
+    }
+    const reservoir = this.night && material.userData.waterField === 1
     const len = Math.min(g.drawRange.count, idx ? idx.length : P.length / 3)
     // Approximate the WebGL vehicle lens dissolve with a near clip.
     // Preserve the visible side of a bus when its mirror passes the eye.
@@ -338,12 +367,18 @@ export class LiteRenderer {
       const fac = intensity * 800
       const ci = rgba ? (j / 3) * 4 : j
       const alpha = rgba ? material.opacity * C![ci + 3] * cf : material.opacity
-      const r = gamma[Math.min(1023, ((C ? C[ci] * cf : 1) * fac * this.tint.r) | 0)] * (1 - mix) + mix * 193
+      const r =
+        gamma[Math.min(1023, ((C ? C[ci] * cf : 1) * fac * this.tint.r) | 0)] * (1 - mix) + mix * this.mistR
       const green =
-        gamma[Math.min(1023, ((C ? C[ci + 1] * cf : 1) * fac * this.tint.g) | 0)] * (1 - mix) + mix * 238
+        gamma[Math.min(1023, ((C ? C[ci + 1] * cf : 1) * fac * this.tint.g) | 0)] * (1 - mix) +
+        mix * this.mistG
       const blue =
-        gamma[Math.min(1023, ((C ? C[ci + 2] * cf : 1) * fac * this.tint.b) | 0)] * (1 - mix) + mix * 246
+        gamma[Math.min(1023, ((C ? C[ci + 2] * cf : 1) * fac * this.tint.b) | 0)] * (1 - mix) +
+        mix * this.mistB
       let color = 0xff000000 | (blue << 16) | (green << 8) | r
+      if (reservoir && C && (C[ci + 2] - C[ci]) * cf > 0.35) {
+        color = 0xff523015
+      }
       if (diameter && level) {
         const w = m.elements
         const y =
@@ -535,9 +570,9 @@ export class LiteRenderer {
           if (rgba[n + 3] < 110) continue
           pixels[off] =
             0xff000000 |
-            (((rgba[n + 2] * blue + fog * 246 * 256) >>> 16) << 16) |
-            (((rgba[n + 1] * green + fog * 238 * 256) >>> 16) << 8) |
-            ((rgba[n] * red + fog * 193 * 256) >>> 16)
+            (((rgba[n + 2] * blue + fog * this.mistB * 256) >>> 16) << 16) |
+            (((rgba[n + 1] * green + fog * this.mistG * 256) >>> 16) << 8) |
+            ((rgba[n] * red + fog * this.mistR * 256) >>> 16)
           if (this.cleared && rgba[n + 1] > rgba[n + 2] * 0.963) {
             const x = this.streetX,
               z = this.streetZ
@@ -553,9 +588,9 @@ export class LiteRenderer {
                 mix = 1 - gain
               pixels[off] =
                 0xff000000 |
-                ((((org >> 16) & 255) * mix + 147 * gain) << 16) |
-                ((((org >> 8) & 255) * mix + 208 * gain) << 8) |
-                (((org & 255) * mix + 251 * gain) | 0)
+                ((((org >> 16) & 255) * mix + (this.night ? 116 : 147) * gain) << 16) |
+                ((((org >> 8) & 255) * mix + (this.night ? 105 : 208) * gain) << 8) |
+                (((org & 255) * mix + (this.night ? 126 : 251) * gain) | 0)
             }
           }
         } else if (opacity < 1) {
@@ -575,9 +610,9 @@ export class LiteRenderer {
             keep = 1 - fog
           pixels[off] =
             0xff000000 |
-            ((((base >> 16) & 255) * keep + 246 * fog) << 16) |
-            ((((base >> 8) & 255) * keep + 238 * fog) << 8) |
-            ((base & 255) * keep + 193 * fog)
+            ((((base >> 16) & 255) * keep + this.mistB * fog) << 16) |
+            ((((base >> 8) & 255) * keep + this.mistG * fog) << 8) |
+            ((base & 255) * keep + this.mistR * fog)
         }
       }
     }

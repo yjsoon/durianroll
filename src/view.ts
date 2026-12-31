@@ -1,3 +1,4 @@
+import { AfterDark } from './night/lights'
 import { lionCopy } from './merlion'
 import { boat } from './swarm/wok-hei/food'
 import { FlockArt } from './swarm/kampong-flock/art'
@@ -85,6 +86,16 @@ export class View {
   camera = new T.PerspectiveCamera(62, 1, 0.04, 1250)
   scene = new T.Scene()
   sky = tradeWinds()
+  private lighting?: AfterDark
+  setFruitLighting(night: boolean, indoors = 0) {
+    // A soft fill on the rolling assembly keeps the attached objects legible.
+    // No shared materials change and we keep the moon's directional shading.
+    this.waterline.lantern.value = night ? 0.55 - 0.5 * indoors : 0
+  }
+  private timeOfDay(finale: number) {
+    if (this.game.night) this.lighting ??= new AfterDark(this, this.fill, this.sightline)
+    this.lighting?.update(this.game, finale)
+  }
   private fill = new T.HemisphereLight(0xfffaff, 0xc4d8ff, 1.93)
   sunlight = new T.DirectionalLight(0xfff1d2, 2)
   shell = durian()
@@ -202,7 +213,9 @@ export class View {
     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
     if (renderer instanceof T.WebGLRenderer) {
-      renderer.domElement.addEventListener('webglcontextlost', () => releaseBuffers(renderer, this.scene, this.shell))
+      renderer.domElement.addEventListener('webglcontextlost', () =>
+        releaseBuffers(renderer, this.scene, this.shell),
+      )
       this.pile = new Pile((sheet) => this.waterline.use(sheet))
       this.shell.add(this.pile.root)
     }
@@ -504,6 +517,7 @@ export class View {
     drift(this.sky, t, g.steady)
     this.sunlight.position.set(g.x - 110, g.roof + 180, g.z - 56)
     this.sunlight.target.position.set(g.x, g.roof, g.z)
+    this.timeOfDay(0)
     if (this.pendingRatio) {
       this.renderer.setPixelRatio(this.pendingRatio)
       this.pendingRatio = 0
@@ -924,6 +938,7 @@ export class View {
     this.map.actors.update(g, cam.position, this.crest, cam)
     if (g.kampong.active.length) this.flockArt ??= new FlockArt()
     this.flockArt?.draw(g.kampong, this.scene, (x, z) => this.map.relief?.at(x, z) ?? 0)
+    this.timeOfDay(finale)
     // Setting the drawing buffer size clears its contents. Commit any change
     // immediately before the next render so a slow tablet never shows a blank frame.
     if (this.pendingRatio) {

@@ -6,7 +6,23 @@ import * as T from 'three'
 // photo. Nothing is read back from the framebuffer.
 const main = `
 uniform vec4 tide;
+uniform float moonlit;
+uniform vec4 shine;
+uniform vec4 harbour;
 varying vec3 waterPoint;
+
+// Project a light onto the viewing plane at the water's surface. Breaking
+// this footprint along the view ray makes horizontal slivers that stay with
+// each tower as the camera turns, including at oblique angles.
+float glint(vec2 s, vec2 corner, float width, float height, float wobble){
+  vec2 d = corner - waterPoint.xz;
+  float behind = dot(d,s);
+  float dist = length(cameraPosition.xz - waterPoint.xz);
+  float upto = min(height*5., height * max(.14,dist / max(cameraPosition.y,1.)));
+  float across = dot(d,vec2(s.y, -s.x));
+  float r=abs(across + wobble * (.11*behind + width*.4)) / (width + .035*max(0.,behind));
+  return smoothstep(-2.,5.,behind) * (1.-smoothstep(.17,1.,r)) * (1.-smoothstep(upto*.33,upto,behind));
+}
 
 vec3 ripples(vec3 colour) {
   vec2 offset = waterPoint.xz - tide.xy;
@@ -40,19 +56,56 @@ vec3 ripples(vec3 colour) {
   base = mix(base, vec3(.87,1.,.98), foam*.76 + mirror*.30);
   // The underlying paint carries contact shadows from boats, bridges
   // and the Merlion. Preserve these even at the brightest crests.
+  if(moonlit > .5) {
+    // Reflected pools are broken into short strips by the wave field.
+    vec2 sight = normalize(cameraPosition.xz-p + vec2(.0001));
+    float glare = pow(max(0.,dot(sight,vec2(-.784,.620))),19.);
+    float shimmer = smoothstep(.58,.98,field*.49+.5*longCrest);
+    vec3 glow = mix(vec3(.032,.35,.55), vec3(.99,.66,.33), smoothstep(.45,.92,slow));
+    base = mix(vec3(.012,.121,.23),vec3(.009,.033,.121),farSide)
+        + vec3(.014,.042,.075)*field + glow*(.22+.76*glare)*shimmer*wide
+        + vec3(.45,.79,1.)*(foam*.8 + mirror*.44 + glare*max(field,0.)*.37);
+    // Nothing outside Marina Bay pays for the local reflection field.
+    if (max(abs(p.x),abs(p.y)) < 760.) {
+      float depth = dot(p - cameraPosition.xz, -sight);
+      float k = depth / max(34., cameraPosition.y);
+      float stripes = sin(2.76*depth/(1.+.11*k)+swell+t*.87);
+      float broken = smoothstep(.03,.76,stripes*.55 + chop*.27 + field*.54);
+      float wobble = swell*.65 + chop*.37;
+      vec3 hotel = glint(-sight,vec2(444.,243.),48.,196.,wobble)*vec3(.51,.77,1.)
+        + glint(-sight,vec2(499.,145.),50.,201.,wobble)*vec3(.97,.65,.38)
+        + glint(-sight,vec2(537.,56.),46.,201.,wobble)*vec3(.46,.63,1.);
+      vec3 bay = hotel*shine.x
+        + glint(-sight,vec2(353.,-121.),57.,68.,wobble)*vec3(.37,.77,1.2)*shine.y
+        + glint(-sight,vec2(-70.,-530.),98.,62.,wobble)*vec3(1.,.54,.17)*shine.z
+        + glint(-sight,vec2(-326.,-134.),74.,43.,wobble)*vec3(1.,.59,.19)*shine.w;
+      bay += glint(-sight,vec2(-387.,-98.),58.,170.,wobble)*vec3(1.,.55,.3)*harbour.x
+        + glint(-sight,vec2(-443.,195.),79.,220.,wobble)*vec3(.4,.59,1.)*harbour.y
+        + glint(-sight,vec2(-370.,300.),69.,161.,wobble)*vec3(.83,.63,.44)*harbour.z
+        + glint(-sight,vec2(793.,-488.),55.,139.,wobble)*vec3(.97,.28,.46)*harbour.w;
+      base += bay*(.12+.34*broken+.28*broken*broken+.14*field);
+    }
+  }
   return base * clamp(colour.g * 1.47, .34, 1.08);
 }
 `
 
 export class WindWater {
+  readonly night = { value: 0 }
+  readonly harbour = { value: new T.Vector4(0,0,0,0) }
+  readonly shine = { value: new T.Vector4(0,0,0,0) }
   private tide = new T.Vector4(0, 0, 1, 0)
   update(x: number, z: number, d: number, time: number) {
     this.tide.set(x, z, 1 / Math.max(2.3, d), time)
   }
   use(mat: T.Material, inland: boolean) {
+    mat.userData.waterField = inland ? 1 : 2
     const key = mat.customProgramCacheKey()
     mat.customProgramCacheKey = () => key + (inland ? '-reservoir' : '-strait')
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.moonlit = this.night
+      shader.uniforms.harbour = this.harbour
+      shader.uniforms.shine = this.shine
       shader.uniforms.tide = { value: this.tide }
       shader.vertexShader =
         'varying vec3 waterPoint;\n' +
@@ -65,7 +118,7 @@ export class WindWater {
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           // Vegetation and water share one draw on the island surface.
-          (inland ? 'if (vColor.b > vColor.r + .35)' : 'if (tide.z > .022)') +
+          (inland ? 'if (vColor.b > vColor.r + .35)' : 'if (tide.z > .022 || (moonlit > .5 && tide.z > .005))') +
             ' { outgoingLight = ripples(outgoingLight); }\n#include <opaque_fragment>',
         )
     }

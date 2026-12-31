@@ -282,6 +282,13 @@ export class Hud {
     this.updateCombo()
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
   }
+  toggleNight() {
+    const g = this.g
+    if (g.orchard || g.tricks || g.tekka || g.counter || g.rally || g.soundwalk) return
+    g.night = !g.night
+    saves.setItem('sgNight', g.night ? 'on' : 'off')
+    this.notify(g.night ? 'Night in Singapore' : 'Sunny Singapore')
+  }
   togglePace() {
     if (this.g.orchard || this.g.tricks || this.g.tekka || this.g.counter || this.g.rally || this.g.soundwalk)
       return
@@ -1536,7 +1543,7 @@ export class Hud {
    ${seePile()}
    <details class="instructions"><summary>How to play</summary>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
-   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Turn around</span><b>T · Double tap right</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Flick</span><b>Hold B · Release</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b></div>
+   <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Turn around</span><b>T · Double tap right</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Flick</span><b>Hold B · Release</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b><span>Day or night</span><b>N</b></div>
    <p><b>Gamepad</b> · Left stick to roll, right to look. A or RT to boost, hold X to flick, B to turn around. Click the right stick to reset the view. Y opens the map, View opens the collection and Menu pauses. LB toggles Cruise and RB takes an exit. D-pad left and right zoom. In menus, use the D-pad and A to choose, B to close. On a turntable, use the right stick to spin and LB or RB to browse.</p>
    <p><b>Flick</b> · Hold B or press and hold the right side of the screen before moving. Aim with the movement controls. Release for a short dash. Scoop up three different kinds of things in one dash for 300 bonus points. Pull back to brake.</p>
    <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
@@ -1557,6 +1564,10 @@ export class Hud {
          })
        : ''
    }
+   ${action(g.night ? 'Switch to daylight' : 'Switch to night', () => {
+     resume()
+     this.toggleNight()
+   })}
    ${action('Reset view', () => {
      this.centre()
      resume()

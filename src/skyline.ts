@@ -285,7 +285,15 @@ export function skylineBatch() {
   // vertical face around the building centre, preserving UV orientation
   // and winding. The roof always keeps the same orientation.
   const material = new T.MeshLambertMaterial({ map: facadeAtlas() })
+  material.userData.windowLights = { value: 0 }
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.windowLights = material.userData.windowLights
+    shader.fragmentShader =
+      'uniform float windowLights;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'outgoingLight=mix(outgoingLight, diffuseColor.rgb, windowLights);\n#include <opaque_fragment>',
+      )
     shader.vertexShader =
       'attribute vec4 panel;\n' +
       shader.vertexShader
