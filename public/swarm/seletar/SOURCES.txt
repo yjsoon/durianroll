@@ -1,0 +1,35 @@
+Seletar flypast • public viewing trail at The Oval, Singapore
+References checked 31 December 2026. This is a game, not a map for navigation.
+
+JTC, Seletar Aerospace Park (estate description, live page): the public
+boardwalk overlooking the runway and black-and-white bungalows at The Oval.
+https://www.jtc.gov.sg/find-land/jtc-key-estates/seletar-aerospace-park
+
+Map reference © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/node/8209633817
+https://mapcarta.com/N8209633817 (rounded reference 1.4098 N, 103.8665 E)
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+For the outdoor comparison: X = (longitude - 103.856) × 111291.6,
+Z = (1.285 - latitude) × 110574.6, giving (1168.56, -13799.71) metres.
+This single reference is for orientation; no map tiles, OSM geometry or
+derivative database shipped. Retain attribution and share any adapted OSM
+database under the ODbL if publicly used or distributed.
+
+CAAS Singapore AIP, WSSL AD 2.12 (29 Oct 2026 page, 2 Dec 2026 issue):
+https://aim-sg.caas.gov.sg/aim-content/uploads/aip/02-DEC-2026/AIP-1/2026-10-29-000000/html/eAIP/SG-AD-2-WSSL-en-GB.html
+Runway 03/21, 1836 × 46 m; 03 bearing 033.33° true, threshold
+012430.85N 1035143.79E. OurAirports (public domain, daily runways.csv)
+rounds to 33° and differs on endpoint positions. Use the AIP for alignment.
+https://ourairports.com/data/ • https://ourairports.com/data/runways.csv
+JTC, Mapcarta and CAAS are factual references only; their text, photography,
+maps, plans and charts are not reproduced or relicensed.
+
+Local origin at viewing spot A, Y up, +X along 03, -Z looking northwest
+(303.33°) across the fence. Playable strip 64 × 24 m. For visibility the
+runway is a 370 × 13 m stage 34 m from A. Fence, viewing pads, paths,
+buildings, vegetation, tower and aircraft are original approximations.
+Speeds, 33-second schedule and formation are fictional. No airside access,
+live flight data or real operational procedures. No separate data download:
+src/swarm/seletar/field.ts and trail.ts generate the scene offline. Models,
+sound synthesis and the gameplay card use original and existing game assets.
