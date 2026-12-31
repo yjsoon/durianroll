@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Singapore rain tree · Durian Roll</title>
+<style>
+  body { margin: 0; background: #fff7df; color: #233c50; font: 600 16px system-ui; }
+  main { max-width: 1150px; margin: 4vw auto; padding: 0 4vw; }
+  header, footer { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  h1 { font: 700 clamp(24px,4vw,46px) Georgia; margin: 0; }
+  em { font: italic 20px Georgia; }
+  canvas { display: block; width: 100%; border-radius: 20px; margin: 20px 0; }
+  footer { color: #246452; font-size: clamp(12px,1.6vw,18px); }
+</style>
+<main>
+  <header><h1>Singapore rain tree</h1><em>Samanea saman</em></header>
+  <canvas></canvas>
+  <footer></footer>
+</main>
+<script type="module">
+  import * as T from 'three'
+  import { mat } from '../../art'
+  import { rainTree } from './index.ts'
+
+  const seed = Number(new URLSearchParams(location.search).get('seed') ?? 844)
+  const renderer = new T.WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true })
+  renderer.setSize(2300, 1000, false)
+  const scene = new T.Scene()
+  scene.background = new T.Color(0xc9eef1)
+  const sun = new T.DirectionalLight(0xfff1d2, 2)
+  sun.position.set(-110, 180, -56)
+  scene.add(sun, new T.HemisphereLight(0xfffaff, 0xc4d8ff, 1.93))
+  const camera = new T.OrthographicCamera(-2.07, 2.07, 0.9, -0.9, 0.1, 20)
+  camera.position.set(0, 1.03, 6)
+  camera.lookAt(0, 0.54, 0)
+  const ground = new T.Mesh(new T.PlaneGeometry(15, 9), new T.MeshBasicMaterial({ color: 0xc4df83 }))
+  ground.rotation.x = -Math.PI / 2
+  scene.add(ground)
+  const footer = document.querySelector('footer')
+  for (const [lod, x, scale] of [['near', -0.64, 1.23], ['far', 1.35, 0.56]]) {
+    const tree = new T.Mesh(rainTree(seed, lod), mat)
+    tree.position.x = x
+    tree.scale.setScalar(scale)
+    const shadow = new T.Mesh(new T.CircleGeometry(0.84, 24), new T.MeshBasicMaterial({ color: 0x91c66f }))
+    shadow.rotation.x = -Math.PI / 2
+    shadow.position.y = 0.001
+    tree.add(shadow)
+    scene.add(tree)
+    const label = document.createElement('span')
+    label.textContent = `${lod.toUpperCase()} · ${tree.geometry.index.count / 3} triangles`
+    footer.append(label)
+  }
+  renderer.render(scene, camera)
+</script>
