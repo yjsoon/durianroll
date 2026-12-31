@@ -1,0 +1,24 @@
+diff --git a/src/main.ts b/src/main.ts
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -14,6 +14,7 @@ import { clearViewpoint, readLocation, rollLink } from './location'
+ import { TrialGhost } from './ghost'
+ import { saves, session, readCollection, readRoll, inventory } from './saves'
+ import { restoreResume, saveResume } from './swarm/rail-resume'
++import { markDemoReturn } from './swarm/return-ticket'
+ import { announce, hold } from './swarm/quota-rescue'
+ import { PortRun, portStart } from './port-run'
+ import { planeHunt } from './changi'
+@@ -66,6 +67,12 @@ async function launch() {
+   const preference = params.get('pace') ?? saves.getItem('sgPace')
+   const full = params.get('watch') === 'full'
+   let watching = !!tour || full || params.get('watch') === 'mbs'
++  if (markDemoReturn(requested, !!tour || full, saves.getItem)) {
++    // Trip links read the live URL; Take over and tour restart use streetSlot below.
++    const url = new URL(location.href)
++    url.search = requested.toString()
++    window.history?.replaceState(null, '', url.href)
++  }
+   game.spotting = !watching && params.get('changi') === '1'
+   let here = (watching && !tour) || game.spotting ? undefined : readLocation(params)
+   if (!watching && !game.spotting && params.get('port') === '1') {
