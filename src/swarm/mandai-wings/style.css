@@ -1,0 +1,183 @@
+#mandai {
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  pointer-events: none;
+  --edge: clamp(10px, 2vw, 22px);
+}
+#mandai :is(button, dialog) {
+  pointer-events: auto;
+}
+#mandai :is(.log, .tools, .turn, .aim) {
+  position: absolute;
+}
+#mandai :is(.log, .tools) {
+  top: var(--edge);
+}
+#mandai :is(.log, .aim) {
+  left: var(--edge);
+  border-radius: 21px;
+  padding: 8px 14px;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+#mandai strong {
+  display: block;
+  font:
+    700 21px/1.15 Fredoka,
+    sans-serif;
+}
+#mandai .log {
+  flex-direction: column;
+}
+#mandai .log svg {
+  width: 35px;
+  height: 22px;
+  fill: #ece5ce;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+#mandai .log svg.seen {
+  fill: currentColor;
+}
+#mandai .tools,
+#mandai .row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#mandai :is(.tools, .turn) {
+  right: var(--edge);
+}
+#mandai .tools button,
+#mandai .turn {
+  width: 47px;
+  height: 47px;
+}
+#mandai :is(.turn, .tools) svg {
+  width: 24px;
+  height: 24px;
+}
+#mandai :is(.aim, .turn) {
+  bottom: var(--edge);
+}
+#mandai .aim {
+  max-width: calc(100% - 76px);
+  background: var(--navy);
+  color: var(--paper);
+  border-color: var(--paper);
+  text-align: left;
+  padding: 10px 14px 12px 10px;
+  gap: 9px;
+  overflow: hidden;
+}
+#mandai .aim::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 6%;
+  width: 88%;
+  height: 4px;
+  background: #55eec3;
+  transform-origin: left;
+  transform: scaleX(var(--focus));
+}
+#mandai .aim i {
+  font:
+    900 25px/36px Nunito,
+    sans-serif;
+  border-radius: 50%;
+  width: 36px;
+  flex-shrink: 0;
+  text-align: center;
+  background: var(--gold);
+  color: var(--navy);
+}
+#mandai .aim strong {
+  color: var(--gold);
+}
+#mandai .thumb {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  margin: -45px;
+  background: #16364977;
+  border: 3px solid white;
+  border-radius: 50%;
+}
+#mandai .thumb i {
+  display: block;
+  margin: 24px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+#mandai dialog {
+  width: min(410px, 95%);
+  max-height: 91dvh;
+  padding: 18px;
+  color: var(--navy);
+  background: var(--paper);
+  border: 4px solid;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+  font-size: 15px;
+}
+#mandai dialog::backdrop {
+  background: #0c314992;
+}
+#mandai h2 {
+  margin: 0;
+  font:
+    700 26px Fredoka,
+    sans-serif;
+}
+#mandai p {
+  margin: 8px 0;
+}
+#mandai dialog button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+  padding: 5px;
+}
+#mandai dialog svg {
+  width: 28%;
+  flex-shrink: 0;
+  margin: 9px 0;
+}
+#mandai .species.seen {
+  color: #077062;
+}
+#mandai .species.seen::before {
+  content: '✓ ';
+}
+#mandai .resume {
+  background: var(--gold);
+}
+#mandai a {
+  display: block;
+  margin-top: 15px;
+  font-size: 13px;
+}
+@media (max-width: 600px), (max-height: 500px) {
+  #mandai :is(.log, .aim) {
+    font-size: 12px;
+    padding: 6px 9px;
+    border-radius: 16px;
+  }
+  #mandai strong {
+    font-size: 17px;
+  }
+  #mandai .tools {
+    gap: 5px;
+  }
+  #mandai .tools button,
+  #mandai .turn {
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -1,0 +1,33 @@
+Feathers over Mandai · Bird Paradise, Singapore
+References checked 31 December 2026
+
+Mandai Wildlife Group, visitor information (copyright retained by the
+publisher; factual reference only, no map, text, photos or recordings reused):
+https://www.mandai.com/content/dam/mandai/bird-paradise/park-map/bp-en-map.pdf
+https://www.mandai.com/en/bird-paradise/animals-and-zones/crimson-wetlands.html
+https://www.mandai.com/en/bird-paradise/animals-and-zones/crimson-wetlands/scarlet-ibis.html
+https://www.mandai.com/en/bird-paradise/animals-and-zones/crimson-wetlands/hyacinth-macaw.html
+https://www.mandai.com/en/bird-paradise/animals-and-zones/wings-of-asia/papuan-hornbill.html
+
+The park plan shows paths, a bridge and lift access, not walk gradients.
+Crimson Wetlands inspired the reeds, lilies, waterfall, downcurved red ibis
+and long blue macaw. The gold-headed male hornbill with its raised casque
+comes from Wings of Asia. These are separate habitats in the park.
+
+Geometry check: Durian Roll public/map/streets/-4_-7.bin, foot layer.
+WGS84 to local metres per src/location.ts: X east = (lon − 103.856) ×
+111291.6; Z south = (1.285 − lat) × 110574.6. No foot vertices found in
+X −7950..−7250, Z −13600..−12950. This does not imply no paths exist.
+Map © OpenStreetMap contributors, licensed under ODbL 1.0
+https://www.openstreetmap.org/copyright
+Contains information from the Land Transport Authority (LTA) DataMall
+geospatial datasets, September 2026, made available under the Singapore
+Open Data Licence. No government agency endorses this project.
+https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html
+Full survey credits: /map/streets/CREDITS.txt
+
+This is an original illustration, not a walking guide. The two habitats,
+loop, lookout, ramps, wind and flight paths are combined or invented.
+No survey data was extracted into the outing. Local metres start near
+the fork, Y up. park.ts builds the scenery from seed 1730. The meshes,
+motions, sound cues and card come from the game. No live lookups.
