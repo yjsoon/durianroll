@@ -31,7 +31,7 @@ function linear(hex: number) {
 const lampColors = [0xfff4dc, 0xff3a2c, 0x27f596, 0xfff4dc]
 
 /** Ordinary night play only. Island play and the cable ride keep their own look. */
-export const shipsLit = (g: Game) => !!(g as Game & { night?: boolean }).night && !g.sea && !g.cableRide
+export const shipsLit = (g: Game) => g.night && !g.sea && !g.cableRide
 
 /** How much of a lamp shows at a bearing off the bow, starboard positive. */
 export function arc(kind: number, bearing: number) {

@@ -80,7 +80,7 @@ export class JetLamps {
   /** Call after the final camera pose. Until the first night this only reads a flag. */
   update(g: Game, cam: T.PerspectiveCamera, fog: T.Fog) {
     if (this.mesh) this.mesh.visible = false
-    if (!(g as Game & { night?: boolean }).night || !this.root.visible || !g.air) return
+    if (!g.night || !this.root.visible || !g.air) return
     this.vertices = this.indices = 0
     for (let i = 0; i < g.air.moving.length; i++) {
       const t = g.air.moving[i]

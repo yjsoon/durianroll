@@ -243,7 +243,7 @@ export class RunwayStars {
     this.root.name = 'Changi · runway stars'
   }
   update(g: Game) {
-    const night = !!(g as Game & { night?: boolean }).night
+    const night = g.night
     this.root.visible = night
     if (!night) return
     if (!this.root.parent) this.parent.add(this.root)

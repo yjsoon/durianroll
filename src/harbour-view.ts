@@ -8,6 +8,7 @@ import { portGeometry } from './ships'
 import type { Game } from './game'
 import type { Sightline } from './sightline'
 import { Swell } from './swell'
+import { QuayLights } from './swarm/quay-lights'
 
 const lanterns = [0xff3526, 0x00e686, 0xfffff8, 0xffd537, 0xfff2b3].map((c) => new T.Color(c))
 const tints = [0xffffff, 0xffe8d2, 0xd1eaff, 0xfaf8e6, 0xffdecb, 0xd0f4ee].map((t) => new T.Color(t))
@@ -123,6 +124,7 @@ export class HarbourView {
   private wharves: Wharves
   private silhouettes?: Pool
   private swell = new Swell()
+  private lights = new QuayLights(this.root)
   private lamps?: Pool
   private lens = new T.Color()
   private marker = new Beacon()
@@ -175,6 +177,7 @@ export class HarbourView {
     const clock = g.cableRide?.line.id === 'faber' ? 1626 + g.elapsed : g.streetTime
     port.update(clock)
     this.swell.begin(g, clock)
+    this.lights.begin(g, cam, fog)
     this.marker.hide()
     const fix = g.portRun?.focus
     if (fix && !g.sea && g.eligible(fix))
@@ -270,6 +273,7 @@ export class HarbourView {
         swell?.roll,
         swell?.pitch,
       )
+      if (it.moving) this.lights.ship(it, p.mesh)
       if (fromSea && ratio < 32) {
         const shadow = (this.silhouettes ??= new Pool(
           this.root,
@@ -323,6 +327,7 @@ export class HarbourView {
     for (const t of this.floats) paint(t)
     for (const p of this.pools.values()) p.finish(cut)
     this.swell.end()
+    this.lights.end(cut)
     this.lamps?.finish(cut)
     this.silhouettes?.finish()
   }

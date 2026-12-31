@@ -4,6 +4,7 @@ import { airportAngle, changi } from './changi'
 import airport from './changi.json'
 import { shuttleRoutes, type Aircraft } from './aviation'
 import { JetWake } from './jet-wake'
+import { JetLamps } from './swarm/jet-lamps'
 import { smooth } from './geo'
 import { airGeo } from './jets'
 import { Batch } from './landmarks'
@@ -12,6 +13,7 @@ import { stencil } from './stencil'
 import type { Game } from './game'
 import { Crew } from './swarm/apron-life/crew'
 import { serviceLanes } from './swarm/apron-life/schedule'
+import { RunwayStars } from './swarm/runway-stars'
 
 const light = 0xfefcef,
   ink = 0x35485f,
@@ -270,6 +272,7 @@ type Actor = { body: T.Mesh; shadow?: T.Mesh<T.BufferGeometry, T.MeshBasicMateri
 export class Aerodrome {
   root = new T.Group()
   private land = new T.Group()
+  private stars = new RunwayStars(this.land)
   private crew?: Crew
   private high?: T.Mesh
   private close?: T.Mesh
@@ -285,6 +288,7 @@ export class Aerodrome {
     depthWrite: false,
   })
   private visible = new Map<string, Actor>()
+  readonly lamps = new JetLamps(this.root, this.visible)
   private marker = new Beacon()
   // A small bobbing arrow and halo anchor the radar fix to a real wing.
   // Both are depth tested, so a building can still occlude them.
@@ -356,6 +360,7 @@ export class Aerodrome {
       if (this.high) this.high.visible = !near
       if (this.close) this.close.visible = near
       if (this.detail) this.detail.visible = near
+      this.stars.update(g)
     }
     const apron = g.air?.apron
     if (this.land.visible && apron?.nearby(g.x, g.z, d)) {
