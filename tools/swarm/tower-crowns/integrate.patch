@@ -1,0 +1,237 @@
+diff --git a/src/cbd-atlas.ts b/src/cbd-atlas.ts
+index 714eac3..e4124c8 100644
+--- a/src/cbd-atlas.ts
++++ b/src/cbd-atlas.ts
+@@ -5,6 +5,7 @@
+  */
+ import * as T from 'three'
+ import { mulberry } from './geo'
++import { towerLetters } from './swarm/tower-crowns/lettering'
+ 
+ type Pattern = 'square' | 'ribbon' | 'fin' | 'curtain' | 'terrace' | 'mesh' | 'lobby' | 'stripes'
+ type Glazing = [Pattern, string, string, string, number, number]
+@@ -87,6 +88,7 @@ const signs = {
+   keppel: ['Keppel', '#284972', '#fff4ef'],
+   newport: ['NEWPORT', '#14373f', '#ffeece'],
+   brewery: ['LeVeL33', '#263850', '#fff4df'],
++  uic: ['UIC BUILDING', '#123e45', '#fff5cf'],
+ } satisfies Record<string, Sign>
+ 
+ export type Skin = keyof typeof panels
+@@ -108,7 +110,8 @@ export function entrance(variant: number): Patch {
+ const frames = Object.keys(panels) as Skin[]
+ const labels = Object.keys(signs) as Lettering[]
+ const rows = new Map(frames.map((name, i) => [name, slot(i)]))
+-const plaques = new Map(labels.map((name, i) => [name, plate(i)]))
++// The six sign rows are full. Use the spare cell after the four doors.
++const plaques = new Map(labels.map((name, i) => [name, name === 'uic' ? [1536, 1920] : plate(i)]))
+ 
+ /** Coordinates in sheet pixels, measured from the top left. */
+ export function pane(name: Skin, span: number, height: number, levels?: number): Patch {
+@@ -276,7 +279,7 @@ function* paintAtlas() {
+     p.textBaseline = 'middle'
+     p.textAlign = 'center'
+     p.fillStyle = fg
+-    p.fillText(title, x + 128, y + 34, 234)
++    if (!towerLetters(p, key, title, x, y)) p.fillText(title, x + 128, y + 34, 234)
+     if (++batch % 4 === 0) yield
+   }
+   for (const key of Object.keys(roofStarts) as Roof[]) {
+diff --git a/src/cbd-shapes.ts b/src/cbd-shapes.ts
+index 316f777..e25e182 100644
+--- a/src/cbd-shapes.ts
++++ b/src/cbd-shapes.ts
+@@ -1,5 +1,6 @@
+ import type { CbdTower } from './cbd'
+ import { cbdWings } from './cbd-plans'
++import { fiveShenton, frasers, marinaHomes, singLand, sixBattery } from './swarm/tower-crowns'
+ import type { Pt } from './geo'
+ import { centroid, dist, lerp } from './geo'
+ import {
+@@ -546,42 +547,6 @@ function asiaSquare(b: Tower) {
+     }
+ }
+ 
+-/** Two planes of curtain wall divided by an inset glazed spine. */
+-function frasers(b: Tower) {
+-  const r = b.ring,
+-    c = b.center,
+-    a = 30.6 * degree,
+-    at = frame(c, a)
+-  b.lobby(b.base, b.plaza, 'fraser', 'mall', -1)
+-  const west = frame([-980.4, 662], 0.45)
+-  for (let j = 0; j < 3; j++) {
+-    const plinth = j ? rect(west(j * 1.92 - 3, 0), 20.3 - j * 3.5, 25 - j * 3, 0.45, 1) : wingAt(b)
+-    b.block(plinth, b.plaza + 3 * j, b.plaza + 3 * j + 3, 'mall', roofGreen, 1)
+-    if (!b.far) b.garden(inset(plinth, 0.95), b.plaza + 3 * j + 3, 1.8)
+-  }
+-  const slot = rect(c, 13.2, 54, a)
+-  b.block(slot, 11, b.h - 9, 'garden', roofGreen)
+-  for (const side of [-1, 1]) {
+-    const pane = rect(at(13.5 * side, 0), 22.1, 57.7, a)
+-    b.block(pane, 11, b.h - 8, 'ice', steel, 37)
+-    b.block(pane, b.h - 8, b.h, 'black', 'service', 2)
+-    if (!b.far) {
+-      for (const j of [0, 1, 2, 3]) {
+-        const { span, along, dx, dz } = longSide(pane, j)
+-        const n = Math.floor(span / 4.1)
+-        for (let i = 0; i <= n; i++) {
+-          const p = along(0.01 + (0.98 * i) / n, 0.13)
+-          b.fin(p, p, 11, b.h, dx * 0.29, dz * 0.29, ice)
+-        }
+-      }
+-      b.stripe(pane, 154, 1.6, ice)
+-      b.stripe(pane, 211, 1.9, ice)
+-    }
+-  }
+-  b.word(r, 1.9, b.h - 7, 'fraser', 34, 6.8, 0.85)
+-  b.word(r, -1, b.h - 7, 'fraser', 34, 6.8, 0.85)
+-}
+-
+ /** The map dates this site to construction. Preserve the interim height,
+  * including a stylised tower crane, instead of anticipating 305 m. */
+ function skywaters(b: Tower) {
+@@ -707,59 +672,6 @@ function myp(b: Tower) {
+   }
+ }
+ 
+-function sixBattery(b: Tower) {
+-  const { plaza, h, ring: r } = b
+-  b.lobby(b.base, plaza, 'six', 'mall', 1.18)
+-  const garden = wingAt(b)
+-  b.block(garden, plaza, 18, 'copper', roofGreen)
+-  if (!b.far) b.garden(inset(garden, 0.87), 18, 2.7)
+-  const long: Band = (j) => ([0, 3].includes(j) ? 'dusk' : 'copper')
+-  b.block(r, plaza, h - 6, long, 0x936457, 39)
+-  b.block(r, h - 6, h, 0x724a3e, 'service')
+-  b.word(r, 1.58, h - 9, 'cap', 27, 6.5, 0.64)
+-  b.word(r, -1.57, h - 9, 'cap', 27, 6.5, 0.64)
+-  for (let i = 0; i < r.length; i++) {
+-    const { span, along, dx, dz } = longSide(r, i)
+-    for (const t of [0.024, 0.976]) {
+-      const p = along(t, 0.18)
+-      b.fin(p, p, plaza, h, dx * 0.54, dz * 0.54, bronze)
+-    }
+-    if (!b.far && span > 25)
+-      for (let j = 0; j < 5; j++) {
+-        const p = along(0.14 + j * 0.18, 0.21)
+-        b.fin(p, p, plaza, h - 13, dx * 0.24, dz * 0.24, 0x7c5354)
+-      }
+-  }
+-  if (!b.far) for (let i = 0; i < 8; i++) b.stripe(r, 24 + i * 17.7, 0.93, 0x815040)
+-}
+-
+-/** Recent recladding kept the square plate and added an outer veil. */
+-function singLand(b: Tower) {
+-  const r = rect(b.center, 40, 39.8, -0.664, 1.85)
+-  b.lobby(r, 8, 'land', 'marble', 0.912)
+-  b.block(r, 8, 194, 'ice', steel, 45)
+-  b.stripe(r, 126, 4.7, ice)
+-  const crown = rect(b.center, 39.3, 39.3, -0.664, 2.45)
+-  const hi = crown.map(([, z]) => b.h - (z - 6) * 0.11)
+-  hi[hi.indexOf(Math.max(...hi))] = b.h
+-  b.walls(r, crown, 194, hi, 'silver', 3)
+-  b.cap(crown, hi, 'silver')
+-  b.word(r, 1.76, 196, 'land', 30, 6.5, 0.75)
+-  b.word(r, -1.18, 196, 'land', 30, 6.5, 0.75)
+-  for (let i = 0; i < r.length; i += 2) {
+-    const { along, dx, dz } = longSide(r, i)
+-    for (const t of [0, 1]) {
+-      const p = along(t, 0.2)
+-      b.fin(p, p, 8, 195, dx * 0.68, dz * 0.68, ice)
+-    }
+-    if (!b.far)
+-      for (let j = 0; j < 8; j++) {
+-        const p = along((j + 0.5) / 8, 0.16)
+-        b.fin(p, p, 9, 191, dx * 0.18, dz * 0.18, 0x9dc8d3)
+-      }
+-  }
+-}
+-
+ function rafflesQuay(b: Tower) {
+   const t = b.site.index === 74463,
+     h = b.h,
+@@ -1090,41 +1002,6 @@ function mbfcThree(b: Tower) {
+   b.word(panels[1][0], -2.85, h - 8.2, 'dbs', 20, 8.3, 0.67)
+ }
+ 
+-function marinaHomes(b: Tower) {
+-  const { ring: r, h, center: c } = b,
+-    home = b.site.index === 74495
+-  b.lobby(r, 7.2, home ? 'beds' : 'suites', 'mall', 1.26)
+-  const skin: Band = (_, a) => (cos(a - 1.52) > 0.61 ? (home ? 'electric' : 'ice') : home ? 'sail' : 'black')
+-  const slab = inset(r, 0.98)
+-  b.block(slab, 7.2, 202, skin, 0x2a4d64, home ? 60 : 62)
+-  const t = r.map(([x, z]) => h - (home ? (z - 566) * 0.29 : (-x - 398) * 0.46))
+-  t[t.indexOf(Math.max(...t))] = h
+-  b.walls(slab, r, 202, t, home ? 'ice' : 'electric', 5)
+-  b.cap(r, t, 'service')
+-  const n = b.far ? 4 : home ? 20 : 22
+-  for (let j = 0; j < r.length; j++) {
+-    const { span, along, dir, dx, dz } = longSide(r, j)
+-    if (span < 10) continue
+-    const p = along(0.04, 0.11)
+-    b.fin(p, p, 7.2, t[j], dx * 0.48, dz * 0.48, home ? ice : 0x778daf)
+-    if (cos(dir - 1.43) < 0.17) continue
+-    const fraction = home ? 0.76 : 0.87
+-    const v = along(0.5, 0.18),
+-      x = span * dx * fraction * 0.5,
+-      z = span * dz * fraction * 0.5
+-    for (let k = 0; k < n; k++) {
+-      const y = 16.3 + k * (181 / n)
+-      b.fin(v, v, y, y + (b.far ? 1.83 : 0.96), x, z, ice)
+-    }
+-  }
+-  if (!b.far) {
+-    const deck = rect(c, 11.8, 11.4, 0.26)
+-    b.block(deck, 202, 213, dark, zinc)
+-    b.stripe(r, 80, 2.38, home ? steel : zinc)
+-    b.stripe(r, 153, 2.11, home ? steel : zinc)
+-  }
+-}
+-
+ /** The two office blocks face one another over the Green Heart. Flatten
+  * tiny recesses at the podium. Preserve the curved terraces facing inward. */
+ function marinaOne(b: Tower) {
+@@ -1385,41 +1262,6 @@ function shentonHouse(b: Tower) {
+       b.box(along((k + 0.5) / n, 0.15), 0.63, 0.74, plaza, h - 8, k % 3 ? 0xffdfa9 : 0xd28d59, cream, dir)
+   }
+ }
+-/** The high residential slab at number 5 shares its podium with UIC.
+- * Project the hexagonal sun shades as folded fins along the two long faces. */
+-function fiveShenton(b: Tower) {
+-  const { ring: r, base, plaza, h } = b
+-  const uic = wingAt(b)
+-  b.lobby(base, 7.3, 'vfive', 'mall', -1.02)
+-  b.block(base, 7.3, plaza, 'jade', 'planted', 5)
+-  b.block(uic, plaza, 120, 'garden', 'solar', 23)
+-  b.block(inset(uic, 0.82), 120, 123, 'black', 'service')
+-  b.block(r, plaza, 228, 'sail', 'planted', 54)
+-  b.block(inset(r, 0.81), 228, h, 'silver', 'solar', 2)
+-  b.word(r, -1.015, 222, 'vfive', 16, 3.3)
+-  if (b.far) return
+-  b.stripe(base, 19, 1.2, cream)
+-  for (const y of [75, 132, 193]) {
+-    b.stripe(r, y, 2.6, dark)
+-    b.stripe(r, y - 0.7, 0.73, ice, 1.053)
+-  }
+-  const slabs = r.map((p, i) => edge(p, r[(i + 1) % r.length])).sort((a, b) => b.span - a.span)
+-  for (const { along, span, dx, dz } of slabs.slice(0, 2)) {
+-    const n = Math.round(span / 8)
+-    for (let k = 0; k < n; k++) {
+-      let from = along(k / n, 0.19)
+-      for (let j = 0; j < 26; j++) {
+-        const y = plaza + 7.61 * j
+-        const to = along((k + ((k + j) % 2 ? 0.63 : 0)) / n, 1.06)
+-        b.fin(from, to, y, y + 7.61, dx * 0.49, dz * 0.49, j % 4 === 0 ? cream : white)
+-        from = to
+-      }
+-    }
+-  }
+-  for (const y of [56, 89, 118]) b.stripe(uic, y, 1.1, ice)
+-  const pool = rect([-751, 844], 19, 6, -1.02, 1)
+-  b.block(pool, plaza, plaza + 0.4, cream, 0x48cdd7)
+-}
+ function downtown(b: Tower) {
+   const { base, ring: r, plaza, h } = b
+   const two = wingAt(b)
