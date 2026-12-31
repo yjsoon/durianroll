@@ -1,6 +1,6 @@
 # Expedition preflight
 
-From a team checkout, use Node and Git with the exact base SHA you recorded when starting. Set `BASE` to that SHA. Substitute your [team slug](../../docs/expeditions.md) for `river-run`.
+From a team checkout, use Node and Git with the exact base SHA you recorded when starting. Set `BASE` to that SHA. Substitute your [team slug](../../docs/twenty-teams.md) for `river-run`.
 
 ```sh
 node tools/expeditions/preflight.mjs river-run "$BASE"
