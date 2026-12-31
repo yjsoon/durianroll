@@ -234,9 +234,22 @@ function brakingBoards(panels: Batch, start: number, end: number) {
       // board can disappear behind the floodlight on the pit straight.
       const distance = turn.s - (150 - 50 * j)
       const pastLamp = distance - 24 * Math.floor(distance / 24)
-      const s = pastLamp < 1.9 ? distance - pastLamp - 0.65 : distance
+      // On Anderson Bridge the usual freestanding boards would sit
+      // inside granite and steel. Attach the first to the portal face,
+      // and suspend the second from the bow above driving clearance.
+      const portal = turn.number === 13 && j === 0
+      const s = portal ? distance - 0.35 : pastLamp < 1.9 ? distance - pastLamp - 0.65 : distance
       if (s < start || s >= end) continue
       const f = new Frame(s)
+      if (portal) {
+        panels.sign(art, f.pt(7.22, 3.81), f.pt(8.68, 3.81), f.pt(8.68, 5.04), f.pt(7.22, 5.04))
+        continue
+      }
+      if (turn.number === 13 && j === 1) {
+        panels.sign(art, f.pt(5.39, 5.56), f.pt(7.27, 5.56), f.pt(7.27, 7.11), f.pt(5.39, 7.11))
+        panels.quad(f.pt(7.26, 6.60), f.pt(7.93, 6.60), f.pt(7.93, 6.73), f.pt(7.26, 6.73), 0x989eaa)
+        continue
+      }
       const left = side * 7.97 - 0.94, right = left + 1.88
       panels.sign(art, f.pt(left, 3.67), f.pt(right, 3.67), f.pt(right, 5.22), f.pt(left, 5.22))
       panels.quad(f.pt(side * 7.38, 1.02), f.pt(side * 7.5, 1.02),
