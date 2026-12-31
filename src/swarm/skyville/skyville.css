@@ -1,0 +1,50 @@
+#skyville {
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  pointer-events: none;
+  --pad: clamp(10px, 2vw, 26px);
+}
+#skyville :is(button, dialog, a) { pointer-events: auto }
+#skyville :where(.ticket, .actions, output, .turn) { position: absolute; top: var(--pad) }
+#skyville :where(.ticket, output, dialog) {
+  color: var(--navy);
+  background: var(--paper);
+  border-radius: 21px;
+  border: 3px solid;
+  box-shadow: var(--shadow);
+}
+#skyville .ticket { left: var(--pad); padding: 6px 16px; font-size: 14px }
+#skyville .ticket b { display: block; color: #07695b; font: 700 23px Fredoka, sans-serif }
+#skyville .actions { right: var(--pad); display: flex; gap: 10px }
+#skyville :is(.actions button, .turn) { width: 48px; height: 48px }
+#skyville svg { width: 24px; height: 24px }
+#skyville .turn { top: auto; right: var(--pad); bottom: 36px; background: var(--gold) }
+#skyville output {
+  top: auto;
+  bottom: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 144px);
+  text-align: center;
+  color: var(--gold);
+  background: var(--navy);
+  border-color: var(--paper);
+  padding: 8px 18px;
+  font: 700 20px Fredoka, sans-serif;
+}
+#skyville .stick { position: fixed; width: 94px; height: 94px; margin: -47px; border-radius: 100%; background: #16364966; border: 3px solid white }
+#skyville .stick i { display: block; margin: 24px; width: 40px; height: 40px; background: var(--gold); border-radius: 50% }
+#skyville dialog { width: min(440px, 94vw); max-height: 91dvh; padding: 20px; overscroll-behavior: contain }
+#skyville dialog::backdrop { background: #123043ab }
+#skyville h2 { font: 700 30px Fredoka, sans-serif; margin: 0 }
+#skyville strong { color: #087467 }
+#skyville dialog button { margin: 10px 0; padding: 8px 10px; width: 100% }
+#skyville button.resume { background: var(--gold) }
+#skyville dialog a { display: block; margin-top: 12px; font-size: 14px }
+@media (max-width: 480px), (max-height: 460px) {
+  #skyville .ticket { padding: 6px 10px; font-size: 12px }
+  #skyville .ticket b { font-size: 18px }
+  #skyville :is(.actions button, .turn) { width: 44px; height: 44px }
+  #skyville output { font-size: 16px; padding: 7px 11px }
+}
