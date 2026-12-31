@@ -24,13 +24,43 @@ if (
 )
   Object.assign(globalThis, { Path2D })
 const mode = process.argv[2]
-if (!mode) {
-  for (const name of [
+const production = mode === 'bundle' || process.argv.includes('--built')
+// Each dynamic route has to exercise the real launch and return path in a
+// fresh DOM. Use the registry slugs on the CLI except for the three legacy
+// scenarios, whose original names remain supported.
+const tripCases: Record<string, string> = {
+  jewel: 'jewel-interior',
+  orchard: 'orchard-underground',
+  river: 'river-run',
+  skyville: 'skyville',
+  seletar: 'seletar',
+  'container-port': 'container-port',
+  supertrees: 'supertrees',
+  'trick-lines': 'trick-lines',
+  'little-india': 'little-india',
+  'kopi-lab': 'kopi-lab',
+  'junction-rally': 'junction-rally',
+  soundwalk: 'soundwalk',
+}
+const solo: Record<string, { root: string; pause: string; resume: string; url?: string }> = {
+  skyville: { root: 'skyville', pause: '.actions button:last-child', resume: '.resume', url: 'dawson.json' },
+  seletar: { root: 'seletar', pause: '.pause', resume: '.go' },
+  'container-port': { root: 'port', pause: '#pt-pause', resume: '#pt-resume', url: 'quay.json' },
+  supertrees: { root: 'grove', pause: '#sg-pause', resume: '#sg-resume', url: 'paths.json' },
+}
+const specials: Record<string, string> = {
+  'little-india': 'tekka',
+  'kopi-lab': 'kopiOrder',
+  'trick-lines': 'timer',
+  'junction-rally': 'rally',
+  soundwalk: 'soundwalk',
+}
+if (!mode || mode === '--trips') {
+  const trips = Object.keys(tripCases)
+  const all = [
     'controls',
     'dayTrips',
-    'river',
-    'jewel',
-    'orchard',
+    ...trips,
     'trial',
     'shared',
     'postal',
@@ -70,18 +100,24 @@ if (!mode) {
     'network',
     'freeRoll',
     'onCourse',
-  ]) {
-    const proc = spawnSync(process.execPath, ['--import', 'tsx', 'ui-test.ts', name], { stdio: 'inherit' })
+  ]
+  const suite = mode === '--trips' ? (production ? trips : ['dayTrips', ...trips]) : all
+  for (const name of suite) {
+    const proc = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'ui-test.ts', name, ...(production ? ['--built'] : [])],
+      { stdio: 'inherit' },
+    )
     assert.equal(proc.status, 0, 'Test failed ' + name)
   }
   process.exit(0)
 }
-const production = mode === 'bundle' || process.argv.includes('--built')
+const chunk = new RegExp('/(' + Object.values(tripCases).join('|') + ')-[\\w-]+\\.js$')
 const loadedTrips = new Set<string>()
 registerHooks({
   resolve(spec, context, next) {
     if (production) {
-      const scene = /\/(orchard-underground|jewel-interior|river-run)-[\w-]+\.js$/.exec(spec)
+      const scene = chunk.exec(spec)
       if (scene) loadedTrips.add(scene[1])
     }
     if (spec.endsWith('.css')) return { url: 'data:text/javascript,export default {}', shortCircuit: true }
@@ -179,14 +215,25 @@ if (mode === 'invalid') {
   data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), d: 0, step: null }))
 }
 const riverMode = mode === 'river'
-if (riverMode)
+const tripMode = Object.hasOwn(tripCases, mode)
+const standalone = riverMode || Object.hasOwn(solo, mode)
+const custom = solo[mode]
+if (standalone)
   Object.assign(globalThis, {
     fetch: async (path: string) => {
-      assert.equal(path, '/swarm/river-run/river.json')
+      const expected = riverMode
+        ? '/swarm/river-run/river.json'
+        : custom.url && '/swarm/' + mode + '/' + custom.url
+      assert(expected)
+      assert.equal(path, expected)
       return new Response(readFileSync((production ? 'dist' : 'public') + path), { status: 200 })
     },
+    Worker: class {
+      constructor() {
+        throw Error('Standalone trips must not boot the island worker')
+      }
+    },
   })
-const tripMode = mode === 'jewel' || mode === 'orchard' || riverMode
 if (tripMode) {
   data.set('sgMarketSave', existing)
   data.set('sgSave', 'remember-street-slot')
@@ -267,9 +314,7 @@ const initialQuery =
 const afterSchool = ['kueh', 'hoops', 'football', 'slide'].includes(mode)
 const rideMode = ['faber', 'sentosa'].includes(mode)
 const query = tripMode
-  ? '?trip=' +
-    (mode === 'jewel' ? 'jewel-interior' : riverMode ? 'river-run' : 'orchard-underground') +
-    '&save=street'
+  ? '?trip=' + tripCases[mode] + '&save=street'
   : mode === 'beachWalk'
     ? '?walk=siloso'
     : mode === 'walks'
@@ -305,7 +350,8 @@ if (tripMode)
       },
     },
   })
-Object.assign(window, { localStorage: storage, sessionStorage: storage, location })
+const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+Object.assign(window, { matchMedia, localStorage: storage, sessionStorage: storage, location })
 Object.assign(document, { fonts: { ready: Promise.resolve() } })
 Object.assign(window.HTMLElement.prototype, {
   showModal() {
@@ -339,8 +385,10 @@ Object.assign(globalThis, {
   innerWidth: 393,
   innerHeight: 852,
   devicePixelRatio: 2,
+  matchMedia,
   requestAnimationFrame: (fn: (t: number) => void) => callbacks.push(fn),
-  Worker,
+  cancelAnimationFrame: () => {},
+  ...(!standalone ? { Worker } : {}),
 })
 const gp = {
   index: 0,
@@ -445,7 +493,7 @@ if (production) {
   }) as typeof document.head.appendChild
   await import('./dist' + entry)
 } else await import('./src/main.ts')
-for (const panel of riverMode ? [] : ['hud', 'splash']) {
+for (const panel of standalone ? [] : ['hud', 'splash']) {
   const brand = $(panel).querySelector('.logo')!
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
   assert.equal(Array.from(brand.querySelectorAll('span'), (s) => s.textContent).join(' '), 'Durian Roll')
@@ -468,7 +516,7 @@ if (mode === 'network') {
   process.exit(0)
 }
 assert(callbacks.length, $('loadtext')?.textContent)
-if (!riverMode) assert($('splash').hidden && (mode === 'jewel' ? $('hud').hidden : !$('hud').hidden))
+if (!standalone) assert($('splash').hidden && (mode === 'jewel' ? $('hud').hidden : !$('hud').hidden))
 let now = performance.now()
 const step = async (n: number, ms = 1000 / 30) => {
   for (let i = 0; i < n; i++) {
@@ -498,26 +546,97 @@ if (production) {
   const slug = new URL(location.href).searchParams.get('trip')
   assert.deepEqual([...loadedTrips], slug ? [slug] : [])
   if (tripMode) {
-    assert(slug && document.querySelector('link[href^="/assets/' + slug + '-"][rel=stylesheet]'))
+    assert(slug)
+    if (mode !== 'little-india' && mode !== 'trick-lines')
+      assert(document.querySelector('link[href^="/assets/' + slug + '-"][rel=stylesheet]'))
     assert.equal(document.querySelectorAll('#view').length, 1)
-    const panel = $(mode)
-    assert(panel && !panel.hidden)
-    const control = riverMode ? $('rr-pause') : mode === 'jewel' ? panel.querySelector('.pause') : $('pause')
-    key('keydown', 'KeyW')
-    await step(7, 65)
-    key('keyup', 'KeyW')
-    control.click()
-    const menu = mode === 'orchard' ? $('menu') : panel.querySelector('dialog')
-    assert(menu.open)
-    if (riverMode) $('rr-exit').click()
-    else if (mode === 'jewel') panel.querySelector('.back').click()
-    else action('Back to my roll')
-    assert.equal(new URL(changed).search, '?save=street')
-    assert.equal(data.get('sgMarketSave'), existing)
-    assert.equal(data.get('sgSave'), 'remember-street-slot')
-    console.log('Built ' + slug + ' route, local CSS, controls and exit passed')
-    process.exit(0)
+    if (!custom && !specials[mode]) {
+      const panel = $(mode)
+      assert(panel && !panel.hidden)
+      const control = riverMode
+        ? $('rr-pause')
+        : mode === 'jewel'
+          ? panel.querySelector('.pause')
+          : $('pause')
+      key('keydown', 'KeyW')
+      await step(7, 65)
+      key('keyup', 'KeyW')
+      control.click()
+      const menu = mode === 'orchard' ? $('menu') : panel.querySelector('dialog')
+      assert(menu.open)
+      if (riverMode) $('rr-exit').click()
+      else if (mode === 'jewel') panel.querySelector('.back').click()
+      else action('Back to my roll')
+      assert.equal(new URL(changed).search, '?save=street')
+      assert.equal(data.get('sgMarketSave'), existing)
+      assert.equal(data.get('sgSave'), 'remember-street-slot')
+      console.log('Built ' + slug + ' route, local CSS, controls and exit passed')
+      process.exit(0)
+    }
   }
+}
+if (custom || specials[mode]) {
+  const canvas = $('view')
+  assert.equal(document.querySelectorAll('#view').length, 1)
+  const panel = $(custom?.root ?? specials[mode])
+  assert(panel, mode + ' missing scene HUD')
+  const pause = custom ? panel.querySelector(custom.pause) : $('pause')
+  const dialog = custom ? panel.querySelector('dialog') : $('menu')
+  const status = () => panel.textContent
+  const before = status()
+  if (mode === 'junction-rally') panel.querySelector('.drive').click()
+  key('keydown', 'KeyW')
+  key('keydown', 'ShiftLeft')
+  await step(production ? 8 : 52, 1000 / 30)
+  key('keyup', 'KeyW')
+  key('keyup', 'ShiftLeft')
+  if (!production) {
+    assert(game?.outing && !game.countdown && !game.trial, 'clock or trial leaked into ' + mode)
+    assert(!game.won)
+    if (mode === 'seletar') {
+      await step(135)
+      assert.match(status(), /1\/3 spotted/)
+    } else if (mode === 'skyville') {
+      await step(60)
+      assert.notEqual(status(), before)
+    } else if (mode === 'soundwalk') {
+      assert(game.soundwalk && game.indoors)
+      assert.match(status(), /Soundwalk [01]\/5/)
+    } else if (mode === 'junction-rally') assert(game.rally && game.carriage)
+    else if (mode === 'kopi-lab') assert(game.counter && game.indoors && game.count > 0)
+    else if (mode === 'little-india') assert(game.tekka && game.count > 0)
+    else if (mode === 'trick-lines') assert(game.tricks && game.count > 0)
+  }
+  pause.click()
+  assert(dialog.open)
+  const paused = status()
+  await step(5, 100)
+  assert.equal(status(), paused, 'simulation changed during pause')
+  const resume = () => (custom ? panel.querySelector(custom.resume).click() : action('Resume'))
+  resume()
+  assert(!dialog.open)
+  if (!production && custom) {
+    window.dispatchEvent(new window.Event('resize'))
+    canvas.dispatchEvent(new window.Event('webglcontextlost', { cancelable: true }))
+    await step(4)
+    assert(dialog.open)
+    resume()
+    assert(dialog.open && panel.querySelector(custom.resume).disabled, 'resumed during WebGL loss')
+    canvas.dispatchEvent(new window.Event('webglcontextrestored'))
+    assert(!panel.querySelector(custom.resume).disabled)
+    resume()
+    assert(!dialog.open)
+  }
+  key('keydown', 'Escape')
+  key('keyup', 'Escape')
+  assert(dialog.open)
+  action('Back to my roll')
+  assert.equal(new URL(changed).search, '?save=street')
+  assert(!data.has('sgTrial'))
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert.equal(data.get('sgSave'), 'remember-street-slot')
+  console.log(production ? 'Built' : 'Source', mode, 'entry, controls, pause, exit and save isolation passed')
+  process.exit(0)
 }
 if (riverMode) {
   assert($('river') && $('rr-score').textContent.includes('0/4 cargo'))
@@ -571,6 +690,7 @@ if (riverMode) {
 }
 if (mode === 'dayTrips') {
   const { trips, tripLink, isTrip, stampTrip } = await import('./src/day-trips')
+  assert.deepEqual(new Set(trips.map((t) => t.id)), new Set(Object.values(tripCases)))
   assert(!isTrip('constructor') && !isTrip(null) && !isTrip(''))
   for (const { id } of trips) {
     const url = new URL(
