@@ -1,0 +1,28 @@
+diff --git a/src/view.ts b/src/view.ts
+index db7f44b..480e32b 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -61,6 +61,7 @@ import { Wake } from './wake'
+ import { WetWheels } from './swarm/wet-wheels'
+ import { WetFootprints } from './swarm/wet-footprints'
+ import { VoidWindows } from './swarm/void-windows'
++import { lightMarket, type MarketLights } from './swarm/market-lights'
+ import { stickyTower } from './skyline'
+ import { bridgeModel } from './crossings'
+ import { overhead } from './wayfinding'
+@@ -151,6 +152,7 @@ export class View {
+   private wetFootprints?: WetFootprints
+   private railGlow?: RailGlow
+   private voidWindows?: VoidWindows
++  private marketLights?: MarketLights
+   ferryTour = false
+   private coast = new Coast()
+   archipelago(t: number) {
+@@ -946,6 +948,7 @@ export class View {
+     this.map.roofline.select(cam, shadows, cut)
+     this.map.districtRoads.select(cam)
+     this.map.cover(cam.position, this.shell.position, d, cut)
++    this.marketLights = lightMarket(this.marketLights, g, this.map.hall)
+     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
+     this.map.rows.select(cam, shadows)
+     this.map.actors.sightline = this.sightline
