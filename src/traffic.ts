@@ -7,7 +7,7 @@ import { stitchRoutes } from './covered-roads'
 import { Verge } from './verge'
 import { outings } from './outings'
 import { clamp, mulberry } from './geo'
-import { local } from './market'
+import { aisle, local } from './market'
 import { makeProp, type Item, type Path } from './items'
 import { distribute, moveTraffic } from './lanes'
 import { motor, patrol, pathFor, position } from './motion'
@@ -163,6 +163,32 @@ export class Traffic {
         }
       }
     return road
+  }
+  private exitRoads?: number[]
+  // The approach to the ramp always exposes the same few road cells.
+  // Resolve one street per frame while the canopy is still up. Don't
+  // start a simulated journey or touch the moving stream until refresh.
+  warmExit() {
+    if (!this.exitRoads) {
+      const { x, z } = aisle(34, 0)
+      const ids = new Set<number>()
+      this.neighbourhood(x, z, 172, ids, ids)
+      this.exitRoads = [...ids]
+    }
+    while (this.exitRoads.length) {
+      const id = this.exitRoads.pop()!
+      if (this.cached.has(id)) continue
+      this.street(id)
+      return true
+    }
+    return false
+  }
+  private neighbourhood(x: number, z: number, reach: number, ids: Set<number>, arms: Set<number>) {
+    for (let i = Math.floor((x - reach) / step); i <= Math.floor((x + reach) / step); i++)
+      for (let j = Math.floor((z - reach) / step); j <= Math.floor((z + reach) / step); j++) {
+        for (const id of this.cells.get(cell(i, j)) || []) ids.add(id)
+        for (const id of this.busCells.get(cell(i, j)) || []) arms.add(id)
+      }
   }
   street(i: number) {
     const cached = this.cached.get(i)
@@ -349,11 +375,7 @@ export class Traffic {
     const ids = new Set<number>(),
       arms = new Set<number>(),
       objects: Item[] = []
-    for (let i = Math.floor((x - reach) / step); i <= Math.floor((x + reach) / step); i++)
-      for (let j = Math.floor((z - reach) / step); j <= Math.floor((z + reach) / step); j++) {
-        for (const id of this.cells.get(cell(i, j)) || []) ids.add(id)
-        for (const id of this.busCells.get(cell(i, j)) || []) arms.add(id)
-      }
+    this.neighbourhood(x, z, reach, ids, arms)
     const player = { x, z, d, taken }
     if (d < 14)
       for (const site of this.visits) {

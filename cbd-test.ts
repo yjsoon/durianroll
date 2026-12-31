@@ -18,6 +18,7 @@ import {
 import { Game } from './src/game'
 import { downtownItems } from './src/visits'
 import { malls } from './src/malls'
+import { cbdMaterial, warmCbdAtlas } from './src/cbd-atlas'
 import { Central } from './src/central'
 import { edge, clockwise } from './src/cbd-mesh'
 import { polygon } from './src/contact'
@@ -44,6 +45,13 @@ Object.assign(globalThis, {
   window: {},
   document: { createElement: () => Object.assign(createCanvas(1, 1), { style: {}, setAttribute() {} }) },
 })
+// Cold start at the hawker centre, then jump directly to the CBD.
+for (let i = 0; i < 22; ++i) assert(warmCbdAtlas())
+const atlas = cbdMaterial()
+assert.equal(atlas.map!.image.width, 2048)
+assert.equal(atlas.map!.image.height, 2048)
+assert(!warmCbdAtlas())
+assert.equal(cbdMaterial(), atlas)
 const render = new LiteRenderer()
 const image = (file: string) =>
   writeFileSync(out + '/' + file + '.png', (render.domElement as any).toBuffer('image/png'))

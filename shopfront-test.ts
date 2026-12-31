@@ -23,6 +23,9 @@ for (const key of overview.chunks) {
 const scene = new T.Scene()
 const shops = new Shopfronts(rows, scene)
 Object.assign(globalThis, { document: { createElement: () => createCanvas(1, 1) } })
+let painted = 0
+while (shops.warmExit()) assert(++painted < 65)
+assert(painted > 1 && !shops.root.children.length)
 let windows = 0,
   goods = 0
 for (const [id, x, z, yaw, w, name, , num, gap] of rows) {

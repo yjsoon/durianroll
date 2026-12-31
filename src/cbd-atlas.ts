@@ -127,11 +127,28 @@ export function letters(name: Lettering): Patch {
 
 let shared: T.MeshLambertMaterial | undefined
 let untextured: T.MeshLambertMaterial | undefined
+// During the market opening, paint one strip at a time. A jump into the
+// CBD can finish the very same canvas synchronously. Only a completed
+// atlas can be uploaded or shared between tower models.
+let atlas: Generator<void, T.MeshLambertMaterial> | undefined
+export function warmCbdAtlas() {
+  if (shared || typeof document === 'undefined') return false
+  const part = (atlas ??= paintAtlas()).next()
+  if (part.done) {
+    shared = part.value
+    atlas = undefined
+  }
+  return true
+}
 export function cbdMaterial() {
   if (shared) return shared
   // The physics suite imports the catalogue without creating a canvas.
   if (typeof document === 'undefined')
     return (untextured ??= new T.MeshLambertMaterial({ vertexColors: true }))
+  while (!shared) warmCbdAtlas()
+  return shared as T.MeshLambertMaterial
+}
+function* paintAtlas() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 2048
   const p = canvas.getContext('2d')!
@@ -141,6 +158,7 @@ export function cbdMaterial() {
     p.fillRect(x, y, w, h)
   }
   rect('#ffffff', 0, 0, 2048, 2048)
+  yield
   for (const key of frames) {
     const [type, shadow, sky, wall, cols, levels] = panels[key]
     const [x, y] = rows.get(key)!
@@ -245,7 +263,9 @@ export function cbdMaterial() {
       rect('#14294423', 198, 328, 20, 182)
     }
     p.restore()
+    yield
   }
+  let batch = 0
   for (const key of labels) {
     const [x, y] = plaques.get(key)!
     const [title, bg, fg] = signs[key]
@@ -257,6 +277,7 @@ export function cbdMaterial() {
     p.textAlign = 'center'
     p.fillStyle = fg
     p.fillText(title, x + 128, y + 34, 234)
+    if (++batch % 4 === 0) yield
   }
   for (const key of Object.keys(roofStarts) as Roof[]) {
     p.save()
@@ -351,5 +372,5 @@ export function cbdMaterial() {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 3
-  return (shared = new T.MeshLambertMaterial({ vertexColors: true, map }))
+  return new T.MeshLambertMaterial({ vertexColors: true, map })
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { warmCbdAtlas } from './cbd-atlas'
 import { malls } from './malls'
 import { mallModel } from './mall-art'
 import { cbdWings, cbd, cbdModel, cbdBase, cbdTower } from './cbd'
@@ -40,6 +41,7 @@ export class Central {
       if (r2 > Math.max(2730, g.d * 12) ** 2) continue
       const far = g.d > 395 || r2 > 1300 * 1300
       if (!this.buildings.has(far ? -b.index : b.index)) {
+        if (warmCbdAtlas()) return true
         this.shell(b.index, far)
         return true
       }

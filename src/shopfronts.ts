@@ -4,6 +4,7 @@ import * as T from 'three'
 import { Art, cream, gem, ink } from './art'
 import { makeProp, type Item } from './items'
 import { box, type Contact } from './contact'
+import { aisle } from './market'
 import { cbd } from './cbd'
 import { hash, mulberry } from './geo'
 import type { Game } from './game'
@@ -192,6 +193,27 @@ export class Shopfronts {
       // has no supports and leaves the pavement clear underneath.
       if (hit.distance < margin && g.sky[id]) resolve(g.building(id), hit)
     }
+  }
+  private byRamp?: Shop[]
+  // Draw the first batch of shop signs during the roll through the
+  // market. The live layer still owns all slots after its first build.
+  warmExit() {
+    if (this.mesh || this.tiles.size >= capacity) return false
+    if (!this.byRamp) {
+      const { x, z } = aisle(54, 0)
+      this.byRamp = this.near(x, z, 105)
+      const gap = (a: Shop) => (x - a[1]) ** 2 + (z - a[2]) ** 2
+      this.byRamp.sort((a, b) => gap(b) - gap(a))
+    }
+    if (!this.byRamp.length) return false
+    if (!this.material) {
+      this.material = this.create()
+      return true
+    }
+    const next = this.byRamp.pop()!
+    this.paint(this.tiles.size, next)
+    this.tiles.set(next[7], this.tiles.size)
+    return true
   }
   private create() {
     const canvas = document.createElement('canvas')

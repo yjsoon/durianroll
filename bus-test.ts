@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
+import { aisle } from './src/market'
 import { Traffic, type Network } from './src/traffic'
 import { Game } from './src/game'
 import { directory, stopView, searchStops, arrivalLink, findArrival } from './src/bus-stops'
@@ -16,6 +17,19 @@ const life: Network = JSON.parse(gunzipSync(readFileSync('public/map/life.bin'))
 const g = new Game(),
   turns = JSON.parse(gunzipSync(readFileSync('public/map/turns.bin')).toString()),
   city = (g.traffic = new Traffic(life, turns))
+// Prebuilding routes must not advance the traffic clock, change which
+// bus reaches the market, or postpone expensive route creation until exit.
+const exit = aisle(25, 0)
+let chunks = 0
+while (city.warmExit()) assert(++chunks < 300)
+assert(chunks > 0)
+assert.equal(city.nextTraffic, Infinity)
+assert.equal(city.cached.size, chunks)
+const fresh = new Traffic(life, turns)
+const approach = (road: Traffic) =>
+  road.around(exit.x, exit.z, 4, 18).map((t) => [t.id, t.x, t.z, t.yaw, t.route])
+assert.deepEqual(approach(city), approach(fresh))
+assert.equal(city.cached.size, chunks)
 const entries = directory(city, g)
 const routes = new Set<string>(),
   all = new Set<string>(),

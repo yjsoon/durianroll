@@ -74,7 +74,7 @@ import { marketFloor } from './market-shell'
 import { streetGroup, flats, market, road, world, local, start, hallLocal } from './market'
 import { model, smallModel, openBox } from './props'
 import { Relief } from './relief'
-import { attractions, cityItems } from './districts'
+import { attractions, civicByName, cityItems } from './districts'
 import { Central } from './central'
 import { malls } from './malls'
 import { mallFacade } from './mall-art'
@@ -394,6 +394,10 @@ export class IslandMap {
     // Split the downtown models over the approach. Leave alternate
     // frames for road cells, market props and nearby frontage.
     this.warmFrame++
+    if (this.game.indoors) {
+      if (this.warmFrame % 3 === 1 && this.game.traffic?.warmExit()) return
+      if (this.warmFrame % 5 === 3 && this.shopfronts?.warmExit()) return
+    }
     if (this.warmFrame % 4 === 0 && this.game.d > 1 && this.highway?.warmExit()) return
     if (this.warmFrame % 2 === 0 && this.central.warm(this.game)) return
     if (this.pendingLandmarks.size && this.game.d > 1.6) {
@@ -401,7 +405,12 @@ export class IslandMap {
       for (const l of this.game.special) {
         if (
           !this.pendingLandmarks.has(l.id) ||
-          (l.name.startsWith('Changi Terminal') && (d > 440 || !near(x, z, l.x, l.z, 1690))) ||
+          // Civic sites use a stand-in at a distance. Only construct the
+          // detailed facade shortly before the switch in update().
+          (civicByName.has(l.name) &&
+            (l.name.startsWith('Changi Terminal')
+              ? d > 440 || !near(x, z, l.x, l.z, 1690)
+              : d >= 280 || !near(x, z, l.x, l.z, 830))) ||
           this.game.taken.has(l.id) ||
           !near(x, z, l.x, l.z, Math.max(2100, d * 16))
         )
