@@ -1,6 +1,6 @@
 /** Bake the repeating plasterwork once. No remote images or fonts.
  * npm run paint-rows. References for the six illustrated styles in ROWS.txt. */
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { writeFileSync } from 'node:fs'
 import { schemes } from './src/row-palette'
 
@@ -464,9 +464,62 @@ start(63, '#c0c0c0')
 shutter(0, 0, 240, 192, '#efefef', '#ffffff', false)
 for (let y = 0; y < 192; y += 9) rect('#727272', 3, y, 234, 1.8)
 p.restore()
+// The bottom four modern panels contain four hanging signs each.
+// They advertise what you might buy, without inventing named tenants.
+const banners = [
+  ['KUEH', '糕点', '#d04239', '#ffe369'],
+  ['KOPI', '咖啡', '#176865', '#fff3b1'],
+  ['LAKSA', '叻沙', '#ac2823', '#ffe5b2'],
+  ['KAYA', 'ROTI', '#1a638c', '#fff0b6'],
+  ['PROVISIONS', '杂货', '#308052', '#ffd162'],
+  ['TEA', '茶室', '#a4432a', '#ffcf58'],
+  ['BAKERY', '面包', '#e25b36', '#fff6d4'],
+  ['BARBER', '理发', '#265482', '#ffe5a8'],
+  ['PADANG', 'NASI', '#166051', '#ffe8ae'],
+  ['RUNCIT', 'KEDAI', '#a73229', '#ffe290'],
+  ['BATIK', 'KAIN', '#993c77', '#f5dfa7'],
+  ['TARIK', 'TEH', '#ce5625', '#ffebc2'],
+  ['SPICES', 'மசாலா', '#9b3829', '#ffcf48'],
+  ['SILKS', 'பட்டு', '#7b2967', '#ffdc6c'],
+  ['FLOWERS', 'பூக்கள்', '#166254', '#ffdd7a'],
+  ['TEA', 'தேநீர்', '#2b5392', '#fff1b1'],
+]
+if (
+  !GlobalFonts.registerFromPath(
+    'node_modules/@fontsource/fredoka/files/fredoka-latin-600-normal.woff',
+    'Trade',
+  ) ||
+  !GlobalFonts.families.some((x) => x.family === 'Noto Sans Tamil') ||
+  !GlobalFonts.families.some((x) => x.family.includes('Noto Sans CJK'))
+)
+  throw Error('Install Noto Sans Tamil and Noto Sans CJK before rebaking the shophouse panels.')
+for (const [i, [bottom, top, paint, light]] of banners.entries()) {
+  const x = (i % 2) * 128 + (i >> 2) * 256 + 1024,
+    y = 1280 + ((i >> 1) % 2) * 128
+  p.save()
+  p.translate(x, y)
+  rect('#442d2d', 0, 0, 128, 128)
+  rect(light, 5, 5, 118, 118)
+  rect(paint, 9, 9, 110, 110)
+  edge(light, 13, 13, 102, 102, 1.7)
+  const tamil = i >= 12
+  const latin = /^[A-Z]+$/.test(top)
+  p.textBaseline = 'middle'
+  p.textAlign = 'center'
+  p.fillStyle = '#fff9cf'
+  p.font = latin ? '600 31px Trade' : tamil ? '700 26px "Noto Sans Tamil"' : '700 42px "Noto Sans CJK JP"'
+  p.fillText(top, 64, 45, 93)
+  rect(light, 32, 71, 64, 2)
+  p.fillStyle = light
+  p.font = '600 29px Trade'
+  p.fillText(bottom, 64, 91, 93)
+  for (const u of [18, 110]) for (const v of [18, 110]) dot(light, u, v, 2.5)
+  p.restore()
+}
+
 // Untextured vertices sample pure white, including the portable renderer
 // whose wrapping mode may address either edge at exactly zero.
 for (const x of [0, 2040]) for (const y of [0, 2040]) rect('#fff', x, y, 8, 8)
 const data = c.toBuffer('image/webp', 100)
 writeFileSync('public/map/atlas/rows.webp', data)
-console.log('Baked 64 shophouse panels', data.length, 'bytes')
+console.log('Baked 60 shophouse panels and 16 signs', data.length, 'bytes')

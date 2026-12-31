@@ -3,7 +3,7 @@ import { Art, polygon } from './art'
 import { DeckView } from './deck-art'
 import { area, type Pt } from './geo'
 import type { Passage } from './passages'
-import { finish } from './row-palette'
+import { finish, schemes } from './row-palette'
 import { tileLevel, streetWall, type RowHouse } from './rows'
 import { tileReader } from './relief'
 
@@ -20,10 +20,23 @@ let retry = 0
 export function rowMaterial() {
   if (!shared) {
     const c = document.createElement('canvas')
-    c.width = c.height = 8
+    c.width = c.height = 128
     const p = c.getContext('2d')!
     p.fillStyle = '#fff'
-    p.fillRect(0, 0, 8, 8)
+    p.fillRect(0, 0, 128, 128)
+    // Keep distant windows and coloured pilasters legible during a
+    // slow initial load, even if this optional image is unavailable.
+    for (let j = 0; j < 60; j++) {
+      const x = (j % 8) * 16,
+        y = Math.floor(j / 8) * 16
+      const [tone, frame, , base] = schemes[j % 8]
+      p.fillStyle = '#' + tone.toString(16).padStart(6, '0')
+      p.fillRect(x + 1, y + 1, 14, 14)
+      p.fillStyle = '#' + frame.toString(16).padStart(6, '0')
+      for (const u of [2, 6, 10]) p.fillRect(x + u, y + 3, 3, 8)
+      p.fillStyle = '#' + base.toString(16).padStart(6, '0')
+      p.fillRect(x + 1, y + 12, 14, 2)
+    }
     const map = new T.CanvasTexture(c)
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
@@ -62,11 +75,13 @@ class Painting {
     const geo = this.a.geo()
     const uv = new Float32Array(geo.attributes.position.count * 2)
     for (const { at, cell } of this.panels) {
-      const x = (cell % 8) * 256 + 8,
-        y = Math.floor(cell / 8) * 256 + 8
+      const sign = cell - 64
+      const x = sign >= 0 ? 1024 + (sign >> 2) * 256 + (sign % 2) * 128 + 4 : (cell % 8) * 256 + 8
+      const y = sign >= 0 ? 1280 + ((sign >> 1) % 2) * 128 + 4 : Math.floor(cell / 8) * 256 + 8
+      const span = sign >= 0 ? 120 : 240
       for (let i = 0; i < 4; i++) {
-        uv[at + i * 2] = (x + (i % 2) * 240) / 2048
-        uv[at + i * 2 + 1] = 1 - (y + (i < 2 ? 0 : 240)) / 2048
+        uv[at + i * 2] = (x + (i % 2) * span) / 2048
+        uv[at + i * 2 + 1] = 1 - (y + (i < 2 ? 0 : span)) / 2048
       }
     }
     geo.setAttribute('uv', new T.BufferAttribute(uv, 2))
@@ -171,7 +186,7 @@ function upper(
     const sill = low + lift * i
     for (let j = 0; j < bays; j++) {
       const u = (j + 0.5 - bays * 0.5) * bay
-      const cell = chosen * 8 + ((scheme + j * 3) % 8)
+      const cell = chosen * 8 + ((scheme + j * 3) % (chosen === 5 ? 4 : 8))
       strip(primary ? white : 0xeee6d8, u, sill + lift * 0.5, 0, bay + 0.002, lift + 0.002, cell)
       if (!primary) continue
       // Hinged louvres stand off the plaster to catch the sun. Vary how
@@ -323,6 +338,19 @@ function sheltered(p: Painting, home: RowHouse, arch: Passage, f: Wall, x: numbe
         const plane = p.facade({ ...f, x: u, z: v })
         plane.strip(plaster, 0, 0.706, 0.18 * side, 0.261, 0.908)
         plane.strip(color.tile, 0, 0.708, 0.188 * side, 0.184, 0.793)
+        // Three decorative majolica tiles on each inner reveal.
+        if (k === 1) {
+          const inner = p.facade({
+            ...f,
+            x: u,
+            z: v,
+            yaw: yaw + side * Math.PI * 0.5,
+            c: -s * side,
+            s: c * side,
+          })
+          inner.strip(plaster, 0, 0.697, 0.176, 0.306, 0.854)
+          for (const y of [0.438, 0.707, 0.976]) inner.strip(color.tile, 0, y, 0.179, 0.23, 0.23, 60)
+        }
       }
       screen.record({ x: u + x, z: v + z, a: yaw, w: 0.34, d: 0.35, lift: false }, first, a.i.length)
       continue
@@ -377,6 +405,76 @@ function sheltered(p: Painting, home: RowHouse, arch: Passage, f: Wall, x: numbe
   // of the five-foot way legible at knee height.
   bar(color.frame, 0, h - 0.234, -0.179, w, 0.109, 0.33)
   bar(0xffedb5, 0, h - 0.252, -1.315, w * 0.373, 0.097, 0.205)
+  // Short projecting signboards are easy to see from the pavement.
+  // Paint each face separately so the text reads in both directions.
+  const ix = Math.imul(home.id, 2654435761) >>> 0
+  const signs =
+    home.district === 'LITTLE INDIA'
+      ? [12, 13, 14, 15, 12, 11, 3, 14]
+      : home.district === 'KAMPONG GLAM'
+        ? [8, 9, 10, 11, 10, 11, 0, 9]
+        : home.district === 'JOO CHIAT'
+          ? [0, 2, 3, 4, 6, 11, 2, 10]
+          : [0, 1, 2, 3, 4, 5, 6, 7]
+  const style =
+    home.id === 108523
+      ? 0
+      : home.id === 108550
+        ? 1
+        : home.id === 108581
+          ? 2
+          : home.id === 108644
+            ? 6
+            : signs[(ix >>> 19) % signs.length]
+  const left = ix & 2 ? 1 : -1
+  const u = left * Math.min(w * 0.32, 2.6),
+    q = -1.839
+  const foot = Math.min(h - 0.91, 2.013)
+  bar(color.shade, u, foot + 0.313, q, 0.081, 0.68, 0.663)
+  bar(0xffb642, u, foot + 0.738, -1.912, 0.085, 0.052, 0.781)
+  bar(color.shade, u, foot + 0.698, -1.65, 0.03, 0.126, 0.038)
+  bar(color.shade, u, foot + 0.698, -2.03, 0.03, 0.126, 0.038)
+  for (const side of [-1, 1]) {
+    const dx = u + 0.044 * side
+    p.panel(64 + style)
+    a.add(
+      wall,
+      white,
+      f.x + c * dx + s * q,
+      foot + 0.32,
+      f.z - s * dx + c * q,
+      0.647,
+      0.64,
+      1,
+      yaw + side * Math.PI * 0.5,
+    )
+  }
+  // Window ledge and louvred sunbreak. Thin sections are kept flush
+  // where an open door could otherwise block travel down the row.
+  const v = (ix & 8 ? 1 : -1) * Math.min(1.23, w * 0.292)
+  const width = Math.min(w * 0.281, 1.54)
+  bar(plaster, v, 0.858, -2.202, width, 0.095, 0.205)
+  bar(color.frame, v, 0.799, -2.221, width * 0.899, 0.039, 0.15)
+  if (style === 0 || style === 1 || style === 6 || style === 2 || style === 11 || style === 12) {
+    const tones =
+      style === 0 ? [0xed514d, 0xffdd7c, 0x88d463, 0xff96ae] : [0x823934, 0xe79032, 0x39937d, 0xca4c35]
+    const sign = ix & 1 ? 1 : -1
+    for (let i = 0; i < 5; i++) {
+      const x = v + sign * (i - 2) * width * 0.18
+      const tint = tones[(i + style) % tones.length]
+      const shape = style === 0 || style === 6
+      const y = 0.908 + (shape ? 0 : 0.104 + 0.052 * (i % 2))
+      if (shape) {
+        bar(plaster, x, 0.932, -2.18, width * 0.169, 0.047, 0.178)
+        bar(tint, x, 1.016, -2.18, width * 0.127, 0.126, 0.135)
+        bar(i === 1 ? plaster : 0x8ad049, x, 1.046, -2.18, width * 0.13, 0.024, 0.14)
+      } else {
+        bar(tint, x, (y + 0.92) * 0.5, -2.18, 0.1, y - 0.92, 0.088)
+        bar(plaster, x, 0.958, -2.18, 0.104, 0.052, 0.093)
+        bar(0xffc74e, x, y, -2.18, 0.113, 0.03, 0.102)
+      }
+    }
+  }
   return screen
 }
 

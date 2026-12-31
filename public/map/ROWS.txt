@@ -80,3 +80,16 @@ We studied how Fly Around SG tests for a street-facing wall. All
 shutters, vents, arches, tile patterns and ornaments are drawn for
 Durian Roll. Neighbourhood colours are an artist's interpretation.
 No photographs or drawings from the references ship with the game.
+The hanging boards describe products. They do not claim a particular
+tenant or business at a particular address. Named shop signs use
+the separate shopfront survey. Upper-storey ornament and pitched
+roofs are illustrative. The 75 guided starts in src/tea-ways.json
+were sampled along the covered walkways and verified in the game.
+
+npm run paint-rows regenerates the facade sheet with Fredoka (shipped
+with the project) and system fonts Noto Sans CJK and Noto Sans Tamil
+under the SIL Open Font Licence. On Debian, install fonts-noto-core
+and fonts-noto-cjk before regenerating. Playing and building the game
+use the prepainted sheet without installing any fonts.
+https://github.com/notofonts/noto-cjk
+https://github.com/notofonts/tamil
