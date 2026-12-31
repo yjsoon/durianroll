@@ -31,6 +31,15 @@ const approach = (road: Traffic) =>
 assert.deepEqual(approach(city), approach(fresh))
 assert.equal(city.cached.size, chunks)
 const entries = directory(city, g)
+// Only the audit fixture carries the LTA stop order. Verify the actual
+// arriving buses independently of the road generator's choice of lane.
+const pair: {
+  service: string
+  calls: { code: string; previous: string; following: string; destination: string }[]
+} = JSON.parse(readFileSync('tools/swarm/bus-check/service33.json', 'utf8'))
+const stopsByCode = new Map(entries.map((stop) => [stop.code, stop]))
+const approaches = new Set<string>()
+assert.deepEqual(pair.calls.map((c) => c.code).sort(), ['10141', '10149'])
 const routes = new Set<string>(),
   all = new Set<string>(),
   problems: string[] = []
@@ -123,6 +132,30 @@ for (const stop of entries) {
     assert(car.motion.boarding !== undefined && car.motion.fade > 0.5, no + ' not boarding ' + stop.code)
     const atX = car.x,
       atZ = car.z
+    const call = no === pair.service ? pair.calls.find((c) => c.code === stop.code) : undefined
+    if (call) {
+      assert.equal(car.dest, call.destination)
+      const from = stopsByCode.get(call.previous)!
+      const to = stopsByCode.get(call.following)!
+      const east = to.x - from.x,
+        south = to.z - from.z
+      const along = (yaw: number) => (east * Math.cos(yaw) - south * Math.sin(yaw)) / Math.hypot(east, south)
+      assert(along(car.yaw) > 0.93 && along(car.yaw + Math.PI) < 0, 'Wrong direction at ' + stop.code)
+      const platform = shelterCenter(stop.code, stop.x, stop.z, car.x, car.z, car.yaw)
+      const gap = (atX - platform.x) * Math.sin(car.yaw) + (atZ - platform.z) * Math.cos(car.yaw)
+      assert(gap > 2.78 && gap < 4.85, 'Door on wrong side at ' + stop.code)
+      approaches.add(call.code)
+      console.log(
+        no,
+        stop.code,
+        car.dest,
+        'heading dot',
+        along(car.yaw).toFixed(3),
+        'centre to shelter',
+        gap.toFixed(2),
+        'm',
+      )
+    }
     advance(car, arrival + 6.46, 0, { x, z, d: 0.6 })
     // The segment may already have wrapped to its first stop. What
     // matters at this platform is that the vehicle has pulled away.
@@ -132,6 +165,7 @@ for (const stop of entries) {
   }
   city.cached.delete(id)
 }
+assert.equal(approaches.size, 2, 'Both service 33 platforms have to see a bus')
 console.log('Verified', trips, 'stop / service choices across', chosen.size, 'services.')
 assert(trips > 21000 && chosen.size >= 600)
 for (const [number, stop, destination] of [

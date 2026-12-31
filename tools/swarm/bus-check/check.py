@@ -43,6 +43,27 @@ def headsign(name, loop):
     return name + (' LOOP' if loop else '')
 
 
+def route_calls(stops, routes, service, platforms):
+    # Pin neighbouring calls as independent evidence of direction. In the
+    # game the stop list carries a destination, but no ordered itinerary.
+    names = {row['BusStopCode']: row['Description'] for row in stops}
+    runs = defaultdict(list)
+    for row in routes:
+        if row['ServiceNo'] == service:
+            runs[row['Direction']].append((row['StopSequence'], row['BusStopCode']))
+    calls = []
+    for direction, rows in sorted(runs.items()):
+        codes = [code for _, code in sorted(rows)]
+        for i, code in enumerate(codes[1:-1], 1):
+            if code in platforms:
+                calls.append(dict(direction=direction, code=code,
+                                  previous=codes[i-1], following=codes[i+1],
+                                  destination=headsign(names[codes[-1]], codes[-1] == codes[0])))
+    if len(calls) != len(platforms) or set(platforms) != {c['code'] for c in calls}:
+        raise ValueError(f'Expected one call per platform on service {service}')
+    return dict(service=service, calls=calls)
+
+
 def audit(game, stops, routes):
     reference = {}
     for row in stops:
@@ -126,6 +147,7 @@ if __name__ == '__main__':
     report = dict(metadata, areas=AREAS, counts=counts, mismatchCount=len(changes), mismatches=changes)
     patch = dict(metadata, edits=[{k: v for k, v in change.items() if k not in ('patterns', 'area')}
                                   for change in changes])
-    for name, result in [('mismatches', report), ('patch', patch)]:
+    pair = route_calls(stops, routes, '33', ['10141', '10149'])
+    for name, result in [('mismatches', report), ('patch', patch), ('service33', pair)]:
         (HERE / f'{name}.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(counts, len(changes), 'mismatches')

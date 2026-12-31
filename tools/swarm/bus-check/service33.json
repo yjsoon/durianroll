@@ -1,0 +1,19 @@
+{
+  "service": "33",
+  "calls": [
+    {
+      "direction": 1,
+      "code": "10141",
+      "previous": "06051",
+      "following": "10151",
+      "destination": "KENT RIDGE"
+    },
+    {
+      "direction": 2,
+      "code": "10149",
+      "previous": "10169",
+      "following": "06049",
+      "destination": "BEDOK"
+    }
+  ]
+}

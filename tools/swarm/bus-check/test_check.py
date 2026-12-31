@@ -1,6 +1,6 @@
 import unittest
 
-from check import audit
+from check import audit, route_calls
 
 
 class BusAudit(unittest.TestCase):
@@ -14,6 +14,10 @@ class BusAudit(unittest.TestCase):
                                        ('7A', 1, ['00001', '00002', '00001']),
                                        ('8', 1, ['00002', '00003'])]
                   for i, code in enumerate(codes, 1)]
+        self.assertEqual(route_calls(stops, routes[::-1], '7', ['00002'])['calls'], [
+            dict(code='00002', direction=1, previous='00001', following='00003', destination='EAST')])
+        with self.assertRaises(ValueError):
+            route_calls(stops, routes, '7', ['00001'])
         game = dict(stops=[[0, 0, '00002', 'Bay', '7 7A 8', 'Bay Rd']],
                     calls={'00002': [0, 1]}, panels=[['7', 'EAST'], ['7A', 'WEST LOOP']],
                     roads=[['Bay Rd', 4, 1, [], [[10, '00002', '7', 'EAST']]]])

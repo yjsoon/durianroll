@@ -14,7 +14,8 @@ git diff --exit-code -- tools/swarm/bus-check/*.json
 ```
 
 The test runs offline. The checker downloads two SHA-256 verified files into
-memory and rewrites only [mismatches.json](mismatches.json) and [patch.json](patch.json).
+memory and rewrites [mismatches.json](mismatches.json), [patch.json](patch.json)
+and [service33.json](service33.json).
 The report pins the input hashes (game in the report, downloads in the checker)
 and gives the source URLs. A completed run can have findings; check `mismatchCount`.
 
@@ -58,3 +59,13 @@ made available under the [Singapore Open Data Licence version 1.0](https://datam
 The game uses processed files from the same project. This checks the conversion
 against raw API records, not an independent survey or a live feed. LTA does not
 endorse this audit.
+
+## Check the vehicles as well as the stop list
+
+[Service 33 at Blk 18](https://roll-lah-singapore.yjsoon.chatgpt.site/?bus=33&stop=10141) heads to Kent Ridge. [Across the road at Blk 1](https://roll-lah-singapore.yjsoon.chatgpt.site/?bus=33&stop=10149) the destination is Bedok. Try the same query strings on a local build. Both are simulated arrivals.
+
+| Blk 18 · 10141 | Blk 1 · 10149 |
+|---|---|
+| ![The 33 to Kent Ridge pulling in beside the shelter at Blk 18](../../../docs/images/route33-west.webp) | ![The 33 to Bedok at Blk 1](../../../docs/images/route33-east.webp) |
+
+Run `npm run test-buses` offline. For the pair above, [service33.json](service33.json) pins each service direction and the previous and next stop codes from the archived LTA sequence. The test checks the actual bus heading against the vector between those calls, its destination, the side of the shelter, dwell and departure. The bearing test is specific to this fairly straight corridor. Adjacent stops across a hairpin would give a misleading bearing. `npm run test-turns` separately steps vehicles through bends and checks their angular motion and body scale.
