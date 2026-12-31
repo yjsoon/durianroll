@@ -13,6 +13,7 @@ import { gunzipSync } from 'node:zlib'
 import { Driver } from './src/drive'
 import { aisle } from './src/market'
 import { inventory, readRoll, saves } from './src/saves'
+import { SizeRally } from './src/size-rally'
 import { Directions } from './src/directions'
 import { turns } from './src/drive'
 import { islandGain, landingRadius, span } from './src/islands'
@@ -102,6 +103,7 @@ function fullRoll(quick: boolean) {
   const g = setup(),
     driver = new Driver(g, true, quick)
   g.countdown = quick
+  if (!quick) g.rallyClock = new SizeRally(g.d)
   let oldx = Infinity,
     oldz = Infinity,
     prevD = 0,
@@ -156,7 +158,10 @@ function fullRoll(quick: boolean) {
   assert(cityCars > 0, 'expected a visible MRT pickup before Marina Bay Sands')
   assert(atMBS > 0 && atMBS < g.elapsed - 55)
   if (quick) assert(g.elapsed <= 240)
-  else assert(g.elapsed > 360)
+  else {
+    assert(g.elapsed > 360)
+    assert.equal(g.rallyClock?.hits, 8, 'the full Free Play route must beat each size timer')
+  }
   console.log(
     quick ? 'Countdown' : 'Free Play',
     ticks,
@@ -288,6 +293,20 @@ saves.setItem('legacy', JSON.stringify({ ...roll, version: 3, taken: ['LMarina B
 const old = readRoll('legacy', fast)!
 assert.equal(old.d, 1600 + islandGain(first.area))
 assert(!old.countdown)
+assert(!old.rallyClock)
+// A mid-leg save must resume with the same fraction, even when switching pace.
+const rallyClock = new SizeRally(4)
+rallyClock.step(10, 6, false, 10)
+saves.setItem('rally', JSON.stringify({ ...roll, sea: false, d: 6, taken: [], quick: true, rallyClock }))
+const resumed = readRoll('rally', fast)!
+assert(resumed.quick && !resumed.countdown && resumed.rallyClock)
+assert.equal(resumed.rallyClock.target, 8)
+assert.equal(resumed.rallyClock.left, 0.5)
+resumed.rallyClock.step(6.5, 8, true, 196.5)
+assert.equal(resumed.rallyClock.hits, 1, 'reaching the size on the deadline counts')
+resumed.rallyClock.step(10.01, 16, true, 206.51)
+assert.equal(resumed.rallyClock.hits, 1, 'late crossing cannot earn another hit')
+assert.equal(resumed.rallyClock.target, 48)
 console.log(
   fast.islands.length,
   'coastline gates, packed building save and earlier offshore migration passed',

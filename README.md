@@ -29,7 +29,11 @@ Open the address printed by Vite. The game needs localhost or HTTPS to load its 
 
 ## Play
 
-A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
+New players start in **Free Play**. Tap the clock or press **F** to switch between slower growth and **Turbo** for faster growth and movement. Both count up from your first move. Switching keeps your pickups, size and elapsed time. Your device remembers your choice, and saved rolls resume at their own pace.
+
+Choose **Pause → Start size rally** to race from one size to the next. Each target has its own time budget, shorter in Turbo. Switching pace keeps the same fraction of time left. A miss costs only that check mark. Reach the size to begin the next leg with a fresh timer. You can end the rally in Pause and keep exploring.
+
+For the original four-minute race, choose **Pause → Switch to Countdown** before four minutes have elapsed, outside a rally. Time already spent rolling counts. Tap the clock to leave the race or choose **Continue in Free Play** at zero. Escape pauses play.
 
 Open **Pause → Watch & play** for eight short rides. Take over with a movement key, the left stick, **A** on a controller or **Play now**. Return to your saved roll from Pause. A ride starts muted and accepts a sound change without overwriting your normal sound preference. The two longer guided runs are also here. Use **B** on a controller to leave a replay.
 
@@ -47,6 +51,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed
 | `/?night=1`, `/?night=0` | Try the usual roll at night or in daylight for this visit |
 | `/?trip=night-lap` | Start sixth and chase five cars around Marina Bay in a single night lap. Return to your saved roll from the race menu |
 | `/?pace=free` | Explore with a count-up timer |
+| `/?pace=turbo` | Grow and move faster without a time limit |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
 | `/?trip=orchard-underground` | Start outside Exit 7 at ION. Take a train out and back, transfer between NS22 and TE14, then roll out the other end |
 | `/?trip=jewel-interior` | Find a gold suitcase on each belt, pick up three orchids and face the Skytrain from the blue circle. Leave for Changi with your haul |

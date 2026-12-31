@@ -1464,6 +1464,17 @@ button.row span {
   width: 17px;
   height: 17px;
 }
+#split {
+  margin: 7px 0 0 5px;
+  width: fit-content;
+  max-width: 155px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--navy);
+  color: var(--gold);
+  font: 900 15px/1.2 Nunito;
+  font-variant-numeric: tabular-nums;
+}
 #scaleChart {
   display: block;
   margin-top: 11px;

@@ -195,7 +195,7 @@ export function postcard(g: Game, area: string, cutout: HTMLCanvasElement) {
         : g.countdown
           ? 'COUNTDOWN'
           : g.quick
-            ? 'QUICK ROLL'
+            ? 'TURBO'
             : 'FREE PLAY',
     98,
     907,

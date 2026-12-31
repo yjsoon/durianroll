@@ -1,4 +1,5 @@
 import { walkingLimit, type RowHouses } from './rows'
+import type { SizeRally } from './size-rally'
 import { Encounters } from './swarm/wild-encounters/encounters'
 import { KampongFlock } from './swarm/kampong-flock/flock'
 import { WallHold } from './swarm/lost-turn/wall-hold'
@@ -587,6 +588,7 @@ export class Game {
   roof = 0
   quick = false
   countdown = false
+  rallyClock?: SizeRally
   spotting = false
   portRun?: PortRun
   outing = false
@@ -1407,6 +1409,7 @@ export class Game {
       this.sea || this.waterContact,
     )
     this.grow(dt, hall)
+    this.rallyClock?.step(dt, this.d, this.quick, this.elapsed)
     if (this.second.target) this.second.update(this)
     this.afterSchool?.update(this)
     this.tekka?.update(this)

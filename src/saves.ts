@@ -1,4 +1,5 @@
 import { keepsake } from './districts'
+import { SizeRally } from './size-rally'
 import { Meal } from './swarm/chope-chain/order'
 import { erp } from './erp'
 import { overhead, overpasses } from './wayfinding'
@@ -224,6 +225,7 @@ export function readRoll(slot: string, g: Game) {
     z: s.z as number,
     d: diameter,
     countdown: s.countdown === true,
+    rallyClock: s.countdown === true ? undefined : SizeRally.restore(diameter, s.rallyClock),
     quick:
       s.countdown === true ||
       s.quick === true ||
