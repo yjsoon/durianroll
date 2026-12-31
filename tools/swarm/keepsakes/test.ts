@@ -27,7 +27,7 @@ const cat = 'Community cat',
   tower = 'Marina Bay Sands'
 const routes: [string, 'cats' | Entry, number][] = [
   [cat, 'cats', 4],
-  [bus, { x: -2880, z: -104, yaw: -Math.PI / 2, d: 48 }, 1.5],
+  [bus, { x: -2690, z: -104, yaw: -Math.PI / 2, d: 48 }, 1.5],
   [tower, { x: 520, z: 1100, yaw: 0, d: 1360 }, 0.8],
 ]
 const hz = Number(process.argv[3]) as 20 | 30 | 60

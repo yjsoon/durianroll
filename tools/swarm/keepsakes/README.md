@@ -9,7 +9,7 @@ Use Node 24. From the branch root, apply `git apply tools/swarm/keepsakes/integr
 For a short replay use these independent entry poses in one browser, keeping the same field guide. No changes to the player or pickups after entry:
 
 1. `/?walk=cats`: push forward with the touch stick. The objective name appears before the pickup, so check the collected list. Pin Community cat.
-2. `/?at=1.2859405415,103.830122036&heading=270&d=48`: hold W west through the bus stops. I missed the bus on earlier approaches. Starting just east of the crossing caught both directions of 33. Pin both. They initially both read “Bus 33”. The replay now distinguishes BEDOK and KENT RIDGE in the shelf and accessible labels.
+2. `/?at=1.2859405415,103.831829263&heading=270&d=48` starts on Tiong Bahru Road near Blk 18. Hold W west for 1.5 seconds from entry. Pin Bus 33 · BEDOK. This route catches the eastbound bus approaching Blk 1. If the third slot is empty when you reach Marina Bay Sands, pin it directly. To practise replacing a pin as in step 3, collect and pin the other direction on a separate roll first. The shelf and accessible labels distinguish BEDOK and KENT RIDGE.
 3. `/?at=1.275051965,103.86067241&heading=0&d=1360`: before moving, search Collection for Marina Bay Sands. Track closes the panel and sets the existing compass. Roll north, press C during motion, find the new model and replace Kent Ridge. Move left then right and save the postcard. The browser PNG showed the cat and Bedok bus in Tiong Bahru and the tower in Bayfront. Reloading old market and street fixtures (`/` and `/?save=street`) showed those pins with their separate counts of 15 and 16.
 
 ## Integration and checks
