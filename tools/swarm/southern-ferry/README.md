@@ -2,7 +2,7 @@
 
 Base `b31313fdf417ad17cd405dda7c35424e714dd0e5`, Node 24. River Run lets you ride a wake. Here the deck carries your position and velocity through a turn. The sailing and sandbar are fictional; [sources and coordinates](../../../public/swarm/southern-ferry/SOURCES.txt).
 
-Apply `git apply tools/swarm/southern-ferry/integrate.patch` once on this branch. Run `npm ci`, `npm run build`, then `npm run dev` and open `/?trip=southern-ferry`. Append `&lite` for CPU rendering, `&save=street` to return to streets. No network data or new IDs in the item catalogue.
+Apply `git apply tools/swarm/southern-ferry/integrate.patch` once on this branch. Run `npm ci`, `npm run build`, then `npm run local` and open `/?trip=southern-ferry`. Append `&lite` for CPU rendering, `&save=street` to return to streets. No network data or new IDs in the item catalogue.
 
 Hold W or push the stick up. The first movement starts the clock. Hold Shift or Boost to hurry. After crossing the causeway, F or **Cut across** chooses the sandbar for the return from the ice pop. Without boost the tide catches you; keep rolling to recover. The dry route is the default. Bring the basket, rainbow bread ice cream and ice pop to the checked mat. Keep going to take the boat back. R toggles guide, drag to look, Esc pauses. To miss a sailing, tap forward, wait 11 seconds, then roll towards the calico.
 
