@@ -25,13 +25,14 @@ Open the address printed by Vite. For deployment, run `npm run build` and serve 
 
 A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
 
-Choose **Neighbourhood walks** from Pause or Time trials for seven short, untimed visits. The pictures light up when a new coat, breed or bird joins the roll. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. All seven groups also live in the ordinary game. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
+Choose **Neighbourhood walks** from Pause or Time trials for eight short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all eight groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
 | --- | --- |
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
+| `/?walk=merlion` | Follow the souvenirs to the fountain. Look behind the statue for the Merlion cub, or swim through the jet for a shower. |
 | `/?walk=macritchie` | Gather fallen fruit at the Prunus trail junction, then roll up three long-tailed macaques |
 | `/?walk=cats` | Pick up five different community cats along Seng Poh Road |
 | `/?walk=orchard` | Grow past 6.24 m in the crowd near Paragon and roll up eight shoppers |
@@ -185,13 +186,14 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-parks` | Check every park link, arrival and the first two seconds of rolling against the real tiles |
 | `npm run test-crumbs` | Walk every regional pickup pack, check road clearances, HDB arrivals, radar markers and eight sample rolls |
 | `npm run test-district-roads` | Check mapped roads at town scale and clear gaps under the rolling trail. See [skyline notes](docs/skyline.md) |
-| `npm run test-walks` | Roll all seven neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
+| `npm run test-walks` | Roll all eight neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
 | `npm run test-forest` | Check MacRitchie windfalls, macaque movement, butterflies, boardwalks, water and all seven forest tiles. Add `-- --roll` to steer both sizes through all 744 trail sections. |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |
 | `npm run test-load` | Follow the face, stem and attached models through full rolls and check their vertices against the floor and travelator |
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
+| `npm run test-bay` | Check the detailed and fallback Merlions, fountain contact, expressions and collection at 34.4 m |
 | `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Roll through all three ArtScience Museum ponds both ways. Check bridges, removed islands, sound, turns, ripple lifetime and pause |
 | `npm run test-harbour` | Check 7,078 port objects, hull clearances and motion. Steer through Port call at 20, 30 and 60 Hz |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
@@ -243,6 +245,8 @@ For the BKE underpass try `npm run capture -- --road "Eco Link" --clock 1 --metr
 The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 46 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles run on simulated schedules. The four terminals use mapped footprints. Terminal 5 is shown under construction. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). The cutaway has 83 cooked-food stalls upstairs and 259 market stalls below, matching [NEA’s stall counts](https://data.gov.sg/datasets/d_68a42f09f350881996d83f9cd73ab02f/view). Ten food stalls face the playable aisle. The layout, menus, prices, furniture, bridge across the light well and exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.
 
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Local streets stay level. The expressway renderer uses estimated vertical profiles based on bridge layers and tunnel tags. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
+
+The [Merlion sculpture](public/map/MARINA.txt) is a 74 kB optional near view. A second model covers slow loads, distant views and the rolling pile. The cub, walkers, birds, flower boxes, shade trees and souvenirs at Merlion Park are an interpretation of the site. The deck follows the waterline in the game.
 
 The [park canopy](public/map/PARK-CANOPY.txt) adds 32,010 collectible trees and 17,697 patches of grass and flowers. Tree positions and heights are estimated, and species are illustrative. Try the dog walk in Bishan for the yellow flame and pink trumpet tree. Look for coconut palms and casuarinas on the coast.
 

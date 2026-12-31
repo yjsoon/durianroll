@@ -1,6 +1,7 @@
 import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
 import { produce, pomelo, pineapple, melon, mandarin, wholeFruit } from './fruit'
 import { outside, yardModel } from './playground'
+import { bayItem, bayItems, bayModel } from './bay-souvenirs'
 import { parkItems, parkItem, parkModel } from './park-art'
 import { pavementItems, pavementItem, pavementModel } from './crumb-art'
 import { erp } from './erp'
@@ -91,6 +92,7 @@ export const specs = [
   ...pavementItems,
   giantTaroSpec,
   ...parkItems,
+  ...bayItems,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -105,8 +107,8 @@ export function model(k: number) {
     cache.set(k, shape)
     return shape
   }
-  if (parkItem(k)) {
-    const shape = parkModel(k)
+  if (parkItem(k) || bayItem(k)) {
+    const shape = parkItem(k) ? parkModel(k) : bayModel(k)
     cache.set(k, shape)
     return shape
   }
@@ -388,8 +390,8 @@ const beaker = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
 const top = new T.CylinderGeometry(0.5, 0.5, 1, 8)
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
-  if (parkItem(k)) {
-    if (!coarse.has(k)) coarse.set(k, parkModel(k, true))
+  if (parkItem(k) || bayItem(k)) {
+    if (!coarse.has(k)) coarse.set(k, parkItem(k) ? parkModel(k, true) : bayModel(k, true))
     return coarse.get(k)!
   }
   if ((k >= keruing && k <= trailMarker) || k === giantTaro) {

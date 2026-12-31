@@ -1,4 +1,5 @@
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
+import { cub, instant, postcard, charm, planter } from './bay-souvenirs'
 import { lion } from './merlion-jet'
 import { isAnimal } from './neighbours'
 import { jelutongColumns, jelutongClearance } from './forest-tower'
@@ -433,6 +434,16 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     box(x, z, t.x, t.z, t.yaw, length, width, height),
   ]
   switch (t.k) {
+    case cub:
+      return [circle(dx, dz, l * 0.486, 0.36), circle(dx, dz, l * 0.25, l)]
+    case instant:
+      return fixed(l, l * 0.53, l * 0.7)
+    case postcard:
+      return fixed(l, l * 0.692, l * 0.102)
+    case charm:
+      return fixed(l, l * 0.601, l * 0.203)
+    case planter:
+      return fixed(l, l * 0.58, l * 0.69)
     case trailMarker: {
       const stem = circle(dx, dz, 0.117, l)
       return reach < 0.87

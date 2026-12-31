@@ -21,6 +21,8 @@ Follow these checks in the playable build after changing the map, movement or mo
 - [x] Follow a path of small items between marked objectives. Check a market exit, shophouses, a park and a housing estate. Keep moving traffic lanes clear. `1e89a9a`. Run `npm run test-crumbs`.
 - [x] Enter the MacRitchie Nature Trail and find a troop on the mapped route. Check the trail in the game, its map label and its start link at `/?walk=macritchie`. `ae77522`. Try `node --import tsx ui-test.ts walks` and `node --import tsx ui-test.ts catWalk`.
 
+- [x] Open `/?walk=merlion`, collect the camera, postcard and keyring, then explore the waterfront. Swim into the jet and check for one splash per entry. The stream stops at the durian, then flows back into the bay. Run `npm run test-bay`.
+
 ## Singapore at larger scales
 
 - [x] Check the named roads and expressways, ERP, bridges, tunnels, MRT sections, HDB void decks, conserved terraces and the shopping belt against their source notes under [public/map](../public/map).

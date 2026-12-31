@@ -1,6 +1,7 @@
 import type { Game } from './game'
 import type { Item } from './items'
 import type { GoalPoint } from './guide'
+import { instant, postcard, charm } from './bay-souvenirs'
 import { macRitchieStart } from './forest'
 import { world, theta } from './market'
 import {
@@ -112,6 +113,17 @@ export const walks = {
     kinds: [10, 10, 10, 10],
     icon: 10,
   },
+  merlion: {
+    title: 'Holiday snaps',
+    area: 'Merlion Park',
+    intro: 'Look for a camera, a postcard and a tiny lion on the way to the fountain.',
+    task: '3 souvenirs',
+    cheers: 'Wish you were here!',
+    start: street(-174.1, -174, 0.6, 0.24),
+    pitch: 0.092,
+    kinds: [instant, postcard, charm],
+    icon: instant,
+  },
 } satisfies Record<string, Visit>
 
 export type WalkName = keyof typeof walks
@@ -188,8 +200,15 @@ export class Walk {
     // moving individual in view when two walkers cross.
     let best: Item | undefined,
       score = Infinity
-    for (const t of g.actors) {
-      if (this.slot(t.k) < 0 || !t.motion || t.motion.fade < 0.65 || t.indoor || !g.eligible(t)) continue
+    const photos = this.name === 'merlion'
+    for (const t of photos ? g.items : g.actors) {
+      if (
+        this.slot(t.k) < 0 ||
+        (!photos && (!t.motion || t.motion.fade < 0.65)) ||
+        t.indoor ||
+        !g.eligible(t)
+      )
+        continue
       const dx = t.x - g.x,
         dz = t.z - g.z
       if (Math.abs(dx) > 130 || Math.abs(dz) > 130) continue

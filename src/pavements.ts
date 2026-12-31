@@ -1,7 +1,7 @@
 import { addNeighbours } from './habitats'
 import { Forest } from './forest'
 import { FootpathFinds } from './crumbs'
-import { promenadeItems } from './promenade'
+import { promenadeItems, merlionItems } from './promenade'
 import { addFixtures } from './grounds'
 import { Junctions, type JunctionData } from './junctions'
 import { poles } from './wayfinding'
@@ -81,6 +81,7 @@ export class Pavements {
       cells.get(i)!.features.push(make)
     }
     if (key === '0_-1') promenadeItems(add)
+    if (key === '-1_-1') merlionItems(add)
     if (forest) this.forest.add(key, forest, add)
     if (grounds) addFixtures(key, grounds, add, forest?.verge)
     for (const p of poles(key)) add(p.x, p.z, () => [p])

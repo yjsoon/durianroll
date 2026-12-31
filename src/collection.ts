@@ -23,6 +23,7 @@ import { types, airSize } from './aviation'
 import { airModel } from './jets'
 import { parkSpecies } from './groves'
 import { parkSpecimen } from './park-canopy'
+import { postcard, charm } from './bay-souvenirs'
 import { parkFlat } from './park-art'
 import { forestModel, trailMarker } from './forest-art'
 import { specs, model, bus } from './props'
@@ -132,6 +133,11 @@ const stories: Record<number, string> = {
   138: 'Three strands of cotton, two stopper knots and just enough room to share with another dog.',
   139: 'A blue disc with a white paw print. Find one on the path at the edge of the lawn.',
   140: 'The checked cloth hides a picnic. Two cane handles stick out of the load as it rolls.',
+  142: 'Look behind the big Merlion. Its little companion faces inland between the flower boxes.',
+  143: 'The photo slides out at the top. Did you get the whole fountain in the frame?',
+  144: 'Three little towers and a ship in the sky. A view of Marina Bay Sands you can take home.',
+  145: 'A tiny Merlion for your keys. This one keeps its mouth shut.',
+  146: 'Pink bougainvillea on the promenade. The bright papery petals are actually leaves called bracts.',
   141: 'Two eyes on the sail and four bows on the tail. Try rolling along the East Coast Park paths.',
   9: 'The neighbourhood cat knows all the shady spots.',
   10: 'Smooth-coated otters travel in family groups along Singapore’s waterways.',
@@ -249,6 +255,8 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
           : (stories[k] ?? caption),
       [
         ...parkFlat,
+        postcard,
+        charm,
         133,
         0,
         1,
@@ -275,7 +283,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         124,
         127,
       ].includes(k),
-      k === 123 || k === 127 || parkFlat.includes(k)
+      k === 123 || k === 127 || k === postcard || k === charm || parkFlat.includes(k)
         ? -0.21
         : k >= 98
           ? -0.62

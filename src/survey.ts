@@ -8,7 +8,7 @@ import * as T from 'three'
 import { ways } from './wayfinding'
 import { lettering } from './road-paint'
 import { Art, mat, white } from './art'
-import { promenadeFloor } from './promenade'
+import { promenadeFloor, merlionFloor } from './promenade'
 import { forecourts } from './layby'
 import { lanes, arrows } from './markings'
 import adjustments from './kerb-shifts.json'
@@ -369,6 +369,7 @@ class SurveyTile {
     }
     if (data.forest) forestPaint(this.g.pavements.forest, key, data.forest, group)
     if (key === '0_-1') group(389, -193, (a) => promenadeFloor(a, fill))
+    if (key === '-1_-1') group(-170, -197, (a) => merlionFloor(a, fill))
     forecourts(key, group)
     paintUnderpasses(key, group)
     for (const [x, z, h, word] of ways.words[key] ?? [])

@@ -55,6 +55,7 @@ export const sets = [
   { title: 'Catch the breeze', items: ['Paper boat', 'Pinwheel', 'Diamond kite'] },
   { title: 'Picnic break', items: ['Picnic basket', 'Rainbow bread ice cream', 'Ice pop'] },
   { title: 'Breakfast delivery', items: ['Kopi bag', 'Pandan waffle', 'Delivery bag'] },
+  { title: 'Holiday snaps', items: ['Instant camera', 'Marina postcard', 'Merlion keyring'] },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))
 export type CollectionSet = (typeof sets)[number]

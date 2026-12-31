@@ -5,6 +5,8 @@ import { dist, lerp, offsetLine, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { lowerFloor } from './passage-art'
 import type { Passage } from './passages'
+import { corridor } from './habitats'
+import { cub, planter, instant, postcard, charm } from './bay-souvenirs'
 import { lotusPools } from './lotus-pools'
 
 // Marina Reservoir r9542146 and floating pontoon w1169523072, from
@@ -521,4 +523,206 @@ export function sunShelter(plan: Passage, footprint: Pt[], x: number, z: number,
   group.add(mesh)
   group.position.set(x, 0, z)
   return group
+}
+
+// The western deck follows the game's Marina Reservoir waterline.
+// Its north, east and south faces form a viewing balcony. Leave an
+// unrailed stretch at the spout so a small durian can enter the bay.
+const photoDeck: Pt[] = [
+  [-148, -230],
+  [-130, -214],
+  [-138, -207],
+  [-154, -220],
+  [-164, -217],
+]
+const photoShore: Pt[] = [
+  [-164, -217],
+  [-160, -185],
+  [-152, -179],
+  [-168, -146],
+]
+const shade: [number, number, number][] = [
+  [-185, -172, 8.42],
+  [-201, -181, 9.3],
+  [-184, -187, 8.32],
+  [-198, -191, 8.43],
+  [-197, -206, 9.66],
+  [-182, -208, 8.16],
+  [-166, -174, 8.5],
+  [-172.5, -168, 7.24],
+  [-166.5, -160, 7.63],
+]
+export function merlionFloor(a: Art, fill: Fill) {
+  // Local light granite paving with curved fan inlays. The threshold
+  // and sightlines at the four openings stay free of extra geometry.
+  fill(
+    a,
+    [
+      [
+        -181,
+        -215,
+        -171,
+        -221,
+        -148,
+        -230,
+        -130,
+        -214,
+        -138,
+        -207,
+        -154,
+        -220,
+        ...photoShore.slice(0, 3).flat(),
+        -160,
+        -162,
+        -172,
+        -156,
+        -193,
+        -170,
+        -203,
+        -184,
+        -203,
+        -202,
+        -189,
+        -208.5,
+      ],
+    ],
+    0xe0d3c1,
+    -0.0333,
+  )
+  boards(
+    a,
+    [
+      [-148, -230],
+      [-130, -214],
+    ],
+    [
+      [-154, -220],
+      [-138, -207],
+    ],
+  )
+  coping(a, photoDeck, false)
+  coping(a, photoShore.slice(0, 3), false)
+  const joint = (
+    x: number,
+    z: number,
+    r: number,
+    R: number,
+    start: number,
+    end: number,
+    c: number,
+    y: number,
+  ) => {
+    const pt = (angle: number, radius: number): Pt => [
+      x + Math.cos(angle) * radius,
+      z + Math.sin(angle) * radius,
+    ]
+    const n = Math.ceil(((end - start) * R) / 1.18)
+    for (let i = 0; i < n; i++) {
+      const q = start + ((end - start) * i) / n,
+        t = start + ((end - start) * (i + 1)) / n
+      band(a, pt(q, r), pt(t, r), pt(q, R), pt(t, R), y, c, i % 4 === 0 ? 0.94 : 1.02)
+    }
+  }
+  for (let j = 0; j < 5; j++) {
+    const r = 5.21 + j * 2.46
+    joint(-165, -197, r, r + 0.135, 1.5, 4.46, 0x9c928b, -0.026)
+    joint(-165, -197, r + 0.16, r + 0.295, 1.5, 4.46, 0xfbf1d7, -0.026)
+    joint(-165, -197, r + 0.38, r + 0.94, 1.5, 4.46, j % 2 ? 0xc1baaa : 0xc9bdab, -0.026)
+  }
+  for (const [x, z, r] of [
+    [-189, -199, 2.87],
+    [-174, -174, 2.44],
+  ]) {
+    joint(x, z, r - 0.49, r - 0.095, 0, Math.PI * 2, 0xa59885, -0.024)
+    joint(x, z, r - 0.093, r + 0.016, 0, Math.PI * 2, 0xf5d985, -0.024)
+  }
+  for (const [x, z] of shade) {
+    a.box(0x786d62, x, -0.042, z, 1.77, 0.05, 1.77)
+    a.box(0x514f4a, x, -0.025, z, 1.58, 0.036, 1.58)
+    for (let i = -3; i < 4; i++) a.box(0x777269, x + i * 0.197, -0.009, z, 0.069, 0.017, 1.56)
+    joint(x, z, 0.32, 0.42, 0, Math.PI * 2, 0xffc442, 0.002)
+  }
+}
+
+export function merlionItems(add: Place) {
+  railing(add, photoDeck, 'merlion')
+  railing(add, [photoShore[0], [-162.8, -207.4]], 'merlionNW')
+  railing(add, [[-160.66, -190.3], photoShore[1], photoShore[2], [-157, -168.69]], 'merlionSE')
+  // Interleave local pedestrians with a few short flock routes. The
+  // shoreline, approaches and arc through the park remain traversable.
+  const routes = [
+    [-177.7, -169.3, -177.7, -194.5, 0, 4],
+    [-172, -191, -175.8, -207.7, 0, 3],
+    [-157.5, -222.9, -140.3, -212.1, 0, 4],
+    [-151.5, -226.8, -135.7, -214.4, 0, 4],
+    [-169, -187, -159.5, -177.2, 0, 3],
+    [-182.3, -180, -189.1, -190.6, 0, 2],
+    [-184.4, -201.2, -182, -193.2, 3, 4],
+    [-172.9, -184.8, -176.8, -182.1, 3, 4],
+    [-169.5, -171.6, -161.6, -175.3, 4, 3],
+  ]
+  for (const [x, z, u, v, pack, count] of routes) {
+    const path = [
+      Math.round(x * 10),
+      Math.round(z * 10),
+      Math.round(u * 10),
+      Math.round(v * 10),
+      (10 << 6) | (pack << 3) | count,
+    ]
+    add((x + u) * 0.5, (z + v) * 0.5, () => corridor(path, 0, 0, 0))
+  }
+  function place(id: string, k: number, x: number, z: number, yaw = 0, s?: number) {
+    add(x, z, () => {
+      const t = makeProp('parkPhoto/' + id, k, x, z, yaw, s)
+      t.pavingY = -0.016
+      return [t]
+    })
+  }
+  for (const [i, [x, z, s]] of shade.entries()) place('shade' + i, 18, x, z, i * 0.73, s)
+  place('cub', cub, -188.8, -199, Math.PI)
+  for (let j = 0; j < 10; j++) {
+    const angle = (Math.PI * 2 * j) / 10
+    place('flowers' + j, planter, -189 + 2.16 * Math.sin(angle), -199 + 2.16 * Math.cos(angle), angle)
+  }
+  // A short, dotted trail along the camera view. None of these have to
+  // be spawned by the walk. They can all be found on a normal roll.
+  const path = [0, instant, 1, 0, 134, 2, postcard, 1, 0, 131, 4, 0, charm, 3, 2]
+  for (const [i, k] of path.entries()) {
+    const along = 1.36 + i * 1.194,
+      lateral = [0.08, -0.015, -0.24, 0.19, -0.064, 0.285, -0.01][i % 7]
+    const x = -174.1 + Math.sin(0.24) * along + Math.cos(0.24) * lateral
+    const z = -174 - Math.cos(0.24) * along + Math.sin(0.24) * lateral
+    place('trail' + i, k, x, z, k === instant ? 0.47 : i * 1.91)
+  }
+  // Loose objects at the viewing rail and in the shade. Keep traffic
+  // lanes clear and the main activity on the pedestrian surfaces.
+  for (const [i, [k, x, z]] of [
+    [2, -155.7, -222.3],
+    [1, -154, -223.4],
+    [4, -151, -221.3],
+    [instant, -149, -219.7],
+    [134, -147.3, -218.6],
+    [2, -146.1, -217.4],
+    [postcard, -143.9, -216.2],
+    [1, -142, -214.8],
+    [charm, -140.2, -213],
+    [4, -137.2, -213],
+    [135, -136, -215.9],
+    [2, -167.6, -186.8],
+    [1, -168.3, -184],
+    [postcard, -170.1, -182.1],
+    [charm, -181.2, -188.6],
+    [130, -182.7, -187.4],
+    [1, -182.6, -191.6],
+    [4, -182, -193.6],
+    [instant, -185.7, -196.5],
+    [2, -179.1, -183.5],
+    [1, -181.3, -179.6],
+    [2, -180.2, -178.96],
+    [134, -179.8, -176.5],
+    [4, -186, -174.7],
+    [1, -184.2, -175.2],
+    [postcard, -195.3, -194.16],
+  ].entries())
+    place('deck' + i, k, x, z, i * 1.192)
 }

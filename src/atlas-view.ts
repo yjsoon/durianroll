@@ -213,6 +213,7 @@ function destinations(g: Game): Destination[] {
     birds: 'birds myna mynah pigeons',
     chickens: 'chickens roosters hens',
     otters: 'otters marina bay helix bridge',
+    merlion: 'merlion park souvenirs cameras postcard keyring cub fountain one fullerton',
   }
   for (const walk of walkNames) {
     const { title, area, task, start, pitch } = walks[walk]

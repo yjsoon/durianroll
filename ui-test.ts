@@ -1202,7 +1202,7 @@ if (mode === 'walks' || mode === 'catWalk') {
   key('keydown', 'KeyM')
   assert($('menu').open)
   action('Walks')
-  assert.equal($('placeMatches').querySelectorAll('button').length, 7)
+  assert.equal($('placeMatches').querySelectorAll('button').length, 8)
   const input = $('atlasSearch')
   input.value = cats ? 'singapore special' : 'monkeys'
   input.oninput()
@@ -1222,7 +1222,7 @@ if (mode === 'walks' || mode === 'catWalk') {
   if (cats) assert.equal($('timer').querySelectorAll('.thumb').length, 5)
   $('challenge').click()
   action('Neighbourhood walks')
-  assert.equal(document.querySelectorAll('button.walk-row').length, 7)
+  assert.equal(document.querySelectorAll('button.walk-row').length, 8)
   action('Back')
   assert.match($('menu').textContent, /Time trials/)
   close()
