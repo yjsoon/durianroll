@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Vite page: /tools/swarm/cloud-parade/gl.html. Sets window.result. -->
+<meta charset="utf-8" />
+<title>Cloud parade in WebGL</title>
+<script type="module">
+  import * as T from 'three'
+  import { tradeWinds } from '/src/tropics.ts'
+  import { survey } from './flicker.ts'
+  const parade = Object.values(import.meta.glob('/src/swarm/cloud-parade/index.ts'))[0]
+  const { drift } = parade ? await parade() : {}
+  const [w, h] = [390, 844]
+  const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  r.setSize(w, h)
+  document.body.append(r.domElement)
+  const gl = r.getContext(),
+    bytes = new Uint8Array(w * h * 4)
+  const sky = tradeWinds()
+  let calls = 0,
+    triangles = 0
+  const result = survey(
+    sky,
+    w / h,
+    (scene, camera) => {
+      r.render(scene, camera)
+      calls = Math.max(calls, r.info.render.calls)
+      triangles = Math.max(triangles, r.info.render.triangles)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
+      return bytes
+    },
+    (t) => {
+      if (drift && !location.search) drift(sky, t, false)
+      // The rates src/view.ts used before this branch. Add ?old to try them here.
+      else [0.0016, 0.0039, 0.0064].forEach((rate, i) => (sky.children[i + 1].rotation.y = t * rate))
+    },
+  )
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  window.result = { ...result, calls, triangles, depthBits: gl.getParameter(gl.DEPTH_BITS), device: gl.getParameter(info.UNMASKED_RENDERER_WEBGL) }
+</script>
