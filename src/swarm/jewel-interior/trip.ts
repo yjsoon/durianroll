@@ -1,7 +1,7 @@
 import type { Game } from '../../game'
 import type { Item } from '../../items'
 import { box, circle, type Contact } from '../../contact'
-import { clamp, type Pt } from '../../geo'
+import { clamp, smooth, type Pt } from '../../geo'
 import { shuttleRoutes } from '../../aviation'
 import { mynah } from '../../neighbours'
 import { airportAngle, changi, doors, terminalName } from '../../changi'
@@ -19,6 +19,14 @@ export const centre = local(0, track)
 export const trainX = (t: number) => ((t * 8 + 48) % 112) - 56
 export const height = (x: number, z: number) =>
   z > 30 ? clamp((72 - z) / 16, 0, 1) * 6 : clamp((Math.hypot(x, z) - 12) / 12, 0, 1) * 6
+// The floor and moving treads are separate surfaces. A tag should rest on
+// the tread instead of floating a uniform distance above both the carpet
+// and the baggage belt. A little clearance keeps the ink above the tiles.
+export function paving(x: number, z: number) {
+  if (z >= 32 && z <= 55 && Math.abs(x) < 3.83) return 6.055
+  if (z < 24 && Math.hypot(x - 9, z - 3) < 2.3) return 0.081
+  return height(x, z) + (z < 30 ? 0.024 : 0.013)
+}
 export const pool = 7.6, hole = 3.5, mouth = Math.sqrt(30 ** 2 - 25)
 export const planters: Pt[] = []
 for (let i = 0; i < 12; i++) {
@@ -47,7 +55,7 @@ function baggage() {
   const items: Find[] = []
   function add(kind: Kind, x: number, z: number, span: number, belt = 0, offset = 0) {
     items.push({ id: `jewel-interior/${kind}/${items.length}`, k: kinds[kind], kind, x, z, belt, offset,
-      s: span, yaw: 0, name: names[kind], r: span * 0.46, lift: belt ? 0.36 : height(x, z) })
+      s: span, yaw: 0, name: names[kind], r: span * 0.46, lift: belt ? 0.365 : paving(x, z) })
   }
   for (let i = 0; i < 16; i++) add(i % 2 ? 'tag' : 'pineapple', Math.sin(i) * 0.16, 92 - 0.8 * i, Math.min(0.25, 0.15 + i * 0.012))
   for (const sign of [-1, 1]) {
@@ -63,8 +71,22 @@ function baggage() {
     if (i % 2 === 0) add('tag', Math.sin(a) * 26, Math.cos(a) * 26, 0.15)
   }
   for (const a of [0.5, 1, 1.5]) add('orchid', 26 * Math.sin(a), 26 * Math.cos(a), 0.15)
-  for (const a of [0, Math.PI / 2, Math.PI]) add('mynah', 9.4 * Math.sin(a), 9.4 * Math.cos(a), 0.246)
+  for (const a of [0, Math.PI / 2, Math.PI]) add('mynah', 9.4 * Math.sin(a), 9.4 * Math.cos(a), 0.246, 0, a)
   return items
+}
+
+// Two short hops, then a pause to peck at the edge of the pool. These
+// coordinates drive both collection and rendering, even on slow devices.
+function forage(t: Find, time: number) {
+  const phase = (time * 0.65 + t.offset) % 2
+  const p = phase % 1
+  const step = smooth(0.04, 0.29, p) + smooth(0.34, 0.59, p) - 1
+  const angle = t.offset + (phase < 1 ? 1 : -1) * 0.042 * step
+  t.x = 9.4 * Math.sin(angle)
+  t.z = 9.4 * Math.cos(angle)
+  t.lift = paving(t.x, t.z) + Math.abs(Math.sin(step * Math.PI)) * 0.12
+  // Turn to look for another crumb between pairs of hops.
+  t.yaw = angle - Math.PI * (Math.floor(phase) + smooth(0.69, 0.99, p))
 }
 
 export type Goal = 'cases' | 'orchids' | 'train'
@@ -76,6 +98,9 @@ export const departure = (terminal: boolean) => {
 
 export class Jewel {
   readonly items = baggage()
+  private readonly birds = this.items.filter(t => t.kind === 'mynah')
+  private readonly luggage = this.items.filter(t => t.belt)
+  private readonly carts = this.items.filter(t => t.kind === 'cart')
   readonly goals = new Set<Goal>()
   matched = new Set<number>()
   orchids = 0
@@ -96,13 +121,17 @@ export class Jewel {
     const g = this.game
     this.departed = true
     g.footbridges = this.bridges
+    g.lastImpact = undefined
+    g.lastHit = -10
+    g.hitPower = 0
     g.flick.clear()
     g.traction.reset()
     g.items = g.stock
     Object.assign(g, departure(g.z > 56), { vx: 0, vz: 0, moving: false, boosting: false, quick: false })
   }
   private belts() {
-    for (const t of this.items) if (t.belt && !this.game.taken.has(t.id))
+    for (const t of this.birds) if (!this.game.taken.has(t.id)) forage(t, this.game.streetTime)
+    for (const t of this.luggage) if (!this.game.taken.has(t.id))
       Object.assign(t, carousel(t.offset + this.game.streetTime * 1.45, t.belt))
   }
   private stamp(id: Goal) {
@@ -113,37 +142,56 @@ export class Jewel {
     this.notice = (this.goals.size === 3 ? 'All three stamps!' : stamps[id]) + '  +500'
     this.until = this.game.streetTime + 2.3
   }
-  private push({ distance, nx, nz }: Contact) {
+  private contact = 0
+  private push({ distance, nx, nz }: Contact, name: string) {
     const g = this.game, overlap = g.d / 2 - distance
-    if (overlap <= 0) return
+    if (overlap <= 1e-7) return
+    this.contact = Math.max(this.contact, overlap)
     g.x += overlap * nx
     g.z += overlap * nz
     const speed = Math.max(0, -g.vx * nx - g.vz * nz)
-    g.vx += nx * speed
-    g.vz += nz * speed
-    if (speed > 0.6) {
-      g.hitPower = Math.min(1, speed / (g.d * 3))
+    const power = Math.min(1, speed / (g.d * 3))
+    const dash = g.flick.running
+    const bounce = power > 0.38 ? (dash ? 0.36 : 0.19) : 0
+    g.vx += nx * speed * (1 + bounce)
+    g.vz += nz * speed * (1 + bounce)
+    if (power > 0.26) {
+      g.traction.impact(power)
+      if (dash) g.flick.hit(g.elapsed, power)
+      if (g.elapsed - g.lastHit < 0.42) return
+      g.hitPower = power
       g.lastHit = g.elapsed
-      g.traction.impact(g.hitPower)
+      g.hitX = nx
+      g.hitZ = nz
+      g.hitSide = nx * Math.cos(g.yaw) + nz * Math.sin(g.yaw)
+      g.lastImpact = {
+        id: 'jewel-interior/wall/' + name, name, k: -107,
+        x: g.x - nx * g.d / 2, z: g.z - nz * g.d / 2, yaw: 0, r: 0, s: 6,
+      }
     }
   }
   private walls() {
     const g = this.game
+    this.contact = 0
     if (g.z > 68) {
-      g.x = clamp(g.x, -13 + g.d / 2, 13 - g.d / 2)
-      g.z = Math.min(98 - g.d / 2, g.z)
-      for (const side of [-1, 1]) this.push(circle(g.x - side * 5, g.z - clamp(g.z, 79, 87), 1.78, 0.36))
-      for (const [x, z] of pillars) this.push(circle(g.x - x, g.z - z, 0.44, 9))
+      this.push({ distance: 13 - Math.abs(g.x), nx: g.x > 0 ? -1 : 1, nz: 0, top: 9 }, 'Glass')
+      this.push({ distance: 98 - g.z, nx: 0, nz: -1, top: 9 }, 'Arrivals')
+      // A small fruit can slide along the flat trolley base. At four
+      // times its length the trolley becomes a collectible instead.
+      for (const cart of this.carts) if (!g.taken.has(cart.id) && !g.eligible(cart))
+        this.push(box(g.x, g.z, cart.x, cart.z, 0, 0.98, 0.65, 1), 'Trolley')
+      for (const side of [-1, 1]) this.push(circle(g.x - side * 5, g.z - clamp(g.z, 79, 87), 1.78, 0.36), 'Carousel')
+      for (const [x, z] of pillars) this.push(circle(g.x - x, g.z - z, 0.44, 9), 'Column')
     }
     if (g.z > 25 && g.z < 76) {
-      for (const sign of [-1, 1]) this.push(box(g.x, g.z, sign * 17, (mouth + 72) / 2, 0, 24, 72 - mouth, 15))
+      for (const sign of [-1, 1]) this.push(box(g.x, g.z, sign * 17, (mouth + 72) / 2, 0, 24, 72 - mouth, 15), 'Glass')
     }
     if (g.z <= 30) {
       const r = Math.hypot(g.x, g.z)
       if (r + g.d / 2 > 30 && (g.z < 0 || Math.abs(g.x) * 30 > 5 * r))
-        this.push({ distance: 30 - r, nx: -g.x / r, nz: -g.z / r, top: 14 })
-      this.push(circle(g.x, g.z, hole, 1))
-      for (const [x, z] of planters) this.push(circle(g.x - x, g.z - z, 1.5, 10))
+        this.push({ distance: 30 - r, nx: -g.x / r, nz: -g.z / r, top: 14 }, 'Gallery rail')
+      this.push(circle(g.x, g.z, hole, 1), 'Vortex rim')
+      for (const [x, z] of planters) this.push(circle(g.x - x, g.z - z, 1.5, 10), 'Planter')
       // At the two high banks the viaduct becomes a wall. The central
       // arch stays open to small fruit and to giants down at pool level.
       const clear = 8.93 - g.d
@@ -151,10 +199,19 @@ export class Jewel {
         const cutoff = Math.sqrt((12 + 2 * clear) ** 2 - track ** 2)
         for (const sign of [-1, 1]) {
           const [x, z] = local(sign * (cutoff + 16), track)
-          this.push(box(g.x, g.z, x, z, bearing, 32, 3.26, 10.6))
+          this.push(box(g.x, g.z, x, z, bearing, 32, 3.26, 10.6), 'Skytrain guideway')
         }
       }
     }
+  }
+  // A single plane resolves in one pass. A column beside a carousel or
+  // two sloping planter edges can both touch, so resolve the pair too.
+  private settle() {
+    for (let i = 0; i < 5; i++) {
+      this.walls()
+      if (this.contact < 1e-5) return true
+    }
+    return false
   }
   private collect() {
     const g = this.game
@@ -168,7 +225,6 @@ export class Jewel {
       // Only the exposed side of this carousel can surrender a case.
       if (t.belt && (Math.abs(g.x) - 5) * (Math.abs(t.x) - 5) + (g.z - clamp(g.z, 79, 87)) * (t.z - clamp(t.z, 79, 87)) <= 0) continue
       if (!g.eligible(t)) {
-        if (t.kind === 'cart') this.push(circle(dx, dz, 0.46, 1))
         if (this.until <= g.streetTime) {
           this.notice = `${t.name} · ${(4 * t.s).toFixed(2)} m needed`
           this.until = g.streetTime + 1
@@ -188,16 +244,35 @@ export class Jewel {
     const g = this.game
     const n = Math.ceil(dt * 90)
     for (let i = 0; i < n; i++) {
+      const x = g.x, z = g.z, d = g.d
       g.step(dt / n, side, forward, boost)
       this.belts()
       if (g.z < 55 && g.z > 32 && Math.abs(g.x) < 3.8)
         g.z += (g.x > 1.85 ? 1 : -1) * 2.35 * dt / n
-      if (g.d > 4.4) {
-        g.bank += g.d - 4.4
-        g.d = 4.4
+      // Hold growth under the guideway until the fruit reaches open
+      // sky. A new height restriction must never shove it off the track.
+      const limit = g.d > 2.93 && Math.abs(x * s + z * c - track) < 1.63 + d / 2
+        ? Math.max(d, Math.min(4.4, 8.93 - height(x, z))) : 4.4
+      if (g.d > limit) {
+        g.bank += g.d - limit
+        g.d = limit
       }
+      const wantedX = g.x, wantedZ = g.z
       this.walls()
       this.collect()
+      // Growth can squeeze a legal pose between a column and the belt.
+      // Retry the steering at the previous size and bank the extra. If
+      // steering were also cancelled, a growing fruit could never escape.
+      if ((this.contact || g.d !== d) && !this.settle()) {
+        g.bank += g.d - d
+        g.d = d
+        g.x = wantedX
+        g.z = wantedZ
+        if (!this.settle()) {
+          g.x = x
+          g.z = z
+        }
+      }
       const wet = Math.hypot(g.x, g.z) < pool + g.d * 0.24
       if (wet && !this.wet) g.lastShower = this.splash = g.streetTime
       this.wet = wet
