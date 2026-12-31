@@ -156,6 +156,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
 | `npm run test-skyline` | Match roofs and building uses, exchange buildings at different distances and check removal, frustum culling and re-entry |
+| `npm run test-crumbs` | Walk every regional pickup pack, check road clearances, HDB arrivals, radar markers and eight sample rolls |
 | `npm run test-forest` | Check MacRitchie windfalls, macaque movement, butterflies, boardwalks, water and all seven forest tiles |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |
@@ -225,6 +226,8 @@ In 3,272 of those footprints a small durian can roll through an illustrated void
 The [estate layer](public/map/GROUNDS.txt) adds 5,522 outdoor play, sports and fitness surfaces, 2,054 HDB car park codes and 129,476 trees near homes. Try rolling a 60 cm durian up the steps of a slide. At 70 cm you can also roll under a badminton net. Cars keep their paint colours as you approach. A collected sign keeps its car park code. The gallery includes 17 new finds for the park, court and playground.
 
 The [neighbourhood map](public/map/HABITATS.txt) gives walkers and animals 131,200 short routes, including plaza crossings. Around Orchard Road you’ll see shoppers passing the malls. Look for dogs with their walkers on footpaths, pigeons and mynas by food centres, cats and junglefowl around the estates, and otters along the water. Smaller durians can startle the birds into flight. The map includes 257 km of additional park paths. People, pets and wildlife are simulated. Only nearby pavement cells create characters.
+
+The [pavement pickups](public/map/CRUMBS.txt) sit on walking routes. Look for five stones and chapteh near flats, drinks and waffles at food stops, and transit cards on the way to the MRT. The game builds small groups from 1,001,167 locations on demand. They fit between the bigger targets on the radar, and stop loading when you grow past 36 metres.
 
 The [reserve trails](public/map/FOREST.txt) add 26 km of footpaths and boardwalks, 63 signs, eight huts and 6,632 tree locations across MacRitchie, Windsor and Bukit Timah. At the Prunus fork, follow the seeds to the macaques, or head out on the boardwalk and roll off into the water. These paths and the approximate shoreline can differ from the real trail.
 

@@ -17,6 +17,7 @@ import { tileLevel } from './rows'
 import type { Item } from './items'
 import { crossesBox } from './geo'
 export function floorAt(it: Item) {
+  if (it.pavingY !== undefined) return it.pavingY
   if (it.motion?.highway) return it.motion.highway.y + 0.022
   if (it.id.startsWith('kueh/')) return tileLevel + 0.001
   if (it.id.startsWith('vd')) return 0.082

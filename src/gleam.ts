@@ -52,7 +52,8 @@ export class Gleam {
       if (m.visible) m.instanceMatrix.needsUpdate = true
       return
     }
-    let i = 0
+    let i = 0,
+      trails = 0
     for (const it of g.items) {
       if (m.count >= 36) break
       i++
@@ -67,8 +68,12 @@ export class Gleam {
         g.taken.has(it.id)
       )
         continue
-      const distance = Math.hypot(it.x - g.x, it.z - g.z)
-      if (distance > Math.min(7.7, g.d * 6.6)) continue
+      const trail = it.pavingY !== undefined
+      // A few low glints just ahead of the husk, far less persistent
+      // than the crown or a collection target. Do not spark all 6 items.
+      if (trail && trails >= 4) continue
+      const limit = trail ? Math.min(9, 5 + 2.3 * g.d) : Math.min(7.7, g.d * 6.6)
+      if ((it.x - g.x) ** 2 + (it.z - g.z) ** 2 > limit * limit) continue
       if (it.k === 58) {
         // A little crown of sparks marks the one special cup.
         for (let j = 0; j < 4 && m.count < 36; j++) {
@@ -86,11 +91,15 @@ export class Gleam {
         }
         continue
       }
-      const phase = (t * 0.69 + i * 0.3839) % 1
-      if (phase > 0.462) continue
-      const f = Math.sin((phase / 0.462) * Math.PI)
-      const size = clamp(it.s * 0.296, 0.029, 0.072) * f
-      ob.position.set(it.x + 0.24 * it.s, floorAt(it) + it.s * (1.2 + 0.33 * phase), it.z)
+      // Stable phase even as the tile refreshes or the player turns.
+      const phase = (t * 0.69 + (trail ? Math.abs(it.x * 0.41 + it.z * 0.79) : i * 0.3839)) % 1
+      const duration = trail ? 0.263 : 0.462
+      if (phase > duration) continue
+      if (trail) trails++
+      const f = Math.sin((phase / duration) * Math.PI)
+      const size = (trail ? clamp(it.s * 0.321, 0.036, 0.066) : clamp(it.s * 0.296, 0.029, 0.072)) * f
+      const top = trail ? (it.height ?? it.s) + 0.068 + 0.12 * phase : it.s * (1.2 + 0.33 * phase)
+      ob.position.set(it.x + 0.24 * it.s, floorAt(it) + top, it.z)
       ob.scale.setScalar(size)
       ob.quaternion.copy(cam.quaternion)
       ob.rotateZ(phase * 1.34 - 0.29)

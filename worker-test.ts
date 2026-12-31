@@ -22,6 +22,7 @@ import type { Walkway } from './src/survey'
 import atlas from './src/atlas-files.json'
 import { region, Regions } from './src/regions'
 import type { Habitat } from './src/habitats'
+import type { Crumbs } from './src/crumbs'
 import forestPages from './src/forest-files.json'
 import type { ForestData } from './src/forest'
 
@@ -147,7 +148,9 @@ try {
     assert(Object.values(sites).some((a) => Array.isArray(a) && a.length))
   }
   assert.deepEqual(
-    readdirSync('dist/map/forest').filter((name) => name.endsWith('.bin')).sort(),
+    readdirSync('dist/map/forest')
+      .filter((name) => name.endsWith('.bin'))
+      .sort(),
     forestPages.map((key) => key + '.bin').sort(),
   )
   for (const key of forestPages) {
@@ -178,6 +181,9 @@ try {
   }
   await verifyRegions<Habitat>('habitats', (page) => {
     assert(page.c.length % 5 === 0 && Array.isArray(page.p))
+  })
+  await verifyRegions<Crumbs>('crumbs', (page) => {
+    assert(Object.values(page).every((cell) => typeof cell === 'string' && cell.length % 5 === 0))
   })
   for (const key of walks) {
     assert(streets.includes(key))
@@ -214,7 +220,9 @@ try {
     forestPages.length,
     'reserve tiles,',
     regions.length,
-    'neighbourhood packs and',
+    'neighbourhood packs,',
+    regions.length,
+    'street pickup packs and',
     ids.size,
     'buildings. Plain and compressed responses, duplicate requests, 404, 503, corrupt data and asset inventory passed.',
   )

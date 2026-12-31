@@ -123,7 +123,10 @@ export function radarPickups(g: Game, range: number) {
     if (!g.reachable(it)) continue
     const ds = (it.x - g.x) ** 2 + (it.z - g.z) ** 2
     if (ds > (range * 0.96) ** 2) continue
-    ranked.push({ item: it, score: ds / (1 + (it.s / g.d) * 6) ** 2 })
+    // Mark the original destination first. A trail can fill gaps on the
+    // radar without replacing the larger finds at either end.
+    const trail = it.pavingY !== undefined
+    ranked.push({ item: it, score: ds / (1 + (it.s / g.d) * 6) ** 2 + (trail ? range * range : 0) })
   }
   ranked.sort((a, b) => a.score - b.score)
   const gap = (range * (inside ? 0.101 : 0.135)) ** 2

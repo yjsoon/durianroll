@@ -46,6 +46,7 @@ import forests from './forest-files.json'
 import grounds from './grounds.json'
 import type { Grounds } from './grounds'
 import type { Habitat } from './habitats'
+import type { Crumbs } from './crumbs'
 import { Regions } from './regions'
 import { passengerCar, bodyVariant } from './fleet'
 import { isMatchBall } from './kick'
@@ -569,21 +570,24 @@ export class IslandMap {
   private delay(key: string) {
     this.defer.set(key, performance.now() + 15000)
   }
+  private crumbs = new Regions<Crumbs>('crumbs')
   private habitats = new Regions<Habitat>('habitats')
   private async surveyTile(key: string) {
     try {
-      const [data, paths, yard, habitat, forest] = await Promise.all([
+      const [data, paths, yard, habitat, forest, crumbs] = await Promise.all([
         load<SurveyData>('streets/' + key),
         walkKeys.has(key) ? load<Walkway[]>('footways/' + key).catch(() => undefined) : undefined,
         groundKeys.has(key) ? load<Grounds>('grounds/' + key).catch(() => undefined) : undefined,
         this.habitats.get(key),
         forestKeys.has(key) ? load<ForestData>('forest/' + key).catch(() => undefined) : undefined,
+        this.crumbs.get(key),
       ])
       if (paths) data.walks = paths
       if (yard) data.grounds = yard
       if (habitat) data.habitat = habitat
       if (forest) data.forest = forest
       this.survey.add(key, data)
+      if (crumbs) this.game.pavements.crumbs.add(key, crumbs)
       this.oldx = Infinity
       this.dirty = true
     } catch {

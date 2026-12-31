@@ -1,4 +1,5 @@
 import sites from './arrivals.json'
+import { streetFind } from './crumbs'
 import { makeProp, type Item } from './items'
 import { patrol } from './motion'
 
@@ -36,6 +37,27 @@ export function outings() {
       items.push(
         patrol(id + 'customer', pt(-1, -0.56), pt(7.3, -0.48), [0, 3, 4, 5][i % 4], 0.92, 6.6, false),
       )
+    // The original six snacks line up behind the husk in a head-on
+    // view. Use the sides of the same surveyed strip to hint at the
+    // route around the bike. Keep the original ids and their positions.
+    const snacks = hawker
+      ? [27, 127, 90, 3, 126]
+      : foot
+        ? [
+            [121, 120, 127, 79, 122],
+            [27, 1, 3, 123, 37],
+            [127, 24, 123, 1, 126],
+          ][i % 3]
+        : [4, 3, 127, 1, 37]
+    const add = (slot: number, u: number, v: number) => {
+      const q = pt(u, v)
+      items.push(streetFind(id + 'side' + slot, snacks[slot], q.x, q.z, yaw + slot * 2.41, 0.041))
+    }
+    add(0, 0.94, 0.552)
+    add(1, 1.33, -0.595)
+    add(2, 2.94, 0.584)
+    add(3, 3.45, -0.524)
+    add(4, 5.31, -0.495)
     const clear = (it: Item) => {
       if (it.motion || Math.abs(it.x - x) > 11 || Math.abs(it.z - z) > 11) return true
       const u = s * (it.x - x) - c * (it.z - z),

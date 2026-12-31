@@ -1,5 +1,6 @@
 import { addNeighbours } from './habitats'
 import { Forest } from './forest'
+import { FootpathFinds } from './crumbs'
 import { addFixtures } from './grounds'
 import { Junctions, type JunctionData } from './junctions'
 import { poles } from './wayfinding'
@@ -20,6 +21,7 @@ type Bucket = { features: Feature[]; items?: Item[] }
 // A railing breaks up bay by bay instead of pulling up an entire street.
 export class Pavements {
   readonly forest = new Forest()
+  readonly crumbs = new FootpathFinds()
   readonly junctions = new Junctions()
   tiles = new Map<string, Map<number, Bucket>>()
   private mapped = new Set<string>()
@@ -51,6 +53,7 @@ export class Pavements {
   }
   remove(id: string) {
     this.mapped.delete(id)
+    this.crumbs.remove(id)
     this.tiles.delete(id)
     this.junctions.remove(id)
     this.forest.remove(id)
@@ -156,7 +159,7 @@ export class Pavements {
     }
   }
   around(x: number, z: number, d: number) {
-    const items: Item[] = []
+    const items = this.crumbs.around(x, z, d)
     if (d >= 63) return items
     const r = Math.max(114, Math.min(d * 5 + 40, 210))
     for (let i = Math.floor((x - r - 17) / cellSize); i <= Math.floor((x + r + 17) / cellSize); i++)

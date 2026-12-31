@@ -56,6 +56,7 @@ export type Item = {
   crown?: [radius: number, kind: number]
   points?: Pt[]
   height?: number
+  pavingY?: number
   idx?: number
   sign?: number
   school?: boolean

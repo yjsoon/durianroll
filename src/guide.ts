@@ -369,7 +369,10 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
     if (item.toss?.airborne || g.taken.has(item.id) || !canTake(g.d, item.s)) return
     if ((item.lift && item.lift > g.d + 0.042) || (item.table && g.taken.has(item.table))) return
     const worth = Math.min(1, (4 * item.s) / g.d)
-    const s = Math.hypot(g.x - item.x, g.z - item.z) / (0.4 + worth)
+    // Let the tiny finds guide an empty stretch, without continually
+    // steering the player away from the next substantial pickup.
+    if (item.pavingY !== undefined && worth < 0.14) return
+    const s = Math.hypot(g.x - item.x, g.z - item.z) / (0.4 + worth) + (item.pavingY !== undefined ? 4 : 0)
     if (s < score) {
       best = item
       score = s

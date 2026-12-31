@@ -1,0 +1,92 @@
+Durian Roll | Small things on the way
+
+Contains information from the following Urban Redevelopment Authority
+and National Parks Board datasets accessed on 31 December 2026 via
+data.gov.sg, made available under the Singapore Open Data Licence 1.0.
+https://data.gov.sg/open-data-licence
+
+Master Plan 2025 SDCP Mall, Promenade and Thru-Block Link layer
+https://data.gov.sg/datasets/d_65a0bf22c15ef49e9a21b8bcf8c04c87/view
+Save as mall_links.geojson
+
+Master Plan 2025 Nature Reserve and National Park Boundary Layer
+https://data.gov.sg/datasets/d_2adb77a24a0bf1a51f026ba6633e2480/view
+Save as nature_plan.geojson
+
+NParks Parks and Nature Reserves
+https://data.gov.sg/datasets/d_77d7ec97be83d44f61b85454f844382f/view
+Save as nparks_reserves.geojson
+
+NParks Tracks_New, via the extra paths in habitats/
+https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view
+
+Map © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+The adapted database is available under the Open Database Licence 1.0.
+The underlying datasets retain their own terms.
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/tree/main/public/map/crumbs
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_crumbs.py
+
+This layer uses the assembled game map. See CREDITS.txt, GROUNDS.txt,
+HABITATS.txt, HDB.txt, JUNCTIONS.txt, RIDE.txt, streets/CREDITS.txt,
+MRT.txt, TRANSPORT.txt, EXPRESSWAYS.txt and VERGES.txt for the underlying
+data and attributions. Sources include LTA DataMall, HDB, URA, NEA,
+NParks, Fly Around SG, SingaRide and OpenStreetMap.
+
+The small objects are invented for play. No agency endorses this game.
+Their positions do not describe actual litter or
+the locations of stallholders.
+
+Rebuild
+
+Use Node 24, npm ci, Python 3.11+, NumPy, SciPy, Shapely 2.1+ and
+pyproj. Start with the committed map files, including the fitted street
+props, housing entrances, grounds and habitats. If rebuilding from source,
+complete those steps first. Save the three named GeoJSONs in inputs.
+Run these commands in the project root.
+
+node --import tsx curbs.ts --check > inputs/curbs.jsonl
+python3 -B public/map/build_crumbs.py inputs inputs/curbs.jsonl
+node --import tsx crumb-test.ts
+
+Add --check to the Python command to compare decoded records without
+writing new packs. Use the same source snapshots and geometry libraries.
+The curbs.ts flag retains exclusion masks so the converter sees only
+active roadside props. The converter also invokes arrivals.ts and
+walk-bounds.ts for MRT entrances and hand-modelled building outlines.
+
+Layout
+
+Sample the paths drawn in the game by distance along each polyline.
+Prefer HDB approaches, then LTA footpaths and park or estate paths.
+Use more widely spaced shoulders on narrow named roads where there is
+no mapped path nearby. Reject water, asphalt, buildings, reserves,
+fixtures, existing street props and reserved play strips. Recheck the
+rounded coordinates against the space needed for each group. Keep
+larger bags away from through-block approaches. Queue snacks at Tiong
+Bahru Market and the extra items on existing picnic strips use the
+hand-authored rows in src/crumbs.ts and src/outings.ts.
+
+18 gzip-compressed JSON files cover the 193 street tiles. One outer
+tile (-13_-4) has no suitable sites. Each file holds up to 16 tiles
+under the keys in src/street-files.json. For tile i_j, replace KEY below
+with floor((i+2)/4), an underscore and floor((j+1)/4).
+https://github.com/yjsoon/durianroll/raw/main/public/map/crumbs/KEY.bin
+
+Each tile maps cell numbers to strings. A cell is 64 metres square.
+Its local column is the number modulo 32. The row is the quotient
+rounded down. Five characters per group encode a 30-bit value, least
+significant digit first, using the base64url alphabet. Bits 0–8 and
+9–17 locate the centre in eighths of a metre east and south of the
+cell corner. Bits 18–21 store the path angle in sixteenths of a half
+turn. Bits 22–24 select a surface height and bits 25–27 a local theme.
+Bits 28–29 select a clear radius of 0.21, 0.56 or 0.98 metres.
+
+The 1,001,167 groups yield 3,931,406 possible items across 28 kinds.
+A deterministic recipe expands each group into one to six objects.
+Position and slot determine the saved ID. The simulation expands nearby
+cells on demand, caches up to 24 and retires the layer above 36 metres.
+The test checks road clearance, both model detail levels, cached IDs,
+postal starts and through-block routes. It also rolls the actual game
+at several sizes and checks that the larger radar targets still appear.
