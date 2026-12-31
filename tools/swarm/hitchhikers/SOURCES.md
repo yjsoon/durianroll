@@ -1,0 +1,7 @@
+# Passenger references
+
+Consulted 31 December 2026. [Bird Society of Singapore, Javan Myna](https://singaporebirds.com/species/javan-myna/) gives 24–25 cm, dark grey plumage and white primary bases. [NParks, What’s That (Black) Bird?](https://www.nparks.gov.sg/publications-resources/articles/what-s-that-%28black%29-bird) describes the two white patches visible from below in flight and the yellow bill. The game’s 24.6 cm bird already fits. Each illustrated wing now carries a white band across four overlapping dark feathers, visible in the upstroke. Descriptions used for facts only. Copyright stays with each publisher; no text, photos, models or sounds reproduced.
+
+All characters, catches, gestures, timing and reactions are fictional. Models use the existing Durian Roll art and colours in nominal item spans (+X forward, +Y up). The shell and seat rotations transform world up into that frame. No geographic transforms or derived data. No new asset licence or runtime download.
+
+Map © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright). Existing walks and screenshots use the unmodified game survey and the NParks, URA and LTA layers under the [Singapore Open Data Licence 1.0](https://data.gov.sg/open-data-licence). See [habitats](../../../public/map/HABITATS.txt) and [full credits](../../../public/map/CREDITS.txt) for original credits, dates and generators.
