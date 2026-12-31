@@ -1,5 +1,5 @@
 /** The actual Lite scene with a small burn-in, following capture.ts. */
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, type Canvas } from '@napi-rs/canvas'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -15,16 +15,18 @@ const width = 720,
   height = 404,
   fps = 15
 mkdirSync(out, { recursive: true })
-const canvas = Object.assign(createCanvas(width, height), { style: {}, remove() {} })
 Object.assign(globalThis, {
   innerWidth: width,
   innerHeight: height,
   devicePixelRatio: 1,
-  document: { createElement: () => canvas },
+  // The skyline and river paint their own atlases before the first draw.
+  document: { createElement: () => Object.assign(createCanvas(8, 8), { style: {}, remove() {} }) },
 })
 const zero = performance.now()
+const renderer = new LiteRenderer(),
+  canvas = renderer.domElement as unknown as Canvas
 const game = new Run(river, route === 'giant'),
-  view = new RiverView(game, new LiteRenderer())
+  view = new RiverView(game, renderer)
 const ms = () => Math.round(performance.now() - zero)
 const cold = ms()
 const ff = spawn(

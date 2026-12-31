@@ -8,6 +8,9 @@ import { Grounding } from '../../grounding'
 import { Boom } from '../../boom'
 import { Sightline } from '../../sightline'
 import { Wake } from '../../wake'
+import { Foam } from '../../foam'
+import { Waterline } from '../../waterline'
+import { surfaceHeight } from '../../buoyancy'
 import { initialSize, landing, positionCargo, trimCargo } from '../../cargo'
 import { animateRiders, joinRide } from '../../riders'
 import { walker } from '../../people'
@@ -17,8 +20,34 @@ import { clamp } from '../../geo'
 import type { Item } from '../../items'
 import { bumboat, parcel, waterfront } from './quays'
 import { gap, local, paving, shift } from './river'
-import { kinds, crestRadius } from './boats'
+import { kinds, crestRadius, type Launch } from './boats'
 import type { Run } from './run'
+
+// A pair of broken curling shoulders following the same expanding fronts
+// that lift the durian. The whole visible fleet shares one foam buffer.
+function flecks(foam: Foam, boat: Launch, t: number) {
+  for (const c of boat.crests) {
+    const age = t - c.born,
+      strength = (1 - age / 3.8) * c.power,
+      r = crestRadius(age)
+    if (strength < 0.08) continue
+    for (const s of [-1, 1]) {
+      const phase = 3.82 * c.born + s
+      for (let j = 0; j < 3; j++) {
+        const a = c.yaw + s * (1.41 + j * 0.46 + 0.13 * Math.sin(phase + j)),
+          b = a + s * (0.18 + 0.1 * Math.cos(phase - j)),
+          ax = Math.sin(a), az = -Math.cos(a),
+          bx = Math.sin(b), bz = -Math.cos(b)
+        const width = 0.07 + 0.19 * strength
+        foam.band(
+          c.x, 0.031, c.z, ax * r, az * r, ax * width, az * width,
+          c.x, 0.031, c.z, bx * r, bz * r, bx * width * 0.27, bz * width * 0.27,
+          strength * (j === 0 ? 0.56 : 0.34), true,
+        )
+      }
+    }
+  }
+}
 
 export class RiverView {
   scene = new T.Scene()
@@ -37,7 +66,8 @@ export class RiverView {
   private markers = new Map<Item, T.Mesh>()
   private frames = new Map<number, T.BufferGeometry>()
   private boats: T.Group[] = []
-  private foam: T.Mesh[][] = []
+  private foam = new Foam()
+  private waterline = new Waterline()
   tilt = 0
   zoom = 1
   constructor(
@@ -46,25 +76,18 @@ export class RiverView {
   ) {
     const scene = this.scene
     scene.fog = new T.Fog(0xafe6fa, 72, g.giant ? 580 : 305)
-    this.banks = waterfront(g, scene)
-    const ring = new T.RingGeometry(0.955, 1, 18, 1, Math.PI * 0.085, Math.PI * 0.83)
-    const spray = new T.MeshBasicMaterial({ color: 0xd7fff4, side: T.DoubleSide })
+    this.banks = waterfront(g, scene, renderer instanceof LiteRenderer)
     for (const boat of g.fleet) {
       const hull = bumboat(boat.number)
       this.boats.push(hull)
       scene.add(hull)
-      this.foam.push(
-        Array.from({ length: 18 }, () => {
-          const mesh = new T.Mesh(ring, spray)
-          mesh.rotation.x = -Math.PI / 2
-          scene.add(mesh)
-          return mesh
-        }),
-      )
     }
     this.sight.use(scene)
     // A cut through a facade should never punch through the ground beneath it.
     for (const paving of scene.getObjectsByProperty('name', 'Paving')) this.sight.restore(paving)
+    this.sight.restore(scene.getObjectByName('River')!)
+    this.waterline.use(this.shell)
+    scene.add(this.foam.mesh)
     for (const t of g.items) {
       const stamp = g.manifest.includes(t)
       const mesh = new T.Mesh(stamp ? parcel(t.k) : isRider(t.k) ? this.walk(t.k, 0) : model(t.k), mat)
@@ -109,6 +132,7 @@ export class RiverView {
         mesh.visible = true
       }
       piece.add(mesh)
+      this.waterline.use(piece)
       piece.userData = { item: t, d: g.d, at: g.elapsed, original: initialSize(t, g.d) }
       piece.scale.setScalar(piece.userData.original)
       landing(piece, this.shell, this.pieces, t, g.yaw, g.vx, g.vz, g.d, 0.32)
@@ -159,23 +183,18 @@ export class RiverView {
         marker.position.set(item.x, obj.position.y + (g.steady ? 0 : 0.09 * Math.sin(t * 4)), item.z)
       }
     }
+    this.foam.begin()
     for (const [i, b] of g.fleet.entries()) {
       const hull = this.boats[i],
         { item } = b
       hull.visible = !g.taken.has(item.id) && gap(g, item) < (g.giant ? 460 : 241)
       hull.position.set(item.x, 0.047 * Math.sin(t * 2 + i) + 0.18 * b.heave, item.z)
       hull.rotation.set(0.051 * b.heave, Math.PI / 2 - item.yaw, 0.017 * Math.sin(t * 1.7 + i), 'YXZ')
-      for (const [j, m] of this.foam[i].entries()) {
-        const crest = b.crests[j]
-        m.visible = hull.visible && !!crest
-        if (!m.visible) continue
-        const age = t - crest.born
-        m.position.set(crest.x, 0.044, crest.z)
-        m.scale.setScalar(crestRadius(age))
-        m.rotation.set(-Math.PI / 2, -crest.yaw + Math.PI, 0, 'YXZ')
-      }
+      if (hull.visible && gap(g, item) < 118) flecks(this.foam, b, t)
     }
+    this.foam.end()
     const wet = this.wake.update(g, 0, d)
+    this.waterline.update(x, surfaceHeight(d), z, d, wet ? this.wake.immersion : 0, t)
     this.grounding.update(g, d, 0, wet)
     this.grounding.shadow.position.y = g.roof + 0.032
     this.grounding.shadow.material.opacity = wet ? 0.17 : 0.48

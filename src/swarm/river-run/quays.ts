@@ -1,16 +1,18 @@
 import * as T from 'three'
 import { Art, cream, white, red, ink, gold, teal, gem, mat } from '../../art'
+import { WindWater } from '../../wind-water'
+import { facadeAtlas, paintBox, standingBox } from '../../skyline'
 import { featuredSpan } from '../../bridge-art'
 import { Batch, landmarks } from '../../landmarks'
 import { stencil } from '../../stencil'
-import { mulberry } from '../../geo'
+import { clamp, mulberry } from '../../geo'
 import { cavenagh, gap, paving, shift, type Path, type Pose } from './river'
 import type { Run } from './run'
 import { fleetNames, kinds } from './boats'
 
 const brick = 0xbb614b,
   timber = 0x873e31,
-  sea = 0x20b6bf,
+  sea = 0x29b5c0,
   navy = 0x18465a
 const paint = [0xff845c, 0x49c9ae, 0xffc744, 0x56b2d4, 0xff86a5, 0x9975cb]
 const stalls = [
@@ -163,7 +165,34 @@ function street(
   }
 }
 
-export function waterfront(g: Run, scene: T.Scene) {
+// Reuse the island's roof and facade atlas without allocating a 135k-slot
+// instanced skyline. Two/three tiers keep real storey heights on tall towers.
+function skyline(g: Run) {
+  const bases = new Art(), uv: number[] = []
+  const box = standingBox(), patch = new Float32Array(48)
+  for (const [i, [x, z, w, d, h]] of g.river.survey.towers.entries()) {
+    const near = g.river.nearest({ x, z })
+    if (near.right * near.path.side < Math.hypot(w, d) * 0.5 + 18 || gap({ x, z }, { x: -326, z: -134 }) < 75)
+      continue
+    const k = h > 72 ? 8 + (i % 3) : [0, 4, 6, 7, 11, 12, 13][i % 7],
+      n = Math.ceil(h / 78), lift = h / n
+    for (let j = 0; j < n; j++) {
+      const setback = j === n - 1 && i % 4 === 0 ? Math.min(j * 2, 4) : 0
+      bases.add(box, 0xffffff, x, (j + 0.5) * lift, z, w - setback, lift, d - setback)
+      paintBox(
+        box, k, clamp(Math.round(lift / (h > 72 ? 3.8 : 3.3)), 1, 21),
+        clamp(Math.round((w - setback) / 3.8), 1, 16),
+        clamp(Math.round((d - setback) / 3.8), 1, 16), patch,
+      )
+      uv.push(...patch)
+    }
+  }
+  const geometry = bases.geo()
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  return new T.Mesh(geometry, new T.MeshLambertMaterial({ map: facadeAtlas() }))
+}
+
+export function waterfront(g: Run, scene: T.Scene, lite = false) {
   const { river } = g,
     seed = mulberry(451),
     blocks: { p: Pose; far: T.Group; near: T.Group }[] = []
@@ -181,8 +210,7 @@ export function waterfront(g: Run, scene: T.Scene) {
       blocks.push({ p: bank.at(start + 24), far, near })
       scene.add(far, near)
     }
-  const town = new Art(),
-    waves = new Art()
+  const town = new Art()
   for (let x = -2640; x < 380; x += 80)
     for (let z = -1400; z < 620; z += 80) town.ground(0x91c875, x, -0.09, z, 80, 80)
   const [left, right] = river.banks
@@ -201,29 +229,27 @@ export function waterfront(g: Run, scene: T.Scene) {
     [],
   ))
     surface.tri(xyz(a), xyz(c), xyz(b), sea)
-  scene.add(surface.build('River'))
-  for (const [x, z, w, d, h] of river.survey.towers) {
-    const near = river.nearest({ x, z })
-    if (near.right * near.path.side < Math.hypot(w, d) * 0.5 + 18 || gap({ x, z }, { x: -326, z: -134 }) < 75)
-      continue
-    town.box(h < 43 ? 0xe1c69e : seed() > 0.5 ? 0x608faf : 0x7cabc6, x, h / 2, z, w, h, d)
-    for (let y = 14; y < h; y += 14) town.box(0xa5d6dc, x, y, z, w + 0.38, 1.8, d + 0.38)
-    town.box(h < 43 ? brick : cream, x, h, z, w + 0.8, 2, d + 0.8)
-  }
-  for (let i = 0; i < 1640; i++) {
-    const p = river.course.at(seed() * river.course.length, seed() * 46 - 23)
-    waves.ground(
-      seed() < 0.45 ? 0x65e4dc : 0x219fae,
-      p.x,
-      0.022,
-      p.z,
-      0.47 + seed() * 2.4,
-      0.06 + seed() * 0.21,
-      Math.PI / 2 - p.yaw,
-    )
-  }
-  const ripples = waves.mesh(false)
-  scene.add(town.mesh(false), ripples)
+  const wind = new WindWater(), water = surface.build('River')
+  const paintWater = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
+  wind.use(paintWater, true)
+  ;(water.children[0] as T.Mesh).material = paintWater
+  scene.add(water, town.mesh(false), skyline(g))
+  // No fragment shader on the CPU path. Let glints slide past each other
+  // in two planes at different rates, with the same clock as the GPU.
+  const ripples: T.Mesh[] = []
+  if (lite)
+    for (let j = 0; j < 2; j++) {
+      const waves = new Art()
+      for (let i = 0; i < 1280; i++) {
+        const p = river.course.at(seed() * river.course.length, seed() * 46 - 23)
+        waves.ground(
+          j ? seed() < 0.2 ? 0x9fe7de : 0x4fcecf : 0x229eae, p.x, 0.013 + 0.005 * j, p.z,
+          0.47 + seed() * 2.4, 0.06 + seed() * 0.21, Math.PI / 2 - p.yaw,
+        )
+      }
+      ripples.push(waves.mesh(false))
+    }
+  if (ripples.length) scene.add(...ripples)
   const hotel = landmarks.find((l) => l.name === 'The Fullerton Hotel')!,
     post = hotel.make()
   post.position.set(hotel.x, 0, hotel.z)
@@ -343,7 +369,11 @@ export function waterfront(g: Run, scene: T.Scene) {
       far.visible = distance < (g.giant ? 570 : 285)
       near.visible = distance < (g.giant ? 0 : 88)
     }
-    ripples.position.x = Math.sin(g.streetTime) * 0.41
+    wind.update(g.x, g.z, g.d, g.streetTime)
+    for (const [j, m] of ripples.entries()) {
+      m.position.x = Math.sin(g.streetTime * (j ? 0.66 : 0.47)) * 0.58
+      m.position.z = Math.cos(g.streetTime * (j ? 0.91 : 0.52)) * 0.29
+    }
   }
 }
 
