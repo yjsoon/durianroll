@@ -1,5 +1,7 @@
 # Durian Roll
 
+[Play Durian Roll](https://durianroll.tk.sg/) · [Race at Marina Bay](https://durianroll.tk.sg/?trip=night-lap) · [Roll after dark](https://durianroll.tk.sg/?night=1) · [Watch the full run](https://durianroll.tk.sg/?watch=full)
+
 Roll a 60 cm durian through the upstairs food centre at Tiong Bahru Market. Pick up a packet of tissues, a kopi peng and a plate of chwee kueh, then head down the ramp to Seng Poh Road. Objects can stick when their size is at most one quarter of the durian’s diameter. Walkers step aside while you’re small. At 6.24 m you can pick up the market auntie, and at 7.16 m you can take a whole queue at a bus stop. Watch them wave and kick as they roll past.
 
 The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km. Collect the hotel and grow to 1.6 km to start island hopping. Pick up 21 named offshore islands and finish with mainland Singapore. Bonuses help you reach each new threshold at sea. Above 1.9 km, the visible model grows logarithmically to leave room for the coastline. The number in the HUD and the island comparison chart still use the actual diameter.
@@ -21,7 +23,7 @@ npm ci
 npm run local
 ```
 
-Open the address printed by Vite. For deployment, run `npm run build` and serve the contents of `dist/` from the web root. Use HTTPS or localhost so the browser can load the worker. Opening the HTML file directly skips the server the map needs.
+Open the address printed by Vite. The game needs localhost or HTTPS to load its map workers. For a production build use `npm run build`. Releases go through Amp to [Cloudflare Workers Static Assets](docs/cloudflare.md) at **durianroll.tk.sg**. A push to GitHub alone leaves the live game unchanged.
 
 ## Play
 

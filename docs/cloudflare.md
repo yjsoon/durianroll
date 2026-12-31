@@ -1,0 +1,41 @@
+# Releasing Durian Roll
+
+[durianroll.tk.sg](https://durianroll.tk.sg/) is the production address. Use the **Durian Roll project in Amp** for releases. The Cloudflare Worker `durianroll` serves the contents of `dist/` on this one custom domain. There is no server script, database, account login, CI deploy or automatic deploy on push. The Workers development and preview hostnames are disabled. The site uses the same root-relative links as the Vite build.
+
+## Make a release
+
+1. Review and push the tested commit to [yjsoon/durianroll](https://github.com/yjsoon/durianroll). Record the full SHA and the currently deployed Worker version. Use the project's existing Cloudflare credentials. Keep the account selection and token in the release environment and out of the repository, client code and logs.
+2. Ask Puck to use the project, check out that exact SHA in a clean directory, and deploy with the configuration in [wrangler.jsonc](../wrangler.jsonc). Ask for the deployed Worker version and the live check results. Only the dedicated hostname is in scope. Leave the wildcard and all other DNS and account settings alone.
+3. Verify the live game over HTTPS from a second connection. Open the market, pick up a drink, enter [Marina Bay Night Lap](https://durianroll.tk.sg/?trip=night-lap), race, choose **Back to my roll** and check the durian and timer. Check [after dark](https://durianroll.tk.sg/?night=1) and [the full roll](https://durianroll.tk.sg/?watch=full) as well.
+
+### Commands for the Amp release worker
+
+Use Node 24 and npm. Set `RELEASE_SHA` to the requested full Git commit. Supply the existing `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` privately in the release environment for Wrangler. No built file needs either value.
+
+```sh
+set -eu
+test -n "$RELEASE_SHA"
+test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+test -z "$(git status --porcelain)"
+npm ci
+npm run build
+npm run test-worker
+npm run test-bundle
+npx --yes wrangler@4.177.0 deploy --config wrangler.jsonc --dry-run
+npx --yes wrangler@4.177.0 deploy --config wrangler.jsonc
+node tools/check-live.mjs --all
+```
+
+Use `node tools/check-live.mjs` for a smaller read-only check from a checkout built at the same SHA. It verifies the entry routes, code, styles, worker, credits, artwork and sample map files. The full check also compares every other served asset. Neither mode requires Cloudflare credentials. Avoid running the full check repeatedly on a metered connection. On a network requiring an HTTPS proxy, run `node --use-env-proxy --use-system-ca tools/check-live.mjs` with the proxy already configured.
+
+## What to check
+
+- The XML icon, web fonts, JS modules, stylesheets and both map workers are served directly. A missing file must never be replaced by an HTML shell. Trips use query strings on `/`, so no catch-all rewrite is needed.
+- Each `.bin` is a gzip payload from the map pipeline. Cloudflare should serve the file as binary, with the gzip bytes intact after standard HTTP decoding. A successful HTML response in its place will break the map.
+- [The cache rules](../public/_headers) apply the one-year immutable policy only to the fingerprinted files under `/assets/`. HTML, the map and the other stable names must remain revalidatable. Check both a first visit and a reload after release.
+- Cloudflare can add its own Web Analytics script to a compressed HTML response. The game bundle does not add an analytics script. Check for any other difference in HTML and for any change in the bytes of a served asset.
+- Saved rolls, stamps, collections and lap ghosts are local to a browser profile and origin. They cannot follow a player to a different hostname automatically. Updating this same host preserves access to them.
+
+## Recovery
+
+A release problem can be reversed by redeploying the last known good commit from a clean checkout, or rolling the Worker back to its recorded known good version. Verify the corresponding assets and playable routes again. No DNS change is needed. Keep the release SHA and Worker version together so a rollback is unambiguous.
