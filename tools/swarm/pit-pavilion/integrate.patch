@@ -1,0 +1,12 @@
+diff --git a/package.json b/package.json
+index 1a09348..1eb5d88 100644
+--- a/package.json
++++ b/package.json
+@@ -144,6 +144,7 @@
+     "test-mural-walls": "node --import tsx tools/swarm/mural-walls/test.ts",
+     "test-orchard-lights": "node --import tsx tools/swarm/orchard-lights/test.ts",
+     "test-kampong-flock": "node --import tsx tools/swarm/kampong-flock/test.ts",
++    "test-pit-pavilion": "node --import tsx tools/swarm/pit-pavilion/test.ts",
+     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
+   },
+   "dependencies": {
