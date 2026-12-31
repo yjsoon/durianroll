@@ -7,15 +7,15 @@ import { gather } from './slices'
 
 export { gather, slices } from './slices'
 
-// The aerial city is hidden below 46 m, which is most of an ordinary roll.
+// Keep the aerial download off the opening market's critical path.
 // Nothing here is downloaded, surveyed or allocated until the durian is
 // big enough to be on its way there. From then on every step is small.
 
 /** Diameter at which the canopy download and the building survey begin.
  * The fastest roll needs 17 s to grow from here into view. */
-export const prefetchAt = 16
+export const prefetchAt = 1.2
 /** The aerial city draws above this diameter. */
-export const showAt = 46
+export const showAt = 22
 /** Footprints read per map update. All 129,861 take 22 updates. */
 export const stride = 6000
 

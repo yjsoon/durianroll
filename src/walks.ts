@@ -1,4 +1,5 @@
 import { pail, ball, ring, castle } from './beach-finds'
+import { bookOut, messTray, canteen, kitbag } from './tekong'
 import type { Game } from './game'
 import type { Item } from './items'
 import type { GoalPoint } from './guide'
@@ -136,6 +137,17 @@ export const walks = {
     kinds: [pail, ball, ring, castle],
     icon: ball,
   },
+  tekong: {
+    title: 'Book out',
+    area: 'Pulau Tekong',
+    intro: 'Follow the waterfront to collect a mess tray, field bottle and kitbag. Come back at 96 m for the ferry.',
+    task: '3 camp finds',
+    cheers: 'Ready to book out!',
+    start: bookOut,
+    pitch: 0.16,
+    kinds: [messTray, canteen, kitbag],
+    icon: kitbag,
+  },
 } satisfies Record<string, Visit>
 
 export type WalkName = keyof typeof walks
@@ -212,7 +224,7 @@ export class Walk {
     // moving individual in view when two walkers cross.
     let best: Item | undefined,
       score = Infinity
-    const souvenirs = this.name === 'merlion' || this.name === 'siloso'
+    const souvenirs = this.name === 'merlion' || this.name === 'siloso' || this.name === 'tekong'
     for (const t of souvenirs ? g.items : g.actors) {
       if (
         this.slot(t.k) < 0 ||

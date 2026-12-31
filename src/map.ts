@@ -214,7 +214,9 @@ function architecture(
               : type.startsWith('hdb')
                 ? 4
                 : 0
-  const [wallTint, roofTint] = ways.finishes[id] ?? []
+  const camp = Math.hypot(x - 19300, z + 13400) < 800 &&
+    (name === 'Basic Military Training Centre' || name.endsWith(' Company') || name.startsWith('Cookhouse '))
+  const [wallTint, roofTint] = camp ? [0xfff0cc, 0xce6039] : ways.finishes[id] ?? []
   if (!old && !passage && (type.startsWith('hdb') || type === 'carpark'))
     return estateBlock(height, type, id, r, x, z, home, open, wallTint, roofTint)
   const lower = open ? soffit : (passage?.clearance ?? 0)
@@ -273,6 +275,10 @@ function architecture(
         frontage(details, id, old, h, home ? 'Blk ' + home[1] : name, cx, cz, width, angle, face, floors)
       if (link) {
         linkBalconies(details, h, cx, cz, width, angle, face, n / 4)
+      } else if (camp) {
+        // Deep green sunshades above the long rows of bunk windows.
+        for (let floor = 1; floor <= floors; floor++)
+          details.box(0x376451, cx, h * floor / floors - 0.34, cz, width, 0.19, 1.48, angle)
       } else if (bay) {
         expo(details, h, cx, cz, width, angle, face)
       } else if (s === 2) {
@@ -981,7 +987,7 @@ export class IslandMap {
         /* Basic blocks and their collision heights are always available. */
       })
     const groves = (this.game.groves = new Groves())
-    for (const name of ['greenery', 'park-canopy'])
+    for (const name of ['greenery', 'park-canopy', 'infill'])
       void load<Greenery>(name)
         .then((data) => {
           groves.add(data)

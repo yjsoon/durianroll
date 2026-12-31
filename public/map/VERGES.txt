@@ -5,6 +5,12 @@ Bridge and Eco-Link @ Bidadari. In all, 115,947 additional tree samples
 in 1,236 cells. The downloadable data are at /map/greenery.bin. Attribution
 and earlier processing are documented in /map/CREDITS.txt.
 
+The optional /map/infill.bin adds fictional trees near canopy groups
+across Singapore, plus a denser fringe for the Pulau Tekong walk. Run
+python -B public/map/build_infill.py with NumPy and Shapely >= 2.1 to
+regenerate it from the bundled map layers. It uses the same 256 m cells
+as greenery.bin. It is game scenery, not a survey of actual plantings.
+
 Estimated canopy heights from High Resolution Canopy Height Maps, Meta
 and World Resources Institute, 2024. Source imagery © 2016 Maxar.
 https://registry.opendata.aws/dataforgood-fb-forests/
