@@ -126,6 +126,17 @@
     "test-cargo-journey": "node --import tsx tools/swarm/cargo-tumble/journey.ts",
     "test-facades": "node --import tsx tools/swarm/cargo-tumble/facades.ts",
     "test-street-culling": "node --import tsx tools/swarm/lunch-rush/frustum.ts",
+    "test-tray-art": "node --import tsx tools/swarm/tray-art/test.ts",
+    "test-novice-laps": "node --import tsx tools/swarm/novice-laps/test.ts",
+    "test-workday-wardrobe": "node --import tsx tools/swarm/workday-wardrobe/test.ts",
+    "test-comfort-fleet": "node --import tsx tools/swarm/comfort-fleet/test.ts",
+    "test-green-deck": "node --import tsx tools/swarm/green-deck/test.ts",
+    "test-kaya-set": "node --import tsx tools/swarm/kaya-set/test.ts",
+    "test-shop-life": "node --import tsx tools/swarm/shop-life/test.ts",
+    "test-merlion-water": "node --import tsx tools/swarm/merlion-water/test.ts",
+    "test-snack-trails": "node --import tsx tools/swarm/snack-trails/test.ts",
+    "test-cloud-parade": "node --import tsx tools/swarm/cloud-parade/test.ts",
+    "test-bus-visibility": "node --import tsx tools/swarm/bus-bends/visibility.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {
