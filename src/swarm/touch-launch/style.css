@@ -1,0 +1,30 @@
+#touchLaunch {
+  display: none;
+  position: absolute;
+  left: var(--gap);
+  top: 48%;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 30px;
+  background: #102f43f5;
+  color: white;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+#touchLaunch::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor 0 3px, transparent 4px);
+}
+
+/* Coarse pointers already get touch instructions in #tips. */
+@media not (pointer: coarse) {
+  #root:not(:has(dialog[open])) #hud:not(.watching, .closeup, :has(#tips.using-pad)) #stick[hidden] + #touchLaunch {
+    display: inline-flex;
+  }
+}

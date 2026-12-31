@@ -1,0 +1,30 @@
+diff --git a/src/hud.ts b/src/hud.ts
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -59,6 +59,7 @@
+ import '@fontsource/nunito/latin-900.css'
+ import '@fontsource/nunito/latin-700.css'
+ import './style.css'
++import './swarm/touch-launch/style.css'
+ import './swarm/keepsakes/style.css'
+ const paths: Record<string, string> = {
+   pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
+@@ -125,7 +126,9 @@ export function setup() {
+  <div id="chope" hidden></div>
+  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
+  <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
+- <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
++ <div id="stick" hidden><i></i></div>
++ <div id="touchLaunch" hidden>Drag to roll</div>
++ <div id="pickup"></div></div>
+  <div id="splash">${logo}<div class="loading">${fruit}</div>
+    <span id="loadtext" role="status">Opening Tiong Bahru Food Centre…</span>
+    <p id="firstTip">Start with drinks and tissue packets. Pick up things up to a quarter of your size.</p>
+@@ -637,6 +640,7 @@ export class Hud {
+     const closeup = g.showcase > 0
+     el('hud').classList.toggle('closeup', closeup || g.won)
+     el('tips').hidden = !!meal || g.elapsed > 0.25 || g.sea || g.count > 0
++    el('touchLaunch').hidden = !(navigator.maxTouchPoints > 0) || g.outing || g.spotting || !!g.trial || g.sea
+     el('pickup').hidden = this.ticker.until <= g.elapsed
+     el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
+     if (g.trial) {
