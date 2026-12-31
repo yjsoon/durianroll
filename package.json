@@ -214,6 +214,8 @@
     "test-rider-size": "node --import tsx tools/swarm/rider-size/test.ts",
     "test-guide-bar": "node --import tsx tools/swarm/guide-bar/test.ts",
     "test-copy-guide": "node --import tsx tools/swarm/copy-guide/test.ts",
+    "test-smooth-river": "node --import tsx tools/swarm/smooth-river/test.ts",
+    "test-kopi-detail": "node --import tsx tools/swarm/kopi-detail/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

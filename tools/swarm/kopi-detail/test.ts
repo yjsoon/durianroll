@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import * as T from 'three'
 import { Game } from '../../../src/game'
 import { aisle, deck } from '../../../src/market'
@@ -92,25 +91,9 @@ const meshes = (skip: (o: T.Object3D) => boolean) => {
   return out
 }
 
-// Without integrate.patch, measure the six original fans, then swap them out.
-const current = hall.fans as unknown as CeilingFans | T.Mesh[]
-let fans: CeilingFans
-const patch = 'tools/swarm/kopi-detail/integrate.patch'
-if (Array.isArray(current)) {
-  execFileSync('git', ['apply', '--check', patch])
-  const solid = meshes((o) => current.includes(o as T.Mesh)).flatMap((m) => triangles(m))
-  const old = current.map((m) => sweep(triangles(m)))
-  const gaps = old.map((f) => gap(f, solid)),
-    rooms = old.map((f) => room(f, solid))
-  console.log('before: rod gaps', gaps.map((n) => n.toFixed(3)).join(' '), '· sideways room', rooms.map((n) => n.toFixed(2)).join(' '))
-  assert(gaps.filter((n) => n > 0.2).length === 5 && rooms[5] < -0.3, 'The faults this fixes are present')
-  current.forEach((m) => m.removeFromParent())
-  fans = new CeilingFans()
-  roof.add(fans.root)
-} else {
-  execFileSync('git', ['apply', '--check', '--reverse', patch])
-  fans = current
-}
+// Exercise the production mounts, not the historical proposal.
+const fans = hall.fans
+assert(fans instanceof CeilingFans)
 hall.root.updateMatrixWorld(true)
 
 // Every rod is held by the ceiling, and no blade can reach anything.

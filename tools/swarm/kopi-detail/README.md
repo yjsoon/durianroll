@@ -26,15 +26,11 @@ Lengths are game units (metres).
 
 The fans belong to the hall's roof group, so they disappear with it. That happens before the lens reaches blade height, so no extra cutaway is needed. They cast no shadow: the canopy already shades the floor below. They are not items, actors or obstacles.
 
-Speeds stay the same because the Soundwalk times its whirr to them. It keeps its own copy of the old fan positions. The clue fan is one of the second and third, so its sound is at most 0.29 off, against a catch radius of 2.6. In steady mode the Soundwalk still plays the whirr, so that clue stays solvable.
+Soundwalk uses the same six positions and motor speeds as the drawn blades. The clue follows the second or third fan. In steady mode the blades hold still while the hum remains audible.
 
-## Integrate
+## Integration
 
-```sh
-git apply tools/swarm/kopi-detail/integrate.patch
-```
-
-The patch touches `src/hall.ts` only. It replaces the inline fan model with this class and passes `g.steady` to its update. Any other branch that edits the end of `Hall`'s constructor may need a small merge.
+The hall mounts `CeilingFans` on its roof group and passes `g.steady` to the animation. The original proposal remains in `integrate.patch`.
 
 ## Performance
 
@@ -46,7 +42,7 @@ One update of all six costs about 1 µs in Node on a shared Linux orb. Steady mo
 node --import tsx tools/swarm/kopi-detail/test.ts
 ```
 
-It builds the real hall in Node, with no browser, network or server, and passes with or without the patch. Without it, the test first measures the faults above on the original fans. It checks that every rod is held, blade clearance over a full turn, lens height, speed, steady mode, and that the game state does not change.
+The test builds the hall in Node and checks every attachment, blade clearance over a full turn, lens height, speed, steady mode and the game state.
 
 `proof.ts <directory>` renders the stills and rolls down the aisle for ten seconds with a turn. Position, size, heading and all 54 pickups matched the base commit exactly.
 

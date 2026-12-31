@@ -3,7 +3,7 @@ import { Art, cream, mat, teal } from '../../art'
 
 // Hall coordinates: U down the aisle, Y up, V across it. The fourth service
 // rail under the canopy runs above this line of tables (hall.ts, canopy()).
-const rail = { y: 4.635, v: 1.428 }
+export const rail = { y: 4.635, v: 1.428 }
 /** Between the cross beams, and clear of the exit sign at U 31.4. */
 export const spots = [-2.61, 4.038, 10.98, 17.334, 23.982, 30]
 /** Above every lens height at which the hall still draws its roof. */

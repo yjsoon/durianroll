@@ -67,6 +67,7 @@ import { VoidWindows } from './swarm/void-windows'
 import { lightMarket, type MarketLights } from './swarm/market-lights'
 import { JalanLamps } from './swarm/jalan-lamps'
 import { RiverLanterns } from './swarm/river-lanterns'
+import { LiteRiverLanterns } from './swarm/smooth-river'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
@@ -159,7 +160,7 @@ export class View {
   private voidWindows?: VoidWindows
   private marketLights?: MarketLights
   private jalanLamps?: JalanLamps
-  private riverLanterns?: RiverLanterns
+  private riverLanterns?: RiverLanterns | LiteRiverLanterns
   ferryTour = false
   private coast = new Coast()
   archipelago(t: number) {
@@ -969,9 +970,11 @@ export class View {
     this.map.cover(cam.position, this.shell.position, d, cut)
     this.marketLights = lightMarket(this.marketLights, g, this.map.hall)
     // Shopfronts have now settled which awnings are folded away.
-    if ((g as Game & { night?: boolean }).night)
-      (this.riverLanterns ??= new RiverLanterns(this.scene)).update(g, this.map, cut ? this.sightline : undefined)
-    else if (this.riverLanterns) {
+    if (g.night) {
+      const lanterns = (this.riverLanterns ??= cut ? new RiverLanterns(this.scene) : new LiteRiverLanterns(this.scene))
+      if (lanterns instanceof LiteRiverLanterns) lanterns.update(g, this.map, cam)
+      else lanterns.update(g, this.map, this.sightline)
+    } else if (this.riverLanterns) {
       this.riverLanterns.dispose()
       this.riverLanterns = undefined
     }

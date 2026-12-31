@@ -2,7 +2,7 @@
 
 Swarm #110 follows [river-lanterns #93](../river-lanterns/README.md), commit `ece5832baa8fed4cba38dc59dfd95b55509e0dd2`, already on the requested `393f45c` main base. The compact silhouettes, cables and light bands are original geometry on the same mapped Boat Quay and Clarke Quay frontages. No new assets or dependencies.
 
-Apply `git apply tools/swarm/smooth-river/integrate.patch` to opt in. The patch changes only the night lantern hook after `map.cover()`. WebGL keeps the original 3D lanterns and sightline. Lite draws the simplified swags, amber washes and awning lights in one depth-tested batch. It omits separate lit shells over the existing hanging awning fixtures.
+The integrated night lantern layer runs after `map.cover()`. WebGL keeps the original 3D lanterns and sightline. Lite draws the simplified swags, amber washes and awning lights in one depth-tested batch. It omits separate lit shells over the existing hanging awning fixtures.
 
 Lite fades from full at 50 m to zero at 74 m from each host centre, before ordinary detail promotion. It culls the strings and awnings against the camera before packing. A hidden, taken or unloaded host and a folded or hidden awning still lose their lights immediately. The layer keeps one scene object instead of three, reuses its batch storage, and updates only colour when membership and heights stay put during a fade.
 

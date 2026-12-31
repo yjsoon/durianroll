@@ -1,11 +1,12 @@
 import type { Game, Item } from '../../game'
 import { polygonCuts, smooth, type Pt } from '../../geo'
 import { aisle, heading, local, start, world } from '../../market'
+import { rail, spots, speeds } from '../kopi-detail'
 import { mynah } from '../../neighbours'
 import { crossing, lampState, poles, signalPhase } from '../../wayfinding'
 
 export const entry = { ...start, yaw: heading, d: 0.6, hall: true }
-const fans = Array.from({ length: 6 }, (_, i) => aisle(i * 6.648 - 2.61, 1.46))
+const fans = spots.map((u) => aisle(u, rail.v))
 const gate = world(57.7, 12.1)
 const light = poles('-2_-1').find((p) => p.id === 'light/-2_-1/219')!
 const way = 'edge5862/303/0'
@@ -172,7 +173,7 @@ export class Walk {
       // Five blades, alternating motor speeds (Hall.draw). Keep the target
       // fan slightly loose on its spindle so it stands out above the aisle.
       for (let i = 0; i < fans.length; i++) {
-        const cycle = (t * (i % 2 ? 3.7 : 4.1) * 5) / (Math.PI * 2)
+        const cycle = (t * speeds[i % 2] * 5) / (Math.PI * 2)
         if (i === focus) sound('fan', 'fan' + i, fans[i], cycle, 0.34, 17)
         else sound('fan', 'fan' + i, fans[i], cycle, 0.065, 6)
       }
