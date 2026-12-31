@@ -1,0 +1,53 @@
+{
+  "node": "v24.22.3",
+  "routes": {
+    "Quick replay": {
+      "stock": "605d52118266431b2a0dbfa267339186b5a9dea20616e5441a6108986fbfae8d",
+      "surge": "9dd770a6fb71af48357de3a23cfd06b6bee30d545cadc0dffbfb1ea9a71d3aec",
+      "sands": [
+        120.38333333332778,
+        121.2999999999944
+      ]
+    },
+    "Relaxed replay": {
+      "stock": "c8d348ffe87c1cf2762cb91a5bdbb3a43b73e20bf7f9039f4cd57a0cd16d17f5",
+      "surge": "2441b46a464440c41f370f3175249e091bd1081b2ca2fafab84486a92a5a2150",
+      "sands": [
+        217.46666666673187,
+        217.8666666667322
+      ]
+    },
+    "Quick replay 30 Hz": {
+      "stock": "228dab70d92b9ca929f218a99878c4ef76a9286f8739112971bd7c83f2608862",
+      "surge": "150bd5085e7742b3c463577a1adb373f88a9d41c6e447f67f360731454691ee6",
+      "sands": [
+        120.56666666666239,
+        121.63333333332899
+      ]
+    },
+    "Quick wobble": {
+      "stock": "7efe4c960bd811796fc1dd5db394243a08780449a67baf4412bbfe76c32687a8",
+      "surge": "0bf5d1bb737fa9c7b3c988b6f109ffc67eca92551eedf86cd0e2848c3a59b52c",
+      "sands": [
+        121.7333333333277,
+        120.96666666666108
+      ]
+    },
+    "Quick full stick": {
+      "stock": "1dafcac760d5005c98defcda877b71b338e9d5bad782420f9c861fca3dbed9c3",
+      "surge": "cfbbf1ff73589c93d2c7cfd5c0a24002f294e287050052dbffc0a14882859848",
+      "sands": [
+        123.01666666666097,
+        122.9499999999943
+      ]
+    },
+    "Quick boost": {
+      "stock": "993c620a036490f66bf7bf209727d4dfc51f931caf4f45bad4798d52e5dbfb72",
+      "surge": "a28fbdff3507d5d8bd9bb49bfdba6c6ca12de3f0e13129c0d665c54773e0ee37",
+      "sands": [
+        120.48333333332778,
+        120.06666666666113
+      ]
+    }
+  }
+}

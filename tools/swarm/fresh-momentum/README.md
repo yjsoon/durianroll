@@ -1,5 +1,11 @@
 # Fresh momentum
 
+**On main**, run `npm run test-fresh-momentum`. All hooks are integrated. The results and patch instructions below refer to the original proposal. Its 22 historical laps stay in [laps.json](evidence/laps.json). The current [six pairs](evidence/integrated.json) include the market exit guidance, bus turns and rooftop reach rules.
+
+After an intentional route change, review the impact on pickup sizes, time gates, surge and traffic. Only then use `npm run test-fresh-momentum -- --record` and review the new times. The script checks both modes, controls and trials before writing. Use the recorded Node version for exact comparison. Other versions run a same-process repeat and an independent external surge check.
+
+## Original experiment
+
 The design review is right: from 22 m the street bank is nearly always full, so the cap in `Game.take` discards **85.9%** of the growth a Quick replay is offered, and size runs on a clock. This branch adds an optional response that is safe to switch on: a big bite whose growth the cap discards lends the roll a short push of speed. Size, the bank, thresholds and every game clock are left alone, and the pace never passes what a full momentum meter already gives.
 
 The option is off unless the URL carries `?momentum=fresh`. It changes little for a player who already holds the stick fully forward, because that player's meter is full most of the time. The numbers below say how little, and what it would take to do more.

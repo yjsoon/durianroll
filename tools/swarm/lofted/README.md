@@ -20,11 +20,7 @@ Trains, planes, cable cabins, tossed drinks and islands keep the height tests th
 
 `integrate.patch` changes `src/game.ts` only, 12 lines added and 6 removed: the import, `pressed(this)` beside `squeeze.push` in `resolve`, and five pickup conditions (walkers, loose props, structure parts, and the two block tests). No new field, save data, render or movement code. `Lofted.enabled = false` restores the original conditions exactly, and the tests use it for the before runs.
 
-One existing check fails once the patch is applied. `tools/swarm/fresh-momentum/test.ts` compares the stock lap with a digest "recorded on the unpatched base" in `evidence/laps.json`, and any change to a pickup on that lap moves it. Everything before that line passes. That file belongs to the fresh-momentum team, so this branch leaves it alone and I have not run the command its README gives to record it again:
-
-```sh
-node --import tsx tools/swarm/fresh-momentum/measure.ts tools/swarm/fresh-momentum/evidence/laps.json --over
-```
+The old unpatched momentum lap digests came from streets with unlimited vertical reach. [The integrated test](../fresh-momentum/README.md) has its own reference so the original measurements remain available. Main already includes both the reach test and the wall escape. Run `npm run test-lofted` from the root.
 
 ## Tests
 

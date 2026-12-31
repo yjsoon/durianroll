@@ -3,7 +3,7 @@
 // the patch the surge is attached from outside through the same three
 // places; with it, the test also proves the two routes give identical laps.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { Game, growth, trials, type Item } from '../../../src/game'
 import { fillFraction } from '../../../src/estate'
 import { Traction } from '../../../src/traction'
@@ -266,17 +266,28 @@ if (patched) {
   assert.equal(twin.digest, pairs['Quick wobble'][1].digest)
   console.log('integrate.patch is applied: its laps match the outside attachment frame for frame.')
 } else console.log('integrate.patch is not applied: the surge was attached from outside.')
-const file = 'tools/swarm/fresh-momentum/evidence/laps.json'
-if (existsSync(file)) {
+// Historical branch measurements include the old bus and rooftop rules.
+// Keep the live reference separate and only update it after every check above.
+const file = 'tools/swarm/fresh-momentum/evidence/integrated.json'
+const routes = Object.fromEntries(Object.entries(pairs).map(([name, [stock, surge]]) =>
+  [name, { stock: stock.digest, surge: surge.digest, sands: [stock.sands, surge.sands] }]))
+if (process.argv.includes('--record')) {
+  assert(patched, 'Only record the integrated rules')
+  writeFileSync(file, JSON.stringify({ node: process.version, routes }, null, 2) + '\n')
+  console.log('Recorded six input styles including stock and surge on', process.version)
+} else {
   const saved = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual(Object.keys(routes).sort(), Object.keys(saved.routes).sort())
   if (saved.node === process.version) {
-    for (const row of saved.rows) {
-      const pair = pairs[row.pace + ' ' + row.style]
-      if (!pair) continue
-      assert.equal(pair[0].digest, row.before.digest, row.style + ' stock lap moved')
-      assert.equal(pair[1].digest, row.after.digest, row.style + ' surge lap moved')
-    }
-    console.log('Stock and surge laps match the digests recorded on the unpatched base.')
-  } else console.log(`Recorded digests are from Node ${saved.node}; skipped on ${process.version}.`)
+    assert.deepEqual(routes, saved.routes)
+    console.log('All twelve integrated trajectories match the recorded frames.')
+  } else {
+    // Exact Float64 trajectories can vary with the runtime. Check determinism
+    // here as well, including the same surge observed through external hooks.
+    const o = styles['Quick replay']
+    assert.equal(lap(o).digest, routes['Quick replay'].stock)
+    assert.equal(lap({ ...o, fresh: new Fresh(), emulate: true }).digest, routes['Quick replay'].surge)
+    console.log('Stock and surge replayed identically on', process.version, 'Recorded on', saved.node)
+  }
 }
 console.log('Fresh momentum: sizes, the 22 m and 1,360 m gates, clocks, the market and trials are unchanged.')
