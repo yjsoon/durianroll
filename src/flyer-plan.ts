@@ -162,9 +162,9 @@ export function flyerLift(x: number, z: number, d: number, floor: number, dt: nu
 // The promenade and terminal share a streamed pavement tile. A line of
 // little souvenirs leads through the arcade, then forks around the pool.
 export function flyerItems(add: (x: number, z: number, make: () => Item[]) => void, make: typeof makeProp) {
-  function place(id: string, k: number, x: number, z: number, yaw: number, floor: number) {
+  function place(id: string, k: number, x: number, z: number, yaw: number, floor: number, size?: number) {
     add(x, z, () => {
-      const item = make('flyer/' + id, k, x, z, yaw)
+      const item = make('flyer/' + id, k, x, z, yaw, size)
       item.pavingY = floor
       return [item]
     })
@@ -207,7 +207,18 @@ export function flyerItems(add: (x: number, z: number, make: () => Item[]) => vo
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const z = south + (i ? 2.25 - 7.79 * i : 3.43)
-      place('flower/' + side + '/' + i, planter, centre + side * (i ? 4.82 : 7.36), z, Math.PI / 2, 0.013)
+      // Keep the corridor pots small enough to collect before a ride
+      // over one would lift the player into the overhead storey.
+      const pot = i ? 1.07 : undefined
+      place(
+        'flower/' + side + '/' + i,
+        planter,
+        centre + side * (i ? 4.82 : 7.36),
+        z,
+        Math.PI / 2,
+        0.013,
+        pot,
+      )
     }
   }
   // Follow the western bank between the bearing posts, then round the

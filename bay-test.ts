@@ -218,6 +218,10 @@ const souvenirs: Item[] = []
 flyerItems((x, z, make) => souvenirs.push(...make()), makeProp)
 assert.equal(souvenirs.length, new Set(souvenirs.map((s) => s.id)).size)
 for (const it of souvenirs) {
+  if (Number.isFinite(flyerHeadroom(it.x, it.z, it.s, 0))) {
+    // Until collectible, even a direct roll over a pot should fit.
+    for (const hit of surfaces(it, it.x, it.z, it.s)) assert(it.s * 4 + hit.top < gate.height, it.id)
+  }
   assert(
     surfaces(flyer, it.x, it.z, it.s).every((hit) => hit.distance > it.r * 0.87),
     it.id,
@@ -275,6 +279,17 @@ console.log(
   highest,
   'm terrace',
 )
+
+// Brush the arcade pots with a fruit close to the former height cutoff.
+g.bank = 0
+await arrive(790.43, -425, 4.705)
+for (let i = 0; i < 530 && g.z > -475; i++) {
+  const prev = g.z
+  g.step(1 / 60, 0, 1)
+  if (i % 8 === 0) map.update(tick++)
+  assert(Math.abs(g.z - prev) < 0.4, 'no ejection on a planter')
+}
+assert(g.z <= -475)
 
 // The wheel has one shared capsule mesh. Test the full swept cylinder,
 // not just the phase we happened to arrive at. Its low arc must stay
