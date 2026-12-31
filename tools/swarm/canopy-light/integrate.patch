@@ -1,0 +1,38 @@
+diff --git a/src/night/lights.ts b/src/night/lights.ts
+index 35a4056..04c3b8e 100644
+--- a/src/night/lights.ts
++++ b/src/night/lights.ts
+@@ -8,6 +8,7 @@ import { haze, nightSky } from './sky'
+ import { setSkylineLighting } from './windows'
+ import { hallLocal } from '../market'
+ import { smooth } from '../geo'
++import { CanopyLight, groveId } from '../swarm/canopy-light'
+ 
+ // This operates on each View's *own* illumination and terrain. Materials
+ // shared with the gallery, collectibles, and other play spaces stay intact.
+@@ -15,6 +16,7 @@ export class AfterDark {
+   readonly sky = nightSky()
+   readonly street = new LampGlow()
+   readonly bay: BayLights
++  readonly canopy: CanopyLight
+   private active = false
+   private cloud: T.MeshBasicMaterial
+   private indoor = -1
+@@ -37,7 +39,8 @@ export class AfterDark {
+       (name) => v.map.specials.get('L' + name),
+       (mesh) => sightline.use(mesh),
+     )
+-    v.scene.add(this.street.root, this.bay.root)
++    this.canopy = new CanopyLight((mesh) => sightline.use(mesh))
++    v.scene.add(this.street.root, this.bay.root, this.canopy.root)
+     this.bay.root.visible = this.street.root.visible = false
+   }
+ 
+@@ -72,6 +75,7 @@ export class AfterDark {
+     }
+     map.central.lightOffices(this.active)
+     setSkylineLighting(map.horizon.material, this.active)
++    this.canopy.update(g, camera, map.specials.get(groveId))
+     if (!this.active) return
+     // The market stays warmly lit even at night. Fade the ceiling lights
+     // out as the player leaves the open side of the upstairs hall.
