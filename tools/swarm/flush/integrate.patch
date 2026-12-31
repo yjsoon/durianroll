@@ -1,0 +1,49 @@
+diff --git a/src/motion.ts b/src/motion.ts
+index ba839d3..b7bfae4 100644
+--- a/src/motion.ts
++++ b/src/motion.ts
+@@ -1,6 +1,7 @@
+ import { sandCrab } from './sand-crab'
+ import { moveLunch } from './swarm/lunch-rush'
+ import { counterClock } from './swarm/shop-chope'
++import { flutter } from './swarm/flush'
+ import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
+ import { axlePosition } from './steering'
+ import type { Pavements } from './pavements'
+@@ -84,7 +85,7 @@ export function advance(
+   it: Item,
+   t: number,
+   dt: number,
+-  player: { x: number; z: number; d: number; taken?: Set<string>; pavements?: Pavements },
++  player: { x: number; z: number; d: number; vx?: number; vz?: number; taken?: Set<string>; pavements?: Pavements },
+ ) {
+   const m = it.motion!,
+     p = m.path,
+@@ -107,7 +108,8 @@ export function advance(
+       distance = m.speed * walkingClock(t + forage, cycle, run)
+       if (bird) {
+         const flier = it.k === pigeon || it.k === mynah
+-        const duration = flier ? 0.88 : 0.51
++        const hop = flutter(it, t, dt, player)
++        const duration = hop?.duration ?? (flier ? 0.88 : 0.51)
+         if (
+           dt > 0 &&
+           (m.flight === undefined || t - m.flight > 7) &&
+@@ -117,7 +119,7 @@ export function advance(
+           m.flight = t
+         const since = t - (m.flight ?? -100)
+         const flying = since >= 0 && since < duration
+-        if (m.flight !== undefined && since >= 0 && since < 7) {
++        if (!hop && m.flight !== undefined && since >= 0 && since < 7) {
+           const escape =
+             m.speed * walkingClock(m.flight + forage, cycle, run) +
+             (flier ? 1.36 : 0.86) * smooth(0, duration, since)
+@@ -128,7 +130,7 @@ export function advance(
+         }
+         if (flying) {
+           const f = since / duration
+-          it.lift = (flier ? 0.79 : 0.244) * 4 * f * (1 - f)
++          it.lift = (hop?.lift ?? (flier ? 0.79 : 0.244)) * 4 * f * (1 - f)
+         } else it.lift = 0
+         m.peck = idle * (0.5 + 0.5 * Math.cos((u - run) * 8.8 + m.offset * 2.212))
+       }
