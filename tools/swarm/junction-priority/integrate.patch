@@ -1,0 +1,53 @@
+diff --git a/src/game.ts b/src/game.ts
+index 178bdd9..d6f9d48 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -57,7 +57,7 @@ import { clamp, segDist, inPoly, offsetLine, type Pt } from './geo'
+ import { makeProp, type Item } from './items'
+ import { opening } from './stock'
+ import { moveTraffic, giveWay } from './lanes'
+-import { queueBuses } from './swarm/double-bus'
++import { orderBuses } from './swarm/junction-priority'
+ import { drive, roadContact, level, separated, portalDistance, inRoad } from './road-level'
+ import type { ExpressTraffic } from './express-traffic'
+ import type { Expressways, RoadPoint, Choice } from './expressways'
+@@ -325,7 +325,7 @@ export class Game {
+       if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
+       else moveTraffic(it, this.streetTime, dt, this)
+     }
+-    if (!inside || exiting) queueBuses(this.actors, this.streetTime, this)
++    if (!inside || exiting) orderBuses(this.actors, this.streetTime, this)
+     this.wild.update(this, dt)
+     this.queues.advance(this)
+   }
+diff --git a/src/traffic.ts b/src/traffic.ts
+index 936eae4..ca71107 100644
+--- a/src/traffic.ts
++++ b/src/traffic.ts
+@@ -1,7 +1,7 @@
+ import { isAnimal, communityCats } from './neighbours'
+ import { BusCourse, type TurnAtlas } from './bus-path'
+ import { following, through } from './swarm/bus-bends'
+-import { queueBuses } from './swarm/double-bus'
++import { orderBuses } from './swarm/junction-priority'
+ import { roadKind, singleDeck } from './fleet'
+ import { poleHeight, type Platform } from './platform'
+ import { shelterCenter } from './layby'
+@@ -92,7 +92,7 @@ export class Traffic {
+       moveTraffic(car, t, 0, player)
+       if (Math.abs(x - car.x) < radius && Math.abs(z - car.z) < radius) added.push(car)
+     }
+-    queueBuses(added, t, player)
++    orderBuses(added, t, player)
+     return added
+   }
+   verge = new Verge(this)
+@@ -421,7 +421,7 @@ export class Traffic {
+         if (Math.abs(it.x - x) < reach + 42 && Math.abs(it.z - z) < reach + 42) objects.push(it)
+       }
+     }
+-    queueBuses(objects, t, player)
++    orderBuses(objects, t, player)
+     if (this.cached.size > 620)
+       for (const key of this.cached.keys()) if (!ids.has(key)) this.cached.delete(key)
+     for (const [u, v, id, name, routes] of this.stopsAround(x, z, reach)) {
