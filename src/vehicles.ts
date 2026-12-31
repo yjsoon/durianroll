@@ -33,12 +33,10 @@ function mirrors(b: Body, x: number, y: number, z: number, tint: number) {
 }
 
 // The front and rear glass planes lean independently. A higher D-pillar
-// gives the MPV its slab back. The two blue cabs have a fastback and a
-// shorter, raised roof respectively. Ratios are relative to vehicle length.
+// gives the MPV its slab back. Ratios are relative to vehicle length.
 function profile(k: number, trim: number) {
   const [width] = carDimensions(k)
   const shapes: Record<number, number[]> = {
-    15: trim ? [4.5, -0.46, -0.292, 0.113, 0.323, 0.074] : [4.5, -0.432, -0.232, 0.118, 0.31, 0.074],
     16: [3.95, -0.462, -0.373, 0.122, 0.35, 0.084],
     54: [4.58, -0.333, -0.185, 0.094, 0.304, 0.071],
     55: [4.69, -0.485, -0.448, 0.18, 0.387, 0.072],
@@ -50,8 +48,7 @@ function profile(k: number, trim: number) {
   return { w: width / (l * 2), rear, topRear, topFront, high, r, base, brightPaint, lower }
 }
 function car(b: Body, k: number, trim: number) {
-  const taxi = k === 15,
-    mpv = k === 55,
+  const mpv = k === 55,
     suv = k === 56,
     executive = k === 57
   const { w, r, high, rear, topRear, topFront, base, brightPaint, lower } = profile(k, trim)
@@ -112,7 +109,7 @@ function car(b: Body, k: number, trim: number) {
       y,
       s * (shoulder - ((y - 0.195) * (shoulder - top)) / (high - 0.195) + e),
     ]
-    const pillar = mpv ? -0.01 : taxi || executive || k === 54 ? -0.042 : -0.087
+    const pillar = mpv ? -0.01 : executive || k === 54 ? -0.042 : -0.087
     b.stroke(g, night, rear + 0.021, 0.196, topRear + 0.023, high, 0.011, 0.001)
     b.stroke(g, night, 0.255, 0.196, topFront - 0.024, high, 0.009, 0.001)
     b.rect(g, night, pillar, (high + 0.195) * 0.5, 0.02, high - 0.195, 0.001)
@@ -134,21 +131,8 @@ function car(b: Body, k: number, trim: number) {
         b.rect(f, night, -0.11, 0.165, 0.052, 0.009, 0.0013)
       }
     }
-    b.rect(f, taxi ? gold : brightPaint, -0.036, 0.149, 0.61, taxi ? 0.011 : 0.003, 0.0007)
-    if (taxi) {
-      b.face(
-        gold,
-        f(-0.342, 0.132, 0.001),
-        f(-0.455, 0.157, 0.001),
-        f(-0.447, 0.165, 0.001),
-        f(-0.254, 0.15, 0.001),
-      )
-      const door: Face = (u, y, e = 0) => f(s * u, y, e)
-      b.text(door, white, 'COMFORT', 0.065 * s, 0.123, 0.171, 0.029, 0.0015)
-      b.text(door, white, 'TAXI', 0.065 * s, 0.097, 0.109, 0.016, 0.0017)
-      b.stroke(f, brightPaint, -0.444, 0.113, -0.222, 0.082, 0.011, 0.0014)
-      b.rect(f, gold, -0.119, 0.144, 0.244, 0.006, 0.0018)
-    } else if (executive) {
+    b.rect(f, brightPaint, -0.036, 0.149, 0.61, 0.003, 0.0007)
+    if (executive) {
       b.rect(f, chrome, 0, 0.086, 0.405, 0.011, 0.0017)
     }
     for (const x of [pillar - 0.154, pillar + 0.041]) {
@@ -167,7 +151,7 @@ function car(b: Body, k: number, trim: number) {
     b.rect(f, chrome, 0, 0.075, 0.422, 0.008, 0.001)
     b.rect(f, brightPaint, 0, 0.159, 0.412, 0.003, 0.0011)
     b.rect(f, amber, 0.423, 0.144, 0.036, 0.012, 0.001)
-    b.rect(f, rose, -0.426, 0.147, 0.044, taxi ? 0.027 : 0.052, 0.001)
+    b.rect(f, rose, -0.426, 0.147, 0.044, 0.052, 0.001)
     // Headlights wrap around the chamfered corners.
     const corner: Face = (u, y, e = 0) => [0.49 - u + e, y, s * (w - 0.036 + u + e)]
     b.rect(corner, white, 0.016, 0.143, 0.033, 0.028, 0.0004)
@@ -193,11 +177,9 @@ function car(b: Body, k: number, trim: number) {
     b.rect(tail, white, s * 0.119, 0.129, 0.032, 0.014, 0.0013)
     b.rect(tail, rose, s * 0.126, 0.083, 0.049, 0.012, 0.001)
   }
-  const plateNumber = taxi
-    ? trim
-      ? 'SHA3206U'
-      : 'SHD8828K'
-    : ['SNN2031H', 'SLR5632C', 'SNV9493G', 'SJD9355U', 'SKX1298T', 'SMP712K'][(trim + (k % 6)) % 6]
+  const plateNumber = ['SNN2031H', 'SLR5632C', 'SNV9493G', 'SJD9355U', 'SKX1298T', 'SMP712K'][
+    (trim + (k % 6)) % 6
+  ]
   if (executive || mpv) {
     b.rect(nose, chrome, 0, 0.11, 0.224, 0.092, 0.0016)
     b.rect(nose, night, 0, 0.11, 0.217, 0.084, 0.0019)
@@ -210,7 +192,7 @@ function car(b: Body, k: number, trim: number) {
       b.rect(tail, white, side * 0.138, 0.151, 0.024, 0.019, 0.0024)
     }
   }
-  if (taxi || suv) {
+  if (suv) {
     b.rect(tail, rose, 0, 0.154, 0.24, 0.01, 0.0021)
     b.rect(tail, ink, 0, 0.147, 0.204, 0.009, 0.0024)
     b.rect(nose, night, 0, 0.15, 0.237, 0.015, 0.0014)
@@ -223,20 +205,7 @@ function car(b: Body, k: number, trim: number) {
   plate(b, nose, plateNumber, 0.105, 0.119)
   plate(b, tail, plateNumber, 0.107, 0.119, true)
   mirrors(b, 0.204, 0.209, w, base)
-  if (taxi) {
-    b.box(night, -0.003, high + 0.014, 0, 0.071, 0.009, 0.18)
-    b.shell(
-      [-0.035, 0.03, high + 0.017, 0.085, 0.004],
-      [[[-0.029, 0.024, high + 0.057, 0.076, 0.005], night]],
-      white,
-    )
-    const f: Face = (u, y, e = 0) => [0.03 - (y - high - 0.017) * 0.15 + e, y, -u]
-    b.text(f, 0x65ff93, 'TAXI', 0, high + 0.037, 0.127, 0.027, 0.0013)
-    for (const s of directions) b.box(white, -0.003, high + 0.034, 0.081 * s, 0.063, 0.033, 0.008)
-    const rearSign: Face = (u, y, e = 0) => [-0.035 + (y - high - 0.017) * 0.15 - e, y, u]
-    b.text(rearSign, 0x75ff8f, 'TAXI', 0, high + 0.037, 0.138, 0.029, 0.0008)
-    b.rect(windshield, 0x5aff9f, 0.09, 0.224, 0.066, 0.012, 0.0035)
-  } else if (k === 16 || suv || mpv) {
+  if (k === 16 || suv || mpv) {
     b.box(base, topRear - 0.008, high + 0.004, 0, 0.074, 0.017, 0.332)
     b.box(rose, topRear - 0.046, high + 0.004, 0, 0.005, 0.006, 0.132)
     b.tube([-0.257, high + 0.011, 0], [-0.305, high + 0.066, 0], 0.004, ink)
@@ -454,6 +423,7 @@ function bicycle(b: Body) {
 
 export function vehicle(k: number, route = '80', dest = 'SENGKANG', trim = 0): T.BufferGeometry {
   const b = new Body()
+  if (k === 15) return roadModel(k, trim)
   if (k === 13) bicycle(b)
   else if (passengerCar(k)) car(b, k, trim)
   else if (k === 19) return busBody(route, dest)
@@ -467,16 +437,14 @@ export function vehicle(k: number, route = '80', dest = 'SENGKANG', trim = 0): T
 // as the detailed model after it has shrunk into the landscape.
 const simple = new Map<string, T.BufferGeometry>()
 export function roadModel(k: number, trim = 0, far = false, single = false, electric = false) {
+  if (k === 15 && (!Number.isInteger(trim) || trim < 0 || (trim > 3 && trim < 10) || trim > 21)) trim = 0
   const key = k + '/' + trim + '/' + Number(far) + '/' + Number(single) + '/' + Number(electric)
   const old = simple.get(key)
   if (old) return old
-  if (k === 15 && isBlueCab(trim)) {
-    const mesh = blueCab(trim, far)
-    simple.set(key, mesh)
-    return mesh
-  }
-  if (k === 15 && Number.isInteger(trim) && trim >= 10 && trim <= 21) {
-    const mesh = cabModel(trim, far)
+  if (k === 15) {
+    // Blue street trims 0–3 and the rank's paired vacant/hired registers
+    // share one cache. Fall back to the first blue body for stale saves.
+    const mesh = isBlueCab(trim) ? blueCab(trim, far) : cabModel(trim, far)
     simple.set(key, mesh)
     return mesh
   }
@@ -516,12 +484,6 @@ export function roadModel(k: number, trim = 0, far = false, single = false, elec
       p.brightPaint,
     )
     b.box(night, -0.064, 0.242, 0, 0.015, 0.087, 2 * w - 0.057)
-    if (k === 15) {
-      b.box(night, 0, p.high + 0.027, 0, 0.061, 0.034, 0.144)
-      b.box(0x67fd7b, 0, p.high + 0.027, 0, 0.065, 0.023, 0.108)
-      b.box(gold, 0, 0.145, 0, 0.63, 0.011, w * 2 + 0.003)
-      b.box(white, 0.062, 0.112, 0, 0.137, 0.019, w * 2 + 0.005)
-    }
   }
   for (const sign of directions) {
     for (const x of axles) b.box(tyre, x, r, w * sign, r * 1.68, r * 1.83, r * 0.43)

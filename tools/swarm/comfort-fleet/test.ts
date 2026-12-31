@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createCanvas } from '@napi-rs/canvas'
 import * as T from 'three'
 import { bodyVariant, vehicleDimensions } from '../../../src/fleet'
-import { roadModel } from '../../../src/vehicles'
+import { roadModel, vehicle } from '../../../src/vehicles'
 import { cabModel } from '../../../src/swarm/taxi-ranks/cabs'
 import { fleet as ranks } from '../../../src/swarm/taxi-ranks/cabs'
 import { mat } from '../../../src/art'
@@ -101,6 +101,12 @@ for (let a = 0; a < 4; a++)
 // Static cars batch trims 0 to 3. Every one must turn up in traffic.
 const seen = new Set(Array.from({ length: 200 }, (_, i) => bodyVariant(15, 'car' + i)))
 assert.deepEqual([...seen].sort(), [0, 1, 2, 3])
+
+// Catalog and traffic share the same taxi, including on older saved rolls.
+for (const trim of [0, 1, 2, 3, 10, 11, 12, 13, 18, 21])
+  assert.equal(vehicle(15, undefined, undefined, trim), roadModel(15, trim))
+for (const invalid of [-2, 5, 8, 11.2, 22, 127, NaN])
+  assert.equal(roadModel(15, invalid), roadModel(15, 0))
 
 // Hire status reads at both distances. The other rank cabs are as they were.
 const colours = (g: T.BufferGeometry) => [...g.attributes.color.array].join()
