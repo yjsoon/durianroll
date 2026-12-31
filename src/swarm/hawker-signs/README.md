@@ -2,11 +2,15 @@
 
 ![Twelve illustrated hawker boards in row order](contact-sheet.png)
 
-The sheet runs left to right, top to bottom. Index 0 is Chicken Rice (#02-22); 11 is Ice Kachang (#02-33). These are fictional stalls and prices. The playable hall keeps #02-12 through #02-21.
+The sheet runs left to right, top to bottom. Index 0 is Chicken Rice (#02-22) and 11 is Ice Kachang (#02-33). These are fictional stalls and prices. The playable hall keeps #02-12 through #02-21.
 
-## Placement in the market wings
+## In the game
 
-Create one atlas for the whole market after the HUD fonts load. Each 3.472 × 0.754 plane faces local +Z. For a selected `[x, z, s]` in `wings.food`, replace the old quad in `market-wings.ts` rather than drawing both at the same depth:
+The first twelve outer stalls use the boards in sheet order. [The painter](../../../paint-menus.ts) puts them into the same WebP as the ten bilingual aisle signs and sixteen repeatable fascia designs. The [market renderer](../../market-boards.ts) draws the aisle and wings in two batches and keeps the visible boards with their stalls during camera cutaways. Rebuild the shipped artwork with `npm run paint-menus` after installing Noto Sans CJK. Check the assignments with `npm run test-menus`.
+
+## Standalone preview
+
+To view the twelve designs separately, load the HUD fonts and use this snippet in a scene with an empty group. Each 3.472 × 0.754 plane faces local +Z.
 
 ```ts
 import * as T from 'three'

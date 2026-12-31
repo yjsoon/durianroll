@@ -8,6 +8,8 @@ The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km.
 
 [Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md) · [Playtest checklist](docs/playtest-checklist.md)
 
+Working with other agents? Give them the [six expedition briefs](docs/expeditions.md). These are proposed routes. Each team has its own directory, [offline driving tests](tools/play-route/README.md) and [branch checks](tools/expeditions/README.md).
+
 ## Run locally
 
 Use Node.js 24 with npm. The map, models, effects and fonts ship with the repository. No API key, database or map download is required.
@@ -25,7 +27,7 @@ Open the address printed by Vite. For deployment, run `npm run build` and serve 
 
 A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
 
-Choose **Neighbourhood walks** from Pause or Time trials for eight short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all eight groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
+Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all nine groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
 | --- | --- |
@@ -40,6 +42,10 @@ Choose **Neighbourhood walks** from Pause or Time trials for eight short, untime
 | `/?walk=birds` | Find a rock pigeon and a Javan myna at Bukit Ho Swee |
 | `/?walk=chickens` | Look for the junglefowl hen and rooster in Pearl’s Hill City Park |
 | `/?walk=otters` | Gather four otters along the wooden promenade at Bayfront |
+| `/?walk=siloso` | Find the pail, beach ball, swim ring and sandcastle on both sides of the lagoon |
+| `/?postal=162078` | Take the covered passage at 78 Moh Guan Terrace and look back from the courtyard |
+| `/?at=1.2902363,103.8533493&heading=116.88&d=3.55` | Look for the heritage rain tree on Connaught Drive across from the Padang |
+| `/?bus=33&stop=10141` | Meet service 33 for Kent Ridge. Change the stop to 10149 for Bedok |
 | `/?at=1.2867373,103.8596777&heading=0&d=2.2` | Follow the gap in the Bayfront railing, coast and reverse back onto the boards |
 | `/?at=1.2865826,103.8547133&heading=338.801&d=2.85` | Swim straight into the jet at Merlion Park |
 | `/?at=1.2888526,103.8630715&heading=0&d=2.4` | Look for Garden Path at the Singapore Flyer and follow the souvenirs beneath the wheel |
@@ -119,6 +125,20 @@ Choose **Neighbourhood walks** from Pause or Time trials for eight short, untime
 
 ## Places to try
 
+| Seng Poh Road | Moh Guan Terrace |
+| --- | --- |
+| ![Rolling out of the food centre between the stair bays of Blocks 58 and 71](docs/images/market-exit.webp) | ![Balcony bands curving round the corner at Block 78](docs/images/moh-guan.webp) |
+| Carry a full load between the two produce stalls. | Follow the curve of [Block 78](docs/tiong-bahru.md) at `?postal=162078`. |
+| **Tiong Bahru** | **Connaught Drive** |
+| ![Street trees on Seng Poh Road](docs/images/seng-poh.webp) | ![Wide crowns and ferns on the rain trees opposite the Padang](docs/images/rain-tree.webp) |
+| Duck under a rain tree on the way out of the market. | Look for a small green plaque by the trunk. The map gives the tree’s registration number. |
+| **Service 33 to Kent Ridge** | **Service 33 to Bedok** |
+| ![Green bus at stop 10141](docs/images/route33-west.webp) | ![Green bus at stop 10149](docs/images/route33-east.webp) |
+| `?bus=33&stop=10141` | `?bus=33&stop=10149` |
+| **Siloso Beach** | **Across the lagoon** |
+| ![Two ghost crabs on the sand beside a beach umbrella](docs/images/siloso-start.webp) | ![Rolling across the lagoon with a beach ball spinning in the wake](docs/images/siloso-swim.webp) |
+| Start `?walk=siloso` and watch the crabs scuttle sideways. | Follow the line of beach balls. Head for the sandcastle on the far bank. |
+
 | MacRitchie Nature Trail | Sime Track |
 | --- | --- |
 | ![Long-tailed macaques among the trees on the trail](docs/images/macritchie.webp) | ![A durian facing the steps at Jelutong Tower](docs/images/sime-track.webp) |
@@ -195,13 +215,21 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-delivery` | 200 street exits, crate impact, fruit in flight, size checks and restoration mid-bounce |
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
+| `npm run test-flats` | Check the sightlines, glazed corners and the gap under the awnings along Seng Poh Road |
+| `npm run test-tiong` | Match three conserved blocks to their addresses and check the covered way through Block 78 |
+| `npm run test-menus` | Check all 83 stall signs against 1,024 combinations of camera cutaways |
+| `npm run paint-menus` | Optional artwork rebuild. Install Noto Sans CJK before regenerating the shared WebP. The game ships with a finished copy |
+| `npm run test-rain-trees` | Test 14 registered trees, plaques, nest ferns, street models and size thresholds |
+| `npm run test-strand` | Check all 180 beach finds, their placement and their pickup sizes |
+| `npm run test-crab` | Check ghost crab movement on the beach and aboard the durian |
+| `npm run test-floats` | Test the 21 floating toys, ripples, rebound and removal on pickup |
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
 | `npm run test-skyline` | Match roofs and building uses, exchange buildings at different distances and check removal, frustum culling and re-entry |
 | `npm run test-park-canopy` | Compare five tree silhouettes, attachments, trunk clearance, saved finds and the three levels of detail |
 | `npm run test-parks` | Check every park link, arrival and the first two seconds of rolling against the real tiles |
 | `npm run test-crumbs` | Walk every regional pickup pack, check road clearances, HDB arrivals, radar markers and eight sample rolls |
 | `npm run test-district-roads` | Check mapped roads at town scale and clear gaps under the rolling trail. See [skyline notes](docs/skyline.md) |
-| `npm run test-walks` | Roll all eight neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
+| `npm run test-walks` | Roll all nine neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
 | `npm run test-forest` | Check MacRitchie windfalls, macaque movement, butterflies, boardwalks, water and all seven forest tiles. Add `-- --roll` to steer both sizes through all 744 trail sections. |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |
@@ -270,6 +298,10 @@ The game adapts the MIT geometry and collision work in [Fly Around SG](https://g
 
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Local streets stay level. The expressway renderer uses estimated vertical profiles based on bridge layers and tunnel tags. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
 
+At Tiong Bahru Market, ten bilingual panels face the playable aisle. Twelve more [illustrated stall signs](src/swarm/hawker-signs/README.md) face the outer wings. The dishes, prices and stall assignments are for the game. [The neighbouring walk-ups](docs/tiong-bahru.md) use HDB and URA records. The awnings and shop details are illustrations.
+
+The [NParks heritage tree list](public/map/NEIGHBOURHOODS.txt) locates the registered trees. The shapes of the rain trees, ferns and plaques are original illustrations. The beach toys and ghost crabs at Siloso and East Coast Park are placed for play.
+
 The [Merlion sculpture](public/map/MARINA.txt) is a 74 kB optional near view. A second model covers slow loads, distant views and the rolling pile. The cub, walkers, birds, flower boxes, shade trees and souvenirs at Merlion Park are an interpretation of the site. The deck follows the waterline in the game.
 
 The [walkway index](public/map/MARINA.txt) restores pedestrian surfaces on 505 segments. The game keeps the 16 six-metre streets used by vehicles separate from the 477 pedestrian ways of the same width. Swim beneath Cavenagh, Jubilee and Helix bridges to see the wake under the decks.
@@ -327,6 +359,8 @@ Search **ERP** for 34 places to approach the 60 physical frames from [LTA DataMa
 Through traffic uses the posted limits where available, with fallbacks of 80 km/h on the mainline and 50 km/h on a ramp. Bus numbers come from 1,503 directed sections of mapped bus routes matched to 264 services in the local transit snapshot. The schedule, lane choices and ride heights are simulated. To watch the tunnel approach, try `?road=KPE`. For the Benjamin Sheares Bridge, try `?road=ECP`.
 
 ![Citybound ECP passing the Singapore Flyer on Benjamin Sheares Bridge](docs/images/sheares.webp)
+
+A [reproducible route audit](tools/swarm/bus-check/README.md) compared the game with an LTA DataMall archive for 129 stops around Tiong Bahru, Orchard and Marina Bay. All 1,465 stop and service listings and 1,258 selectable destinations matched. Nine stops in the sample have directory entries only. These results cover the sampled stops and the archived route data.
 
 The [bus stop directory](public/map/TRANSPORT.txt) lists 5,208 stops. There are 23,005 animated stop and service choices at 4,722 of them. Look out for the blue stop code, destination LEDs, sliding exit doors and a passenger alighting as another boards. The local fleet includes single-deck, double-deck and electric models. The [LTA pole data](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view) supplied 3,994 B-numbers. We infer the shelter size from the space beside the road. Try `?bus=199&stop=27199` under the works at NTU or `?bus=80&stop=05241` beside the five-foot way on Kreta Ayer Road. Service times, models and passenger movement are simulated.
 
