@@ -28,6 +28,7 @@ import { passengerCar, bodyVariant } from './fleet'
 import { Boom, streetPitch } from './boom'
 import { Sightline } from './sightline'
 import { tradeWinds } from './tropics'
+import { drift } from './swarm/cloud-parade'
 import { parkSticker } from './park-canopy'
 import { oldRainTree } from './fig'
 import { heritageRainTree } from './heritage'
@@ -495,9 +496,7 @@ export class View {
     this.sparks.update(dt, d)
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)
-    this.sky.children[1].rotation.y = t * 0.0016
-    this.sky.children[2].rotation.y = t * 0.0039
-    this.sky.children[3].rotation.y = t * 0.0064
+    drift(this.sky, t, g.steady)
     this.sunlight.position.set(g.x - 110, g.roof + 180, g.z - 56)
     this.sunlight.target.position.set(g.x, g.roof, g.z)
     if (this.pendingRatio) {
@@ -770,9 +769,7 @@ export class View {
     }
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)
-    this.sky.children[1].rotation.y = t * 0.0016
-    this.sky.children[2].rotation.y = t * 0.0039
-    this.sky.children[3].rotation.y = t * 0.0064
+    drift(this.sky, t, g.steady)
     this.sky.visible = !g.sea || g.won
     this.scene.background = g.sea && !g.won ? this.strait : null
     const sun = this.sunlight,
