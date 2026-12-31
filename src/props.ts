@@ -1,5 +1,5 @@
 import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
-import { produce, pomelo, wholeFruit } from './fruit'
+import { produce, pomelo, pineapple, melon, mandarin, wholeFruit } from './fruit'
 import { outside, yardModel } from './playground'
 import { pavementItems, pavementItem, pavementModel } from './crumb-art'
 import { erp } from './erp'
@@ -455,6 +455,34 @@ export function smallModel(k: number) {
   } else if (k === 36) {
     a.add(beaker, 0x4c6262, 0, 0.445, 0, 0.167, 0.89, 0.167)
     a.add(top, 0xf55e45, 0, 0.893, 0, 0.79, 0.21, 0.79)
+  } else if (k >= pomelo && k <= mandarin) {
+    // These can appear in small groups all along a road. Keep the colour
+    // and fruit silhouette at a distance, skipping the hand-painted rind.
+    if (k === pineapple) {
+      a.add(gem, 0xf0a515, 0, 0.316, 0, 0.493, 0.651, 0.493)
+      a.add(cone, 0x81b836, 0, 0.733, 0, 0.33, 0.482, 0.32)
+      for (const d of [-1, 1]) a.add(cone, 0x278437, d * 0.079, 0.671, 0, 0.247, 0.425, 0.193, 0, -0.58 * d)
+    } else if (k === melon) {
+      a.add(gem, 0x3e933d, 0, 0.47, 0, 0.894, 0.983, 0.894)
+      a.add(gem, 0x9ccf56, 0, 0.47, 0, 0.382, 0.995, 0.943)
+      a.box(0x6d5c21, 0.022, 0.943, 0, 0.056, 0.082, 0.048, 0, -0.39)
+    } else {
+      a.add(gem, k === mandarin ? 0xff8721 : 0xcfd945, 0, 0.434, 0, 0.989, 0.912, 0.989)
+      a.add(gem, 0x55a338, 0.127, 0.888, 0, 0.454, 0.081, 0.17, 0.08, 0.14)
+      a.box(0x8a6322, 0.007, 0.902, 0, 0.061, 0.142, 0.06)
+    }
+  } else if (k === 29) {
+    a.box(0x219d98, 0, 0.295, 0, 0.8, 0.59, 0.53)
+    a.box(0xff7151, -0.221, 0.295, 0, 0.134, 0.584, 0.55)
+    a.box(gold, 0.189, 0.295, 0, 0.118, 0.584, 0.55)
+    a.box(cream, 0, 0.307, 0, 0.807, 0.133, 0.564)
+    for (const sign of [-1, 1])
+      a.add(new T.TorusGeometry(0.226, 0.041, 3, 6, Math.PI), 0x167c6f, 0, 0.582, sign * 0.18, 1, 1.48, 1)
+  } else if (k === 45) {
+    a.add(top, 0x58c5b0, 0, 0.343, 0, 0.617, 0.661, 0.617)
+    a.add(beaker, cream, 0, 0.352, 0, 0.648, 0.19, 0.648)
+    for (const d of [-1, 1]) a.box(0x516574, d * 0.323, 0.478, 0, 0.043, 0.857, 0.069)
+    a.box(0xbf5a37, 0, 0.904, 0, 0.683, 0.065, 0.086)
   } else if (k === 40) {
     a.box(0x324a57, 0, 0.5, 0, 0.13, 1, 0.13)
     a.box(gold, 0, 0.798, 0, 0.139, 0.142, 0.139)
@@ -479,6 +507,11 @@ export function smallModel(k: number) {
   } else if (k === 7) {
     a.add(cone, 0xff632d, 0, 0.512, 0, 0.65, 0.911, 0.65)
     a.box(ink, 0, 0.043, 0, 0.718, 0.08, 0.718)
+  } else if (k === 8) {
+    a.add(top, red, 0, 0.879, 0, 0.872, 0.24, 0.872)
+    for (const x of [-1, 1])
+      for (const z of [-1, 1])
+        a.box(0xcd272d, x * 0.283, 0.406, z * 0.283, 0.119, 0.805, 0.119, 0, x * 0.103, -z * 0.103)
   } else if (k === 9 || k === 10) {
     const c = k === 9 ? 0xe98428 : 0x88614b
     a.add(gem, c, 0, 0.26, 0, 0.81, 0.38, 0.38)
