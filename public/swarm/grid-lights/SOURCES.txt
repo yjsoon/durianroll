@@ -1,0 +1,16 @@
+Grid Lights: source notes
+
+All geometry, lettering, pixel pictures and colours were made in code for
+Durian Roll. No photographs, generated images, fonts, textures or other
+external media were used, and nothing was copied from another game.
+
+The structure is fictional. It is not a model of the gantry, signs or timing
+equipment at the Marina Bay circuit. It carries no event, team or sponsor name.
+The five-column start light sequence is a general motor racing convention.
+The tower crowns are loosely shaped like the fan of a traveller's palm
+(Ravenala madagascariensis), drawn from general knowledge. The foot tiles use
+an original four-petal pattern in the spirit of glazed shophouse tiles. The
+board shows an invented shoreline of flats, shophouses, garden canopies, a
+wheel, offices and rain trees, not a survey of the real skyline.
+
+Shared code: Art and the cel palette from src/art.ts; Three.js 0.180.0 (MIT).
