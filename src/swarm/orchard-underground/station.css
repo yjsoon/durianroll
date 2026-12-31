@@ -1,0 +1,142 @@
+#hud.orchard > :not(nav, .osm, #stick, #orchard),
+#hud.orchard #book {
+  display: none;
+}
+#orchard {
+  --accent: #ffcf36;
+  --letter: #163649;
+  font-size: clamp(15px, 2.6vh, 21px);
+}
+#orchard[data-line='NS22'] {
+  --accent: #dc303f;
+  --letter: white;
+}
+#orchard[data-line='TE14'] {
+  --accent: #975d43;
+  --letter: white;
+}
+#orchard[data-line='B4'] {
+  --accent: #007665;
+  --letter: white;
+}
+#orchard .stop,
+#orchard .next,
+#orchard .notice {
+  position: absolute;
+  background: var(--navy);
+  color: var(--paper);
+  border: 2px solid var(--paper);
+  border-radius: 17px;
+  box-shadow: 0 3px 6px #142e4344;
+}
+#orchard .stop {
+  left: var(--gap);
+  top: var(--gap);
+  padding: 6px 14px 6px 6px;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 10px;
+  align-items: center;
+}
+#orchard strong {
+  grid-row: span 2;
+  color: var(--letter);
+  background: var(--accent);
+  border-radius: 10px;
+  font: 700 1em/2.45 Fredoka;
+  min-width: 2.45em;
+  padding: 0 0.38em;
+  text-align: center;
+}
+#orchard b {
+  font: 700 1.08em Fredoka;
+}
+#orchard span {
+  color: #ffe796;
+  font-size: 0.72em;
+  white-space: pre;
+}
+#orchard .next,
+#orchard .options {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  width: max-content;
+  max-width: 94%;
+}
+#orchard .next {
+  bottom: max(5vh, 30px);
+  padding: 0.35em 0.9em;
+}
+#orchard .notice {
+  left: var(--gap);
+  top: calc(var(--gap) + 3em + 22px);
+  max-width: min(34%, 17em);
+  color: var(--navy);
+  background: var(--gold);
+  padding: 0.27em 0.7em;
+  font-size: 0.9em;
+}
+#orchard .notice:empty {
+  display: none;
+}
+#orchard .options {
+  position: absolute;
+  bottom: max(calc(5vh + 3.1em), 88px);
+  display: flex;
+  gap: 10px;
+}
+#orchard button {
+  font-size: 0.88em;
+  min-height: 42px;
+  padding: 5px 14px;
+}
+#orchard button[aria-pressed='true'] {
+  color: white;
+  background: #c1373e;
+}
+#orchard .orient {
+  position: absolute;
+  right: var(--gap);
+  top: calc(var(--gap) + 62px);
+  width: 44px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+}
+@media (max-width: 580px), (max-height: 460px) {
+  #orchard {
+    font-size: 14px;
+  }
+  #orchard .stop {
+    column-gap: 5px;
+    padding: 4px 8px 4px 4px;
+    left: 8px;
+    top: 8px;
+  }
+  #orchard .notice {
+    left: 8px;
+    top: 62px;
+    max-width: calc(100% - 72px);
+  }
+  #orchard .next {
+    bottom: 27px;
+  }
+  #orchard .options {
+    bottom: 81px;
+  }
+  #orchard .orient {
+    top: 62px;
+    right: 10px;
+  }
+  #hud.orchard nav {
+    top: 9px;
+    right: 9px;
+    gap: 6px;
+  }
+  #hud.orchard nav .round {
+    width: 41px;
+    height: 41px;
+  }
+}
