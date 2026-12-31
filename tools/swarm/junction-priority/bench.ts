@@ -1,5 +1,4 @@
-// Cost of one street step where bus courses cross. Run it before and
-// after `git apply tools/swarm/junction-priority/integrate.patch`.
+// Cost of the integrated street step where bus courses cross.
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { Game } from '../../../src/game'

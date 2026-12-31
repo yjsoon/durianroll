@@ -1,15 +1,21 @@
 # Buses take turns at junctions
 
-Two buses whose courses cross now give way to each other, so one no longer drives through the other. Apply `git apply tools/swarm/junction-priority/integrate.patch` at the branch tip, then `npm ci` (Node 24 or later).
+Buses now look ahead at crossing traffic. A turning bus yields until it can clear the lane, then accelerates back into service. Run these checks after `npm ci` with Node 24 or later.
 
 ```sh
-node --import tsx tools/swarm/junction-priority/test.ts    # about 40 s
-node --import tsx tools/swarm/junction-priority/bench.ts   # cost of a street step
+npm run test-junction-priority
+node --import tsx tools/swarm/junction-priority/bench.ts
 ```
 
-Part 1 of the test runs on any tree. Part 2 needs the patch and stops with `the game does not call the rule yet` without it.
+The game already calls the rule on a cold stream, on rescans and after each step. Keep `integrate.patch` for the original branch only.
 
-## Provenance
+## Integrated checks
+
+- At Park Street, services 400 and 106 both keep their full 12 m instance scale, road height and solid appearance through the turn. The 400 turns over a radian in total, under 0.05 radians per 50 ms sample. As the 106 clears the crossing, the 400's largest single-frame increase in speed dropped from 2.49 to 0.75 m/s in the 20 Hz run. During a yield the available road still limits braking immediately. When the road clears, the power limit ramps back up over half a second.
+- At Delta a 1.15 m durian can park in front of seven buses. After five minutes each would collide with the fruit or another blocked bus within 2.5 m. A timeout would force a collision. Holding forward facing west for six seconds lets the fruit roll 14 m out of the box. The test checks that all seven restart, clear the junction and keep moving. It repeats with the fruit growing through the drivers' courtesy threshold.
+- The test reads real `Actors` matrices and per-instance coverage. It checks movement through the first turn, five seconds of standstill and ten seconds of traffic after release. The 123's mapped course ends beside the junction, so its last metres have reduced coverage. That value must stay stable while it waits. A trip wrapping back to its origin earns zero metres in the release check.
+
+## Original swarm provenance
 
 - Base: `origin/main` at `393f45c672927f6fa18b41a82d8a9c506a6693f1`. `swarm/double-bus` (`da71a44`) is already on main and wired into `game.ts` and `traffic.ts`. This branch builds on it: `orderBuses` runs the junction rule and then calls double-bus's `queueBuses` unchanged.
 - No new data, art, map export or dependency. It reads the poses, courses and clocks the game already has, and `clearance`, `space`, `lane` and `width` from `src/swarm/double-bus`.
@@ -30,9 +36,7 @@ Part 1 of the test runs on any tree. Part 2 needs the patch and stops with `the 
 5. A bus that would be stopped by a standing bus while still across another bus's path does not enter it.
 6. A pair stays with this rule while one bus is still turning into the other's lane, then goes back to `queueBuses`.
 
-`integrate.patch` swaps the three `queueBuses` calls (cold stream, rescan, every step) for `orderBuses` and changes the two imports. No mesh, sound, camera, interface, save or `package.json` change.
-
-## Before and after
+## Original branch measurements
 
 Steps on which two bus bodies overlap at any angle, per pair, at 20 Hz with the fruit standing at the place named. Corridor sites run 3,600 s with 123 selected at stop 10141, the others 1,800 s with nothing selected. Each cell is street size (1.15 m) / from above (30 m). Base is main, which already has double-bus.
 
@@ -57,18 +61,18 @@ Drawn streets, 45 s each, overlapping steps without the rule and with it:
 | Four one-way streets round a 30 m block | 12 | 76 | 0 | 4.1 s | 4.9 s |
 | Two buses turning across a queue | 7 | 129 | 0 | 4.9 s | 6.4 s |
 
-## Verification
+## Test coverage
 
 `test.ts` checks, with a corner-projection overlap test that shares nothing with the rule:
 
 1. The five drawn scenes. Each must collide without the rule. With it: no overlap, no backward step or jump, every bus through and clear, no stand over 8.5 s. The two queues cross strictly in turn. At the berth the call still lasts 12 s, the bus behind stays out of the crossing lane until the last crossing bus is through, and no crossing bus is delayed.
-2. Park Street at street size for 845 s: the two buses still meet (centres 9.1 m apart), never overlap, the 106 keeps its timetable and makes its call, the 400 waits and follows.
+2. At Park Street over 845 s, the two buses still meet, the 106 keeps its timetable and makes its call, and the 400 waits and follows.
 3. Half an hour at Park Street, the Delta junction, Tiong Bahru Road and street 7429 from above, at 10, 20 and 60 Hz, with 123, 33 or no service: no overlap at any angle, no backward step, no jump, no stand over 6 s, and at least three buses run more than 2 km.
-4. The fruit parked in the Delta junction for 5 minutes, then no longer stopping buses: no overlap, and every jammed bus runs at least 100 m in the next minute.
+4. After both Delta releases, every blocked bus must restart within 5 seconds, clear within 15 seconds, and travel at least 100 m in the next minute.
 
-These existing suites pass with the patch applied: `test.ts`, `bus-test.ts`, `bus-turn-test.ts`, `lane-test.ts`, `junction-test.ts`, `fleet-test.ts`, `rider-test.ts`, and under `tools/swarm/` `double-bus`, `bus-bends/test.ts` (with the full chase in `follow.ts`: gap 21.4 m as on base, 141 give-way stops), `bus-bends/visibility.ts`, `taxi-ranks`, `soundwalk`, `junction-rally`, `comfort-fleet` and `hitchhikers`. `tsc --noEmit` is clean with and without the patch.
+The original branch also passed `test.ts`, `bus-test.ts`, `bus-turn-test.ts`, `lane-test.ts`, `junction-test.ts`, `fleet-test.ts`, `rider-test.ts`, and under `tools/swarm/` `double-bus`, `bus-bends/test.ts` (with the full chase in `follow.ts`: gap 21.4 m as on base, 141 give-way stops), `bus-bends/visibility.ts`, `taxi-ranks`, `soundwalk`, `junction-rally`, `comfort-fleet` and `hitchhikers`. `tsc --noEmit` is clean with and without the patch.
 
-## Performance
+## Original performance measurements
 
 - Code: one 289-line module, 10 kB. No data.
 - Memory: one record per course bus in a `WeakMap`, with 25 poses once it has come within 32 m of another bus, and one reused pair record (two 25-byte arrays) for each pair of buses within 32 m at once.
@@ -92,9 +96,6 @@ The Delta junction with the fruit in it is the worst case found: 15 µs a step m
 
 - **No proof that the rule cannot deadlock.** The ordering, the cut-off at standing buses and the box rule are meant to prevent it, and the five drawn scenes, the 18 audit runs above and the test's street runs show none. That is evidence, not proof. There is no timeout that releases a bus that has waited too long, so if a cycle of waits exists it would stand until the buses are streamed again.
 - **Cold-stream back-off.** This is the one place a bus is moved back. A bus that streams in, or fades in at its own entrance, already inside a running bus's path or on another body is put back along its timetable 1 m at a time, up to 48 m, until it is clear or out of sight. It is not on screen yet, the same reasoning double-bus uses. An entrance inside a busy junction can hold a bus out for as long as others keep crossing it.
-- **The fruit can now jam the Delta junction.** With the fruit parked in the junction at street size, seven buses stand for as long as it stays: up to 277 s in the five-minute test and the whole run in the hour audit. On base four stood for the fruit and three kept running by driving through them (8.2, 7.0 and 5.1 km in half an hour, against 0.5, 0.6 and 0.3 km now). All seven leave within a second of the fruit letting go. Whether a parked fruit should be able to hold a whole junction is a design call for YJ.
-- **Park Street does not play out as the brief described.** Double-bus stopped the 106 for the turning 400. Now the 106 keeps its timetable. The 400 slows and stands at its corner, about 2.1 s late, then follows the 106 to its stop and queues there: 5.7 s late in all over those 12 s. I first wrote the test to expect the 106 to wait, which an earlier version of the rule did, and revised it when the priority became "clear first at its current pace". The lead I assert at the end was also loosened from 12.6 m to 10 m, because the 400 is still at an angle behind the 106 there.
-- **Double-bus's 3.7 s stand limit passes, by a thin margin and not by design.** Its test asserts that from above no bus stands longer than one 3.6 s call. Earlier versions of this rule failed it at Tiong Bahru Road with 33 selected, at 6.0 s and then 3.75 s. The final priority rule brought that run to 2.4 s and the test passes unchanged. A turn at a junction can still outlast a call: the hour audit at Tiong Bahru Road with 123 selected, which that test does not run, shows 4.3 s. My test allows 6 s.
 
 ## Limits
 

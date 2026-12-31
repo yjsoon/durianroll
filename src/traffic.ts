@@ -1,7 +1,7 @@
 import { isAnimal, communityCats } from './neighbours'
 import { BusCourse, type TurnAtlas } from './bus-path'
 import { following, through } from './swarm/bus-bends'
-import { queueBuses } from './swarm/double-bus'
+import { orderBuses } from './swarm/junction-priority'
 import { roadKind, singleDeck } from './fleet'
 import { poleHeight, type Platform } from './platform'
 import { shelterCenter } from './layby'
@@ -92,7 +92,7 @@ export class Traffic {
       moveTraffic(car, t, 0, player)
       if (Math.abs(x - car.x) < radius && Math.abs(z - car.z) < radius) added.push(car)
     }
-    queueBuses(added, t, player)
+    orderBuses(added, t, player)
     return added
   }
   verge = new Verge(this)
@@ -421,7 +421,7 @@ export class Traffic {
         if (Math.abs(it.x - x) < reach + 42 && Math.abs(it.z - z) < reach + 42) objects.push(it)
       }
     }
-    queueBuses(objects, t, player)
+    orderBuses(objects, t, player)
     if (this.cached.size > 620)
       for (const key of this.cached.keys()) if (!ids.has(key)) this.cached.delete(key)
     for (const [u, v, id, name, routes] of this.stopsAround(x, z, reach)) {

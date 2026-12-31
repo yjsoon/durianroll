@@ -103,6 +103,7 @@
     "test-container-port": "node --import tsx tools/swarm/container-port/test.ts",
     "test-supertrees": "node --import tsx tools/swarm/supertrees/test.ts",
     "test-junction-rally": "node --import tsx tools/swarm/junction-rally/test.ts",
+    "test-junction-priority": "node --import tsx tools/swarm/junction-priority/test.ts",
     "test-soundwalk": "node --import tsx tools/swarm/soundwalk/test.ts",
     "test-trick-lines": "node --import tsx tools/swarm/trick-lines/test.ts",
     "test-kopi-lab": "node --import tsx tools/swarm/kopi-lab/test.ts && node --import tsx tools/swarm/kopi-lab/hot-test.ts && node --import tsx tools/swarm/kopi-lab/cup-test.ts && node --import tsx tools/swarm/kopi-lab/resume-test.ts",

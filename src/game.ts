@@ -59,7 +59,7 @@ import { clamp, segDist, inPoly, offsetLine, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { opening } from './stock'
 import { moveTraffic, giveWay } from './lanes'
-import { queueBuses } from './swarm/double-bus'
+import { orderBuses } from './swarm/junction-priority'
 import { drive, roadContact, level, separated, portalDistance, inRoad } from './road-level'
 import type { ExpressTraffic } from './express-traffic'
 import type { Expressways, RoadPoint, Choice } from './expressways'
@@ -327,7 +327,7 @@ export class Game {
       if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
       else moveTraffic(it, this.streetTime, dt, this)
     }
-    if (!inside || exiting) queueBuses(this.actors, this.streetTime, this)
+    if (!inside || exiting) orderBuses(this.actors, this.streetTime, this)
     this.wild.update(this, dt)
     this.queues.advance(this)
   }

@@ -1,14 +1,15 @@
-// Buses give way to each other where their courses cross. The drawn
-// streets in part 1 call the rule directly. The real streets in part 2
-// need tools/swarm/junction-priority/integrate.patch, which makes the
-// game call it, and stop with that message on a tree without it.
+// Compare queueing alone and junction priority on drawn streets. Then
+// exercise real streets with the game's own streaming and movement.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
+import { createCanvas } from '@napi-rs/canvas'
+import { Matrix4, Vector3 } from 'three'
+import { Actors, floorAt } from '../../../src/actors'
 import { Game } from '../../../src/game'
 import { Traffic } from '../../../src/traffic'
 import { directory } from '../../../src/bus-stops'
-import { advance } from '../../../src/motion'
+import { advance, tau } from '../../../src/motion'
 import type { Item } from '../../../src/items'
 import { queueBuses, width } from '../../../src/swarm/double-bus'
 import { orderBuses } from '../../../src/swarm/junction-priority'
@@ -26,6 +27,10 @@ function corners(it: Item) {
   )
 }
 function overlap(a: Item, b: Item) {
+  // Reject distant pairs before allocating the corner arrays. Even at
+  // full steering lock neither body can span more than length + width.
+  const span = (a.s + b.s) / 2 + width
+  if (Math.abs(a.x - b.x) > span || Math.abs(a.z - b.z) > span) return false
   const p = corners(a),
     q = corners(b)
   for (const yaw of [a.yaw, a.yaw + Math.PI / 2, b.yaw, b.yaw + Math.PI / 2]) {
@@ -172,6 +177,23 @@ const scenes: Record<string, () => Item[]> = {
   ],
 }
 const far = { x: 1e6, z: 1e6, d: 30, taken: new Set<string>() }
+// At stream-in the eastbound bus is already across the other's lane.
+// The second bus has no previous frame and cannot advance a full metre.
+// A zero throttle times an infinite first step must never corrupt its clock.
+{
+  const crossing = bus('on crossing', east, 150)
+  const joining = bus('cold', north, 141)
+  const line = [crossing, joining]
+  for (const it of line) advance(it, 0, 0, far)
+  orderBuses(line, 0, far)
+  assert.equal(joining.z, 9)
+  assert.equal(joining.motion!.wait, 0)
+  for (const it of line) advance(it, 0.05, 0.05, far)
+  orderBuses(line, 0.05, far)
+  assert.equal(joining.z, 9)
+  assert.equal(crossing.x, 0.5)
+}
+
 function drive(make: () => Item[], rule: typeof orderBuses, each?: (items: Item[], time: number) => void) {
   const items = make()
   const watch = watcher()
@@ -205,7 +227,10 @@ for (const [name, make] of Object.entries(scenes)) {
   // Every bus is through and well clear. A deadlock leaves one behind.
   const late = run.items.map((it) => it.motion!.wait / 10)
   for (const it of run.items)
-    assert(Math.hypot(it.x, it.z) > 150, `${name}: ${it.id} is still at ${it.x.toFixed(0)}, ${it.z.toFixed(0)}`)
+    assert(
+      Math.hypot(it.x, it.z) > 150,
+      `${name}: ${it.id} is still at ${it.x.toFixed(0)}, ${it.z.toFixed(0)}`,
+    )
   assert(run.stand < 8.5, `${name}: ${run.who} stood ${run.stand.toFixed(1)} s`)
   if (name === 'two queues') {
     // First come, first served: the queues take turns, one bus each.
@@ -230,14 +255,12 @@ for (const [name, make] of Object.entries(scenes)) {
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync(`public/map/${name}.bin`)).toString())
 const life = read('life'),
   turns = read('turns')
-assert(
-  ['game', 'traffic'].every((file) => readFileSync(`src/${file}.ts`, 'utf8').includes('swarm/junction-priority')),
-  'the game does not call the rule yet: git apply tools/swarm/junction-priority/integrate.patch',
-)
+Object.assign(globalThis, { document: { createElement: () => createCanvas(8, 8) } })
 function open(x: number, z: number, d: number, route = '') {
   const traffic = new Traffic(life, turns)
   const game = new Game()
-  if (route) traffic.select(directory(traffic, game).find((s) => s.code === '10141')!.service.id, '10141', route)
+  if (route)
+    traffic.select(directory(traffic, game).find((s) => s.code === '10141')!.service.id, '10141', route)
   Object.assign(game, { x, z, d, onDeck: false, streetTime: 0, traffic })
   game.items = traffic.around(x, z, d, 0, game.taken)
   return game
@@ -247,31 +270,80 @@ function tick(game: Game, dt: number) {
   game.moveActors(dt)
 }
 
+// Read back the instance transforms that the game sends to Three. Use a
+// separate high sightline so the player never hides the bus under test.
+function checkInstances(x: number, z: number) {
+  const scene = new Actors(),
+    viewer = new Game(),
+    camera = new Vector3(x, 40, z),
+    matrix = new Matrix4(),
+    scale = new Vector3()
+  Object.assign(viewer, { x, z, d: 30, onDeck: false })
+  return (items: Item[]) => {
+    viewer.actors = items
+    scene.update(viewer, camera)
+    const remaining = new Set(items)
+    for (const mesh of scene.active)
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix)
+        const e = matrix.elements
+        const it = items.find((b) => Math.hypot(b.x - e[12], b.z - e[14]) < 0.001)
+        assert(it && remaining.delete(it), 'missing or doubled bus pose')
+        scale.setFromMatrixScale(matrix)
+        assert(Math.hypot(scale.x - 12, scale.y - 12, scale.z - 12) < 1e-5, it.id + ' shrank')
+        assert(Math.abs(e[13] - floorAt(it)) < 1e-5, it.id + ' sank')
+        assert(Math.cos(Math.atan2(-e[2], e[0]) - it.yaw) > 0.999999, it.id + ' facing the wrong way')
+        assert(Math.abs(mesh.instanceColor!.getX(i) - it.motion!.fade) < 1e-5, it.id + ' coverage')
+      }
+    assert.equal(remaining.size, 0, 'visible bus disappeared')
+  }
+}
+
 // Park Street, as reported: with the fruit at (-710, 730) a service 400
 // turns into the road a 106 is running down, 829 s in.
 {
   const game = open(-710, 730, 1.15)
+  const instances = checkInstances(game.x, game.z)
   const watch = watcher()
   const ids = ['car8491/0', 'car8183/0']
   const from = [0, 0],
     slowest = [Infinity, Infinity],
-    was = [{ x: 0, z: 0 }, { x: 0, z: 0 }]
+    was = [
+      { x: 0, z: 0, yaw: 0 },
+      { x: 0, z: 0, yaw: 0 },
+    ]
   let closest = Infinity,
+    turn = 0,
+    velocity = Infinity,
+    surge = 0,
     gave = [0, 0],
     lead = 0,
     called = false
   for (let i = 0; i < 20 * 845; i++) {
     tick(game, 0.05)
     watch.look(game.actors, 0.05, game.streetTime)
-    if (game.streetTime < 822 || game.streetTime > 834.03) continue
+    if (i + 1 < 20 * 822 || i + 1 > 20 * 834) continue
     const pair = ids.map((id) => game.actors.find((it) => it.id === id)!)
     assert(pair[0]?.route === '400' && pair[1]?.route === '106', 'the 400 and the 106 must both be here')
+    instances(pair)
     assert(!overlap(pair[0], pair[1]), 'the 400 is inside the 106 at ' + game.streetTime)
     closest = Math.min(closest, Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z))
     pair.forEach((it, k) => {
-      if (game.streetTime < 822.03) from[k] = it.motion!.wait
-      else slowest[k] = Math.min(slowest[k], Math.hypot(it.x - was[k].x, it.z - was[k].z) / 0.05)
-      Object.assign(was[k], { x: it.x, z: it.z })
+      if (i + 1 === 20 * 822) from[k] = it.motion!.wait
+      else {
+        const delta = it.yaw - was[k].yaw
+        const yaw = Math.atan2(Math.sin(delta), Math.cos(delta))
+        assert(Math.abs(yaw) < 0.05, `${it.id} turned ${yaw.toFixed(3)} rad at ${game.streetTime.toFixed(2)}`)
+        const speed = Math.hypot(it.x - was[k].x, it.z - was[k].z) / 0.05
+        slowest[k] = Math.min(slowest[k], speed)
+        if (!k) {
+          turn += yaw
+          surge = Math.max(surge, speed - velocity)
+          velocity = speed
+        }
+      }
+      assert.equal(it.motion!.fade, 1, it.id + ' faded while turning')
+      Object.assign(was[k], { x: it.x, z: it.z, yaw: it.yaw })
     })
     gave = pair.map((it, k) => it.motion!.wait - from[k])
     called ||= pair[1].motion!.boarding !== undefined
@@ -281,13 +353,18 @@ function tick(game: Game, dt: number) {
   // its corner and loses a few seconds. The 106 keeps its timetable and
   // makes its call at the stop round the corner, the 400 behind it.
   assert(closest < 12, 'the two buses no longer meet: ' + closest)
-  assert(slowest[0] < 0.5 && gave[0] > 8 && gave[0] < 45, `the 400 slowed to ${slowest[0]} and gave ${gave[0]} m`)
+  assert(turn > 1, 'the 400 never turned')
+  assert(surge < 1, 'the 400 jumped ' + surge.toFixed(2) + ' m/s in a frame leaving the queue')
+  assert(
+    slowest[0] < 0.5 && gave[0] > 8 && gave[0] < 45,
+    `the 400 slowed to ${slowest[0]} and gave ${gave[0]} m`,
+  )
   assert(gave[1] < 0.01 && called, `the 106 gave ${gave[1]} m and ${called ? 'called' : 'missed its call'}`)
   assert(lead > 10 && lead < 60, 'the 106 is ' + lead + ' m ahead of the 400')
   assert.deepEqual([watch.seen.pairs, watch.seen.back, watch.seen.jump], [0, 0, 0])
   console.log(
     `Park Street: the 400 lets the 106 by and is ${(gave[0] / 7.9).toFixed(1)} s later for it, centres never closer`,
-    `than ${closest.toFixed(1)} m, the 106 ${lead.toFixed(1)} m ahead at its stop; 0 overlapping steps in 845 s`,
+    `than ${closest.toFixed(1)} m, the 106 ${lead.toFixed(1)} m ahead at its stop; peak surge ${surge.toFixed(2)} m/s`,
   )
 }
 
@@ -330,39 +407,121 @@ for (const [name, x, z, d, route, hz, seconds] of audits) {
   )
 }
 
-// The fruit parks inside the Delta junction at street size. Buses stop
-// for it as before, and now the buses behind those stop too, where they
-// used to drive through them. When it is no longer in the way (here it
-// grows past the 4.5 m at which buses stop for it) all of them leave.
-{
-  const game = open(-3430, -145, 1.15, '123')
+// The player can physically block the box. Prove that each stationary
+// bus would hit the fruit or another blocked body within 2.5 m if forced
+// to go on. A timer overriding these waits would cause a real collision.
+const along = (b: Item) => (b.motion!.phase * b.motion!.pace) / tau
+function blockedByFruit(game: Game, line: Item[]) {
+  const blocked = new Set<Item>()
+  for (let i = 0; i < line.length; i++)
+    for (const it of line) {
+      if (blocked.has(it)) continue
+      const ahead = { ...it }
+      it.motion!.course!.at(along(it) + 2.5, ahead)
+      const dx = game.x - ahead.x,
+        dz = game.z - ahead.z
+      const c = Math.cos(ahead.yaw),
+        s = Math.sin(ahead.yaw)
+      const front = Math.max(0, Math.abs(c * dx - s * dz) - it.s / 2)
+      const side = Math.max(0, Math.abs(s * dx + c * dz) - width / 2)
+      if (Math.hypot(front, side) < game.d / 2 || [...blocked].some((b) => overlap(ahead, b))) blocked.add(it)
+    }
+  assert.deepEqual(
+    line.filter((b) => !blocked.has(b)).map((b) => b.id),
+    [],
+    'unexplained stationary bus',
+  )
+}
+
+// Same jam twice. In one case the player drives clear with ordinary
+// steering. In the other, growth turns off the drivers' courtesy stop.
+for (const driveAway of [true, false]) {
+  const x = -3430,
+    z = -145,
+    game = open(x, z, 1.15, '123')
+  const instances = checkInstances(x, z)
   const parked = watcher(),
     freed = watcher()
-  const jammed = new Map<string, { x: number; z: number; run: number }>()
-  for (let i = 1; i <= 20 * 360; i++) {
+  const jam = new Map<
+    Item,
+    { at: number; yaw: number; fade: number; run: number; delay: number; clear: number }
+  >()
+  for (let i = 1; i <= 20 * 300; i++) {
     tick(game, 0.05)
-    ;(i > 20 * 300 ? freed : parked).look(game.actors, 0.05, game.streetTime)
-    if (i === 20 * 300) {
+    parked.look(game.actors, 0.05, game.streetTime)
+    if (i < 20 * 295) continue
+    if (i === 20 * 295)
       for (const it of buses(game.actors))
-        if (Math.hypot(it.x + 3430, it.z + 145) < 40) jammed.set(it.id, { x: it.x, z: it.z, run: 0 })
-      game.d = 5
-    }
-    for (const it of game.actors) {
-      const at = jammed.get(it.id)
-      if (!at) continue
-      at.run += Math.hypot(it.x - at.x, it.z - at.z)
-      Object.assign(at, { x: it.x, z: it.z })
+        if (Math.hypot(it.x - x, it.z - z) < 40)
+          jam.set(it, {
+            at: along(it),
+            yaw: it.yaw,
+            fade: it.motion!.fade,
+            run: 0,
+            delay: Infinity,
+            clear: Infinity,
+          })
+    instances([...jam.keys()])
+    for (const [it, state] of jam) {
+      assert(game.actors.includes(it), it.id + ' vanished from the queue')
+      assert(Math.abs(along(it) - state.at) < 1e-5 && Math.abs(state.yaw - it.yaw) < 1e-5, it.id + ' crept')
+      assert(Math.abs(it.motion!.fade - state.fade) < 1e-5, it.id + ' faded while waiting')
     }
   }
-  assert(parked.seen.stand > 200 && jammed.size >= 6, `${jammed.size} buses jammed, ${parked.seen.who}`)
-  for (const { pairs, back, jump } of [parked.seen, freed.seen]) assert.deepEqual([pairs, back, jump], [0, 0, 0])
+  assert(parked.seen.stand > 200 && jam.size === 7, `${jam.size} buses jammed, ${parked.seen.who}`)
+  blockedByFruit(game, [...jam.keys()])
+  game.yaw = -Math.PI / 2
+  if (!driveAway) game.d = 5
+  for (let i = 1; i <= 20 * 60; i++) {
+    const dt = 0.05
+    if (driveAway && i <= 20 * 7) game.step(dt, 0, i <= 20 * 6 ? 1 : 0)
+    else tick(game, dt)
+    freed.look(game.actors, dt, game.streetTime)
+    for (const [it, state] of jam) {
+      const where = along(it),
+        route = it.motion!.course!
+      // Only count travel along the mapped street. A course wrap takes
+      // the bus hundreds of metres back to the start in one frame.
+      const distance = where - state.at
+      if (distance < -1) {
+        if (!isFinite(state.clear)) {
+          assert.equal(it.route, '123', 'only the 123 ends in this junction')
+          assert(
+            state.run > 10 && route.end - state.at < 1 && it.motion!.fade < 0.01,
+            it.id + ' skipped ahead',
+          )
+        }
+        state.clear = Math.min(state.clear, i * dt)
+      } else {
+        // Distant traffic ticks only on a 1.65 s rescan.
+        if (!isFinite(state.clear)) assert(distance > -1e-5 && distance < 1.2, it.id + ' left the road')
+        state.run += distance
+      }
+      if (state.run > 0.1) state.delay = Math.min(state.delay, i * dt)
+      if (Math.hypot(it.x - x, it.z - z) > 45) state.clear = Math.min(state.clear, i * dt)
+      if (!isFinite(state.clear)) assert(game.actors.includes(it), it.id + ' streamed out before leaving')
+      state.at = where
+    }
+    if (i <= 20 * 10)
+      instances([...jam.keys()].filter((b) => b.motion!.fade > 0.01 && Math.hypot(b.x - x, b.z - z) < 65))
+  }
+  if (driveAway) {
+    assert(Math.abs(game.x - x + 14) < 1 && Math.abs(game.z - z) < 0.5, 'could not steer out of the queue')
+    assert.equal(game.d, 1.15, 'the player grew instead of steering out')
+  }
+  for (const { pairs, back, jump } of [parked.seen, freed.seen])
+    assert.deepEqual([pairs, back, jump], [0, 0, 0])
   const { stand, who } = freed.seen
   assert(stand < 6, `after the fruit let go, ${who} stood ${stand.toFixed(1)} s`)
-  const least = Math.min(...[...jammed.values()].map((at) => at.run))
+  const states = [...jam.values()],
+    delay = Math.max(...states.map((at) => at.delay)),
+    clear = Math.max(...states.map((at) => at.clear)),
+    least = Math.min(...states.map((at) => at.run))
+  assert(delay < 5 && clear < 15, `slow restart: ${delay}s to move, ${clear}s to clear`)
   assert(least > 100, 'a jammed bus only ran ' + least + ' m in the next minute')
   console.log(
-    `fruit in the Delta junction: ${jammed.size} buses stand for up to ${parked.seen.stand.toFixed(0)} s with 0 overlapping`,
-    `steps, then all leave: longest stand ${stand.toFixed(1)} s, least run ${least.toFixed(0)} m in a minute`,
+    `Delta ${driveAway ? 'drive' : 'growth'}: all ${jam.size} move within ${delay.toFixed(2)} s,`,
+    `clear within ${clear.toFixed(2)} s, least travel ${least.toFixed(0)} m in a minute`,
   )
 }
 console.log('junction-priority: all checks passed')

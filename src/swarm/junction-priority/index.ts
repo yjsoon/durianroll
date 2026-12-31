@@ -36,6 +36,8 @@ type Bus = {
   pace: number
   idle: boolean
   held: boolean
+  // Fraction of cruising speed left after yielding.
+  throttle: number
   // Its body a step ago and every metre of course ahead of that.
   path: Pose[]
   count: number
@@ -151,6 +153,7 @@ function hold(actors: Item[], time: number, player: Player) {
           pace: 0,
           idle: false,
           held: false,
+          throttle: 1,
           path: [],
           count: 0,
           drawn: NaN,
@@ -170,6 +173,7 @@ function hold(actors: Item[], time: number, player: Player) {
       bus.clock = clock(it, time)
       bus.due = Infinity
       bus.pace = it.motion.speed
+      bus.throttle = 1
       bus.idle = bus.held = false
       bus.met.length = 0
     }
@@ -262,9 +266,16 @@ function hold(actors: Item[], time: number, player: Player) {
     // A rescan looks again at the same instant, with nothing to give back.
     if (time <= bus.time) continue
     bus.held = false
-    if (bus.stop === none || travel <= 0) continue
+    // A fresh bus has no elapsed step (its old time can be -Infinity).
+    if (travel <= 0 || (bus.stop === none && bus.throttle === 1)) continue
     const room = (bus.stop - 1) * step
-    const allow = Math.min(room, (time - bus.time) * m.speed * Math.max(crawl, Math.min(1, room / brake)))
+    // The nearest blocked metre can flicker between 1 and 2 as the
+    // crossing bus swings round. Brake immediately, then feed the power
+    // back in over half a second rather than lurching out of a stand.
+    const dt = time - bus.time
+    bus.throttle = Math.min(1, bus.throttle + 2 * dt, room > 0 ? Math.max(crawl, room / brake) : 0)
+    if (bus.stop === none && bus.throttle === 1) continue
+    const allow = Math.min(room, dt * m.speed * bus.throttle)
     if (travel <= allow + 1e-6) continue
     bus.held = true
     m.wait += (clock(bus.it, time) - bus.clock) * (1 - allow / travel)
