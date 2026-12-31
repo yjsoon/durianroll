@@ -63,6 +63,7 @@
     "test-pile": "node --import tsx pile-test.ts",
     "test-skyline": "node --import tsx skyline-test.ts",
     "test-crumbs": "node --import tsx crumb-test.ts",
+    "test-district-roads": "node --import tsx district-roads-test.ts",
     "test-walks": "node --import tsx walk-test.ts",
     "test-forest": "node --import tsx forest-test.ts",
     "test-habitats": "node --import tsx habitat-test.ts",

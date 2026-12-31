@@ -166,6 +166,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
 | `npm run test-skyline` | Match roofs and building uses, exchange buildings at different distances and check removal, frustum culling and re-entry |
 | `npm run test-crumbs` | Walk every regional pickup pack, check road clearances, HDB arrivals, radar markers and eight sample rolls |
+| `npm run test-district-roads` | Check mapped roads at town scale and clear gaps under the rolling trail. See [skyline notes](docs/skyline.md) |
 | `npm run test-walks` | Roll all seven neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
 | `npm run test-forest` | Check MacRitchie windfalls, macaque movement, butterflies, boardwalks, water and all seven forest tiles |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |

@@ -158,6 +158,8 @@ export class Roofline {
   private flush(first: number) {
     const count = this.vertices - first
     if (!count) return
+    // LiteRenderer only transforms the populated prefix of this pool.
+    this.geometry.userData.positionLength = this.shadowGeometry.userData.positionLength = this.vertices * 3
     update(this.positions, first * 3, count * 3)
     update(this.normals, first * 3, count * 3)
     update(this.colors, first * 3, count * 3)

@@ -32,6 +32,7 @@ import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
 import { signGeometry, signMaterial } from './signs'
 import { lettering } from './road-paint'
+import { DistrictRoads, endsSurvey, roadBand } from './district-roads'
 import { HorizonCells } from './horizon-cells'
 import { Roofline } from './roofline'
 import { RoofData, type RoofRecord } from './roof-data'
@@ -274,19 +275,25 @@ function architecture(
   if (home && !passage) addBlockPlate(g, home, old)
   return g
 }
-function strip(a: Art, line: number[], w: number, x: number, z: number, bound: number, surveyed: boolean) {
+function strip(a: Art, line: number[], w: number, x: number, z: number, bound: number, survey: Survey) {
+  // Most ways in a 2 km chunk are outside the street pass. Do not build
+  // a tile key, sample the local market frame or find a bearing for them.
+  let surveyed: boolean | undefined
   for (let j = 2; j < line.length; j += 2) {
     const ax = line[j - 2],
       az = line[j - 1],
       dx = line[j] - ax,
       dz = line[j + 1] - az,
-      l = Math.hypot(dx, dz),
+      l = Math.sqrt(dx * dx + dz * dz),
       u = ax + dx / 2,
       v = az + dz / 2
     if (!near(x, z, u, v, bound + l * 0.5) || l < 0.2) continue
+    surveyed ??= survey.loaded.has(Math.floor(line[0] / 2048) + '_' + Math.floor(line[1] / 2048))
+    if (surveyed && l < 65) {
+      const { f, r } = local(u, v)
+      if (f > -16 && f < 98 && r > -3.3 && r < 8) continue
+    }
     const ry = Math.atan2(-dz, dx)
-    const { f, r } = local(u, v)
-    if (surveyed && f > -16 && f < 98 && r > -3.3 && r < 8 && l < 65) continue
     a.ground(0xd2c7ae, u, -0.0305, v, l + 1, w + 2.36, ry)
     a.ground(0x93989c, u, -0.002, v, l + 0.71, w, ry)
     if (!surveyed && w >= 5 && near(u, v, x, z, 180)) {
@@ -469,6 +476,7 @@ export class IslandMap {
   ])
   plinth = streetGroup()
   routes?: T.Mesh
+  readonly districtRoads: DistrictRoads
   oldx = Infinity
   oldz = Infinity
   oldD = 0
@@ -516,6 +524,8 @@ export class IslandMap {
     this.horizonCells = new HorizonCells(this.slots)
     this.startup = game.stock
     this.survey = new Survey(game)
+    this.districtRoads = new DistrictRoads(game.trail)
+    scene.add(this.districtRoads.mesh)
     this.woodland = new Woodland(this.scene)
     this.lamps = new Lamps(scene)
     this.overpasses = new Overpasses(scene)
@@ -898,6 +908,7 @@ export class IslandMap {
     }
     this.strait.update(x, z, d, g.streetTime)
     this.relief?.setScale(d, g.sea, x, z)
+    this.districtRoads.update(g)
     this.terrain.visible = !this.indoor && !this.relief?.mesh.visible && !g.won
     if (d > 55) void g.trail.texture
     this.aerial?.update(this.floor)
@@ -990,6 +1001,7 @@ export class IslandMap {
     this.propsDirty = false
     if (
       !this.dirty &&
+      roadBand(d) === roadBand(this.oldD) &&
       Math.hypot(x - this.lastX, z - this.lastZ) < Math.max(5, d * 0.61) &&
       Math.abs(d - this.lastD) < d * 0.14 &&
       this.next > t
@@ -1024,6 +1036,8 @@ export class IslandMap {
     const distance = Math.hypot(x - this.oldx, z - this.oldz)
     if (
       !this.routes ||
+      roadBand(d) !== roadBand(this.oldD) ||
+      (roadBand(d) === 3 && this.districtRoads.outdated(this.relief)) ||
       distance > Math.max(100, d * 3) ||
       Math.abs(d - this.oldD) > d * 0.32 ||
       this.chunks.size !== this.routes.userData.version
@@ -1033,18 +1047,10 @@ export class IslandMap {
       this.oldD = d
       if (this.routes) clear(this.routes)
       const a = new Art()
-      if (d < 145)
+      this.districtRoads.prepare(g, chunks, this.relief)
+      if (d < endsSurvey)
         for (const chunk of chunks)
-          for (const [w, , line] of chunk.r)
-            strip(
-              a,
-              line,
-              w,
-              x,
-              z,
-              Math.max(260, d * 5),
-              this.survey.loaded.has(Math.floor(line[0] / 2048) + '_' + Math.floor(line[1] / 2048)),
-            )
+          for (const [w, , line] of chunk.r) strip(a, line, w, x, z, Math.max(260, d * 5), this.survey)
       if (d < 65)
         for (const chunk of chunks)
           for (const [u, v, heading, k] of chunk.paint || [])

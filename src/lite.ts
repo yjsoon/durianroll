@@ -54,6 +54,9 @@ export class LiteRenderer {
   ratio = 1
   backdrop?: number
   private cleared?: (x: number, z: number) => number
+  private streetMask = false
+  private streetX = new T.Vector4()
+  private streetZ = new T.Vector4()
   pane = new Float32Array(48)
   w = 0
   h = 0
@@ -110,6 +113,16 @@ export class LiteRenderer {
     const w = this.w,
       h = this.h
     this.depth.fill(0)
+    // The survey roads repeat a lane texture, so those UVs cannot index
+    // the cleared land. Invert the perspective ray from pixel and depth.
+    const pose = camera.matrixWorld.elements
+    const pm = camera.projectionMatrix.elements
+    for (const axis of [0, 2]) {
+      const a = pose[axis] / pm[0],
+        b = pose[axis + 4] / pm[5]
+      const row = axis === 0 ? this.streetX : this.streetZ
+      row.set((2 * a) / w, (-2 * b) / h, (pm[8] - 1) * a + (pm[9] + 1) * b - pose[axis + 8], pose[axis + 12])
+    }
     const pitch = Math.asin(camera.matrixWorld.elements[9])
     for (let y = 0; y < h; y++) {
       const elevation = Math.atan2(1 - y / (h * 0.5), camera.projectionMatrix.elements[5]) - pitch
@@ -209,7 +222,8 @@ export class LiteRenderer {
     const out = this.projected
     const w = this.w * 0.5,
       h = this.h * 0.5
-    for (let i = 0; i < P.length; i += 3) {
+    const length = g.userData.positionLength ?? P.length
+    for (let i = 0; i < length; i += 3) {
       const x = P[i],
         y = P[i + 1],
         z = P[i + 2]
@@ -218,6 +232,7 @@ export class LiteRenderer {
       out[i + 2] = e[3] * x + e[7] * y + e[11] * z + e[15]
     }
     this.cleared = material.userData.cleared
+    this.streetMask = !!material.userData.streetMask
     const tex = texture(material.map || undefined),
       toon = !!(material as unknown as T.MeshToonMaterial).isMeshToonMaterial,
       lit = !!material.isMeshLambertMaterial || toon,
@@ -480,7 +495,15 @@ export class LiteRenderer {
             (((rgba[n + 1] * green + fog * 238 * 256) >>> 16) << 8) |
             ((rgba[n] * red + fog * 193 * 256) >>> 16)
           if (this.cleared && rgba[n + 1] > rgba[n + 2] * 0.963) {
-            const gain = this.cleared(A, B) * 0.0032
+            const x = this.streetX,
+              z = this.streetZ
+            const gain =
+              (this.streetMask
+                ? this.cleared(
+                    (x.x * col + x.y * row + x.z) / iz + x.w,
+                    (z.x * col + z.y * row + z.z) / iz + z.w,
+                  )
+                : this.cleared(A, B)) * 0.0032
             if (gain > 0) {
               const org = pixels[off],
                 mix = 1 - gain

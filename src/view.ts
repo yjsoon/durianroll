@@ -834,6 +834,7 @@ export class View {
     )
     if (cut) this.map.horizonCells.select(this.map.horizon, cam, this.fog.far)
     this.map.roofline.select(cam, shadows, cut)
+    this.map.districtRoads.select(cam)
     this.map.cover(cam.position, this.shell.position, d, cut)
     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
     this.map.rows.select(cam, shadows)
