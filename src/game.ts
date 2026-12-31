@@ -42,7 +42,7 @@ import { measureIsland, landingRadius, islandGain, finalSize, type Island } from
 import { Pavements } from './pavements'
 import { postHeight } from './signs'
 import { celebration } from './finale'
-import { clamp, segDist, type Pt } from './geo'
+import { clamp, segDist, inPoly, offsetLine, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { opening } from './stock'
 import { moveTraffic, giveWay } from './lanes'
@@ -1356,12 +1356,24 @@ export const marketSites = (): Item[] => [
 
 // Roads over water mask the wake. Walkable openings have their own
 // geometry so an adjacent road never disables a building collision.
+const pavementCell = 32
+type PavementStrip = {
+  id: string
+  x: number
+  z: number
+  c: number
+  s: number
+  along: number
+  across: number
+  corners?: Pt[]
+}
+
 export class PassageIndex {
-  cells = new Map<number, [number, Pt, Pt, string][]>()
+  cells = new Map<number, PavementStrip[]>()
   private sources = new Map<string, Set<number>>()
   remove(id: string) {
     for (const k of this.sources.get(id) || []) {
-      const keep = this.cells.get(k)!.filter((part) => part[3] !== id)
+      const keep = this.cells.get(k)!.filter((part) => part.id !== id)
       if (keep.length) this.cells.set(k, keep)
       else this.cells.delete(k)
     }
@@ -1369,43 +1381,79 @@ export class PassageIndex {
   }
   add(roads: Chunk['r'], id = '') {
     if (id && !this.sources.has(id)) this.sources.set(id, new Set())
+    const source = this.sources.get(id)
     walkways(id, roads)
     for (const road of roads) {
       if (aboveWater(road)) continue
       const [width, , line] = road
-      const w = Math.max(0.36, width * 0.275)
+      // Footways follow the same mitred bends as promenade.footway.
+      // The far more numerous roads are simple rectangles including
+      // the 1.18 m verge and 0.5 m end overlap in map.strip.
+      let left: Pt[] | undefined, right: Pt[] | undefined
+      if (road.foot) {
+        const path: Pt[] = []
+        for (let i = 0; i < line.length; i += 2) path.push([line[i], line[i + 1]])
+        left = offsetLine(path, -width / 2)
+        right = offsetLine(path, width / 2)
+      }
       for (let i = 2; i < line.length; i += 2) {
-        const a: Pt = [line[i - 2], line[i - 1]],
-          b: Pt = [line[i], line[i + 1]]
-        const seg: [number, Pt, Pt, string] = [w, a, b, id]
+        const dx = line[i] - line[i - 2],
+          dz = line[i + 1] - line[i - 1]
+        const length = Math.sqrt(dx * dx + dz * dz)
+        if (length < 0.2 && !road.foot) continue
+        const x = line[i - 2] + dx * 0.5,
+          z = line[i - 1] + dz * 0.5
+        const c = dx / (length || 1),
+          s = dz / (length || 1)
+        const along = length * 0.5 + 0.5,
+          across = width * 0.5 + 1.18
+        let radiusX = Math.abs(c) * along + Math.abs(s) * across
+        let radiusZ = Math.abs(s) * along + Math.abs(c) * across
+        let corners: Pt[] | undefined
+        if (left && right) {
+          const j = i / 2
+          corners = [left[j - 1], left[j], right[j], right[j - 1]]
+          for (const p of corners) {
+            radiusX = Math.max(radiusX, Math.abs(x - p[0]))
+            radiusZ = Math.max(radiusZ, Math.abs(z - p[1]))
+          }
+        }
+        const part = { id, x, z, c, s, along, across, corners }
         for (
-          let c = Math.floor((Math.min(a[0], b[0]) - w) / 16);
-          c <= Math.floor((Math.max(a[0], b[0]) + w) / 16);
-          c++
+          let u = Math.floor((x - radiusX) / pavementCell);
+          u <= Math.floor((x + radiusX) / pavementCell);
+          u++
         )
           for (
-            let r = Math.floor((Math.min(a[1], b[1]) - w) / 16);
-            r <= Math.floor((Math.max(a[1], b[1]) + w) / 16);
-            r++
+            let v = Math.floor((z - radiusZ) / pavementCell);
+            v <= Math.floor((z + radiusZ) / pavementCell);
+            v++
           ) {
-            const key = c * 1e4 + r
-            if (!this.cells.has(key)) this.cells.set(key, [])
-            this.cells.get(key)!.push(seg)
-            if (id) this.sources.get(id)!.add(key)
+            const key = u * 1e4 + v
+            const list = this.cells.get(key)
+            if (list) list.push(part)
+            else this.cells.set(key, [part])
+            source?.add(key)
           }
       }
     }
   }
   has(x: number, z: number) {
-    const list = this.cells.get(Math.floor(x / 16) * 1e4 + Math.floor(z / 16))
+    const list = this.cells.get(Math.floor(x / pavementCell) * 1e4 + Math.floor(z / pavementCell))
     if (!list) return false
-    for (const [w, a, b] of list) {
-      const dx = b[0] - a[0],
-        dz = b[1] - a[1]
-      const f = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1)
-      const u = a[0] + dx * f,
-        v = a[1] + dz * f
-      if ((x - u) ** 2 + (z - v) ** 2 < w * w) return true
+    for (let i = 0; i < list.length; i++) {
+      const part = list[i]
+      if (part.corners) {
+        if (inPoly(x, z, part.corners)) return true
+        continue
+      }
+      const dx = x - part.x,
+        dz = z - part.z
+      if (
+        Math.abs(dx * part.s - dz * part.c) <= part.across &&
+        Math.abs(dx * part.c + dz * part.s) <= part.along
+      )
+        return true
     }
     return false
   }

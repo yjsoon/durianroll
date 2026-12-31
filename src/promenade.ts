@@ -8,29 +8,20 @@ import type { Passage } from './passages'
 import { corridor } from './habitats'
 import { cub, planter, instant, postcard, charm } from './bay-souvenirs'
 import { lotusPools } from './lotus-pools'
+import {
+  shore,
+  pier,
+  east,
+  inside,
+  outside,
+  photoDeck,
+  photoShore,
+  photoApron,
+  quayApron,
+  esplanadeSlab,
+  bayfrontSlab,
+} from './marina-shore'
 
-// Marina Reservoir r9542146 and floating pontoon w1169523072, from
-// public/map/0_-1.bin. North of ArtScience Museum, +z is the land side.
-// The pier's outer corners have their own edge, not a diagonal shortcut.
-const shore: Pt[] = [
-  [300.2, -121.1],
-  [301.7, -134.8],
-  [306.5, -148.3],
-  [314.2, -163],
-  [322.9, -173],
-  [333.6, -183.3],
-  [347.2, -190.6],
-  [359.8, -196.4],
-  [375.7, -199.5],
-  [389.5, -200.1],
-  [404.4, -197.1],
-  [428, -189.1],
-  [467.8, -176],
-  [466.3, -171.2],
-  [480.1, -166.9],
-]
-const pier: Pt[] = [shore[11], [429.5, -193.5], [469.3, -180.3], shore[12]]
-const east: Pt[] = [...shore.slice(12), [515.8, -155.9]]
 const palms = [
   [330.2, -171.45, 8.1],
   [370, -183.1, 7.63],
@@ -277,21 +268,10 @@ function lilyPonds(a: Art, fill: Fill) {
 }
 
 export function promenadeFloor(a: Art, fill: Fill) {
-  // Timber walk w620580650. Flare the western entrance towards the
-  // garden, then narrow the last span past the shelter by the pontoon.
-  const outside = shore.slice(2, 13)
-  const inside = offsetLine(outside, 6.9)
-  inside[0] = [318, -149.8]
-  inside[1] = [323, -158.4]
-  inside[3] = [337, -178.6]
-  inside[4] = [349, -185.3]
-  inside[5] = [361, -189.3]
-  inside[9] = [426.2, -183.4]
-  inside[10] = [447.9, -177.37]
-  outside[10] = point(shore[11], shore[12], 0.56)
-  // Turn inland around the ramp, then carry the boards under the bridge.
-  outside.push([461.25, -170.46], [515.45, -152.6])
-  inside.push([458.57, -165.88], [513.9, -147.93])
+  // Back the timber and fill the gap between the coarse shoreline
+  // and the concrete lip at the two ends.
+  fill(a, [bayfrontSlab.flat()], 0xd2c7ae, -0.058)
+  fill(a, [quayApron.flat()], 0xddd4c5, -0.058)
   boards(a, outside, inside)
   boards(a, [pier[1], pier[2]], [pier[0], pier[3]], true)
   coping(a, shore.slice(0, 12), false)
@@ -563,22 +543,6 @@ export function sunShelter(plan: Passage, footprint: Pt[], x: number, z: number,
   return group
 }
 
-// The western deck follows the game's Marina Reservoir waterline.
-// Its north, east and south faces form a viewing balcony. Leave an
-// unrailed stretch at the spout so a small durian can enter the bay.
-const photoDeck: Pt[] = [
-  [-148, -230],
-  [-130, -214],
-  [-138, -207],
-  [-154, -220],
-  [-164, -217],
-]
-const photoShore: Pt[] = [
-  [-164, -217],
-  [-160, -185],
-  [-152, -179],
-  [-168, -146],
-]
 const shade: [number, number, number][] = [
   [-185, -172, 8.42],
   [-201, -181, 9.3],
@@ -593,51 +557,9 @@ const shade: [number, number, number][] = [
 export function merlionFloor(a: Art, fill: Fill) {
   // Local light granite paving with curved fan inlays. The threshold
   // and sightlines at the four openings stay free of extra geometry.
-  fill(
-    a,
-    [
-      [
-        -181,
-        -215,
-        -171,
-        -221,
-        -148,
-        -230,
-        -130,
-        -214,
-        -138,
-        -207,
-        -154,
-        -220,
-        ...photoShore.slice(0, 3).flat(),
-        -160,
-        -162,
-        -172,
-        -156,
-        -193,
-        -170,
-        -203,
-        -184,
-        -203,
-        -202,
-        -189,
-        -208.5,
-      ],
-    ],
-    0xe0d3c1,
-    -0.0333,
-  )
-  boards(
-    a,
-    [
-      [-148, -230],
-      [-130, -214],
-    ],
-    [
-      [-154, -220],
-      [-138, -207],
-    ],
-  )
+  fill(a, [esplanadeSlab.flat()], 0xd2c7ae, -0.058)
+  fill(a, [photoApron.flat()], 0xe0d3c1, -0.0333)
+  boards(a, [photoDeck[0], photoDeck[1]], [photoDeck[3], photoDeck[2]])
   coping(a, photoDeck, false)
   coping(a, photoShore.slice(0, 3), false)
   const joint = (
