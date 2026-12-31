@@ -1,0 +1,54 @@
+{
+  "source": "LTA DataMall BusStops and BusRoutes via SG Bus Data, accessed 2026-12-31",
+  "licence": "https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html",
+  "urls": {
+    "stops": "https://raw.githubusercontent.com/cheeaun/sgbusdata/f0a21cb91f57a3949088f128cc2d30f5cdf0abec/data/v1/raw/bus-stops.datamall.json",
+    "routes": "https://raw.githubusercontent.com/cheeaun/sgbusdata/f0a21cb91f57a3949088f128cc2d30f5cdf0abec/data/v1/raw/bus-routes.datamall.json"
+  },
+  "lifeSha256": "eca1b8d70415408995ccc6a9a618e5c1380891b259726b5a9c485c439e477a42",
+  "areas": {
+    "Tiong Bahru": [
+      -3700,
+      -1900,
+      -800,
+      550
+    ],
+    "Orchard": [
+      -3500,
+      -650,
+      -2600,
+      -1200
+    ],
+    "Marina Bay": [
+      -850,
+      1250,
+      -950,
+      1250
+    ]
+  },
+  "counts": {
+    "Tiong Bahru": {
+      "gameStops": 39,
+      "sourceStops": 39,
+      "listings": 282,
+      "choices": 280,
+      "defaults": 39
+    },
+    "Orchard": {
+      "gameStops": 46,
+      "sourceStops": 46,
+      "listings": 579,
+      "choices": 512,
+      "defaults": 43
+    },
+    "Marina Bay": {
+      "gameStops": 44,
+      "sourceStops": 44,
+      "listings": 604,
+      "choices": 466,
+      "defaults": 38
+    }
+  },
+  "mismatchCount": 0,
+  "mismatches": []
+}
