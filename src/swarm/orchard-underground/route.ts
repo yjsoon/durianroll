@@ -26,6 +26,9 @@ export const height = (s: number) => {
 export const aisle = [-3.3, 0, 3.3]
 export const posts = [-4.55, -2.05, -1.25, 1.25, 2.05, 4.55]
 export const pillars = [13, 23, 38, 44, 61, 73, 90, 96, 111, 121]
+// On B4 the left travelator occupies x = -4.2 … -1.4. Keep both belts
+// and the lift approach clear even at the maximum admitted diameter.
+export const pillarX = (s: number) => (s === 61 || s === 73 ? 5.02 : 2.72)
 export const partition = [
   [-3.62, 4.76],
   [1.72, 0.96],
@@ -69,7 +72,7 @@ const finds = [
   piece('photo', instant, 0, 113),
   piece('pass', card, 0, 121),
   piece('welcome', tissue, 0, 132),
-  piece('umbrella', stones + 4, 2.5, 63),
+  piece('waffle', stones + 7, liftX, 63),
 ]
 
 export class Service {
@@ -83,6 +86,7 @@ export class Service {
   dwell = 0
   period = 0
   holding = 0
+  clearing = 0
   constructor(
     readonly id: number,
     readonly side: number,
@@ -99,7 +103,7 @@ export class Service {
     this.period = (this.line.line === 'NS' ? 10 : 12) * (rush ? 1 : 1.65)
     this.dwell = rush ? 4.8 : 7.2
     this.phase = (this.id * 3.7) % this.period
-    this.holding = 0
+    this.holding = this.clearing = 0
   }
   get open() {
     return smooth(0, 0.58, Math.min(this.phase, this.dwell - this.phase))
@@ -216,6 +220,7 @@ export class Route {
     this.inside = true
     this.entry = this.reverse ? 134 : 0
     this.paid = this.transfer = this.raced = false
+    this.belt = this.reverse ? -1 : 1
     this.rides = this.raceEnd = 0
     this.gate.fill(0)
     this.until = 0
@@ -230,12 +235,13 @@ export class Route {
     this.place(g, p.x, -p.z, yaw + Math.PI)
     this.inside = this.paid = this.exitRequested = false
     this.away = this.ride = this.lift = undefined
+    this.travel = this.raceEnd = this.until = 0
     if (finished && this.rides && this.transfer && Math.abs(this.s - this.entry) > 130) {
       this.completed = true
       this.runs++
       this.award(g, this.reverse ? 'return' : 'out', 'Orchard round trip!', 500)
       this.reverse = !this.reverse
-    }
+    } else if (!finished) this.say('Exit 7 · Kept your haul', 'lift')
   }
   private wall(g: Game, x: number, s: number, w: number, l: number) {
     if (Math.abs(g.x - x) > w / 2 + g.d || Math.abs(g.z + s) > l / 2 + g.d) return
@@ -264,21 +270,58 @@ export class Route {
     const near = Math.abs(u) < 10 && !this.ride && (!this.away || this.away === t)
     const remaining = t.dwell - t.phase
     // Hold both leaves together, then ease a stalled passenger to their nearer side.
+    // Once a held doorway is clear, finish closing it. Continuous input
+    // against a jamb must not repeatedly restart the same safety hold.
+    if (t.clearing && near) {
+      const sign = t.clearing
+      const gap = g.d / 2 + (sign > 0 ? 0.2 : 0.12)
+      if (sign * x < gap) {
+        g.x = side * (edge + sign * gap)
+        if (sign * side * g.vx < 0) g.vx = 0
+      }
+    }
     const obstructed =
       near &&
-      Math.abs(x) < g.d / 2 + 0.1 &&
+      !t.clearing &&
+      x > -g.d / 2 - 0.12 &&
+      x < g.d / 2 + 0.2 &&
       remaining > 0 &&
       remaining < 0.58 + dt &&
       doors.some((z) => Math.abs(u - z) < 0.9)
     if (obstructed) {
       t.phase = Math.max(t.dwell - 0.58, t.phase - dt)
       t.holding += dt
-      if (t.holding > 0.55) g.x += side * Math.sign(x || -1) * dt * 1.9
+      if (t.holding > 0.55) {
+        const sign = Math.sign(x || -1)
+        const gap = g.d / 2 + (sign > 0 ? 0.2 : 0.12)
+        const distance = Math.min(gap, Math.abs(x) + 1.9 * dt)
+        if (sign * side * g.vx < 0) g.vx = 0
+        g.x = side * (edge + sign * distance)
+        if (distance >= gap) t.clearing = sign
+      }
+      // Keep the sprint countdown in sync with a safety hold on its train.
+      if (
+        !this.away &&
+        this.raceEnd >= this.time &&
+        this.raceEnd < this.time + 1 &&
+        t === this.services[this.reverse ? 0 : 3]
+      )
+        this.raceEnd += dt + (t.dwell - t.phase) - remaining
     } else {
+      if (t.holding && !t.clearing) t.clearing = Math.sign(x || -1)
       t.holding = 0
       t.phase = (t.phase + dt) % t.period
+      if (!near || t.phase >= t.dwell) t.clearing = 0
     }
     if (!near) return
+    // When a sideways input catches the lip of an open door, slide towards
+    // the opening. Do not pull a passenger walking along the platform.
+    if (t.open > 0.85 && !t.clearing && Math.abs(x) < 1 && x * side * g.vx < 0 && Math.abs(g.vz) < 0.45) {
+      for (const door of doors) {
+        const miss = u - door
+        if (Math.abs(miss) < 1.3 && Math.abs(miss) + g.d / 2 > 0.84) g.z += Math.sign(miss) * dt * 1.25
+      }
+    }
     if (remaining > 1.45 && t.dwell - t.phase <= 1.45 && x > -3) this.sound('closing')
     if (remaining > 0 && t.phase >= t.dwell) {
       if (x > 0) {
@@ -294,7 +337,9 @@ export class Route {
           this.raced = true
           this.award(g, 'sprint', 'Beat the departure!', 300)
         }
-      } else if (x > -1.3) this.say('Missed it? Next train coming.', 'miss')
+      } else if (this.away)
+        this.say(`Missed it? ${t.letter} to Orchard in ${Math.ceil(t.period - t.phase)} s`, 'miss')
+      else if (x > -1.3) this.say('Missed it? Next train coming.', 'miss')
     }
   }
   private platform(g: Game, t: Service) {
@@ -303,15 +348,17 @@ export class Route {
     const open = this.ride || (this.away && this.away !== t) ? 0 : t.open
     if (Math.abs(g.x - pos) < 1) {
       for (const [u, w] of screens) this.wall(g, pos, centre + u, 0.22, w)
+      // The sliding car leaves sit just behind the platform screens.
       for (const u of doors)
-        for (const h of [-1, 1]) this.wall(g, pos, centre + u + h * (0.45 + 0.9 * open), 0.22, 0.9)
+        for (const h of [-1, 1])
+          this.wall(g, pos + side * 0.04, centre + u + h * (0.45 + 0.9 * open), 0.3, 0.9)
     }
     if (side * g.x > edge) {
       this.wall(g, pos + side * 3.12, centre, 0.2, 19)
       for (const [offset, span] of screens) {
-        for (const rail of [0.36, 2.74]) this.wall(g, pos + side * rail, centre + offset, 0.58, span - 0.22)
+        for (const rail of [0.33, 2.87]) this.wall(g, pos + side * rail, centre + offset, 0.58, span - 0.2)
       }
-      for (const end of [-1, 1]) this.wall(g, pos + side * 1.6, centre + end * 8.5, 3.2, 0.2)
+      for (const end of [-1, 1]) this.wall(g, pos + side * 1.6, centre + end * 8.47, 3.2, 0.2)
     }
   }
   private circulation(g: Game, dt: number) {
@@ -342,7 +389,6 @@ export class Route {
       for (const x of aisle)
         for (const sign of [-1, 1]) this.wall(g, x + sign * (0.52 + this.gate[i] * 1.04), at, 1.04, 0.13)
     }
-    for (const at of pillars) for (const sign of [-1, 1]) this.wall(g, sign * 2.72, at, 0.74, 0.74)
     for (const at of [18, 116])
       for (const sign of [-1, 1]) {
         this.wall(g, sign * 5.39, at - 4.85, 1.22, 4.8)
@@ -355,10 +401,16 @@ export class Route {
     }
   }
   belt = 1
+  present(p: (typeof finds)[number]) {
+    const train = this.services.find((t) => t.cabin === p)
+    return train
+      ? this.ride === train || (!this.ride && (!this.away || this.away === train) && !train.shift)
+      : !this.ride && !this.away
+  }
   private collect(g: Game) {
     for (const p of this.pieces) {
       if (Math.hypot(g.x - p.x, g.z - p.z) > g.d * 0.5 + p.r + 0.075 || !g.eligible(p)) continue
-      if ((this.away || this.ride) && finds.includes(p)) continue
+      if (!this.present(p)) continue
       g.take(p)
       if (lost.includes(p.k)) {
         const before = this.found.size
@@ -410,8 +462,10 @@ export class Route {
       return true
     }
     if (!this.away && !this.ride) this.circulation(g, dt)
-    const at = this.away || this.ride
-    if (at) g.z = clamp(g.z, -at.centre - 8.45 + g.d / 2, -at.centre + 8.45 - g.d / 2)
+    if (!this.ride) {
+      for (const at of pillars) for (const sign of [-1, 1]) this.wall(g, sign * pillarX(at), at, 0.76, 0.76)
+      if (this.away) for (const end of [-1, 1]) this.wall(g, 0, this.away.centre + end * 8.47, 12, 0.14)
+    }
     const platform = centres.find((c) => Math.abs(-g.z - c) < 9)
     if (platform) {
       for (const t of this.services) if (t.centre === platform) this.platform(g, t)
@@ -430,7 +484,9 @@ export class Route {
       const distance = Math.abs(this.s - this.entry)
       if (this.rush && distance > 67 && !this.raceEnd) {
         const target = this.services[this.reverse ? 0 : 3]
-        this.raceEnd = this.time + target.until + (target.until < 8 ? target.period : 0)
+        // Allow a clean boost from the link to the centre door, including
+        // braking, turning and rolling fully through the screen.
+        this.raceEnd = this.time + target.until + (target.until < 10 ? target.period : 0)
       }
       if (distance > 85 && !this.transfer) {
         this.transfer = true

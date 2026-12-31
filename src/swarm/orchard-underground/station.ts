@@ -10,6 +10,7 @@ import {
   height,
   liftX,
   partition,
+  pillarX,
   pillars,
   posts,
   ramps,
@@ -361,6 +362,7 @@ class Train {
   leaves: T.Mesh[] = []
   platformSign: T.Mesh
   stopSign: T.Mesh
+  ends: T.Mesh[] = []
   cabinSigns: T.Mesh[] = []
   constructor(
     readonly t: Service,
@@ -428,19 +430,26 @@ class Train {
       tint,
       'Return  ·  Orchard',
     )
-    for (const z of [-5.5, 5.5])
-      b.put(
-        this.platform,
-        -side * 0.17,
-        2.58,
-        z,
-        -side * half,
-        3.34,
-        t.line.code,
-        'Orchard',
-        tint,
-        '乌节  ·  ' + letter,
+    for (const z of [-5.5, 5.5]) {
+      this.ends.push(
+        b.put(
+          this.platform,
+          -side * 0.17,
+          2.58,
+          z,
+          -side * half,
+          3.34,
+          t.line.code,
+          'Orchard',
+          tint,
+          '乌节  ·  ' + letter,
+        ),
       )
+      const end = this.stopSign.clone()
+      end.position.z = z
+      this.platform.add(end)
+      this.ends.push(end)
+    }
     for (const h of both) {
       car.box(0x287081, side * 1.6, 1.12, h * 8.55, 3.1, 2.24, 0.13)
       car.box(dark, side * 1.6, 1.16, h * 8.46, 1.45, 2.22, 0.09)
@@ -483,12 +492,13 @@ class Train {
       away = !!r.away
     const other = (r.ride || r.away) && !riding && r.away !== t
     this.car.visible = !other && Math.abs(r.s - t.centre) < 18
-    this.platform.visible = Math.abs(r.s - t.centre) < 18
+    this.platform.visible = (!r.ride || riding) && Math.abs(r.s - t.centre) < 18
     if (!this.platform.visible) return
     const atStop = riding && r.progress > 0.5 ? !away : away
-    this.platformSign.visible = !atStop
-    this.stopSign.visible = atStop
-    this.cabinSigns.forEach((board, i) => (board.visible = (i % 2 === 1) === (riding ? !away : away)))
+    this.platformSign.visible = !other && !atStop
+    this.stopSign.visible = !other && atStop
+    this.ends.forEach((board, i) => (board.visible = !other && (i % 2 === 1) === atStop))
+    this.cabinSigns.forEach((board, i) => (board.visible = (i % 2 === 1) === !away))
     this.car.position.z = -t.centre + (riding ? 0 : t.shift * (away ? -1 : 1))
     this.platform.position.z = -t.centre
     if (riding) {
@@ -513,6 +523,8 @@ export class Station {
   private lift = new T.Group()
   private liftDoors: T.Mesh[] = []
   private endcaps = new T.Group()
+  private orchardSigns: T.Group[] = []
+  private returnSigns: T.Group[] = []
   constructor(r: Route) {
     const b = this.boards
     for (const [from, to] of groups) {
@@ -524,15 +536,18 @@ export class Station {
       room.position.set(0, height(s), -s)
       tiles(a, len, colour(s), train)
       for (const p of pillars)
-        if (p > from && p < to) for (const h of both) pillar(a, h * 2.72, s - p, colour(s))
+        if (p > from && p < to) for (const h of both) pillar(a, h * pillarX(p), s - p, colour(s))
       if (gates.includes(s)) hall(a, room, b, s, this.leaves)
       if (s === 67) orchard(a, room, b, this.belts)
-      if (train)
+      if (train) {
+        const signs = new T.Group()
+        room.add(signs)
+        this.orchardSigns.push(signs)
         for (const h of both) {
           const teSide = s > 67,
             onward = h > 0 !== teSide
           b.put(
-            room,
+            signs,
             0,
             2.91,
             h * 2.2,
@@ -544,13 +559,54 @@ export class Station {
             onward ? 'B4   ·   Tukar laluan' : 'ION Orchard  ·  Keluar',
           )
           const t = r.services.find((t) => t.centre === s && t.side === h)!
-          b.put(room, h * 3.8, 2.54, 0.025, 0, 2.68, t.letter, t.stop.next, colour(s), t.stop.terminus)
-          b.put(room, h * 3.8, 2.54, -0.025, Math.PI, 2.68, t.letter, t.stop.next, colour(s), t.stop.terminus)
+          const back = new T.Group()
+          room.add(back)
+          this.returnSigns[t.id - 1] = back
+          for (const side of both) {
+            const angle = side > 0 ? 0 : Math.PI
+            b.put(
+              signs,
+              h * 3.8,
+              2.54,
+              side * 0.025,
+              angle,
+              2.68,
+              t.letter,
+              t.stop.next,
+              colour(s),
+              t.stop.terminus,
+            )
+            b.put(
+              back,
+              h * 3.8,
+              2.54,
+              side * 0.025,
+              angle,
+              2.68,
+              t.letter,
+              'Orchard',
+              colour(s),
+              'Return train',
+            )
+            b.put(
+              back,
+              0,
+              2.91,
+              side * 2.2,
+              angle,
+              3.76,
+              t.letter,
+              side === h ? 'Orchard  →' : '←  Orchard',
+              colour(s),
+              t.stop.next,
+            )
+          }
           a.box(dark, h * 3.8, 2.54, 0, 2.72, 0.66, 0.04)
           a.box(steel, h * 3.8, 3.36, 0, 0.07, 1.06, 0.06)
           a.ground(yellow, h * 2.7, 0.009, 0, 5, 0.31)
           a.box(0x173653, 9.26 * h, 1.6, 0, 0.14, 4.8, 21)
         }
+      }
       if (s === 0 || s === 134) {
         const side = s === 0 ? 1 : -1
         a.box(sky, 0, 1.9, side * 3.9, 12, 4, 0.2)
@@ -630,6 +686,8 @@ export class Station {
         !r.ride
     }
     this.endcaps.visible = !!r.away && !r.ride
+    for (const group of this.orchardSigns) group.visible = !r.away
+    this.returnSigns.forEach((group, i) => (group.visible = r.away?.id === i + 1))
     if (r.away) this.endcaps.position.set(0, height(r.away.centre), -r.away.centre)
     this.leaves.forEach((m, i) => (m.position.x = (i % 2 ? 1 : -1) * (0.52 + 1.04 * r.gate[i >> 1])))
     this.belts.forEach((m, i) => {

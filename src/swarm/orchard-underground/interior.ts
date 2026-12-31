@@ -177,7 +177,9 @@ export class Interior {
       camera = v.camera,
       d = (v.d += (g.d - v.d) * (1 - Math.exp(-9 * dt)))
     const floor = r.floor(g.x)
-    const cab = r.lift || Math.abs(g.x) > 5.77
+    const platform = r.services.find((t) => Math.abs(r.s - t.centre) < 9 && t.side * g.x > 0)
+    const car = platform && Math.abs(g.x) > platform.edge ? platform : undefined
+    const cab = r.lift || car
     const pitch = clamp(0.44 + v.tilt, 0.16, 1.14),
       ux = Math.sin(g.yaw),
       uz = Math.cos(g.yaw)
@@ -189,10 +191,20 @@ export class Interior {
     const lens = clamp(0.53 * d + reach * Math.sin(pitch) - slope * uz * dist, 0.74, cab ? 2.09 : 3.15)
     // A physical wall behind the camera shortens the boom. At contact, lift
     // the eye and rely on the game's sightline cut for small posts and riders.
-    const bounds = r.lift ? [2.27, 4.33] : cab ? (g.x > 0 ? [5.8, 8.79] : [-8.79, -5.8]) : [-5.8, 5.8]
+    const edge = platform ? platform.edge - 0.19 : 5.8
+    const bounds = r.lift
+      ? [2.4, 4.2]
+      : car
+        ? g.x > 0
+          ? [car.edge + 0.29, car.edge + 2.92]
+          : [-car.edge - 2.92, -car.edge - 0.29]
+        : [-edge, edge]
     if (Math.abs(ux) > 0.001)
       dist = Math.min(dist, Math.max(0.12, ((ux > 0 ? bounds[0] : bounds[1]) - g.x) / -ux))
     if (r.lift) dist = Math.min(0.87, dist)
+    const enclosed = car || r.away
+    if (enclosed && Math.abs(uz) > 0.001)
+      dist = Math.min(dist, Math.max(0.12, (r.s - enclosed.centre + Math.sign(uz) * 8.23) / uz))
     const y = floor + Math.max(lens, dist < 1.4 ? 1.45 : 0)
     camera.position.set(g.x - ux * dist, y, g.z + uz * dist)
     camera.lookAt(
@@ -207,18 +219,13 @@ export class Interior {
     this.station.update(r)
     this.crowd.update(v, r)
     for (const [i, p] of r.pieces.entries()) {
-      const obj = this.pickups[i],
-        train = r.services.find((t) => t.cabin === p)
-      obj.visible =
-        !g.taken.has(p.id) &&
-        Math.abs(g.z - p.z) < 12 &&
-        (train
-          ? r.ride === train || (!r.ride && (!r.away || r.away === train) && !train.shift)
-          : !r.ride && !r.away)
+      const obj = this.pickups[i]
+      obj.visible = !g.taken.has(p.id) && Math.abs(g.z - p.z) < 12 && r.present(p)
       if (obj.visible) obj.children[1].scale.setScalar(g.steady ? 1 : 1 + 0.1 * Math.sin(time * 5))
     }
     v.crest = floor
     v.grounding.floor = floor + 0.032
+    v.grounding.slopeX = 0
     v.grounding.slopeZ = -slope
     v.shadow.position.set(g.x, floor + 0.073, g.z)
     v.shadow.rotation.set(Math.atan(slope), 0, 0)

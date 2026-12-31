@@ -85,6 +85,31 @@ for (const hz of [12, 30, 60]) {
 }
 run(60, false, false, 20)
 
+// A single unmodified roll can collect all platform, train and B4 items.
+{
+  const { g, r, rollTo, until } = player(30)
+  until(() => r.inside, 0, 0)
+  for (const t of r.services) {
+    if (t.id === 3) {
+      rollTo(0, 57)
+      rollTo(3.3, 57)
+      rollTo(3.3, 63)
+      rollTo(3.3, 57)
+      rollTo(0, 57)
+    }
+    rollTo(0, t.centre)
+    rollTo(t.cabin.x, t.centre)
+    until(() => r.rides === 2 * t.id, t.cabin.x, t.centre, 34)
+    rollTo(0, t.centre)
+  }
+  until(() => !r.inside, 0, 136, 22)
+  assert.deepEqual(
+    r.pieces.filter((p) => !g.taken.has(p.id)).map((p) => p.id),
+    [],
+  )
+  assert.ok(r.completed && r.runs === 1)
+}
+
 // Take the side aisle through all six lifts. Clear the column before turning in.
 for (const diameter of [0.6, clearance]) {
   const { g, r, rollTo, until } = player(30, diameter)
@@ -100,7 +125,105 @@ for (const diameter of [0.6, clearance]) {
   until(() => !r.inside, 3.73, 136, 30)
   assert.equal(r.lifts, 6)
   assert.equal(r.runs, 1)
+  assert.ok(g.taken.has('orchard-underground/waffle'))
   assert.ok(g.count > 0)
+}
+
+// A wide load can use the whole B4 travelator. At maximum clearance the
+// reserve growth must wait until we roll back onto the street.
+for (const reverse of [false, true]) {
+  const { g, r, rollTo, until } = player(30, clearance)
+  r.reverse = reverse
+  until(() => r.inside, 0, 0)
+  const from = reverse ? 77 : 57,
+    to = 134 - from
+  rollTo(0, from)
+  rollTo(-2.8, from)
+  rollTo(-2.8, to)
+  rollTo(0, to)
+  assert.ok(g.d === clearance && g.bank > 0)
+  until(() => !r.inside, 0, reverse ? -2 : 136, 30)
+  assert.equal(r.runs, 0)
+  g.step(1 / 120, 0, 0, false)
+  assert.ok(g.d > clearance)
+}
+
+// Miss the first return on every service. Endcaps, pillars and the
+// opposite closed platform must still be solid. No hidden Orchard pickups.
+for (const id of [1, 2, 3, 4]) {
+  const { g, r, until, rollTo } = player(30, id % 2 ? clearance : start.d)
+  r.rush = true
+  r.reverse = id > 2
+  until(() => r.inside, 0, 0)
+  const t = r.services[id - 1],
+    { side, centre } = t
+  assert.ok(r.pieces.every((p) => canTake(start.d, p.s)))
+  rollTo(0, centre)
+  rollTo(side * (t.edge + 1.6), centre)
+  assert.ok(g.taken.has(t.cabin.id))
+  until(() => !!r.ride, t.cabin.x, centre)
+  until(() => r.travel > 1.5, 0, centre)
+  assert.ok(side * g.x - g.d / 2 >= t.edge + 0.189)
+  until(() => !!r.away, 0, centre)
+  assert.ok(r.pieces.filter((p) => r.present(p)).every((p) => p === t.cabin))
+  const count = g.count
+  until(() => t.phase > t.dwell, -side * 9, centre)
+  assert.ok(r.away === t && !r.ride)
+  assert.ok(-side * g.x + g.d / 2 < t.edge)
+  assert.ok(r.message.includes(t.letter + ' to Orchard'))
+  rollTo(0, centre)
+  rollTo(0, centre + 3)
+  const stop = r.time + 2
+  until(() => r.time > stop, 5, centre + 3)
+  assert.ok(g.x > 1.7 && g.x + g.d / 2 <= 2.341)
+  rollTo(0, centre + 3)
+  const turn = r.time + 3
+  until(() => r.time >= turn, 0, centre + 12)
+  assert.ok(r.s > centre + 7 && r.s + g.d / 2 <= centre + 8.401)
+  assert.equal(g.count, count)
+  rollTo(0, centre)
+  rollTo(t.cabin.x, centre)
+  until(() => r.rides === 2, t.cabin.x, centre, 18)
+  rollTo(0, centre)
+  assert.ok(!r.ride && !r.away)
+}
+
+// Real digital input: approach the edge of the centre door, then hold one
+// sideways key. The lip of an open door guides the roll, solid glass doesn't.
+for (const diameter of [start.d, clearance]) {
+  const { g, r, until, rollTo } = player(60, diameter)
+  until(() => r.inside, 0, 0)
+  rollTo(0, 42.04)
+  for (let j = 0; j < 120 * 24 && !r.ride; j++) g.step(1 / 120, 1, 0, true)
+  assert.equal(r.ride, r.services[1])
+  const before = [g.points, g.count, ...g.taken]
+  r.exitRequested = true
+  g.step(1 / 120, 0, 0, false)
+  assert.ok(!r.inside && !r.ride && !r.lift && !r.away && !r.completed)
+  assert.equal(r.travel + r.raceEnd + r.runs, 0)
+  assert.deepEqual([g.points, g.count, ...g.taken], before)
+  if (diameter === start.d) {
+    until(() => r.inside, 0, 0)
+    assert.ok(!r.paid && !r.transfer && !r.rides && !r.reverse)
+  }
+}
+
+// Leaning an oversized load against the lip must not hold the train forever.
+{
+  const { g, r, until, rollTo } = player(60, clearance)
+  r.rush = true
+  until(() => r.inside, 0, 0)
+  rollTo(0, 41.81)
+  rollTo(4.9, 41.81)
+  const t = r.services[1]
+  until(() => t.phase < 0.3, 4.9, 41.81)
+  let held = false
+  for (let i = 0; i < 120 * 7; i++) {
+    g.step(1 / 120, 1, 4 * (41.81 - r.s), true)
+    held ||= t.holding > 0
+  }
+  assert.ok(held && t.phase > t.dwell)
+  assert.ok(!r.ride && g.x + g.d / 2 < t.edge)
 }
 
 // Boost squarely into a pillar and into the glass between two platform doors.
