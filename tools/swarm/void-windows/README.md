@@ -1,10 +1,10 @@
 # Void windows
 
-At ordinary night, some homes are up on the low-rise HDB blocks around the durian, and the tubes in their void decks are on.
+At ordinary night, some homes are up on the low- and medium-rise HDB blocks around the durian, and the tubes in their void decks are on.
 
 ![Left: WebGL without the layer. Middle: WebGL with it. Right: Lite with it](proof.webp)
 
-From the top: Blk 231 Ang Mo Kio (1977), the deck of Blk 174 Toa Payoh (1972), Blk 619B Tampines (2021) and Blk 79 Chay Yan Street (1937). The dusk in these images is a stand-in built from the night system's published light levels, because that code was unpushed. Check the colours again under the real one.
+From the top: Blk 231 Ang Mo Kio (1977), the deck of Blk 174 Toa Payoh (1972), Blk 619B Tampines (2021) and Blk 79 Chay Yan Street (1937). These early images used a dusk preview. [Beacon decks](../beacon-decks/README.md) covers the current night lighting and how to capture it.
 
 ## What lights up
 
@@ -13,15 +13,11 @@ From the top: Blk 231 Ang Mo Kio (1977), the deck of Blk 174 Toa Payoh (1972), B
 - Each void-deck lamp is the tube that `deckArt()` already hangs in that bay, plus a soft patch on the slab above it. There are no new fittings and no light sources.
 - About a third of the windows are lit. The choice is a hash of the block and window, so it is the same on every visit, after a reload and on both renderers. Nothing flickers or moves.
 
-"Low-rise" means up to **13 storeys** (`maxStoreys`), the common slab height. Taller neighbours, including Blk 619A at 16 storeys, stay dark in both their windows and decks.
+Blocks light up to **16 storeys**, with fewer homes up above 13. [Beacon decks](../beacon-decks/README.md) sets both numbers and leaves out the walls that face away from the camera. Taller blocks stay dark in both their windows and decks.
 
-## Integrate
+## In the game
 
-```sh
-git apply tools/swarm/void-windows/integrate.patch
-```
-
-The patch adds one call in `View.draw()`, after that frame's cutaways are settled. It reads `(g as Game & { night?: boolean }).night`. When the flag is off, the layer is not created, and an existing one is disposed.
+`View.draw()` updates the layer with the camera position after that frame's cutaways are settled. Daylight removes the layer and disposes its resources.
 
 The layer draws only blocks in `map.details` that are visible that frame, plus 58 and 71. That is what keeps it off the horizon, removes it with a picked-up or hidden block, and drops it once the durian outgrows street scale. On WebGL it takes the wall's own cutaway around the durian. It changes no game state, cargo or save field.
 
@@ -30,12 +26,12 @@ The layer draws only blocks in `map.details` that are visible that frame, plus 5
 | | Limit | Measured |
 | --- | ---: | ---: |
 | Draws, all blocks together | 2 | 2 |
-| Triangles, 60 estates across the island | 16,000 | 10,466 at most |
+| Triangles, 60 estates across the island | 16,000 | 7,856 at most |
 | Textures, downloads, lights, shadow passes | 0 | 0 |
-| Per frame while the same blocks are in view | | about 2 µs |
-| Lighting a whole neighbourhood after a jump | | 30 ms at worst |
+| Per frame while the same blocks are in view | | 2.7 to 3.2 µs in two runs |
+| Lighting a whole neighbourhood after a jump | | 11.9 and 34.5 ms peaks in two runs |
 
-The same 12-second roll through Blk 619B with the flag off and on gave identical positions and 15 identical pickups, with no stalls. Lite raster p50 was 82.5 ms off and 81.1 ms on, which is within noise. These are Node timings on a Linux orb. WebGL ran in software Chromium. **No phone or hardware GPU was tested.**
+The original 12-second roll through Blk 619B with the flag off and on gave identical positions and 15 identical pickups, with no stalls. Lite raster p50 was 82.5 ms off and 81.1 ms on, which is within noise. These are Node timings on a Linux orb. WebGL ran in software Chromium. **No phone or hardware GPU was tested.**
 
 ## Check
 
@@ -43,9 +39,9 @@ The same 12-second roll through Blk 619B with the flag off and on gave identical
 node --import tsx tools/swarm/void-windows/test.ts
 ```
 
-It builds the real map in Node with no browser or server. For seven blocks from 1937 to 2021 it traces every pane back to the pixel painted behind it, and every lens up to its modelled tube. It then hides and picks up each block and checks that none of its light is left.
+It builds the real map in Node with no browser or server. For ten blocks from 1937 to 2021 it traces every pane back to the pixel painted behind it, and every lens up to its modelled tube. It then hides and picks up each block and checks that none of its light is left.
 
-With the patch applied, `play.ts <directory>` repeats the paired roll and `render.sh <vite origin> <directory>` rebuilds `proof.webp`.
+The original preview used `play.ts` and `render.sh`. Use the [Beacon decks checks](../beacon-decks/README.md#checks) for ordinary gameplay and current night renders.
 
 ## Attribution and provenance
 

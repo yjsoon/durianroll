@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { inPoly } from '../../../src/geo'
 import { blockId } from '../../../src/housing'
-import { VoidWindows, light, maxStoreys } from '../../../src/swarm/void-windows'
+import { maxStoreys } from '../../../src/swarm/beacon-decks'
+import { VoidWindows, light } from '../../../src/swarm/void-windows'
 import { Sightline } from '../../../src/sightline'
 import { soffit } from '../../../src/void-deck'
 import { type Sheet, town } from './town'
@@ -127,6 +128,9 @@ const cases = [
   ['560231', '1977 slab', true],
   ['163006', '1993 block', true],
   ['522619', '2021 block', true],
+  ['440076', '1975 slab of 14 storeys', true],
+  ['120115', '1984 slab of 15 storeys', true],
+  ['521619', '2021 block of 16 storeys', true],
   ['162078', '1937 walk-up over a passage', false],
   ['160079', '1937 walk-up', false],
   ['160058', '1938 market flats', false],
@@ -186,12 +190,12 @@ for (const [postal, about, open] of cases) {
 }
 
 // A taller neighbour stays dark, and growing past street scale drops the lot.
-const tall = homes.byPostal.get('521619')!
+const tall = homes.byPostal.get('570269')!
 assert(tall[4] > maxStoreys)
 await visit(tall[8], tall[9])
 assert.equal(light(g, tall[0], map.details.get(tall[0])!), undefined)
 night.update(g, map)
-assert(triangles() > 0, 'Its low-rise neighbours are lit')
+assert(triangles() > 0, 'Its lower neighbours are lit')
 await visit(tall[8], tall[9], 60)
 night.update(g, map)
 assert.equal(drawn().length, 0, 'No detailed blocks, no light')
@@ -203,7 +207,7 @@ const rows = homes.rows.filter((r) => r[4] <= maxStoreys)
 for (let i = 0; i < rows.length; i += Math.floor(rows.length / 60)) {
   await visit(rows[i][8], rows[i][9])
   const start = performance.now()
-  night.update(g, map)
+  night.update(g, map, undefined, new T.Vector3(rows[i][8], 2, rows[i][9]))
   slowest = Math.max(slowest, performance.now() - start)
   assert(drawn().length <= 2)
   most = Math.max(most, triangles())

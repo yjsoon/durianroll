@@ -5,12 +5,10 @@ import { bays, cell, panel, strips } from '../../hdb-windows'
 import { blockId } from '../../housing'
 import type { IslandMap } from '../../map'
 import type { Sightline } from '../../sightline'
+import { facing, maxQuads, maxStoreys, share, strayed } from '../beacon-decks'
 
-/** Blocks above this stay dark. HDB storeys, from the housing records. */
-export const maxStoreys = 13
 // Panes sit this far off the painted wall, in metres.
 const proud = 0.03
-const share = 0.36
 
 // Glass inside one 128 px atlas bay: left edge, width, sashes and the clear
 // spans between lintel, transom and sill. The window frames stay unlit.
@@ -41,7 +39,7 @@ const curtain = new T.Color(0xb9743c),
 /** Quads: four corners each, in the order the shared index expects. */
 type Quads = { p: number[]; c: number[] }
 type Glow = { panes: Quads; wash: Quads }
-type Lit = { root: T.Object3D; glow: Glow; y: number }
+type Lit = { root: T.Object3D; glow: Glow; y: number; panes: number[]; wash: number[] }
 type Corner = [x: number, y: number, z: number]
 
 function add(q: Quads, color: T.Color, corners: Corner[], alpha?: number[]) {
@@ -62,7 +60,7 @@ function chance(...keys: number[]) {
 }
 
 /** Read the painted windows back from the walls that were actually built. */
-function windows(out: Quads, id: number, host: T.Mesh, origin: T.Vector3, outline: Pt[]) {
+function windows(out: Quads, id: number, host: T.Mesh, origin: T.Vector3, outline: Pt[], lit: number) {
   const { position, uv } = host.geometry.attributes
   const estateWall = (host.material as T.MeshLambertMaterial).map!.image.height === strips * cell
   for (let i = 0; i + 3 < position.count; i += 4) {
@@ -99,36 +97,34 @@ function windows(out: Quads, id: number, host: T.Mesh, origin: T.Vector3, outlin
         base = low + floor * step
       // Shops, stores and gates at street level keep their own light.
       if (base < 2) continue
+      // Estate strips leave a gutter for mipmaps; walk-up cells do not.
+      const up = (py: number) => base + step * (estateWall ? (0.925 - py / cell) / 0.86 : 1 - py / cell)
       for (let col = 0; col < cols; col++) {
         const bay = (first + col) % bays
         const shared = strip === panel.corridor || strip === panel.corridor + 1
         const glass = !estateWall ? walkUp : shared ? corridor[bay % 2] : estate[strip]
         if (!glass || (estateWall && strip === panel.corridor + 1 && blinds.includes(bay))) continue
-        if (chance(id, i, floor, col) > share) continue
-        const [x, width, sashes, ...spans] = glass
+        if (chance(id, i, floor, col) > lit) continue
+        const [x, width, sashes] = glass
         const tone = warm[Math.floor(chance(id, i, floor, col, 1) * warm.length)]
         const drawn = Math.floor(chance(id, i, floor, col, 2) * (sashes + 2))
         for (let s = 0; s < sashes; s++) {
-          const across = (px: number) => {
-            const f = (col + px / cell) / cols
-            return flip ? 1 - f : f
-          }
-          const m = across(x + (s * width) / sashes + 1.8),
-            n = across(x + ((s + 1) * width) / sashes - 1.8)
-          const l = Math.min(m, n),
-            r = Math.max(m, n)
-          for (const [top, bottom] of spans) {
-            // Estate strips leave a gutter for mipmaps; walk-up cells do not.
-            const up = (py: number) =>
-              base + step * (estateWall ? (0.925 - py / cell) / 0.86 : 1 - py / cell)
-            const at = (f: number, y: number): Corner => [
-              ax + (bx - ax) * f + nx * proud,
-              y,
-              az + (bz - az) * f + nz * proud,
-            ]
+          const a = (col + (x + (s * width) / sashes + 1.8) / cell) / cols,
+            b = (col + (x + ((s + 1) * width) / sashes - 1.8) / cell) / cols
+          const l = flip ? 1 - b : a,
+            r = flip ? 1 - a : b
+          // No per-corner vectors. A dense estate can have thousands of sashes.
+          const lx = ax + (bx - ax) * l + nx * proud,
+            lz = az + (bz - az) * l + nz * proud,
+            rx = ax + (bx - ax) * r + nx * proud,
+            rz = az + (bz - az) * r + nz * proud
+          const color = s === drawn ? curtain : tone
+          for (let span = 3; span < glass.length; span++) {
+            const [top, bottom] = glass[span] as [number, number]
             const lo = up(bottom),
               hi = up(top)
-            add(out, s === drawn ? curtain : tone, [at(l, lo), at(r, lo), at(l, hi), at(r, hi)])
+            out.p.push(lx, lo, lz, rx, lo, rz, lx, hi, lz, rx, hi, rz)
+            for (let k = 0; k < 4; k++) out.c.push(color.r, color.g, color.b)
           }
         }
       }
@@ -190,7 +186,7 @@ function ceiling(glow: Glow, plan: NonNullable<ReturnType<Game['deck']>>, origin
 // instead of a painted wall. Fractions leave out the bar and teal shutter.
 const sengPoh = [57235, 57247]
 const glazing = new T.Color(0x285562)
-function shutters(out: Quads, id: number, body: T.Mesh, turn: T.Quaternion) {
+function shutters(out: Quads, id: number, body: T.Mesh, turn: T.Quaternion, lit: number) {
   const { position: p, normal, color } = body.geometry.attributes
   for (let i = 0; i + 3 < p.count; i += 4) {
     if (normal.getZ(i) > -0.99 || Math.abs(color.getX(i) - glazing.r) > 1e-6) continue
@@ -201,7 +197,7 @@ function shutters(out: Quads, id: number, body: T.Mesh, turn: T.Quaternion) {
       w = Math.max(...x) - left,
       lo = Math.min(...y) + 0.06,
       hi = Math.max(...y) - 0.06
-    if (lo < 3.5 || w > 1.7 || chance(id, i) > share) continue
+    if (lo < 3.5 || w > 1.7 || chance(id, i) > lit) continue
     const tone = warm[Math.floor(chance(id, i, 1) * warm.length)]
     for (const [from, to] of [
       [0.03, 0.31],
@@ -224,74 +220,120 @@ export function light(g: Game, id: number, root: T.Object3D): Glow | undefined {
   if (!host) return
   const glow: Glow = { panes: { p: [], c: [] }, wash: { p: [], c: [] } }
   if (sengPoh.includes(id)) {
-    shutters(glow.panes, id, host, root.quaternion)
+    shutters(glow.panes, id, host, root.quaternion, share(home[4]))
     return glow
   }
   if (!outline || !host.geometry.attributes.uv) return
-  windows(glow.panes, id, host, root.position, outline)
+  windows(glow.panes, id, host, root.position, outline, share(home[4]))
   const plan = root.userData.revealDeck && g.deck(id)
   if (plan) ceiling(glow, plan, root.position)
   return glow
 }
 
+// Build both draw lists before touching the GPU buffers. The same arrays
+// survive camera moves. Omit whole blocks, furthest first, only if an unusually
+// dense view would exceed the budget. The no-camera reference packs all faces.
+function select(lit: Lit[], eye?: T.Vector3) {
+  let count = 0
+  for (const { glow, root, panes, wash } of lit) {
+    if (eye) {
+      const x = eye.x - root.position.x,
+        y = eye.y - root.position.y,
+        z = eye.z - root.position.z
+      facing(glow.panes.p, x, y, z, panes)
+      facing(glow.wash.p, x, y, z, wash)
+    } else {
+      for (let i = 0; i < glow.panes.p.length / 12; i++) panes[i] = i
+      for (let i = 0; i < glow.wash.p.length / 12; i++) wash[i] = i
+    }
+    count += panes.length + wash.length
+  }
+  if (!eye || count <= maxQuads) return
+  const distance = (b: Lit) => b.root.position.distanceToSquared(eye)
+  for (const { panes, wash } of [...lit].sort((a, b) => distance(b) - distance(a))) {
+    count -= panes.length + wash.length
+    panes.length = wash.length = 0
+    if (count <= maxQuads) break
+  }
+}
+
 class Layer {
   readonly mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
+  private readonly original: T.MeshBasicMaterial
   private room = 0
   constructor(
     private key: keyof Glow,
     private channels: 3 | 4,
     material: T.MeshBasicMaterialParameters,
   ) {
-    this.mesh = new T.Mesh(
-      new T.BufferGeometry(),
-      new T.MeshBasicMaterial({
-        vertexColors: true,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -4,
-        ...material,
-      }),
-    )
+    this.original = new T.MeshBasicMaterial({
+      vertexColors: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -4,
+      ...material,
+    })
+    this.mesh = new T.Mesh(new T.BufferGeometry(), this.original)
     this.mesh.name = 'Void windows · ' + key
+    this.mesh.visible = false
   }
   pack(lit: Lit[], x: number, z: number) {
     const { mesh, key, channels } = this
     let quads = 0
-    for (const { glow } of lit) quads += glow[key].p.length / 12
+    for (const block of lit) quads += block[key].length
     if (quads > this.room) {
       // The index never changes, so later repacks only copy two arrays.
-      this.room = Math.ceil(quads * 1.5)
+      this.room = quads > maxQuads ? quads : Math.min(maxQuads, Math.ceil(quads * 1.5))
       mesh.geometry.dispose()
       const geo = (mesh.geometry = new T.BufferGeometry())
-      geo.setAttribute('position', new T.BufferAttribute(new Float32Array(this.room * 12), 3))
-      geo.setAttribute('color', new T.BufferAttribute(new Float32Array(this.room * 4 * channels), channels))
-      geo.setIndex(
-        Array.from({ length: this.room }, (_, k) => [0, 1, 2, 2, 1, 3].map((i) => k * 4 + i)).flat(),
-      )
+      const dynamic = (size: number) =>
+        new T.BufferAttribute(new Float32Array(this.room * 4 * size), size).setUsage(T.DynamicDrawUsage)
+      geo.setAttribute('position', dynamic(3))
+      geo.setAttribute('color', dynamic(channels))
+      const index = this.room * 4 < 65535 ? new Uint16Array(this.room * 6) : new Uint32Array(this.room * 6)
+      for (let i = 0, v = 0; i < index.length; i += 6, v += 4) {
+        index[i] = v
+        index[i + 1] = index[i + 4] = v + 1
+        index[i + 2] = index[i + 3] = v + 2
+        index[i + 5] = v + 3
+      }
+      geo.setIndex(new T.BufferAttribute(index, 1))
       // Detailed blocks stand well within this of the durian.
       geo.boundingSphere = new T.Sphere(new T.Vector3(), 500)
     }
     mesh.position.set(x, 0, z)
     mesh.visible = quads > 0
+    mesh.geometry.setDrawRange(0, quads * 6)
     if (!quads) return
     const { position, color } = mesh.geometry.attributes as Record<string, T.BufferAttribute>
     let k = 0,
       c = 0
-    for (const { root, glow, y } of lit) {
+    for (const block of lit) {
+      const { root, glow, y } = block
       const { p, c: tint } = glow[key]
       const dx = root.position.x - x,
         dz = root.position.z - z
-      for (let i = 0; i < p.length; i += 3) {
-        position.array[k++] = p[i] + dx
-        position.array[k++] = p[i + 1] + y
-        position.array[k++] = p[i + 2] + dz
+      for (const quad of block[key]) {
+        for (let i = quad * 12; i < quad * 12 + 12; i += 3) {
+          position.array[k++] = p[i] + dx
+          position.array[k++] = p[i + 1] + y
+          position.array[k++] = p[i + 2] + dz
+        }
+        for (let i = quad * 4 * channels, end = i + 4 * channels; i < end; i++) color.array[c++] = tint[i]
       }
-      color.array.set(tint, c)
-      c += tint.length
     }
+    position.clearUpdateRanges()
+    color.clearUpdateRanges()
+    position.addUpdateRange(0, k)
+    color.addUpdateRange(0, c)
     position.needsUpdate = color.needsUpdate = true
     mesh.geometry.userData.positionLength = k
-    mesh.geometry.setDrawRange(0, quads * 6)
+  }
+  dispose() {
+    this.mesh.geometry.dispose()
+    this.original.dispose()
+    // Sightline substitutes a cutaway material on WebGL.
+    if (this.mesh.material !== this.original) this.mesh.material.dispose()
   }
 }
 
@@ -302,29 +344,35 @@ export class VoidWindows {
     new Layer('panes', 3, {}),
     new Layer('wash', 4, { transparent: true, depthWrite: false }),
   ]
-  private known = new WeakMap<T.Object3D, Glow | null>()
+  private known = new WeakMap<T.Object3D, Lit | null>()
   private lit: Lit[] = []
+  private eye = new T.Vector3(Infinity)
   constructor(private scene: T.Scene) {
     this.root.name = 'Void windows'
     this.root.add(...this.layers.map((l) => l.mesh))
     scene.add(this.root)
   }
-  /** Call after the frame has settled which blocks are hidden or removed. */
-  update(g: Game, map: Pick<IslandMap, 'details' | 'specials'>, sightline?: Sightline) {
+  /**
+   * Call after the frame has settled which blocks are hidden or removed.
+   * Without an eye, walls that face away are packed too.
+   */
+  update(g: Game, map: Pick<IslandMap, 'details' | 'specials'>, sightline?: Sightline, eye?: T.Vector3) {
     let n = 0,
       changed = false
     const visit = (id: number, root: T.Object3D) => {
       if (!root.visible) return
-      let glow = this.known.get(root)
-      if (glow === undefined) {
+      let block = this.known.get(root)
+      if (block === undefined) {
         // The address directory can arrive after the first blocks.
         if (!g.housing) return
-        this.known.set(root, (glow = light(g, id, root) ?? null))
+        const glow = light(g, id, root)
+        block = glow ? { root, glow, y: root.position.y, panes: [], wash: [] } : null
+        this.known.set(root, block)
       }
-      if (!glow) return
-      const y = root.position.y
-      if (this.lit[n]?.root !== root || this.lit[n].y !== y) {
-        this.lit[n] = { root, glow, y }
+      if (!block) return
+      if (this.lit[n] !== block || block.y !== root.position.y) {
+        block.y = root.position.y
+        this.lit[n] = block
         changed = true
       }
       n++
@@ -334,19 +382,19 @@ export class VoidWindows {
       const root = map.specials.get(blockId(id))
       if (root && !g.taken.has(blockId(id))) visit(id, root)
     }
-    if (changed || n !== this.lit.length) {
+    if (changed || n !== this.lit.length || (eye ? strayed(this.eye, eye) : this.eye.x !== Infinity)) {
       this.lit.length = n
+      select(this.lit, eye)
       // Pack about the durian. Island coordinates are too coarse for a GPU.
       for (const layer of this.layers) layer.pack(this.lit, g.x, g.z)
+      if (eye) this.eye.copy(eye)
+      else this.eye.x = Infinity
     }
     // The wall in front of the durian opens on a GPU. Open its windows too.
     if (n) sightline?.use(this.root)
   }
   dispose() {
     this.scene.remove(this.root)
-    for (const { mesh } of this.layers) {
-      mesh.geometry.dispose()
-      mesh.material.dispose()
-    }
+    for (const layer of this.layers) layer.dispose()
   }
 }

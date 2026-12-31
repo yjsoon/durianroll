@@ -2,6 +2,8 @@ import type { Vector3 } from 'three'
 
 /** Blocks above this stay dark. HDB storeys, from the housing records. */
 export const maxStoreys = 16
+/** Both batches together, including the glow around each void-deck tube. */
+export const maxQuads = 8_000
 // The common slab height. Taller blocks carry more windows, so fewer of
 // their homes are up.
 const lowRise = 13
@@ -16,8 +18,8 @@ export const slack = 8
  * index. Both renderers discard the back of a lit pane, so the rest draw
  * nothing. Takes four corners each, in the block's own coordinates.
  */
-export function facing(p: number[], x: number, y: number, z: number) {
-  const seen: number[] = []
+export function facing(p: number[], x: number, y: number, z: number, seen: number[] = []) {
+  seen.length = 0
   for (let i = 0; i < p.length; i += 12) {
     const ax = p[i],
       ay = p[i + 1],
@@ -32,7 +34,8 @@ export function facing(p: number[], x: number, y: number, z: number) {
       ny = uz * vx - ux * vz,
       nz = ux * vy - uy * vx
     const ahead = (x - ax) * nx + (y - ay) * ny + (z - az) * nz
-    if (ahead >= -slack * Math.hypot(nx, ny, nz)) seen.push(i / 12)
+    // Compare the signed distance to -slack without normalising every pane.
+    if (ahead >= 0 || ahead * ahead <= slack * slack * (nx * nx + ny * ny + nz * nz)) seen.push(i / 12)
   }
   return seen
 }

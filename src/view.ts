@@ -948,7 +948,12 @@ export class View {
     }
     // Every block has its final visibility for this frame by now.
     if ((g as Game & { night?: boolean }).night)
-      (this.voidWindows ??= new VoidWindows(this.scene)).update(g, this.map, cut ? this.sightline : undefined)
+      (this.voidWindows ??= new VoidWindows(this.scene)).update(
+        g,
+        this.map,
+        cut ? this.sightline : undefined,
+        cam.position,
+      )
     else if (this.voidWindows) {
       this.voidWindows.dispose()
       this.voidWindows = undefined

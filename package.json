@@ -222,6 +222,7 @@
     "test-range-pets": "node --import tsx tools/swarm/range-pets/test.ts",
     "test-travel-cache": "node --import tsx tools/swarm/travel-cache/test.ts",
     "test-landing": "node --import tsx tools/swarm/landing/test.ts",
+    "test-beacon-decks": "node --import tsx tools/swarm/beacon-decks/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {
