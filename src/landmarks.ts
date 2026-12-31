@@ -337,24 +337,74 @@ function flyer(b: Batch) {
   }
 }
 
-// Rising white fingers around ArtScience's open central oculus.
-function lotus(b: Batch) {
-  b.drum(0, 0, 0, 34, 2, glass, 24)
+// The same sections drive both the shell and the overhead contacts.
+// A low roll fits under the ten rising petals, right up to the plinth.
+export const museumPlinth = 34
+export const museumSides = 24
+export const museumPetals = [34, 43, 48, 49, 51, 46, 39, 36, 36, 37].map((length, i) => {
+  const height = [63, 48, 39, 35, 33, 31, 31, 32, 32, 33][i]
+  const angle = -1.15 + (TAU * i) / 10
+  const p = frame(0, 0, angle)
+  const a = 1.19 + 0.7 * ((height - 31) / 32)
+  const sections = Array.from({ length: 9 }, (_, k) => {
+    const t = k / 8
+    const x = 8 + ((length - 8) * sin(a * t)) / sin(min(a, PI / 2))
+    const w = min(0.329 * x, 12) - max(0, t - 0.6) ** 2 * 28
+    const y = 11 + ((height - 11) * (1 - cos(a * t))) / (1 - cos(a))
+    const back = 1.3 + 6 * t
+    const h = y + 8.5 * (1 - t ** 4)
+    return { x, w, y, h, back }
+  })
+  return { angle, height, sections, p }
+})
+
+function lotus(b: Batch, pocket = false) {
+  b.drum(0, 0, 0, museumPlinth, 2, glass, museumSides)
   b.drum(0, 2, 0, 13, 11, dark, 24, 18)
   b.drum(0, 12, 0, 16, 10, pearl, 24, 25)
   b.drum(0, 22, 0, 11, 0.4, glass, 24)
-  const lengths = [34, 43, 48, 49, 51, 46, 39, 36, 36, 37]
-  const heights = [63, 48, 39, 35, 33, 31, 31, 32, 32, 33]
-  for (let i = 0; i < 10; i++) {
-    const p = frame(0, 0, -1.15 + (TAU * i) / 10)
-    const at = (t: number) => {
-      const tall = (heights[i] - 31) / 32,
-        a = 1.19 + 0.7 * tall
-      const x = 8 + ((lengths[i] - 8) * sin(a * t)) / sin(min(a, PI / 2))
-      const w = min(0.329 * x, 12) - max(0, t - 0.6) ** 2 * 28
-      const y = 11 + ((heights[i] - 11) * (1 - cos(a * t))) / (1 - cos(a))
-      const back = 1.3 + 6 * t
-      const h = y + 8.5 * (1 - t ** 4)
+  // Dark mullions and reflections in a two-storey band of tinted glazing.
+  if (!pocket) {
+    b.drum(0, 2, 0, 13.1, 9.8, 0x497f9b, 24, 17.57)
+    for (let i = 0; i < 24; i++) {
+      const yaw = (TAU * i) / 24
+      const p = frame(0, 0, yaw)
+      const a = p(13.14, 2, 0),
+        c = p(17.63, 11.85, 0)
+      b.rod(a, c, 0.157, 0x223f57, 5)
+      const q = frame(0, 0, yaw + TAU / 24)
+      b.rod(p(15.24, 6.48, 0), q(15.24, 6.48, 0), 0.115, 0x20384c, 5)
+      const near = frame(0, 0, yaw + PI / 24)
+      // Vertical panels with a continuous rim around the podium.
+      const radius = museumPlinth * cos(PI / museumSides)
+      const at = (v: number, y: number): V => near(radius + 0.035, y, v)
+      const half = museumPlinth * sin(PI / museumSides)
+      b.quad(
+        at(-half, 0.08),
+        at(-half, 1.86),
+        at(half, 1.86),
+        at(half, 0.08),
+        i % 3 === 0 ? 0x397e9e : 0x315e7b,
+      )
+      for (const v of [-half, 0]) b.rod(at(v, 0), at(v, 1.92), 0.042, 0x182f46, 4)
+      b.rod(at(-half, 1.96), at(half, 1.96), 0.093, 0xe9e9da, 5)
+    }
+    for (const angle of [-1.15, 0.63, 2.28]) {
+      const p = frame(0, 0, angle)
+      const fascia = (u: number, v: number, x: number) => p(x, 9.55 + v, -u)
+      b.quad(
+        fascia(-8.85, -1.12, 16.95),
+        fascia(8.85, -1.12, 16.95),
+        fascia(8.85, 1.12, 16.95),
+        fascia(-8.85, 1.12, 16.95),
+        0x193549,
+      )
+      stencil(b, 'ARTSCIENCE MUSEUM', (u, v) => fascia(u, v, 17.02), 15.63, 1.04, white)
+    }
+  }
+  for (const { p, sections } of museumPetals) {
+    const at = (k: number) => {
+      const { x, y, w, h, back } = sections[k]
       return [
         p(x, y, -w * 0.38),
         p(x, y, w * 0.38),
@@ -366,7 +416,7 @@ function lotus(b: Batch) {
     }
     let prev = at(0)
     for (let k = 1; k <= 8; k++) {
-      const next = at(k / 8)
+      const next = at(k)
       b.skin(prev, next, [white, pearl, 0xcbdadc, white, 0xcbdadc, pearl])
       prev = next
     }
@@ -1232,6 +1282,7 @@ function landmark(name: string, x: number, z: number, size: number, radius: numb
 // Independent pickup models. Gallery and street models never inherit
 // layer masks or changes in geometry from the pile.
 const reduced: Record<string, (b: Batch) => void> = {
+  'ArtScience Museum': (b) => lotus(b, true),
   'ION Orchard': (b) => ion(b, true),
   'Supertree Grove': (b) => grove(b, true),
   'Marina Bay Sands': (b) => sands(b, true),

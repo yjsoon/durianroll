@@ -21,7 +21,15 @@ import { isAir, types } from './aviation'
 import { vehicleDimensions } from './fleet'
 import { area, clamp, inPoly, type Pt } from './geo'
 import type { Item } from './items'
-import { duxton, sandsFeet, sandsLobby, supertrees } from './landmarks'
+import {
+  duxton,
+  museumPetals,
+  museumPlinth,
+  museumSides,
+  sandsFeet,
+  sandsLobby,
+  supertrees,
+} from './landmarks'
 import { mrtBounds, mrtConcourse, mrtPier, isMrt } from './mrt-data'
 
 export type Contact = { distance: number; nx: number; nz: number; top: number; bottom?: number }
@@ -116,6 +124,55 @@ export function circle(dx: number, dz: number, r: number, top: number): Contact 
   return { distance: d - r, nx: d ? dx / d : 1, nz: d ? dz / d : 0, top }
 }
 
+// At water level the lotus is a 24-sided podium. The wider radius
+// used to find nearby landmarks extends over open water.
+// Sample each petal only up to the player's head to keep the promenade
+// and the three reflecting pools open beneath the cantilevers.
+const museumBase: Pt[] = Array.from({ length: museumSides }, (_, i) => {
+  const a = (i * 2 * Math.PI) / museumSides
+  return [museumPlinth * Math.cos(a), museumPlinth * Math.sin(a)]
+})
+function museum(x: number, z: number, reach: number) {
+  const hits = [polygon(x, z, museumBase, 2)]
+  if (reach <= 2) return hits
+  const post = circle(x, z, 13 + ((Math.min(reach, 13) - 2) * 5) / 11, 13)
+  post.bottom = 2
+  hits.push(post)
+  if (reach <= 11) return hits
+  if (reach > 12) hits.push({ ...circle(x, z, 16 + Math.min(10, reach - 12) * 0.9, 22.4), bottom: 12 })
+  for (const { angle, height, sections } of museumPetals) {
+    // Interpolate along the same eight rising sections drawn by lotus().
+    // At its tip a petal curves back slightly over the previous section.
+    let depth = 0,
+      half = 0
+    for (let i = 1; i < sections.length; i++) {
+      const a = sections[i - 1],
+        b = sections[i]
+      const f = Math.min(1, (reach - a.y) / (b.y - a.y))
+      depth = Math.max(depth, a.x + f * (b.x - a.x))
+      half = Math.max(half, a.w + f * (b.w - a.w))
+      if (f < 1) break
+    }
+    if (depth < 13) continue
+    const along = x * Math.cos(angle) + z * Math.sin(angle)
+    if (along + reach * 0.79 < 9) continue
+    const mid = (depth + 9) / 2
+    const petal = box(
+      x,
+      z,
+      mid * Math.cos(angle),
+      mid * Math.sin(angle),
+      -angle,
+      depth - 9,
+      half * 2,
+      height + 1.1,
+    )
+    petal.bottom = 11
+    hits.push(petal)
+  }
+  return hits
+}
+
 const jewelBase: Pt[] = Array.from({ length: 32 }, (_, i) => [
   -10 + 104 * Math.cos((i * Math.PI) / 16),
   -2 + 84.8 * Math.sin((i * Math.PI) / 16),
@@ -125,6 +182,7 @@ const jewelBase: Pt[] = Array.from({ length: 32 }, (_, i) => [
 function architecture(t: Item, x: number, z: number, reach: number): Contact[] | undefined {
   const u = x - t.x,
     v = z - t.z
+  if (t.id === 'LArtScience Museum') return museum(u, v, reach)
   if (t.id === 'LION Orchard') {
     const hits = [polygon(u, v, ionBase.local, ionBase.high)]
     for (const [a, b] of ionPosts) hits.push(circle(u - a, v - b, 0.91, ionCanopy.low))

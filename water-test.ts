@@ -4,6 +4,9 @@ import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { Game, ring, makeProp, type Chunk, type Overview } from './src/game'
 import { Wake } from './src/wake'
+import { surfaces } from './src/contact'
+import { cityItems } from './src/districts'
+import { museumPetals } from './src/landmarks'
 import { lotusPools } from './src/lotus-pools'
 import { Shore } from './src/water'
 import { inPoly, mulberry } from './src/geo'
@@ -245,3 +248,42 @@ fruit.roof = 9
 assert(!bay.shore.contact(fruit))
 fruit.passages.remove('0_-1')
 console.log('Continuous surface contact at', beneath, 'water crossings under The Helix')
+
+// Include the obstacle pass in a real roll. The old museum cylinder
+// stopped a 3.9 m durian inside open water at (384,-169). A smaller
+// one should cross the whole pool and bounce on the 2 m podium.
+const museum = cityItems().find((it) => it.name === 'ArtScience Museum')!
+for (const d of [0.6, 1.15, 3.9]) {
+  const g = new Game()
+  Object.assign(g, { x: 388, z: -176, yaw: -2.587, d, onDeck: false, items: [], special: [museum] })
+  bay.clear(g)
+  const speed = d > 3 ? 6 : 1.5
+  let water = 0,
+    spray = 0,
+    clear = false,
+    edge = false
+  for (let n = 0; n < (120 * 36) / speed; n++) {
+    g.step(1 / 120, 0, 1)
+    if (bay.update(g, 0)) {
+      water++
+      spray += bay.drops.count
+    } else if (water) clear = true
+    const base = surfaces(museum, g.x, g.z, d + g.roof)[0]
+    if (d < 2) assert(base.distance >= d * 0.489, 'through a podium')
+    if ((base.distance <= d * 0.501 && d < 2) || (g.roof > 1.9 && d > 3)) {
+      edge = true
+      break
+    }
+  }
+  assert(clear && edge && spray > 0, 'cannot reach the museum across water at ' + d)
+  assert(!g.taken.has(museum.id))
+}
+for (const { angle, sections } of museumPetals) {
+  const x = museum.x + Math.cos(angle) * sections[6].x
+  const z = museum.z + Math.sin(angle) * sections[6].x
+  const low = surfaces(museum, x, z, 1)
+  assert.equal(low.length, 1)
+  const raised = surfaces(museum, x, z, 66)
+  assert(raised.some((h) => h.bottom === 11 && h.distance <= 1e-6))
+}
+console.log('Three rolling diameters crossed the pond. Checked museum plinth and ten raised petals')
