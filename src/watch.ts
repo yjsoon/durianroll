@@ -12,6 +12,7 @@ export class Watch {
   debt = 0
   dirty = true
   private readonly soundBefore: boolean
+  private soundChanged = false
   constructor(
     public hud: Hud,
     public view: View,
@@ -21,6 +22,9 @@ export class Watch {
   ) {
     hud.watching = true
     this.soundBefore = hud.sound
+    // An explicit choice during a ride remains in effect after taking over.
+    // Only the initial autoplay mute is temporary. Leave the saved preference alone.
+    el('sound').addEventListener('click', () => (this.soundChanged = true), { once: true })
     // Auto-playing replays have no audio permission. The first tap on
     // the sound icon must turn audio on and leave the free roll alone.
     hud.sound = false
@@ -46,6 +50,7 @@ export class Watch {
     el('speed').onclick = () => {
       this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 0.5 : 1
       el('speed').textContent = this.speed + '×'
+      el('speed').setAttribute('aria-label', 'Playback speed ' + this.speed + '×')
     }
     this.update()
     window.addEventListener('resize', () => {
@@ -67,7 +72,7 @@ export class Watch {
   }
   release() {
     this.hud.watching = false
-    this.hud.sound = this.soundBefore
+    if (!this.soundChanged) this.hud.sound = this.soundBefore
     this.hud.setSound()
     el('hud').classList.remove('watching')
     el('replay').hidden = true

@@ -107,6 +107,7 @@ if (!mode || mode === '--trips') {
     'offshore',
     'invalid',
     'interrupted',
+    'paceLaunch',
     'network',
     'freeRoll',
     'onCourse',
@@ -139,6 +140,7 @@ const { window, document } = parseHTML(html)
 const $ = (id: string) => document.getElementById(id) as any
 const wait = () => new Promise<void>((r) => setImmediate(r))
 const data = new Map<string, string>()
+if (mode === 'paceLaunch') data.set('sgPace', 'free')
 const existing = JSON.stringify({
   x: -2637,
   z: 0,
@@ -344,7 +346,9 @@ const query = tripMode
               ? '?cable=' + mode
               : afterSchool
                 ? '?play=' + mode
-                : initialQuery
+                : mode === 'paceLaunch'
+                  ? '?pace=countdown'
+                  : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -368,6 +372,7 @@ if (tripMode || shortRide)
 if (shortRide) {
   Object.assign(window, { history })
   data.set('sgSave', existing)
+  if (mode === 'lunch' || mode === 'troop') data.set('sgSound', 'off')
 }
 const touchTrip = ['mandai-wings', 'southern-ferry', 'kallang-wave'].includes(mode)
 const matchMedia = (query = '') => ({
@@ -428,7 +433,7 @@ const gp = {
   },
 }
 let pulses: GamepadEffectParameters[] = []
-if (mode === 'controller' || mode === 'jewel') {
+if (['controller', 'jewel', 'replay', 'train'].includes(mode)) {
   Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
   Object.assign(window.HTMLElement.prototype, {
     getClientRects() {
@@ -649,7 +654,10 @@ if (custom || specials[mode]) {
       assert(dialog.open && dialog.querySelector('.here').getAttribute('cy'))
       assert.equal(dialog.querySelectorAll('.species.seen').length, 1)
       panel.querySelector('.resume').click()
-      for (const [count, stop] of [[2, -8], [3, -19]]) {
+      for (const [count, stop] of [
+        [2, -8],
+        [3, -19],
+      ]) {
         // Use the actual wayfinding button to follow the low loop, then
         // face the branch and wait through a flight if necessary.
         aim.click()
@@ -1109,6 +1117,15 @@ if (mode === 'controller') {
   assert(focus() !== 'Resume')
   await tap(12)
   assert.equal(focus(), 'Resume')
+  for (let i = 0; i < 6 && !focus().includes('Watch & play'); i++) await tap(13)
+  assert.match(focus(), /Watch & play/)
+  await tap(0)
+  assert.equal($('menu').querySelector('.pad-focus'), $('menu').querySelector('.ride-card'))
+  assert.match(focus(), /Last carriage/)
+  assert.equal(g.elapsed, 0, 'the picker must not start Countdown')
+  await tap(1)
+  assert(!changed && !$('menu').open)
+  await tap(9)
   await tap(0)
   assert(!$('menu').open)
   await tap(3)
@@ -2229,6 +2246,11 @@ if (shortRide) {
   $('pause').click()
   await step(11)
   assert.deepEqual([g.streetTime, g.count], start)
+  // Lunch opts into sound despite a muted save. Rank explicitly re-mutes.
+  // The other two rides leave autoplay muted until the player takes over.
+  assert.equal($('sound').getAttribute('aria-pressed'), 'false')
+  if (mode === 'lunch' || mode === 'rank') $('sound').click()
+  if (mode === 'rank') $('sound').click()
   $('speed').click()
   $('pause').click()
   await step(mode === 'lunch' ? 45 : 162)
@@ -2249,8 +2271,14 @@ if (shortRide) {
     }
     assert(!data.has('sgGuide'))
     if (mode === 'rank') key('keydown', 'ArrowUp')
-    else $('playNow').click()
+    else if (mode === 'train') {
+      gp.buttons[0].pressed = true
+      await step(1)
+      gp.buttons[0].pressed = false
+    } else $('playNow').click()
   }
+  assert.equal($('sound').getAttribute('aria-pressed'), String(mode === 'lunch' || mode === 'train'))
+  assert.equal(data.get('sgSound'), mode === 'lunch' || mode === 'troop' ? 'off' : undefined)
   assert($('replay').hidden && !$('pace').hidden)
   assert(!location.search.includes('watch') && location.search.includes('at='))
   assert.equal(location.search.includes('save=street'), mode === 'lunch')
@@ -2328,12 +2356,15 @@ if (mode === 'replay') {
   $('sound').click()
   assert.equal($('sound').getAttribute('aria-pressed'), 'true')
   assert(!data.has('sgSound'))
-  $('pause').click()
+  gp.buttons[9].pressed = true
+  await step(1)
+  gp.buttons[9].pressed = false
   assert($('stamp').textContent.includes('Paused'))
   await step(10)
   assert.equal(game!.count, 0)
   $('speed').click()
   assert.equal($('speed').textContent, '2×')
+  assert.match($('speed').getAttribute('aria-label'), /2×/)
   $('pause').click()
   await step(80, 72)
   checkShell()
@@ -2345,7 +2376,9 @@ if (mode === 'replay') {
   await step(930, 72)
   assert.equal($('stamp').textContent, 'Win liao lor!')
   assert.equal(game!.collectedIslands, 22)
-  $('playNow').click()
+  gp.buttons[1].pressed = true
+  await step(1)
+  gp.buttons[1].pressed = false
   assert(changed && !changed.includes('watch'))
   assert.equal(data.get('sgMarketSave'), existing)
   assert(!data.has('sgGuide'))
@@ -2359,6 +2392,18 @@ if (mode === 'trial') {
   action('Back to free roll')
   assert(changed && !changed.includes('trial'))
   assert.equal(data.get('sgMarketSave'), existing)
+}
+if (mode === 'paceLaunch') {
+  assert.equal(game!.countdown, true)
+  assert(!game!.elapsed && !data.has('sgMarketSave'))
+  $('pause').click()
+  action('Watch & play')
+  action('Watch the MBS run')
+  const start = JSON.parse(data.get('sgMarketSave')!)
+  assert.equal(start.elapsed, 0)
+  assert(start.countdown && start.quick && start.onDeck && start.d === 0.6)
+  assert.equal(data.get('sgPace'), 'free')
+  assert(changed.includes('watch=mbs') && !changed.includes('pace='))
 }
 if (mode === 'restore') {
   assert.equal(game!.d, 1.24)

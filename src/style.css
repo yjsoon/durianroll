@@ -850,6 +850,15 @@ article {
     bottom: 20px;
   }
 }
+@media (max-width: 480px) and (max-height: 490px) {
+  #replay { bottom: 32px }
+  .watching #pickup {
+    bottom: 93px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 90vw;
+  }
+}
 @media (max-width: 640px) and (min-height: 501px) {
   #pickup {
     bottom: 118px;

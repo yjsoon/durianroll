@@ -116,7 +116,7 @@ export function setup() {
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
- <div id="replay" hidden><span id="stamp"></span><button id="speed" aria-label="Playback speed">1×</button><button id="islandRun" hidden>Island finale</button><button id="playNow">Play now</button></div>
+ <div id="replay" hidden><span id="stamp"></span><button id="speed" aria-label="Playback speed 1×">1×</button><button id="islandRun" hidden>Island finale</button><button id="playNow">Play now</button></div>
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span><span class="pad">Left stick to roll · A to boost · Hold X to flick</span></div>
  <div id="toasts" role="status"></div>
@@ -130,7 +130,7 @@ export function setup() {
    <button id="retry" hidden>Try again</button>
  </div>
  <dialog id="recover" aria-label="Graphics interrupted"><span role="status">Restoring graphics…</span> <button id="reopen">Reload game</button></dialog>
- <dialog id="menu"></dialog>`
+ <dialog id="menu" aria-labelledby="menuTitle"></dialog>`
 }
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
 export class Hud {
@@ -1590,7 +1590,7 @@ export class Hud {
                 tip +
                 '</small></span>',
               () => this.switchMode(id),
-              'ride-card',
+              id === tours[0] ? 'ride-card primary' : 'ride-card',
             )
           })
           .join('') +
@@ -2312,7 +2312,7 @@ export class Hud {
     this.dialog.innerHTML =
       '<article>' +
       (which === 'result' ? '' : btn('close', 'Close')) +
-      '<h1>' +
+      '<h1 id="menuTitle">' +
       title +
       '</h1>' +
       body +
@@ -2325,6 +2325,9 @@ export class Hud {
     if (which === 'transit') this.busList()
     if (which === 'map') this.explore()
     if (!this.dialog.open) this.dialog.showModal()
+    // The picker opens where the short rides start, even on a short screen.
+    if (which === 'tours')
+      this.dialog.querySelector<HTMLButtonElement>('.ride-card')?.focus({ preventScroll: true })
     this.dialog.scrollTop = 0
   }
 }

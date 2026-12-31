@@ -300,7 +300,7 @@ async function launch() {
     game.countdown = !preference || preference === 'countdown'
     game.quick = game.countdown || preference === 'quick'
   }
-  const save = () => {
+  const save = (leaving = false) => {
     if (watching) return
     saves.setItem('sgGuide', JSON.stringify(guide))
     hud.keepsakes?.flush()
@@ -309,7 +309,9 @@ async function launch() {
       saves.removeItem(slot)
       return
     }
-    if (game.trial || (!game.moving && game.elapsed === 0)) return
+    // A one-off pace in a launch URL is lost on a trip, even before the
+    // player takes the first step. Keep it with this roll, not their defaults.
+    if (game.trial || (!game.moving && game.elapsed === 0 && !(leaving && params.has('pace')))) return
     const { x, z, d, bank, yaw, count, elapsed, landmarks, sea, collectedIslands } = game
     saves.setItem(
       slot,
@@ -366,7 +368,7 @@ async function launch() {
       if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
       session.removeItem('sgTrial')
     } else {
-      save()
+      save(true)
       session.setItem('sgTrial', String(mode))
     }
     const url = new URL(location.href)
@@ -411,7 +413,7 @@ async function launch() {
   }
   const switchMode = (mode: string) => {
     if (changing) return
-    save()
+    save(true)
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
@@ -927,10 +929,11 @@ async function launch() {
       return
     }
     if (!document.hidden && inFocus) {
-      if (!watch || tour) pad.poll()
-      if (watch && tour) {
+      pad.poll()
+      if (watch) {
         if (pad.edge(9)) watch.toggle()
-        else if (pad.edge(0) || pad.side || pad.forward) el('playNow').click()
+        else if (pad.edge(1)) switchMode('play')
+        else if (pad.edge(0) || (tour && (pad.side || pad.forward))) el('playNow').click()
       }
     }
     if (!watch && !document.hidden && inFocus) {
