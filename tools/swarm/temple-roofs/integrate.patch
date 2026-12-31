@@ -1,0 +1,206 @@
+diff --git a/src/central.ts b/src/central.ts
+index d569806..4e79360 100644
+--- a/src/central.ts
++++ b/src/central.ts
+@@ -5,7 +5,7 @@ import { mallModel } from './mall-art'
+ import { cbdWings, cbd, cbdModel, cbdBase, cbdTower } from './cbd'
+ import { polygonCuts, inPoly, type Pt } from './geo'
+ import type { Game } from './game'
+-import { civicByName } from './districts'
++import { standIns } from './districts'
+ 
+ // Keep all state specific to an instance of a world here. Shared geometry
+ // also lives in the guide and in souvenirs, and must survive a district jump.
+@@ -36,7 +36,7 @@ export class Central {
+     // The ramp reveals distant civic silhouettes together. Prime one in
+     // the existing cache; replaceCivic still owns visibility and elevation.
+     if (g.indoors) {
+-      for (const [name, site] of civicByName) {
++      for (const [name, site] of standIns) {
+         if (this.civic.has(name)) continue
+         const range = Math.max(Math.abs(site.x - g.x), Math.abs(site.z - g.z))
+         if (range < 620 || range > 1690) continue
+@@ -110,13 +110,13 @@ export class Central {
+     }
+   }
+   private civicShell(name: string) {
+-    const mesh = civicByName.get(name)!.makeFar()
++    const mesh = standIns.get(name)!.makeFar()
+     this.root.add(mesh)
+     this.civic.set(name, mesh)
+     return mesh
+   }
+   replaceCivic(name: string, visible: boolean, close: boolean, y: number) {
+-    const site = civicByName.get(name)
++    const site = standIns.get(name)
+     if (!site) return false
+     let m = this.civic.get(name)
+     const draw = visible && !close
+@@ -175,7 +175,7 @@ export class Central {
+     }
+     for (const [name, m] of this.civic) {
+       if (!m.visible) continue
+-      const b = civicByName.get(name)!
++      const b = standIns.get(name)!
+       if (
+         Math.hypot(b.x - target.x, b.z - target.z) < length + d + b.radius &&
+         crosses(b.points, b.height + m.position.y)
+diff --git a/src/districts.ts b/src/districts.ts
+index 1387978..5aa981f 100644
+--- a/src/districts.ts
++++ b/src/districts.ts
+@@ -6,17 +6,37 @@ import { isAir } from './aviation'
+ import { terminals } from './terminals'
+ import { civic } from './civic'
+ import { jelutongTower } from './forest-tower'
+-import { landmarks } from './landmarks'
++import { Batch, landmarks } from './landmarks'
+ import { parkKind, parkSpecies } from './groves'
+ import type { Item } from './items'
+ import { ionBase, ionRadius } from './orchard'
+ import { malls } from './malls'
+ import { cbd } from './cbd'
+ import { isMrt } from './mrt-data'
++import { height, outline, temple } from './swarm/temple-roofs'
+ 
+ const sites = [...civic, ...terminals, ...cableSites, jelutongTower]
+ export const attractions = [...landmarks, ...sites]
+ export const civicByName = new Map(sites.map((s) => [s.name, s]))
++// Sites that swap to a cheap model at a distance.
++const templeSite = landmarks.find((l) => l.name === 'Buddha Tooth Relic Temple')!
++type StandIn = Pick<(typeof sites)[number], 'x' | 'z' | 'radius' | 'height' | 'points' | 'makeFar'>
++export const standIns = new Map<string, StandIn>([
++  ...civicByName,
++  [
++    templeSite.name,
++    {
++      ...templeSite,
++      height,
++      points: outline.map(([x, z]) => [x + templeSite.x, z + templeSite.z]),
++      makeFar: () => {
++        const b = new Batch()
++        temple(b, true)
++        return b.build(templeSite.name)
++      },
++    },
++  ],
++])
+ // T5 is still under construction. Its two main outlines are worksites.
+ export const cityReplacements = new Set([...sites.flatMap((s) => s.replace), 129136, 129043])
+ 
+diff --git a/src/landmarks.ts b/src/landmarks.ts
+index 7c18c53..fcf1dd5 100644
+--- a/src/landmarks.ts
++++ b/src/landmarks.ts
+@@ -1,3 +1,4 @@
++import { temple } from './swarm/temple-roofs'
+ import { flyerReplica } from './flyer-model'
+ import { flyerPlan } from './flyer-plan'
+ import { ionBase, ionUpper, ionCanopy, ionPosts, ionTower, ionOrigin, ionRadius } from './orchard'
+@@ -1080,62 +1081,6 @@ function sultan(b: Batch) {
+   }
+ }
+ 
+-function temple(b: Batch) {
+-  const yaw = 0.497,
+-    p = frame(-2, 0, yaw)
+-  const roof = (x: number, z: number, y: number, w: number, d: number, rise: number) => {
+-    const edge = (s: number): V[] => {
+-      const points: V[] = []
+-      for (const side of signs) {
+-        for (let k = 0; k <= 8; k++) {
+-          const u = k * 0.25 - 1
+-          const h = y + rise * s ** 1.5 + 1.6 * (1 - s) * abs(u) ** 3
+-          points.push(p(x + side * u * w * 0.5 * (1 - 0.55 * s), h, z + side * d * 0.5 * (1 - 0.97 * s)))
+-        }
+-      }
+-      return points
+-    }
+-    let prev = edge(0)
+-    for (let i = 1; i <= 3; i++) {
+-      const next = edge(i / 3)
+-      b.skin(prev, next, slate)
+-      for (let j = 0; j < 18; j++) {
+-        b.rod(prev[j], next[j], j % 9 === 0 || j % 9 === 8 ? 0.33 : 0.19, 0x708197)
+-        if (i === 1) b.rod(prev[j], prev[(j + 1) % 18], 0.28, red)
+-      }
+-      prev = next
+-    }
+-    b.rod(p(x - w * 0.24, y + rise, z), p(x + w * 0.24, y + rise, z), 0.46, gold, 6)
+-  }
+-  b.box(-1, 0, 0, 65, 1, 35, pearl, yaw)
+-  for (let i = 0; i < 3; i++) {
+-    const w = 46 - i * 4,
+-      d = 32 - i * 4,
+-      y = 1 + i * 6.2
+-    b.box(-2, y, 0, w, 6.2, d, ivory, yaw)
+-    b.box(-2, y + 4.3, 0, w + 2, 1.2, d + 2, red, yaw)
+-    for (const side of signs) {
+-      for (let j = 0; j <= 10; j++) {
+-        const [x, , z] = p(w * (j / 10 - 0.5), 0, side * (d * 0.5 + 0.5))
+-        b.rod([x, y, z], [x, y + 5, z], 0.48, red, 5)
+-        if (j === 10) continue
+-        const [u, , v] = p(w * (j / 10 - 0.45), 0, side * (d * 0.5 + 0.1))
+-        b.box(u, y + 0.7, v, w * 0.064, 3.5, 0.3, i === 0 ? 0x93302d : slate, yaw)
+-      }
+-    }
+-    roof(0, 0, y + 5.4, w + 6, d + 6, i === 2 ? 8 : 3.8)
+-  }
+-  const [x, , z] = p(29, 0, 0)
+-  b.box(x, 0, z, 8, 7, 32, red, yaw)
+-  roof(29, 0, 7, 11, 36, 3.1)
+-  for (const d of signs) {
+-    const [u, , v] = p(29, 0, d * 11)
+-    b.box(u, 8, v, 7, 4, 8, ivory, yaw)
+-    roof(29, d * 11, 12, 9, 11, 3)
+-  }
+-  b.drum(-2, 27, 0, 1.23, 3.8, gold, 8, 0.13)
+-}
+-
+ function cathedral(b: Batch) {
+   const yaw = 0.499,
+     p = frame(0, 0, yaw)
+diff --git a/src/map.ts b/src/map.ts
+index 6e3393b..ea32d9e 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -84,7 +84,7 @@ import { marketFloor } from './market-shell'
+ import { streetGroup, flats, market, road, world, local, start, hallLocal } from './market'
+ import { model, smallModel, openBox } from './props'
+ import { Relief } from './relief'
+-import { attractions, civicByName, cityItems } from './districts'
++import { attractions, standIns, cityItems } from './districts'
+ import { Central } from './central'
+ import { malls } from './malls'
+ import { mallFacade } from './mall-art'
+@@ -462,7 +462,7 @@ export class IslandMap {
+           !this.pendingLandmarks.has(l.id) ||
+           // Civic sites use a stand-in at a distance. Only construct the
+           // detailed facade shortly before the switch in update().
+-          (civicByName.has(l.name) &&
++          (standIns.has(l.name) &&
+             (l.name.startsWith('Changi Terminal')
+               ? d > 440 || !near(x, z, l.x, l.z, 1690)
+               : d >= 280 || !near(x, z, l.x, l.z, 830))) ||
+diff --git a/src/view.ts b/src/view.ts
+index 6dd9c19..32a5569 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -32,7 +32,7 @@ import { parkSticker } from './park-canopy'
+ import { oldRainTree } from './fig'
+ import { heritageRainTree } from './heritage'
+ import { parkKind } from './groves'
+-import { civicByName, isSite, keepsake } from './districts'
++import { standIns, isSite, keepsake } from './districts'
+ import { malls } from './malls'
+ import { mallModel } from './mall-art'
+ import { cbdSticker } from './cbd'
+@@ -358,7 +358,7 @@ export class View {
+     else if (t.k === -2 && t.id.startsWith('L')) {
+       if (t.id === 'LMerlion') mesh = lionCopy(this.map.landmark(t.id))
+       else
+-        mesh = pocketLandmark(t.name) ?? civicByName.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
++        mesh = pocketLandmark(t.name) ?? standIns.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
+       this.sightline.restore(mesh)
+       mesh.visible = true
+       mesh.position.set(0, 0, 0)
