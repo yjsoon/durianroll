@@ -15,11 +15,140 @@ const brick = 0xbb614b,
   sea = 0x29b5c0,
   navy = 0x18465a
 const paint = [0xff845c, 0x49c9ae, 0xffc744, 0x56b2d4, 0xff86a5, 0x9975cb]
+// Four signboards per row above three rows of shutter designs and a row
+// of shop interiors. The names are fictional. Each neighbourhood draws
+// from a different trade, typography and palette on one shared 1k sheet.
 const stalls = [
-  ['MILL', 'BAKES', 'ROAST', 'DOCK'],
-  ['TEA', 'CHILLI', 'ICE', 'MINT'],
-  ['SILK', 'SPICE', 'KOPI', 'RICE'],
+  'Pepper & Co', 'Bun House', 'River Roast', 'Kaya Toast', 'Gula Melaka', 'The Wharf', 'Kopi Mill', 'Sago Lane',
+  'Limau Ice', 'Teh Tarik', 'Chilli Crab', 'Satay Club', 'Pandan', 'Kueh Bar', 'Soda Kelapa', 'Kopi Susu',
+  'Silk House', 'Mee Pok', 'Spice Trader', 'Kopi O', 'Fish Head', 'Nasi Lemak', 'Laksa', 'Dim Sum',
 ]
+const enamel = [0x96322c, 0x13615e, 0x203c54, 0x51405c, 0xaf4527, 0x26666e, 0x922f4c, 0x235647]
+const shutters = ['#164c5e', '#126862', '#802c2c', '#236a8b', '#237260', '#682f4c', '#19455a', '#854631']
+const css = (k: number) => '#' + k.toString(16).padStart(6, '0')
+
+function frontage(g: Run) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 1024
+  const p = c.getContext('2d')!
+  const rect = (k: string, x: number, y: number, w: number, h: number) => {
+    p.fillStyle = k
+    p.fillRect(x, y, w, h)
+  }
+  p.textAlign = 'center'
+  p.textBaseline = 'middle'
+  const cream = '#fff5cd', gold = '#ffcc77'
+  const names = [...stalls, ...g.river.bridges.map((b) => b.name + '   ' + b.height + ' m'), 'Jetty']
+  for (const [id, name] of names.entries()) {
+    p.save()
+    p.translate((id % 4) * 256, Math.floor(id / 4) * 64)
+    const civic = id >= stalls.length, bold = id % 2 || civic
+    rect(civic ? '#183950' : css(enamel[id % 8]), 0, 0, 256, 64)
+    const pale = civic || id % 3 ? cream : gold
+    if (!civic) {
+      p.strokeStyle = id % 2 ? '#ffffdd' : '#ffb24e'
+      p.lineWidth = 1.5
+      p.strokeRect(6, 5, 244, 54)
+      for (const u of [7, 249]) rect(pale, u - 3, 29, 6, 6)
+    }
+    p.font = bold ? '900 37px sans-serif' : 'bold 37px serif'
+    p.fillStyle = pale
+    p.fillText(bold ? name.toUpperCase() : name, 128, 34, civic ? 240 : 219)
+    p.restore()
+  }
+  for (let i = 0; i < 8; i++) {
+    const trim = shutters[i], glass = i % 2 ? '#5793aa' : '#35788a'
+    // Arched warehouse glazing, then pairs of louvred timber leaves.
+    for (let row = 0; row < 3; row++) {
+      p.save()
+      p.translate(128 * i, 512 + row * 128)
+      rect(cream, 0, 0, 128, 128)
+      rect(trim, 7, 7, 114, 114)
+      rect('#123445', 11, 11, 106, 106)
+      if (row === 0) {
+        p.fillStyle = glass
+        p.beginPath()
+        p.arc(64, 53, 43, Math.PI, 2 * Math.PI)
+        p.fill()
+        rect(glass, 21, 52, 86, 59)
+        rect('#24495d', 21, 56, 86, 7)
+        for (const u of [34, 62, 90]) rect(cream, u, 15, 3, 96)
+        for (const v of [51, 82]) rect(cream, 19, v, 90, 3)
+      } else {
+        const wood = i % 3 === 1 ? cream : trim
+        for (const u of [12, 66]) {
+          rect(wood, u, 37, 50, 79)
+          for (let v = 42; v < 109; v += 8) {
+            rect('#1026326b', u + 5, v, 40, 5)
+            rect('#fffcf44a', u + 5, v + 5, 40, 2)
+          }
+        }
+        for (let j = 0; j < 4; j++) rect(row === 2 && j % 2 ? gold : glass, 14 + j * 26, 15, 22, 15)
+        rect(cream, 5, 33, 118, 3)
+      }
+      rect('#d9bb8e', 2, 122, 124, 4)
+      p.restore()
+    }
+    p.save()
+    p.translate(i * 128, 896)
+    rect('#183546', 0, 0, 128, 128)
+    rect(trim, 6, 12, 116, 109)
+    rect('#173744', 10, 17, 108, 98)
+    if (i % 3 === 1) {
+      for (const u of [12, 65]) {
+        rect(glass, u, 19, 50, 84)
+        rect('#abd8d8', u + 3, 21, 44, 4)
+        rect(gold, u === 12 ? 54 : 69, 60, 3, 19)
+      }
+    } else {
+      rect(i % 2 ? '#482d31' : '#263e47', 11, 33, 106, 82)
+      for (const y of [44, 68]) {
+        rect('#ca8e55', 10, y, 108, 4)
+        for (let t = 0; t < 8; t++) {
+          const h = 7 + ((i + t * 3 + y) % 8)
+          rect(css(paint[(t + y + i) % 6]), 14 + t * 13, y - h, 7, h)
+          rect(cream, 14 + t * 13, y - 5, 7, 3)
+        }
+      }
+      rect('#884631', 11, 78, 106, 34)
+      for (let t = 16; t < 115; t += 9) rect('#dc9857', t, 78, 2, 34)
+      rect(cream, 8, 74, 112, 5)
+    }
+    for (const x of [21, 82]) rect('#ffe8a3', x, 10, 24, 6)
+    p.restore()
+  }
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return new T.MeshBasicMaterial({ map, side: T.DoubleSide })
+}
+
+class Panels {
+  position: number[] = []
+  uv: number[] = []
+  index: number[] = []
+  // Corners in reading order, starting at the upper left.
+  add(id: number, a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
+    const n = this.position.length / 3, sign = id < 32
+    const w = sign ? 256 : 128, h = sign ? 64 : 128
+    const x = (id % (1024 / w)) * w, y = Math.floor(id / (1024 / w)) * h
+    const l = (x + 2) / 1024, r = (x + w - 2) / 1024,
+      t = 1 - (y + 2) / 1024, v = 1 - (y + h - 2) / 1024
+    this.position.push(...a, ...b, ...c, ...d)
+    this.uv.push(l, t, r, t, l, v, r, v)
+    this.index.push(n, n + 2, n + 1, n + 2, n + 3, n + 1)
+  }
+  mesh(material: T.Material) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(this.position, 3))
+    geo.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
+    geo.setIndex(this.index)
+    const mesh = new T.Mesh(geo, material)
+    mesh.name = 'Quay lettering and shutters'
+    return mesh
+  }
+}
+
 type Vertex = [number, number, number]
 const point = (p: Pose, x: number, y: number, z: number): Vertex => {
   const q = shift(p, x, z)
@@ -41,6 +170,7 @@ function street(
   detail: Batch,
   trees: Art,
   path: Batch,
+  fronts: Panels,
 ) {
   const sign = bank.side,
     river = g.river
@@ -61,7 +191,8 @@ function street(
   }
   // Keep the north civic bank green below Coleman. Place the warehouses
   // and the five-foot ways on the appropriate sides of the trade crossing.
-  for (let at = start, i = start / 48; at < end; i++) {
+  const first = (start / 48) * (section === 0 ? 4 : section === 1 ? 5 : 9) + (sign > 0 ? 3 : 0)
+  for (let at = start, i = first; at < end - 0.01; i++) {
     const [, width, height] = river.survey.shops[i % river.survey.shops.length]
     const w = Math.min(end - at, section === 0 ? 12 : section === 1 ? 9.6 : width)
     const p = bank.at(at + w / 2),
@@ -80,67 +211,95 @@ function street(
       trees.box(timber, x, 2, z, 0.5, 4, 0.5).add(gem, 0x58ab64, x, 4.9, z, 7.7, 5, 6)
       continue
     }
-    const k = paint[(i * 5 + section) % 6],
-      h = section === 0 ? 8 : section === 1 ? 9.1 : height - 2 + (i % 3)
-    const wall = section === 0 ? brick : section === 1 ? k : [0xffe7b9, 0xffbd91, 0x9ee1c8, 0xfff5d8][i % 4]
+    const id = section * 8 + (i % 8),
+      k = paint[(i * 5 + section) % 6],
+      signboard = enamel[id % 8],
+      h = section === 0 ? 7.6 + (i % 3) * 0.58 : section === 1 ? 8.9 + (i % 4) * 0.44 : height - 2 + (i % 3)
+    const wall = section === 0
+      ? [brick, 0xe19768, 0xcb6346, 0xe8d6ac, 0xb4533b, 0xe9ad73, brick, 0xdb8b60][i % 8]
+      : section === 1 ? k : [0xffe7b9, 0xffbd91, 0x9ee1c8, 0xfff5d8, 0xb6dbef][i % 5]
     box(0, 0, 14, w + 0.25, h, 10, wall, true)
-    box(0, h, 13.8, w + 0.3, 0.45, 11, section === 1 ? cream : timber, true)
+    box(0, h, 13.8, w + 0.3, 0.34, 11, section === 1 ? cream : timber, true)
     if (section === 0) {
-      coarse.tri(xyz(-w / 2, h, 8.9), xyz(w / 2, h, 8.9), xyz(0, h + 3.2, 8.9), brick)
-      for (const s of [-1, 1])
+      const rise = w * 0.23
+      for (const z of [8.93, 19])
+        coarse.tri(xyz(-w / 2, h, z), xyz(w / 2, h, z), xyz(0, h + rise, z), wall)
+      for (const s of [-1, 1]) {
         coarse.quad(
-          xyz((s * w) / 2, h, 8.7),
-          xyz(0, h + 3.2, 8.7),
-          xyz(0, h + 3.2, 19),
-          xyz((s * w) / 2, h, 19),
-          timber,
+          xyz((s * w) / 2, h, 8.64), xyz(0, h + rise, 8.64),
+          xyz(0, h + rise, 19), xyz((s * w) / 2, h, 19), i % 2 ? 0xa2452e : 0xcc543a,
         )
-      box(0, h + 0.6, 8.8, w * 0.24, 0.7, 0.2, navy)
+        coarse.rod(xyz((s * w) / 2, h, 8.61), xyz(0, h + rise, 8.61), 0.11, cream)
+      }
+      if (w > 6) box(0, h + 0.6, 8.8, w * 0.2, 0.63, 0.2, navy)
     } else if (section === 1) {
-      // Folded 'umbrella' roofs above the old godowns.
-      for (const s of [-1, 1])
-        coarse.tri(xyz(-w / 2, 6, 8), xyz(w / 2, 6, 8), xyz(s * w * 0.38, 5.15, 4.7), s < 0 ? cream : k)
-    } else box(0, h + 0.4, 9, w, 0.65, 0.55, cream, true)
+      // Curved folds of the shade canopies above the old godowns.
+      const tip = xyz(0, 5.8, 5.52)
+      for (const s of [-1, 1]) {
+        const corner = xyz(s * w * 0.46, 5.18, 5.14)
+        coarse.tri(xyz(s * w * 0.5, 6.37, 8.81), xyz(0, 6.06, 8.81), tip, cream)
+        coarse.tri(xyz(s * w * 0.5, 6.37, 8.81), tip, corner, i % 3 === 0 ? cream : k)
+        detail.rod(xyz(s * w * 0.46, 4.35, 8.9), corner, 0.053, ink)
+      }
+    } else {
+      box(0, h + 0.34, 9, w, 0.58, 0.55, cream, true)
+      if (i % 3 === 1) box(0, h + 0.9, 9, 0.6 * w, 0.41, 0.51, wall, true)
+    }
     if (w < 3) continue
-    box(0, 0.12, 8.95, w - 0.55, 3.4, 0.15, navy, true)
-    box(0, 0.7, 8.81, w * 0.81, 0.69, 0.18, timber)
-    box(0, 1.37, 8.68, w * 0.81, 0.09, 0.44, cream)
-    for (let n = -3; n <= 3; n++) {
-      const x = n * w * 0.087
-      if (section === 0) {
-        box(x, 1.46, 8.66, 0.45, 0.39, 0.33, n % 2 ? 0xce8c54 : 0xf5c267)
-        box(x, 1.46, 8.63, 0.09, 0.4, 0.39, cream)
-      } else if (section === 1) {
-        detail.drum(...xyz(x, 1.46, 8.65), 0.13, 0.34, k, 6, 0.165)
-        detail.drum(...xyz(x, 1.8, 8.65), 0.17, 0.04, white, 6)
-      } else box(x, 1.46, 8.68, 0.27, 0.77, 0.21, paint[(i + n + 6) % 6])
+    // Projecting sills, pilasters and tilted canvas awnings cast the large
+    // planes of colour. Print finer glazing and louvres on paired quads.
+    const panel = (cell: number, x: number, y: number, z: number, width: number, height: number) => {
+      const l = x + width / 2, r = x - width / 2
+      fronts.add(cell, xyz(l, y + height, z), xyz(r, y + height, z), xyz(l, y, z), xyz(r, y, z))
+    }
+    const levels = section === 2 ? 2 + +(h >= 14) : 1,
+      lift = (h - 4.38) / levels,
+      bays = section === 0 ? 4 : section === 1 ? 3 : 2,
+      bay = (w - 0.53) / bays
+    for (let level = 0; level < levels; level++) {
+      const floor = 4.38 + lift * level
+      box(0, floor + lift * 0.12, 8.9, w - 0.12, 0.15, 0.4, cream, true)
+      for (let j = 0; j < bays; j++)
+        panel(32 + section * 8 + (i % 8), (j - (bays - 1) / 2) * bay, floor + lift * 0.15,
+          8.967, bay * (section === 0 ? 0.68 : 0.79), lift * 0.7)
+    }
+    const shop = (w - 0.6) / bays
+    for (let j = 0; j < bays; j++) {
+      const x = (j - (bays - 1) / 2) * shop
+      panel(56 + (i + j) % 8, x, 0.04, 8.96, shop + 0.01, 3.54)
+      if ((j + i) % 3 !== 1) box(x, 1.38, 8.8, shop * 0.89, 0.081, 0.42, cream)
     }
     for (const s of [-1, 1]) {
-      box(s * (w / 2 - 0.22), 0, 8.87, 0.39, 3.72, 0.33, cream)
-      box(s * w * 0.33, 1.15, 8.6, 0.2, 1.9, 0.22, 0xffda84)
-      for (let y = 4.6; y < h - 1.3; y += 3.35) {
-        box(s * w * 0.22, y, 8.91, w * 0.32, 2.14, 0.19, cream)
-        box(s * w * 0.22, y + 0.18, 8.8, w * 0.27, 1.8, 0.14, section === 0 ? navy : teal)
-        box(s * w * 0.22, y + 0.2, 8.7, 0.08, 1.8, 0.09, cream)
-        box(s * w * 0.22, y + 0.84, 8.69, w * 0.27, 0.09, 0.08, cream)
+      const x = s * (w / 2 - 0.18)
+      box(x, 0, 8.95, 0.35, h, 0.29, cream)
+      box(x, 0, 8.94, 0.46, 0.68, 0.49, signboard)
+      box(x, 3.27, 8.89, 0.44, 0.28, 0.38, cream)
+    }
+    box(0, 3.51, 8.87, w - 0.24, 1.09, 0.5, signboard, true)
+    panel(id, 0, 3.56, 8.58, Math.min(w - 0.41, 5.7), 0.98)
+    const depth = 7.03 + (i % 4) * 0.29
+    if (section !== 1 && i % 5 !== 1) {
+      const n = i % 3 === 1 ? 1 : section === 0 ? 11 : 7
+      for (let j = 0; j < n; j++) {
+        const x = w * (j / n - 0.5), y = x + w / n
+        const stripe = j % 2 ? cream : i % 3 === 0 ? red : signboard
+        detail.quad(xyz(x, 3.54, 8.79), xyz(y, 3.54, 8.79), xyz(y, 3.16, depth), xyz(x, 3.16, depth), stripe)
+        detail.quad(xyz(x, 3.16, depth), xyz(y, 3.16, depth), xyz(y, 2.94, depth), xyz(x, 2.94, depth), stripe)
       }
     }
-    box(0, 3.67, 8.72, w - 0.2, 0.87, 0.47, section === 1 ? ink : teal, true)
-    stencil(
-      detail,
-      stalls[section][i % 4],
-      (x, y) => xyz(-x, y + 4.09, 8.45),
-      Math.min(4, w - 0.55),
-      0.51,
-      white,
-    )
-    for (let j = 0; j < 7; j++)
-      box((w * (j - 3)) / 7, 3.4, 8, w / 7 + 0.02, 0.19, 2, j % 2 ? cream : section === 1 ? k : red)
-    if (section === 2)
+    if (section === 2 || i % 3 === 0)
       for (const s of [-1, 1]) {
-        detail.drum(...xyz(s * w * 0.37, 2.55, 7.23), 0.27, 0.62, red, 7)
-        detail.drum(...xyz(s * w * 0.37, 2.43, 7.23), 0.08, 0.12, gold, 5)
+        const x = s * w * 0.37, z = depth + 0.33
+        detail.rod(xyz(x, 3.37, 8.84), xyz(x, 3.08, z), 0.044, ink)
+        detail.rod(xyz(x, 3.08, z), xyz(x, 2.12, z), 0.053, gold)
+        detail.orb(...xyz(x, 2.6, z), 0.28, 0.36, 0.28, section === 2 ? red : 0xffb44e, 7, 3)
+        detail.drum(...xyz(x, 2.21, z), 0.12, 0.11, gold, 6)
       }
+    // A narrow band in the shadow of the five-foot way. Keep the route
+    // and its pickup markers clear of all dressing.
+    const shade = section === 1 ? 0xd8b996 : 0xce9379
+    detail.quad(xyz(-w / 2, 0.009, 9.05), xyz(w / 2, 0.009, 9.05),
+      xyz(w / 2, 0.009, depth - 0.4), xyz(-w / 2, 0.009, depth - 0.4), shade)
   }
   for (const o of g.obstacles) {
     if (gap(bank.at((start + end) / 2), o) > 31) continue
@@ -195,6 +354,8 @@ function skyline(g: Run) {
 export function waterfront(g: Run, scene: T.Scene, lite = false) {
   const { river } = g,
     seed = mulberry(451),
+    atlas = frontage(g),
+    fronts = new Panels(),
     blocks: { p: Pose; far: T.Group; near: T.Group }[] = []
   for (const bank of river.banks)
     for (let start = 0; start < bank.length; start += 48) {
@@ -202,7 +363,7 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
         detail = new Batch(),
         trees = new Art(),
         path = new Batch()
-      street(g, bank, start, Math.min(start + 48, bank.length), coarse, detail, trees, path)
+      street(g, bank, start, Math.min(start + 48, bank.length), coarse, detail, trees, path, fronts)
       const far = coarse.build('Quay'),
         near = detail.build('Five-foot way')
       far.add(path.build('Paving'))
@@ -275,8 +436,10 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     }
     jetty.box(6.65, 0.05, 0, 0.16, 2.8, 0.16, teal)
     jetty.box(6.65, 2.08, 0, 0.16, 1, 2.52, ink)
-    for (const sign of [-1, 1])
-      stencil(jetty, 'JETTY', (x, y) => [6.65 + sign * 0.09, 2.57 + y, -sign * x], 2.18, 0.5, white)
+    for (const sign of [-1, 1]) {
+      const at = (x: number, y: number) => point(d, 6.65 + sign * 0.095, y, -sign * x)
+      fronts.add(31, at(-1.23, 3.01), at(1.23, 3.01), at(-1.23, 2.15), at(1.23, 2.15))
+    }
     const mesh = jetty.build('Landing')
     mesh.position.set(d.x, 0, d.z)
     mesh.rotation.y = Math.PI / 2 - d.yaw
@@ -302,14 +465,8 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
       span.box((sign * opening) / 2, h + 0.5, z, b.length - opening, 0.88, 0.2, k)
       span.box((sign * opening) / 2, h + 1.38, z, b.length - opening, 0.12, 0.29, white)
       span.box(0, h + 0.11, z, 12, 1.24, 0.24, ink)
-      stencil(
-        span,
-        b.name.toUpperCase() + '  ' + String(h) + ' M',
-        (x, y) => [x * sign, h + 0.72 + y, z + 0.15 * sign],
-        10.7,
-        0.68,
-        white,
-      )
+      const at = (x: number, y: number) => point(b, sign * x, h + y, z + sign * 0.16)
+      fronts.add(24 + i, at(-4.13, 1.29), at(4.13, 1.29), at(-4.13, 0.15), at(4.13, 0.15))
       for (let j = 0; j <= 22; j++) {
         const x = (j / 11 - 1) * L
         const arch = (t: number): Vertex => [
@@ -332,6 +489,7 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     mesh.rotation.y = Math.PI / 2 - b.yaw
     scene.add(mesh)
   }
+  scene.add(fronts.mesh(atlas))
   const road = new Batch()
   for (let s = river.ramps[0]; s < river.ramps[1]; s += 0.5) {
     const a = river.trade.at(s),
