@@ -73,7 +73,13 @@ for (const [street, x, z, yaw, id] of teaWays) {
   }
 }
 console.log(tries, 'straight runs with four flavours, across', teaWays.length, 'streets')
-for (const boost of [false, true])
+// A clean turn with momentum now earns the sprint even without boost.
+// Also roll back after a deliberate stop to exercise the base award.
+for (const { boost, pause, award } of [
+  { boost: false, pause: 0.3, award: 750 },
+  { boost: true, pause: 0.3, award: 750 },
+  { boost: false, pause: 1.8, award: 500 },
+])
   for (const hz of [30, 60, 120]) {
     const a = (g.afterSchool = new AfterSchool('kueh'))
     const { x, z, yaw } = a.start
@@ -91,13 +97,20 @@ for (const boost of [false, true])
         reverse = g.elapsed
       }
       g.yaw += turn.advance(1 / hz, false)
-      g.step(1 / hz, 0, reverse < 0 || g.elapsed - reverse > 0.3 ? 1 : 0, boost)
+      g.step(1 / hz, 0, reverse < 0 || g.elapsed - reverse > pause ? 1 : 0, boost)
     }
     assert(a.done && a.boxed && a.collected === 4)
     assert(g.taken.has(parcelId))
-    assert(a.finish.includes(boost ? '750' : '500'))
+    assert.equal(a.completed <= 20, award === 750)
+    assert.equal(a.finish, 'Dabao! +' + award)
     const before = g.points
     for (let j = 0; j < 30; j++) a.update(g)
     assert.equal(g.points, before, 'a single bonus')
-    console.log(hz, boost ? 'boost' : 'roll', g.d.toFixed(3), a.finish, a.completed.toFixed(2))
+    console.log(
+      hz,
+      boost ? 'boost' : pause > 0.3 ? 'delayed' : 'roll',
+      g.d.toFixed(3),
+      a.finish,
+      a.completed.toFixed(2),
+    )
   }
