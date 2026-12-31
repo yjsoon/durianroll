@@ -16,7 +16,8 @@ import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { restoreResume, saveResume } from './swarm/rail-resume'
 import { markDemoReturn } from './swarm/return-ticket'
-import { announce, hold } from './swarm/quota-rescue'
+import { announce } from './swarm/quota-rescue'
+import { depart, holdDeparture, routeQuota } from './swarm/trip-quota'
 import { guardRoll, keepGuide, progress } from './swarm/parallel-save'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
@@ -380,16 +381,17 @@ async function launch() {
   // A full browser store keeps the newest roll only in this tab. Ask before
   // a page change drops it, and return to the menu if the player stays.
   const held = (leave: () => void) =>
-    hold(hud.dialog, () => hud.show(game.result ? 'result' : 'pause'), leave)
+    holdDeparture(hud.dialog, () => hud.show(game.result ? 'result' : 'pause'), leave)
   const restart = (mode?: number, force = false) => {
     if (changing) return
     if (mode === undefined) {
       // A reset can follow a discovery before the six-second autosave.
       keepGuide(guide)
       hud.keepsakes?.flush()
-      if (!game.trial && !game.spotting && !game.outing) roll.clear()
     } else save(true)
+    // Clearing a slot is the reset itself, never part of asking first.
     if (!force && held(() => restart(mode, true))) return
+    if (mode === undefined && !game.trial && !game.spotting && !game.outing) roll.clear()
     changing = true
     if (mode === undefined) session.removeItem('sgTrial')
     else session.setItem('sgTrial', String(mode))
@@ -441,8 +443,9 @@ async function launch() {
     const url = new URL(location.href)
     url.searchParams.delete('pace')
     url.searchParams.delete('trip')
-    if (isTrip(mode)) return leaveTrip(mode)
-    if (outing && mode === 'play') return leaveTrip()
+    url.searchParams.delete('night')
+    if (isTrip(mode)) return leaveTrip(mode, undefined, force)
+    if (outing && mode === 'play') return leaveTrip(undefined, undefined, force)
     url.searchParams.delete('tricks')
     url.searchParams.delete('orders')
     url.searchParams.delete('kopi')
@@ -734,10 +737,29 @@ async function launch() {
   // Three restores the GPU resources. Freeze simulation as well, so a
   // temporarily reclaimed tab cannot take the player off course or use up
   // a time trial while the canvas is blank.
-  const reload = () => location.reload()
   const recover = el('recover') as HTMLDialogElement
   recover.oncancel = (e) => e.preventDefault()
-  el('reopen').onclick = reload
+  const reload = () => {
+    changing = true
+    location.reload()
+  }
+  el('reopen').onclick = () => {
+    if (changing) return
+    save(true)
+    // Three may restore the graphics while we are asking. Keep that event
+    // independent of the decision and never dismiss the player's prompt.
+    const paused = hud.paused
+    recover.close()
+    const stay = () => {
+      if (paused) hud.show(game.result ? 'result' : 'pause')
+      else hud.close()
+      if (lost && !recover.open) recover.showModal()
+    }
+    if (holdDeparture(hud.dialog, stay, reload)) {
+      hud.paused = true
+      pad.release()
+    } else reload()
+  }
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
     lost = true
@@ -748,7 +770,7 @@ async function launch() {
     if (!watch && !hud.paused && game.moving) pause()
     if (watch && !watch.paused && !watch.driver.done) watch.toggle()
     if (!changing) save()
-    if (!recover.open) recover.showModal()
+    if (!recover.open && !document.getElementById('quotaStay')) recover.showModal()
   })
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false
@@ -757,7 +779,8 @@ async function launch() {
     if (watch) watch.dirty = true
     else if (orchard) orchard.frame(0, t, 0)
     else view.draw(0, t)
-    recover.close()
+    if (recover.open) recover.close()
+    pad.release()
   })
   // setSize clears the drawing buffer even while a dialog is open.
   addEventListener('resize', () => {
@@ -972,12 +995,13 @@ async function launch() {
     const realFrame = Math.max(0, (now - then) / 1000)
     const dt = Math.min(0.12, realFrame)
     then = now
-    if (lost) {
+    const focused = !document.hidden && inFocus
+    if (focused) pad.poll()
+    if ((focused && routeQuota(pad, dt)) || lost) {
       requestAnimationFrame(frame)
       return
     }
-    if (!document.hidden && inFocus) {
-      pad.poll()
+    if (focused) {
       if (watch) {
         if (pad.edge(9)) watch.toggle()
         else if (pad.edge(1)) switchMode('play')
@@ -1082,7 +1106,7 @@ launch().catch((e) => {
   el('firstTip').hidden = true
   const retry = el('retry')
   retry.hidden = false
-  retry.onclick = () => location.reload()
+  retry.onclick = () => void depart(() => location.reload())
   const options = new URLSearchParams(location.search)
   const visitor = options.get('trip') ?? (options.get('tricks') === '1' ? 'trick-lines' : null)
   // Night Lap's route may land before it is listed in the day-trip menu.

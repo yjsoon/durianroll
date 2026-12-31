@@ -1,4 +1,5 @@
 import { saves, session } from './saves'
+import { depart, type Desk } from './swarm/trip-quota'
 
 // Keep the menu independent of the scene modules. Their JS, CSS and art
 // should only be requested when opening a trip, never at normal startup.
@@ -116,7 +117,25 @@ export function tripLink(id?: DayTrip, current = location.href) {
   if (id) url.searchParams.set('trip', id)
   return withReturnSlot(url.href, current)
 }
-export function leaveTrip(id?: DayTrip) {
-  session.removeItem('sgTrial')
-  location.replace(tripLink(id))
+// A full browser store may hold this trip's stamp in memory only, so ask
+// before the page goes. main.ts has asked already and passes straight through.
+export function leaveTrip(id?: DayTrip, desk?: Desk, confirmed = false) {
+  depart(() => {
+    session.removeItem('sgTrial')
+    location.replace(tripLink(id))
+  }, desk, confirmed)
+}
+
+// Both paths replace the document, even though the destination is the same
+// trip. Build a fresh URL only after confirmation so Stay cannot flip a mode.
+export function restartTrip() {
+  depart(() => location.reload())
+}
+export function changeSize(wasGiant: boolean) {
+  depart(() => {
+    const url = new URL(location.href)
+    if (wasGiant) url.searchParams.delete('return')
+    else url.searchParams.set('return', 'giant')
+    location.replace(url.href)
+  })
 }

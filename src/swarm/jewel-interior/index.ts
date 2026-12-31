@@ -1,6 +1,7 @@
 import { Controller, Turn } from '../../controller'
 import { clamp } from '../../geo'
 import { leaveTrip, stampTrip } from '../../day-trips'
+import { routeQuota } from '../trip-quota'
 import { saves } from '../../saves'
 import type { View } from '../../view'
 import { Interior } from './scene'
@@ -388,6 +389,10 @@ export async function play(view: View) {
         if (navigator.getGamepads) pad.read(navigator.getGamepads())
       } catch {
         pad.read([])
+      }
+      if (routeQuota(pad, dt)) {
+        requestAnimationFrame(frame)
+        return
       }
       if (pad.edge(9) || pad.dropped) pause(pad.dropped || !trip.paused)
       if (trip.paused) {

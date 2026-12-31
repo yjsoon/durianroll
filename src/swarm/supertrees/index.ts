@@ -1,5 +1,5 @@
 import { WebGLRenderer } from 'three'
-import { leaveTrip, stampTrip } from '../../day-trips'
+import { leaveTrip, stampTrip, restartTrip, changeSize } from '../../day-trips'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
@@ -150,12 +150,8 @@ export async function launchGrove() {
   el('pause').onclick = info.onclick = pause
   el('resume').onclick = resume
   el('exit').onclick = () => leaveTrip()
-  el('new').onclick = () => location.reload()
-  el('giant').onclick = () => {
-    if (r.giant) params.delete('return')
-    else params.set('return', 'giant')
-    location.replace(url)
-  }
+  el('new').onclick = restartTrip
+  el('giant').onclick = () => changeSize(r.giant)
   el('turn').onclick = () => r.turn()
   el('ride').onclick = () => {
     r.ride = !r.ride

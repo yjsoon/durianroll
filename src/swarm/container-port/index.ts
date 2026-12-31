@@ -1,7 +1,8 @@
 import { WebGLRenderer } from 'three'
 import { Ambience } from '../../ambience'
 import { Controller } from '../../controller'
-import { stampTrip, leaveTrip } from '../../day-trips'
+import { stampTrip, leaveTrip, restartTrip, changeSize } from '../../day-trips'
+import { routeQuota } from '../trip-quota'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
@@ -162,13 +163,13 @@ export async function launchPort() {
   }
   resume.onclick = play
   el('info').onclick = el('pause').onclick = pause
-  el('exit').onclick = el('home').onclick = () => leaveTrip()
-  el('new').onclick = () => location.reload()
-  el('giant').onclick = () => {
-    if (g.giant) params.delete('return')
-    else params.set('return', 'giant')
-    location.replace(url)
+  el('exit').onclick = () => leaveTrip()
+  el('home').onclick = () => {
+    pause()
+    leaveTrip()
   }
+  el('new').onclick = restartTrip
+  el('giant').onclick = () => changeSize(g.giant)
   for (let i = 0; i < 4; i++) el(i).onclick = () => g.select(i)
   el('sail').onclick = () => g.depart()
   function keyCode({ code, key }: KeyboardEvent) {
@@ -308,6 +309,10 @@ export async function launchPort() {
     const dt = clamp((now - last) / 1000, 0, 0.15)
     last = now
     pad.poll()
+    if (routeQuota(pad, dt)) {
+      raf = requestAnimationFrame(frame)
+      return
+    }
     if (pad.dropped) pause()
     if (pad.edge(9)) dialog.open ? play() : pause()
     if (dialog.open) {

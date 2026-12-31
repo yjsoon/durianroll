@@ -5,6 +5,7 @@ import type { View } from '../../view'
 import { upcoming } from '../../road-level'
 import { Rally } from './rally'
 import { markers } from './markers'
+import { hudDesk } from '../trip-quota'
 import './rally.css'
 
 export function prepare(params: URLSearchParams) {
@@ -35,8 +36,9 @@ export function mount(g: Game, view: View, hud: Hud) {
   const [fork, drive, retry, leave] = Array.from(card.querySelectorAll('button'))
   fork.onclick = () => document.getElementById('slip')!.click()
   drive.onclick = () => document.getElementById('cruise')!.click()
-  retry.onclick = () => leaveTrip('junction-rally')
-  leave.onclick = () => leaveTrip()
+  const desk = hudDesk(hud)
+  retry.onclick = () => leaveTrip('junction-rally', desk)
+  leave.onclick = () => leaveTrip(undefined, desk)
   rally.sound = hz => hud.beep(hz)
   const badge = find('.route b'), goal = find('.route strong'), detail = find('.detail')
   const ref = find('.fork span'), name = find('.fork strong'), select = find('.fork small')

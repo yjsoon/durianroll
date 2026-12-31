@@ -3,7 +3,8 @@ import { Ambience } from '../../ambience'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { Controller } from '../../controller'
-import { leaveTrip, stampTrip } from '../../day-trips'
+import { leaveTrip, stampTrip, restartTrip, changeSize } from '../../day-trips'
+import { routeQuota } from '../trip-quota'
 import { saves } from '../../saves'
 import { LiteRenderer } from '../../lite'
 import { River, gap, quayNames } from './river'
@@ -199,12 +200,8 @@ export async function launchRiver() {
   el('pause').onclick = el('route').onclick = pause
   el('resume').onclick = resume
   el('exit').onclick = () => leaveTrip()
-  el('new').onclick = () => location.reload()
-  el('giant').onclick = () => {
-    if (g.giant) params.delete('return')
-    else params.set('return', 'giant')
-    location.replace(url)
-  }
+  el('new').onclick = restartTrip
+  el('giant').onclick = () => changeSize(g.giant)
   function recenter(direction = g.direction) {
     g.turn(direction)
     view.tilt = 0
@@ -361,11 +358,11 @@ export async function launchRiver() {
   function frame(now: number) {
     const dt = clamp((now - last) * 0.001, 0, 0.15)
     last = now
-    if (lost) {
+    pad.poll()
+    if (routeQuota(pad, dt) || lost) {
       raf = requestAnimationFrame(frame)
       return
     }
-    pad.poll()
     if (pad.dropped) pause()
     else if (pad.edge(9)) dialog.open ? resume() : pause()
     if (dialog.open) {

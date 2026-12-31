@@ -207,6 +207,7 @@
     "test-turnout": "node --import tsx tools/swarm/turnout/test.ts",
     "test-night-memory": "node --import tsx tools/swarm/night-memory/test.ts",
     "test-corner-sight": "node --import tsx tools/swarm/corner-sight/test.ts",
+    "test-trip-quota": "node --import tsx tools/swarm/trip-quota/test.ts --scenes",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

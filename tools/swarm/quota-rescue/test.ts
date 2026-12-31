@@ -271,6 +271,36 @@ async function replay(slot: Slot, seeded: boolean) {
   assert.equal(heard().filter((s) => s === warned).length, 1, 'and told once, not on every autosave')
   assert.equal(toasts.textContent, warned)
 
+  // Restart and WebGL recovery used to bypass the departure guard. In both
+  // cases Stay must preserve the last good save as well as the live roll.
+  const snapshot = pose()
+  $('pause').click()
+  choose('Start over')
+  choose('Restart roll')
+  assert($('quotaStay') && stored() === before)
+  choose('Stay')
+  assert.equal(stored(), before)
+  choose('Resume')
+  let reloads = 0
+  place.reload = () => reloads++
+  const gpu = (lost: boolean) =>
+    $('view').dispatchEvent(new window.Event('webglcontext' + (lost ? 'lost' : 'restored'), { cancelable: true }))
+  gpu(true)
+  assert($('recover').open)
+  $('reopen').click()
+  assert.equal(reloads, 0)
+  assert($('quotaStay'))
+  choose('Stay')
+  assert($('recover').open, 'graphics are still unavailable')
+  $('reopen').click()
+  gpu(false)
+  assert($('quotaStay') && !$('recover').open, 'restoration must keep the question open')
+  choose('Stay')
+  assert.equal(reloads, 0)
+  assert.equal(stored(), before)
+  assert.deepEqual(pose(), snapshot)
+  choose('Resume')
+
   // Entering a trial or a trip asks first. Staying keeps the live roll.
   for (const [name, leave] of departures) {
     const live = pose()
@@ -284,7 +314,10 @@ async function replay(slot: Slot, seeded: boolean) {
       choose('Stay')
       assert.match(menu.textContent, /Resume/)
       choose('Resume')
-    } else menu.dispatchEvent(new window.Event('cancel', { cancelable: true }))
+    } else {
+      menu.dispatchEvent(new window.Event('cancel', { cancelable: true }))
+      if (menu.open) choose('Resume')
+    }
     assert(!menu.open && !menu.childElementCount, 'staying returns to the roll')
     assert.deepEqual(pose(), live)
     press('keydown')

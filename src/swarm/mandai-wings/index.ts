@@ -1,5 +1,5 @@
 import { WebGLRenderer } from 'three'
-import { leaveTrip, stampTrip, visited } from '../../day-trips'
+import { leaveTrip, stampTrip, visited, restartTrip } from '../../day-trips'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
@@ -146,7 +146,8 @@ export function launch() {
   button('pause').onclick = button('log').onclick = pause
   button('resume').onclick = resume
   button('exit').onclick = () => leaveTrip()
-  button('restart').onclick = () => location.reload()
+  // A reload reads the stamp back from the browser, not from this tab.
+  button('restart').onclick = restartTrip
   button('turn').onclick = () => {
     g.yaw += Math.PI
     view.tilt = 0

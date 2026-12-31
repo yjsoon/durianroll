@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parseHTML } from 'linkedom'
+import { depart } from '../../../src/swarm/trip-quota'
 import { isTrip, leaveTrip } from '../../../src/day-trips'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -12,6 +13,7 @@ const run = new Function(
   'el',
   'isTrip',
   'leaveTrip',
+  'depart',
   'console',
   `return ${main.slice(catchAt + 1)}`,
 )
@@ -57,7 +59,7 @@ for (const [query, error, returnSearch] of cases) {
       sessionStorage: { removeItem: (key: string) => storageCalls.push(key) },
     },
   })
-  await run(() => Promise.reject(error), el, isTrip, leaveTrip, { error() {} })
+  await run(() => Promise.reject(error), el, isTrip, leaveTrip, depart, { error() {} })
 
   assert.equal(el('firstTip').hidden, true, query)
   assert.equal(retry.hidden, false, query)

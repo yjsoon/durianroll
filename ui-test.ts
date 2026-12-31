@@ -111,6 +111,7 @@ if (!mode || mode === '--trips') {
     'network',
     'night',
     'nightLink',
+    'nightVisit',
     'freeRoll',
     'onCourse',
   ]
@@ -301,6 +302,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
 } as any
 const shortRide = ['train', 'lunch', 'rank', 'troop'].includes(mode)
 const initialQuery =
+  mode === 'nightVisit' ? '?at=1.2914905,103.8642718&heading=27.85&d=1.8&night=1' :
   mode === 'nightLink' ? '?night=1' :
   mode === 'streetBoard'
     ? '?sign=Sennett+Ave'
@@ -436,7 +438,8 @@ const gp = {
   },
 }
 let pulses: GamepadEffectParameters[] = []
-if (['controller', 'jewel', 'replay', 'train'].includes(mode)) {
+const tripQuota = process.argv.includes('--trip-quota')
+if (tripQuota || ['controller', 'jewel', 'replay', 'train'].includes(mode)) {
   Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
   // LinkeDOM fires focus events but does not track the active element.
   let focused: HTMLElement | undefined
@@ -573,6 +576,11 @@ const step = async (n: number, ms = 1000 / 30) => {
     for (const fn of callbacks.splice(0)) fn(now)
     if (i % 15 === 0) await wait()
   }
+}
+if (tripQuota) {
+  const { testTrip } = await import('./tools/swarm/trip-quota/scene')
+  await testTrip(mode, () => changed, step)
+  process.exit(0)
 }
 function key(type: string, code: string) {
   window.dispatchEvent(Object.assign(new window.Event(type), { code, repeat: false }))
@@ -1628,6 +1636,16 @@ if (mode === 'shared') {
   action('Back to my roll')
   assert(!changed.includes('at=') && changed.length > 0)
   assert.equal(data.get('sgMarketSave'), existing)
+}
+if (mode === 'nightVisit') {
+  assert(game!.outing && game!.night)
+  key('keydown', 'KeyN')
+  key('keyup', 'KeyN')
+  await step(3)
+  assert(!game!.night && data.get('sgNight') === 'off')
+  $('pause').click()
+  action('Back to my roll')
+  assert.equal(new URL(changed).search, '', 'a viewing link overrode the new daylight preference')
 }
 if (mode === 'night' || mode === 'nightLink') {
   const night = mode === 'nightLink'

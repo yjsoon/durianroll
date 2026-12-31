@@ -1,6 +1,7 @@
 import { WebGLRenderer } from 'three'
 import { Controller } from '../../controller'
-import { leaveTrip, stampTrip } from '../../day-trips'
+import { leaveTrip, stampTrip, restartTrip } from '../../day-trips'
+import { routeQuota } from '../trip-quota'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
@@ -153,7 +154,7 @@ export async function launchFerry() {
   el('pause').onclick = el('card').onclick = pause
   resumeButton.onclick = resume
   el('exit').onclick = () => leaveTrip()
-  el('reset').onclick = () => location.reload()
+  el('reset').onclick = restartTrip
   dialog.oncancel = (e) => {
     e.preventDefault()
     resume()
@@ -292,6 +293,10 @@ export async function launchFerry() {
     const dt = clamp((now - last) / 1000, 0, 0.15)
     last = now
     pad.poll()
+    if (routeQuota(pad, dt)) {
+      raf = requestAnimationFrame(frame)
+      return
+    }
     if (pad.dropped) pause()
     else if (pad.edge(9)) r.paused ? resume() : pause()
     if (r.paused) {

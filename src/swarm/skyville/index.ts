@@ -1,6 +1,7 @@
 import { WebGLRenderer } from 'three'
 import { Controller, Turn } from '../../controller'
 import { leaveTrip, stampTrip } from '../../day-trips'
+import { routeQuota } from '../trip-quota'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
@@ -221,6 +222,10 @@ export async function launch() {
     const dt = clamp((now - last) / 1000, 0, 0.1)
     last = now
     try { pad.read(navigator.getGamepads()) } catch { pad.read([]) }
+    if (routeQuota(pad, dt)) {
+      requestAnimationFrame(frame)
+      return
+    }
     if (pad.edge(9) || pad.dropped) pause(pad.dropped || !t.paused)
     if (t.paused) {
       if (pad.edge(1)) pause(false)

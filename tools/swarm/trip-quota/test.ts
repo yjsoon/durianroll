@@ -1,29 +1,7 @@
-// Repro and regression test for day-trip exits that skipped the storage-full
-// question.
-//
-//   node --import tsx tools/swarm/trip-quota/test.ts
-//
-// The same departure is played twice: through leaveTrip as src/ has it, and,
-// while integrate.patch is not applied yet, through a patched copy of
-// day-trips.ts in a temporary folder. The unpatched run must lose the stamp
-// without a word. That is the reviewed bug. Storage is a map with a character
-// budget, the DOM is LinkeDOM, and nothing is written inside the repository.
+// node --import tsx tools/swarm/trip-quota/test.ts
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseHTML } from 'linkedom'
-
-const root = fileURLToPath(new URL('../../../', import.meta.url))
-const patch = join(root, 'tools/swarm/trip-quota/integrate.patch')
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', ['apply', ...args, patch], {
-    cwd,
-    stdio: 'pipe',
-    env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(cwd) },
-  })
 
 /** A Storage that refuses a write once `limit` characters are in use. */
 function store() {
@@ -50,6 +28,10 @@ function store() {
 }
 
 const { document, window: dom } = parseHTML('<html><body></body></html>')
+let focused: HTMLElement | undefined
+Object.defineProperty(document, 'activeElement', { get: () => focused })
+const shortcut = (target: HTMLElement, code: string) =>
+  target.dispatchEvent(Object.assign(new dom.Event('keydown', { bubbles: true, cancelable: true }), { code }))
 // LinkeDOM has no modal dialogs. Opening, closing and focus are all the
 // prompt needs from one.
 Object.assign(Object.getPrototypeOf(Object.getPrototypeOf(document.createElement('dialog'))), {
@@ -62,25 +44,26 @@ Object.assign(Object.getPrototypeOf(Object.getPrototypeOf(document.createElement
     // A browser fires close from a later task, not inside close().
     setImmediate(() => this.dispatchEvent(new dom.Event('close')))
   },
-  focus() {},
+  focus(this: HTMLElement) { focused = this },
 })
+let reloads = 0
 const went: string[] = []
 const here = 'https://durian.test/?trip=mandai-wings&save=street&watch=full'
-Object.assign(globalThis, { document, location: { href: here, replace: (url: string) => went.push(url) } })
+Object.assign(globalThis, { document, location: { href: here, reload: () => reloads++, replace: (url: string) => went.push(url) } })
 const prompts = () => Array.from(document.querySelectorAll('dialog')).filter((d: any) => d.open) as any[]
 // Names, not nodes: a failed comparison of DOM trees prints all of them.
 const up = () => prompts().map((d) => (d.title === 'hud' ? 'hud' : 'spare'))
 const press = (node: any, id: string) => node.querySelector('#' + id).click()
 
-async function play(tree: string, guarded: boolean): Promise<() => void> {
-  const load = (file: string) => import(pathToFileURL(join(tree, 'src', file)).href)
+async function play() {
   const local = store(),
     tab = store()
   Object.assign(globalThis, { window: { localStorage: local, sessionStorage: tab } })
-  const { saves, session } = await load('saves.ts')
-  const { leaveTrip, stampTrip, visited } = await load('day-trips.ts')
-  const { hold, unsaved } = await load('swarm/quota-rescue/index.ts')
-  const { depart, hudDesk } = await load('swarm/trip-quota/index.ts')
+  const { saves, session } = await import('../../../src/saves')
+  const { leaveTrip, stampTrip, visited, restartTrip, changeSize } = await import('../../../src/day-trips')
+  const { unsaved } = await import('../../../src/swarm/quota-rescue')
+  const { depart, hudDesk, holdDeparture, routeQuota } = await import('../../../src/swarm/trip-quota')
+  const { Controller } = await import('../../../src/controller')
   went.length = 0
   document.body.replaceChildren()
   assert.deepEqual(unsaved(), [], 'the run starts with nothing waiting')
@@ -96,12 +79,6 @@ async function play(tree: string, guarded: boolean): Promise<() => void> {
   assert.deepEqual(unsaved(), ['sgTrip/mandai-wings'])
 
   leaveTrip()
-  if (!guarded) {
-    assert.deepEqual(went, ['https://durian.test/?save=street'], 'the reviewed bug no longer reproduces')
-    assert.deepEqual([prompts().length, local.getItem('sgTrip/mandai-wings')], [0, null])
-    return leaveTrip
-  }
-
   // Back to my roll asks on top of the scene's own pause dialog.
   const [prompt] = prompts()
   assert.deepEqual([went, prompts().length], [[], 1], 'the trip left without asking')
@@ -126,18 +103,107 @@ async function play(tree: string, guarded: boolean): Promise<() => void> {
   document.removeEventListener('keydown', scene)
   assert.equal(leaked, 1, 'only the key pressed outside the prompt reaches the scene')
 
+  // While still deciding, another exit, size toggle or restart must not
+  // authorise the first request or steal its callback.
+  const stale = prompt.querySelector('#quotaLeave')
+  leaveTrip('seletar')
+  restartTrip()
+  changeSize(false)
+  assert.deepEqual([went, reloads, up(), session.getItem('sgTrial')], [[], 0, ['spare'], '2'])
+  assert.equal(prompt, prompts()[0])
   // Stay changes nothing: same page, same trial, and the stamp still waits.
   press(prompt, 'quotaStay')
+  stale.click()
   assert.deepEqual([went, prompts().length, document.querySelectorAll('dialog').length], [[], 0, 0])
   assert.deepEqual([session.getItem('sgTrial'), unsaved()], ['2', ['sgTrip/mandai-wings']])
 
   // Mandai's Restart reloads the page, which reads the stamp from the browser.
   // Esc closes the prompt the way the browser does, without a button.
-  let reloads = 0
   assert(depart(() => reloads++))
   prompts()[0].close()
   await new Promise((done) => setImmediate(done))
   assert.deepEqual([reloads, document.querySelectorAll('dialog').length], [0, 0])
+
+  // A queued close event must never tear down a newer question.
+  restartTrip()
+  prompts()[0].close()
+  leaveTrip()
+  await new Promise((done) => setImmediate(done))
+  assert.deepEqual(up(), ['spare'])
+  press(prompts()[0], 'quotaStay')
+  assert.deepEqual([went, reloads, up()], [[], 0, []])
+
+  // An Escape dismisses the question only. A stale callback from the
+  // previous prompt must not be able to leave a new one.
+  restartTrip()
+  stale.click()
+  shortcut(prompts()[0].querySelector('#quotaStay'), 'Escape')
+  assert.deepEqual([went, reloads, up()], [[], 0, []])
+  restartTrip()
+  const repeat = prompts()[0]
+  press(repeat, 'quotaLeave')
+  press(repeat, 'quotaLeave')
+  press(repeat, 'quotaStay')
+  leaveTrip()
+  assert.deepEqual([went, reloads, session.getItem('sgTrial')], [[], 1, '2'])
+  repeat.close()
+  await new Promise((done) => setImmediate(done))
+
+  // Size changes preserve custom query parameters and the return slot.
+  // Stay never mutates the current URL, including after repeated toggles.
+  for (const giant of [false, true]) {
+    const from = here + (giant ? '&return=giant' : '') + '#track'
+    location.href = from
+    changeSize(giant)
+    press(prompts()[0], 'quotaStay')
+    assert.equal(location.href, from)
+    changeSize(giant)
+    const size = prompts()[0]
+    changeSize(!giant)
+    restartTrip()
+    press(size, 'quotaLeave')
+    assert.deepEqual(went.splice(0), [here + (giant ? '' : '&return=giant') + '#track'])
+    assert.equal(reloads, 1)
+    size.close()
+    await new Promise((done) => setImmediate(done))
+  }
+  location.href = here
+
+  // Connect a real controller and consume B, Start, D-pad and A in the
+  // prompt. A held button cannot leak through on the next frame.
+  const pad = new Controller()
+  const gp = {
+    index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+  }
+  const sample = (index = -1) => {
+    gp.buttons.forEach((b, i) => { b.pressed = index === i; b.value = +b.pressed })
+    pad.read([gp as unknown as Gamepad])
+    return routeQuota(pad, 1 / 30)
+  }
+  assert(!sample())
+  for (const key of [1, 9, 0]) {
+    leaveTrip()
+    assert(sample())
+    assert(sample(key))
+    assert(!sample(key))
+    assert(!pad.active)
+    assert(!sample())
+    assert.deepEqual([went, up()], [[], []])
+  }
+  leaveTrip()
+  assert(sample(13))
+  assert.equal(focused?.id, 'quotaLeave')
+  // An accidental A on the navigation release frame is discarded.
+  assert(sample(0))
+  assert.equal(went.length, 0)
+  assert(sample())
+  assert(sample(0))
+  assert(sample(0))
+  assert.deepEqual(went.splice(0), ['https://durian.test/?save=street'])
+  prompts()[0].close()
+  await new Promise((done) => setImmediate(done))
+  session.setItem('sgTrial', '2')
 
   // Junction Rally asks in the HUD's menu. The roll pauses behind the
   // question and Stay lands on the pause menu, as the main game's prompt does.
@@ -153,8 +219,8 @@ async function play(tree: string, guarded: boolean): Promise<() => void> {
   assert.deepEqual([went, up(), hud.paused, shown], [[], ['hud'], true, []])
   assert.equal(
     menu.querySelector('p').textContent,
-    'This browser has no room left for Durian Roll, so this trip’s stamp and some other progress aren’t ' +
-      'saved. Leave or restart now and you’ll have to earn the stamp again, and your newest finds or ' +
+    'This browser has no room left for Durian Roll, so your latest trip stamps and some other progress aren’t ' +
+      'saved. Leave or restart now and you’ll have to earn these stamps again, and your newest finds or ' +
       'settings may be missing.',
   )
   press(menu, 'quotaStay')
@@ -162,8 +228,12 @@ async function play(tree: string, guarded: boolean): Promise<() => void> {
 
   // The pause menu's own exits ask in main.ts and then call leaveTrip while
   // Leave anyway runs. That answer stands: no second question.
-  assert(hold(menu, assert.fail, () => leaveTrip('seletar')))
+  assert(holdDeparture(menu, assert.fail, () => leaveTrip('seletar', undefined, true)))
+  leaveTrip()
+  assert(holdDeparture(menu, assert.fail, assert.fail))
+  assert.deepEqual([went, session.getItem('sgTrial')], [[], '2'])
   const asked = menu.innerHTML
+  press(menu, 'quotaLeave')
   press(menu, 'quotaLeave')
   assert.deepEqual(went.splice(0), ['https://durian.test/?trip=seletar&save=street'])
   assert.deepEqual([menu.innerHTML, session.getItem('sgTrial')], [asked, null])
@@ -199,63 +269,36 @@ async function play(tree: string, guarded: boolean): Promise<() => void> {
   local.limit = Infinity
   saves.setItem('sgSteady', 'off')
 
+  // Keep the more specific warning about an older roll when both a roll
+  // and a stamp were refused.
+  local.fill()
+  saves.setItem('sgSave', 'longer newer street roll')
+  stampTrip('river-run')
+  leaveTrip()
+  const warning = prompts()[0].querySelector('p').textContent
+  assert.match(warning, /older save/)
+  assert.match(warning, /earn the stamp again/)
+  press(prompts()[0], 'quotaStay')
+  local.limit = Infinity
+  leaveTrip()
+  assert.deepEqual([went.splice(0), unsaved(), local.getItem('sgTrip/river-run')], [
+    ['https://durian.test/?save=street'], [], '1',
+  ])
+
   // A browser that never stores anything was never saving. It is not asked.
   local.refuse = new DOMException('Denied', 'SecurityError')
   stampTrip('seletar')
   leaveTrip()
   assert.deepEqual([went.splice(0), unsaved(), up()], [['https://durian.test/?save=street'], [], []])
   local.refuse = undefined
-  return leaveTrip
 }
 
-// How long an ordinary exit takes with nothing waiting, link building included.
-function cost(leaveTrip: () => void) {
-  const runs = 50_000
-  const laps = []
-  for (let lap = 0; lap < 5; lap++) {
-    const start = performance.now()
-    for (let i = 0; i < runs; i++) leaveTrip()
-    laps.push(((performance.now() - start) / runs) * 1000)
-    went.length = 0
-  }
-  return Math.min(...laps).toFixed(2) + ' µs'
-}
 
-// Each run is its own process, as each trip is its own page: saves.ts keeps
-// a copy of every value in memory, and a second run would read the first's.
-const [tree, mode] = process.argv.slice(2)
-const tab = (tree: string, mode: string) =>
-  execFileSync(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url), tree, mode], {
-    stdio: ['ignore', 'inherit', 'inherit'],
-  })
-if (tree) {
-  const exit = await play(tree, mode !== 'before')
-  console.log(
-    (mode === 'before'
-      ? 'Before: Back to my roll left at once and the Mandai stamp was gone.'
-      : 'After:  every departure asked first.') +
-      ' Plain exit ' +
-      cost(exit),
-  )
-} else if (readFileSync(join(root, 'src/day-trips.ts'), 'utf8').includes('swarm/trip-quota')) {
-  git(root, '--check', '--reverse')
-  tab(root, 'integrated')
-} else {
-  // All three hunks must fit the tree as it stands.
-  git(root, '--check')
-  const copy = mkdtempSync(join(tmpdir(), 'trip-quota-'))
-  try {
-    mkdirSync(join(copy, 'src'))
-    writeFileSync(join(copy, 'package.json'), '{"type":"module"}')
-    cpSync(join(root, 'src/day-trips.ts'), join(copy, 'src/day-trips.ts'))
-    symlinkSync(join(root, 'src/saves.ts'), join(copy, 'src/saves.ts'))
-    symlinkSync(join(root, 'src/swarm'), join(copy, 'src/swarm'))
-    symlinkSync(join(root, 'node_modules'), join(copy, 'node_modules'))
-    git(copy, '--include=src/day-trips.ts')
-    tab(root, 'before')
-    tab(copy, 'after')
-  } finally {
-    rmSync(copy, { recursive: true, force: true })
-  }
+await play()
+console.log('Day Trip storage warnings, keyboard and gamepad, duplicate exits, size toggles, retry and saves passed')
+
+if (process.argv.includes('--scenes')) {
+  const { scenes } = await import('./scene')
+  for (const mode of scenes)
+    execFileSync(process.execPath, ['--import', 'tsx', 'ui-test.ts', mode, '--trip-quota'], { stdio: 'inherit' })
 }
-if (!tree) console.log('Trip exits: stamp kept on Stay, one question, return ticket, retry on room, storage switched off')

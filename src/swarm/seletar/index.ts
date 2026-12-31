@@ -1,6 +1,7 @@
 import { WebGLRenderer } from 'three'
 import { Controller, Turn } from '../../controller'
-import { leaveTrip, stampTrip } from '../../day-trips'
+import { leaveTrip, stampTrip, restartTrip, changeSize } from '../../day-trips'
+import { routeQuota } from '../trip-quota'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
@@ -179,12 +180,8 @@ export async function launchSeletar() {
   button('pass').onclick = button('pause').onclick = pause
   button('go').onclick = resume
   button('exit').onclick = () => leaveTrip()
-  button('restart').onclick = () => location.reload()
-  button('size').onclick = () => {
-    if (g.giant) params.delete('return')
-    else params.set('return', 'giant')
-    location.replace(url)
-  }
+  button('restart').onclick = restartTrip
+  button('size').onclick = () => changeSize(g.giant)
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
     if (e.code === 'Escape') {
@@ -301,6 +298,10 @@ export async function launchSeletar() {
     const dt = clamp((now - last) / 1000, 0, 0.15)
     last = now
     pad.poll()
+    if (routeQuota(pad, dt)) {
+      raf = requestAnimationFrame(frame)
+      return
+    }
     if (pad.dropped) pause()
     if (pad.edge(9)) menu.open ? resume() : pause()
     if (menu.open) {
