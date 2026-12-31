@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { Race, coast, tick, countIn, type Input } from '../../src/night-lap/race'
+import { Race, coast, tick, countIn, type Input, type Rider } from '../../src/night-lap/race'
 import { Recorder, best, saveBest, pack, unpack, sample, gap } from '../../src/night-lap/ghost'
 import {
   ideal,
@@ -170,6 +170,93 @@ for (const { race } of laps) {
 for (const dir of [-1, 1]) {
   const { race } = run('hold', 30, () => ({ ...coast, steer: dir }))
   assert(race.hits >= 1 && race.rank === 6)
+}
+
+// World-space clearance between rounded chassis, including steering.
+// The fruit has a zero-length centre segment.
+const angle = (r: Rider) => clamp(Math.atan2(r.strafe, Math.max(11, r.speed)), -0.175, 0.175)
+function clearance(a: Rider, b: Rider) {
+  const end = (r: Rider) => {
+    const { x, z, yaw } = line(r.s, r.lane)
+    const heading = yaw + angle(r)
+    return { x, z, dx: Math.sin(heading), dz: -Math.cos(heading), span: r.shaft }
+  }
+  const first = end(a),
+    next = end(b)
+  const distance = (u: typeof first, v: typeof first, tip: number) => {
+    const x = u.x - v.x + u.dx * tip,
+      z = u.z - v.z + u.dz * tip
+    const along = clamp(x * v.dx + z * v.dz, -v.span, v.span)
+    return Math.hypot(x - along * v.dx, z - along * v.dz)
+  }
+  const d = Math.min(
+    distance(first, next, first.span),
+    distance(first, next, -first.span),
+    distance(next, first, next.span),
+    distance(next, first, -next.span),
+  )
+  return d - a.radius - b.radius
+}
+
+// Close flags from actual controls. Hold a steering sample for 1/30 s
+// but inspect every physics step from the flag, including the part of
+// the seven-second coast behind the results card.
+for (const [rank, delay, gain] of [
+  [1, 0, 0.56],
+  [2, 2.3, 0.56],
+  [3, 2.91, 0.56],
+  [4, 3.2, 0.56],
+  [5, 5.7, 0.586],
+  [6, 6, 0.56],
+]) {
+  const r = new Race()
+  const p = r.player
+  const recorder = new Recorder()
+  r.sample = recorder.capture
+  r.start()
+  let input = coast
+  for (let i = 0; i < 160 / tick && !r.finishTime; i++) {
+    if (i % 4 === 0)
+      input = {
+        steer: clamp((ideal(p.s + p.speed * 0.1) - p.lane) * gain, -1, 1),
+        brake: r.time > 0.1 && r.time < delay,
+        boost: false,
+      }
+    r.advance(tick, input)
+  }
+  assert.equal(r.rank, rank)
+  assert.equal(r.phase, 'parade')
+  const score = [r.elapsed, r.time, r.hits, p.lane, ...r.sectors, ...r.racers.map((a) => a.finish)]
+  const lap = pack(recorder.finish(r)!)
+  const previous = r.racers.map((a) => ({ ...a }))
+  r.events.length = 0
+  let closest = Infinity,
+    passes = 0
+  for (let n = 0; n < 7 / tick; n++) {
+    r.advance(tick)
+    for (const a of r.racers) {
+      const last = previous[a.id]
+      assert(a.s >= last.s && a.s - last.s < 80 * tick)
+      assert(Math.abs(a.lane - last.lane) <= 6.3 * tick)
+      assert(Math.abs(a.lane) + a.radius + a.shaft * Math.abs(Math.sin(angle(a))) < 7)
+      if (a.s > p.s && last.s <= previous[p.id].s) passes++
+      last.s = a.s
+      last.lane = a.lane
+      for (const b of r.racers) {
+        if (a.id >= b.id || Math.abs(a.s - b.s) > 16) continue
+        closest = Math.min(closest, clearance(a, b))
+      }
+    }
+  }
+  assert(passes > 0 || rank === 6)
+  assert(r.racers.every((a) => a === p || a.speed > 0))
+  assert(closest >= 0, 'post-flag overlap ' + closest)
+  assert(Math.abs(p.s - finish - 18) < 0.001 && p.speed < 0.01)
+  assert.equal(r.rank, rank)
+  assert.deepEqual([r.elapsed, r.time, r.hits, p.lane, ...r.sectors, ...r.racers.map((a) => a.finish)], score)
+  assert.equal(pack(recorder.finish(r)!), lap)
+  assert.equal(r.events.length, 0)
+  console.log('P' + rank, r.elapsed.toFixed(3), 'post-flag clearance', closest.toFixed(3), 'm, passes', passes)
 }
 
 const m = new Map<string, string>()

@@ -137,19 +137,83 @@ export class Race {
     }
   }
   private coastHome() {
-    this.parade += tick
-    // Pull clear of the timing stripe and settle before the first bend.
     const p = this.player
     const end = finish + 18
+    // Hold the player's lane for the flag shot. Only trailing cars
+    // choose a passing side. Commit once so a close finisher never
+    // turns back across the fruit as the speed difference changes.
+    if (!this.parade) {
+      for (const car of this.racers) {
+        if (car === p) continue
+        car.line = car.lane
+        const room = p.radius + car.radius + 1.05
+        if (car.s >= p.s || Math.abs(car.lane - p.lane) >= room) continue
+        const side = Math.sign(car.lane - p.lane) || (p.lane > 0 ? -1 : 1)
+        const edge = Math.max(inside(car) - 0.3, Math.abs(car.lane))
+        const outside = edge - p.lane * side
+        car.line =
+          outside > p.radius + car.radius + 0.1
+            ? clamp(p.lane + side * room, -edge, edge)
+            : p.lane - side * room
+      }
+    }
+    this.parade += tick
     p.speed = Math.max(0, Math.min(p.speed, (end - p.s) * 3.5))
-    p.s += p.speed * tick
     p.strafe *= 0.9
     for (const car of this.racers) {
       if (car === p) continue
-      car.speed = Math.max(17, car.speed - tick * 6)
-      if (car.s < p.s + 5 && car.s > p.s - 60) car.lane = lerp(car.lane, p.lane > 0 ? -3.2 : 3.2, tick * 4)
-      car.s += car.speed * tick
+      car.speed += clamp(17 - car.speed, -6 * tick, 9 * tick)
+      const shift = car.line - car.lane
+      const target = clamp(shift * 5, -6.2, 6.2)
+      const strafe = lerp(car.strafe, target, 1 - Math.exp(-13 * tick))
+      // A car alongside has the space until its rear wing clears. Stop
+      // the merge, never push either car sideways or back over the flag.
+      let slide = clamp(strafe * tick, Math.min(0, shift), Math.max(0, shift))
+      for (const other of this.racers) {
+        if (!slide) break
+        if (car === other) continue
+        const side = other.lane - car.lane
+        if (side * slide <= 0 || Math.abs(side) > car.radius + other.radius + 0.38) continue
+        if (Math.abs(other.s - car.s) < car.shaft + other.shaft + car.radius + other.radius + 0.66)
+          slide = 0
+      }
+      car.lane += slide
+      car.strafe = slide / tick
     }
+
+    // Brake in the occupied lane, allowing the queue to settle from
+    // front to back in at most one pass per follower. Finishing times,
+    // events and the player's lane stay untouched.
+    for (let pass = 0; pass < this.racers.length - 1; pass++) {
+      let changed = false
+      for (const car of this.racers) {
+        for (const other of this.racers) {
+          const gap = other.s - car.s
+          if (gap <= 0 || gap > 36) continue
+          const side = other.lane - car.lane
+          const width = car.radius + other.radius
+          const length = car.shaft + other.shaft + width
+          const clearance = width + (car === p || other === p ? 0.09 : 0.34)
+          if (Math.abs(side) > clearance) {
+            // Anticipate a lane change ahead, but don't slow cars
+            // that are already passing abreast.
+            if (gap < length + 0.66) continue
+            const from = car === p ? car.lane : car.line
+            const to = other === p ? other.lane : other.line
+            if ((to - from) * Math.sign(side) > clearance) continue
+          }
+          // Leave a metre for wings and the rind. Within that margin,
+          // ease apart instead of applying a positional correction.
+          const room = gap - length - 1.12
+          const limit = Math.max(0, other.speed + (room > 0 ? room * 3 : Math.max(room, -1) * 1.5))
+          if (limit >= car.speed) continue
+          car.speed = limit
+          changed = true
+        }
+      }
+      if (!changed) break
+    }
+    for (const car of this.racers) car.s += car.speed * tick
     this.surge = 0
     this.drafting = 0
     this.impact *= 0.94
