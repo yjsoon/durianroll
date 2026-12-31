@@ -34,6 +34,8 @@ The game links to `public/guide.pdf` under **Pause → How to play**. It opens o
 
 `public/game.webmanifest` identifies the game by the root of this domain. The launcher shortcuts use the standard trip, pace and replay URLs. Rebuild icons from the game’s original SVG with `node tools/home-icons.mjs`. There is no service worker. New builds use the active HTML and hashed assets without a second cache to update.
 
+For changes to the controls, run `node tools/check-touch.mjs` after the build with [Playwright and Chromium available](../README.md#build-and-checks). This optional browser test runs separately from `check-release`. On production, open [Helix Bridge](https://durianroll.tk.sg/?road=Helix) at 390 × 664 and [Bedok Town Park Bridge](https://durianroll.tk.sg/?road=Bedok+arch) at 320 × 568 with touch enabled. Check the place name before starting to roll. It should sit below the district, with room for the Cruise button at Bedok.
+
 ## What to check
 
 - The XML icon, web fonts, JS modules, stylesheets and both map workers are served directly. A missing file must never be replaced by an HTML shell. Trips use query strings on `/`, so no catch-all rewrite is needed.
@@ -54,9 +56,10 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) on 31 Decem
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [60f1e8b](https://github.com/yjsoon/durianroll/commit/60f1e8bd5f4842de29f43b5cad2ef0eed64efe2e) | `51e023a9-c75f-4fd7-9fa1-78fc76d9683d` | Separate location labels from the steering tips and Cruise button on phones |
 | [9871f22](https://github.com/yjsoon/durianroll/commit/9871f226502e507f1a6f2366c1d69cdc121d3b6b) | `339e0477-aa8b-467e-b4c5-1a1982e543ac` | Clearer bridge approaches, fewer camera rays on turns and a playable gallery in the README |
 | [3034d2c](https://github.com/yjsoon/durianroll/commit/3034d2c468abf57452c6c85b6bde4b5767c195c3) | `d392fde3-6968-443a-a84a-b8a32684eb44` | Smaller map downloads, a retry button at startup and consistent pickup sizes in Pause |
 | [56215be](https://github.com/yjsoon/durianroll/commit/56215bedf637dc29c2f416a85c39fb1a4d44eed5) | `0545d0c5-f35b-4cd6-a5aa-2f5d82d358d1` | Home screen shortcuts, illustrated guide and smoother junctions |
 | [45f49db](https://github.com/yjsoon/durianroll/commit/45f49db38cb1f0c9b79e2668e510e37b48fe5e01) | `fa0ad91d-9b75-4747-801c-1670d04c0661` | Public launch on Cloudflare with the Marina Bay night race |
 
-For `9871f22`, Amp and a second connection each passed 1,108 URL and file comparisons, including sixteen trip links, two bridge links and 767 compressed maps. A missing map returned 404. Requests with a matching ETag returned 304 for the manifest, the map overview and the fingerprinted entry script. The root page and Helix link sent identical, revalidated HTML on repeat visits. The [playtest log](playtest-checklist.md#release-checks) records checks that require a running game.
+For `60f1e8b`, Amp and a second connection each passed 1,108 URL and file comparisons, including sixteen trip links, two bridge links and 767 compressed maps. A missing map returned 404. Requests with a matching ETag returned 304 for the manifest, the map overview, the entry script and the game stylesheet. The home page, Helix and Bedok links delivered identical HTML on repeat visits. The HTTP Night Lap link redirected to HTTPS with its trip selection intact. The [playtest log](playtest-checklist.md#release-checks) records checks that require a running game.
