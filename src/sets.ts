@@ -18,6 +18,10 @@ export const sets = [
     title: 'Boarding now',
     items: ['Jewel Changi Airport', 'Changi Control Tower', 'Changi Terminal 3', 'Passenger jet'],
   },
+  {
+    title: 'Forest floor',
+    items: ['Keruing fruit', 'Petai pod', 'Singapore rhododendron', 'Elephant’s ear leaf'],
+  },
   { title: 'Garden city', items: ['Pandan plant', 'Rain tree', 'Heritage tree', 'Palm'] },
   { title: 'Flag down a cab', items: ['Taxi', 'Taxi sign', 'Street name sign'] },
   { title: 'Window shopping', items: ['ION Orchard', 'Tang Plaza', 'Wisma Atria', 'Ngee Ann City'] },

@@ -1,3 +1,4 @@
+import { keruing, trailMarker } from './forest-art'
 import { isRider, isBird, tuxedo, isAnimal } from './neighbours'
 import * as T from 'three'
 import { Art, cream, white, ink, gold, teal, red, cone } from './art'
@@ -24,6 +25,7 @@ export function fillFraction(k: number) {
   if (isRider(k)) return 0.103
   if (k >= tuxedo && isAnimal(k)) return isBird(k) ? 0.26 : 0.42
   if (k === 91 || k === 92) return 0.195
+  if (k >= keruing && k <= trailMarker) return [0.28, 0.3, 0.3, 0.245, 0.22][k - keruing]
   if (k >= 70) return yardFraction[k - 70] ?? 1
   if (k === -12) return 0.52
   if (k === -13 || k === -14) return 0.15

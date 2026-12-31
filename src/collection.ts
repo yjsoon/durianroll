@@ -19,6 +19,7 @@ import { harbourTypes } from './harbour'
 import { portModel } from './ships'
 import { types, airSize } from './aviation'
 import { airModel } from './jets'
+import { forestModel, trailMarker } from './forest-art'
 import { specs, model, bus } from './props'
 import { souvenir } from './finale'
 import { format, requirement, type Game, type Item } from './game'
@@ -100,6 +101,11 @@ const stories: Record<number, string> = {
   112: 'The red junglefowl rooster has copper feathers and a fan of curved, dark green tail feathers.',
   113: 'Brown streaks on a hen blend into the leaf litter near the edges of parks.',
   114: 'Look along the MacRitchie Nature Trail. In real life, give wild macaques space and keep food out of sight.',
+  115: 'Two papery wings send the keruing fruit spinning down from the forest canopy.',
+  116: 'Look for long, curved pods of green beans along the Petai Trail. The beans are often fried with sambal.',
+  117: 'Look for five pink petals and bright yellow stamens along the Prunus Trail.',
+  118: 'The giant taro has broad leaves with a deep notch at the base. In the reserve, leave the plants where they grow.',
+  119: 'The numbers along the MacRitchie loop tell you the distance in each direction around the reservoir.',
   9: 'The neighbourhood cat knows all the shady spots.',
   10: 'Smooth-coated otters travel in family groups along Singapore’s waterways.',
   11: 'A shopping trolley for the walk home from the wet market.',
@@ -204,13 +210,17 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
     add(
       name,
       k === 39 ? postHeight(2) : size,
-      () => new T.Mesh(model(k), k === 39 ? signMaterial() : mat),
+      () =>
+        new T.Mesh(
+          k === trailMarker ? forestModel(k, false, true) : model(k),
+          k === 39 ? signMaterial() : mat,
+        ),
       k === 91 || k === 92
         ? 'Ride the cable lines above the harbour. The golden bells sit on the left wire and the jade bells on the right. Inspired by the Bells of Happiness at Faber Peak.'
         : k === 62
           ? 'Look for a small green leaf plaque and broad roots. The map lists each Heritage Tree by its NParks name and reference number. The game uses a representative 22 m tree.'
           : (stories[k] ?? caption),
-      [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44, 93, 94, 95, 96].includes(k),
+      [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44, 93, 94, 95, 96, 115, 116, 117, 118].includes(k),
       k >= 98
         ? -0.62
         : [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k)

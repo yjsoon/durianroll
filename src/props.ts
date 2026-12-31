@@ -16,6 +16,7 @@ import { busBody } from './bus-body'
 import { vehicle, roadModel } from './vehicles'
 import { moreCars, roadVehicle } from './fleet'
 import { snack } from './snacks'
+import { flora, forestModel, keruing, trailMarker } from './forest-art'
 import { animal } from './animals'
 import { walker } from './people'
 import { neighbours, wildlife, isRider, isAnimal, firstRider, tuxedo } from './neighbours'
@@ -84,6 +85,7 @@ export const specs = [
   giftBox,
   ...neighbours,
   ...wildlife,
+  ...flora,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -93,6 +95,11 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (k >= keruing && k <= trailMarker) {
+    const shape = forestModel(k)
+    cache.set(k, shape)
+    return shape
+  }
   if (isRider(k) || isAnimal(k)) {
     const shape = isRider(k) ? walker(k - firstRider, 0.7, true) : animal(k)
     cache.set(k, shape)
@@ -366,6 +373,10 @@ const beaker = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
 const top = new T.CylinderGeometry(0.5, 0.5, 1, 8)
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (k >= keruing && k <= trailMarker) {
+    if (!coarse.has(k)) coarse.set(k, forestModel(k, true))
+    return coarse.get(k)!
+  }
   if (k >= tuxedo || isRider(k)) return model(k)
   if (k === 32 || (k >= 70 && k < 70 + outside.length)) return yardModel(k, true)
   if (k === 35) return shelter(9, true)
