@@ -102,6 +102,9 @@ export class Actors {
   doors = new BusDoors()
   groups = new Map<string, T.InstancedMesh>()
   private routes = new Map<string, T.InstancedMesh>()
+  private frustum = new T.Frustum()
+  private clip = new T.Matrix4()
+  private bounds = new T.Sphere()
   active = new Set<T.InstancedMesh>()
   dummy = new T.Object3D()
   shades = new T.InstancedMesh(
@@ -114,7 +117,7 @@ export class Actors {
     this.shades.count = 0
     this.root.add(this.shades, this.passengers.root, this.doors.mesh)
   }
-  update(g: Game, cam: T.Vector3, floor = g.roof) {
+  update(g: Game, cam: T.Vector3, floor = g.roof, lens?: T.PerspectiveCamera) {
     this.doors.begin()
     for (const o of this.active) {
       o.visible = false
@@ -131,6 +134,12 @@ export class Actors {
     const cx = dx / len,
       cz = dz / len
     let dog = false, walker = false
+    // Instance batches have no single useful bound. Cull each distant
+    // road vehicle and walker before baking or uploading its current pose.
+    // Keep the whole near field, plus room for mirrors, parasols and shadows.
+    const cull = lens && !indoors
+    if (cull)
+      this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse))
     for (const it of g.actors) {
       const m = it.motion!,
         person = it.k === -4,
@@ -159,6 +168,12 @@ export class Actors {
       const behind = rx * cx + rz * cz,
         offset = Math.abs(rx * cz - rz * cx)
       if (behind > len + (car ? it.s : 2)) continue
+      if (cull && !pet && r > (car ? 2 * it.s : 5)) {
+        const y = m.highway?.y ?? 0
+        this.bounds.center.set(it.x, y + (it.k === 19 ? 2 : 1), it.z)
+        this.bounds.radius = car ? 0.83 * it.s + 0.8 : 3
+        if (!this.frustum.intersectsSphere(this.bounds)) continue
+      }
       if (person && Math.hypot(rx - dx, rz - dz) < 1.58) continue
       if (car) {
         if (vehicleBlocksView(it, g.x, g.z, g.d, floor, cam)) continue

@@ -910,7 +910,7 @@ export class View {
     this.map.cover(cam.position, this.shell.position, d, cut)
     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
     this.map.rows.select(cam, shadows)
-    this.map.actors.update(g, cam.position, this.crest)
+    this.map.actors.update(g, cam.position, this.crest, cam)
     // Setting the drawing buffer size clears its contents. Commit any change
     // immediately before the next render so a slow tablet never shows a blank frame.
     if (this.pendingRatio) {
