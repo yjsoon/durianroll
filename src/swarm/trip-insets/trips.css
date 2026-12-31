@@ -1,0 +1,126 @@
+/* Keep the canvas full-bleed. Only the trip overlays and dialogs get insets. */
+:is(main#ferry, main#port) {
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+main#ferry { --top: 14px; --bottom: 24px }
+main#port { --edge: 12px; display: block }
+
+:is(main#ferry, main#port, div#jewel) dialog,
+#hud:is(.listening, :has(#kopiOrder)) ~ #menu {
+  inset: calc(env(safe-area-inset-top, 0px) + 10px) calc(env(safe-area-inset-right, 0px) + 10px)
+    calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 10px);
+  max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 20px);
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  touch-action: auto;
+}
+
+@media (max-width: 930px), (max-height: 560px) {
+  #hud:is(.listening, :has(#kopiOrder)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    gap: 8px;
+    padding: 12px;
+  }
+  #hud:is(.listening, :has(#kopiOrder)) > :is(#score, nav, #center, #kopiOrder, #finds, #soundwalk, #toasts) {
+    position: static;
+    transform: none;
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #hud:is(.listening, :has(#kopiOrder)) #score { grid-area: 1 / 1 }
+  #hud:is(.listening, :has(#kopiOrder)) #score .logo { display: none }
+  #hud:is(.listening, :has(#kopiOrder)) .plate { height: 43px; max-width: 100%; padding-right: 8px; gap: 4px }
+  #hud:is(.listening, :has(#kopiOrder)) .durian { width: 33px; height: 33px }
+  #hud:is(.listening, :has(#kopiOrder)) .figures { min-width: 0 }
+  #hud:is(.listening, :has(#kopiOrder)) #size { font-size: 22px; white-space: nowrap }
+  #hud:is(.listening, :has(#kopiOrder)) #size small { font-size: 14px }
+  #hud:is(.listening, :has(#kopiOrder)) #count { margin: 5px 0 0; padding: 3px 9px; font-size: 12px }
+  #hud:is(.listening, :has(#kopiOrder)) nav { grid-area: 1 / -2; justify-self: end }
+  #hud:is(.listening, :has(#kopiOrder)) :is(#combo, #setWin) {
+    max-width: 100%; margin-left: 0; padding-inline: 8px; font-size: 13px; white-space: normal;
+  }
+  #hud:is(.listening, :has(#kopiOrder)) #toasts { grid-area: 4 / 1 / auto / -1; justify-self: center }
+
+  #hud:has(#kopiOrder) #center { grid-area: 2 / 1 / span 2; justify-items: start; gap: 6px }
+  #hud:has(#kopiOrder) #center > * { max-width: 100%; text-align: left; white-space: normal }
+  #hud:has(#kopiOrder) #district { min-width: 0; max-width: none; overflow: visible; overflow-wrap: anywhere }
+  #hud:has(#kopiOrder) #kopiOrder {
+    grid-area: 2 / -2;
+    justify-self: end;
+    width: min(100%, 200px);
+    grid-template-columns: 30px minmax(0, 1fr);
+    font-size: 16px;
+  }
+  #hud #kopiOrder svg { width: 24px }
+  #hud #kopiOrder small { white-space: pre-wrap; letter-spacing: 0; padding-right: 4px }
+  #hud #kopiOrder small span:last-child { white-space: nowrap }
+  #hud #kopiOrder em { font-size: 12px }
+  #hud #kopiOrder > span { font-size: 14px; gap: 4px; padding: 4px 6px }
+  #hud:has(#kopiOrder) #finds { grid-area: 3 / -2; justify-self: end }
+  div#hud:has(#kopiOrder:not([hidden]), #kopiOrder.hot:not([hidden])) #finds { margin: 0 }
+  #hud:has(#kopiOrder) #findList { display: flex; flex-wrap: wrap; justify-content: end; gap: 4px }
+  #hud:has(#kopiOrder) #findList .badge { width: 36px; height: 36px; padding: 2px; justify-content: center }
+  #hud:has(#kopiOrder) #findList .badge i { width: 32px; height: 32px }
+  #hud:has(#kopiOrder) :is(#findHead, .badge span) { display: none }
+
+  #hud.listening #soundwalk { grid-area: 2 / 1 / auto / -1; justify-self: center }
+  #hud.listening #soundwalk .track { min-width: 0; white-space: normal; overflow-wrap: anywhere }
+  #hud.listening #soundwalk .dial { flex: none }
+  #hud.listening #soundwalk .album { flex: none }
+  #hud.listening #soundwalk strong { white-space: nowrap }
+}
+
+@media (min-width: 568px) and (max-height: 560px) {
+  #hud:has(#kopiOrder) { grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) clamp(148px, 24%, 200px) }
+  #hud:has(#kopiOrder) #center { grid-area: 1 / 2 / span 2; justify-items: center }
+  #hud:has(#kopiOrder) #center > * { text-align: center }
+  #hud:has(#kopiOrder) #kopiOrder { width: auto; justify-self: stretch }
+  #hud:has(#kopiOrder) #finds { grid-area: 2 / 1; justify-self: start }
+  #hud:has(#kopiOrder) #findList { justify-content: start }
+}
+@media (min-width: 730px) and (max-height: 560px) {
+  #hud.listening:has(#soundwalk) { grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr) minmax(148px, 1fr) }
+  #hud.listening #soundwalk { grid-area: 1 / 2 }
+}
+
+@media (max-width: 790px), (max-height: 500px) {
+  #jewel {
+    display: grid;
+    grid-template: 'ticket controls' auto '. .' minmax(0, 1fr) 'status status' auto 'route route' auto / minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    padding: 12px 12px 32px;
+  }
+  div#jewel :is(.ticket, .controls, .route, .help, output) { position: static; transform: none; max-width: 100% }
+  #jewel .ticket { grid-area: ticket; justify-self: start }
+  #jewel .controls { grid-area: controls }
+  #jewel .route { grid-area: route; justify-self: center }
+  #jewel :is(.help, output) { grid-area: status; justify-self: center }
+  #jewel .route i { flex: none }
+}
+
+#ferry button#sf-card { max-width: calc(100% - 150px); text-align: left; overflow-wrap: anywhere }
+#ferry #sf-tip { max-width: calc(100% - 24px) }
+@media (max-height: 480px) and (min-width: 500px) {
+  main#ferry.phone #sf-tip { left: 144px; right: 114px; transform: none; margin-inline: auto; max-width: calc(100% - 258px) }
+}
+
+#port header button:has(svg) { flex: none }
+#port #pt-info { min-width: 0; text-align: left; overflow-wrap: anywhere }
+#port #pt-tip { max-width: calc(100% - 24px) }
+#port #pt-panel { max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center }
+@media (max-height: 560px) and (min-width: 540px) {
+  /* Keep tip, bays and Cast off in flow, between the two touch controls. */
+  main#port.touch #pt-mission { left: 128px; width: calc(100% - 227px) }
+  #port #pt-mission:has(#pt-panel:not([hidden])) :is(#pt-tip, #pt-sail) { position: static; transform: none; max-width: 100% }
+  #port #pt-tip, #port #pt-panel { max-width: 100% }
+  #port.touch #pt-panel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100% }
+  #port.touch #pt-panel button { min-width: 0; padding-inline: 2px }
+}

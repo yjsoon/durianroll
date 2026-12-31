@@ -1,0 +1,55 @@
+diff --git a/src/swarm/kopi-lab/index.ts b/src/swarm/kopi-lab/index.ts
+--- a/src/swarm/kopi-lab/index.ts
++++ b/src/swarm/kopi-lab/index.ts
+@@ -3,6 +3,7 @@
+ import { stampTrip } from '../../day-trips'
+ import { KopiLab } from './lab'
+ import './ticket.css'
++import '../trip-insets/trips.css'
+
+ export function openCounter(view: View, hud: Hud) {
+   const ticket = document.createElement('div')
+diff --git a/src/swarm/soundwalk/index.ts b/src/swarm/soundwalk/index.ts
+--- a/src/swarm/soundwalk/index.ts
++++ b/src/swarm/soundwalk/index.ts
+@@ -5,6 +5,7 @@
+ import { Mix } from './mix'
+ import { Walk, clues, type Find } from './walk'
+ import './walk.css'
++import '../trip-insets/trips.css'
+ export { entry } from './walk'
+
+ // Original ink stamps. Keep outlines readable even on a small display.
+diff --git a/src/swarm/jewel-interior/index.ts b/src/swarm/jewel-interior/index.ts
+--- a/src/swarm/jewel-interior/index.ts
++++ b/src/swarm/jewel-interior/index.ts
+@@ -7,6 +7,7 @@
+ import { ambience } from './sound'
+ import { trainX, type Jewel } from './trip'
+ import './jewel.css'
++import '../trip-insets/trips.css'
+
+ // These hints follow the player, not a checklist. Rolling straight past a
+ // challenge never requires going back to it before the next one appears.
+diff --git a/src/swarm/southern-ferry/index.ts b/src/swarm/southern-ferry/index.ts
+--- a/src/swarm/southern-ferry/index.ts
++++ b/src/swarm/southern-ferry/index.ts
+@@ -9,6 +9,7 @@
+ import { Ferry, period } from './trip'
+ import { Crossing } from './view'
+ import './southern-ferry.css'
++import '../trip-insets/trips.css'
+
+ export async function launchFerry() {
+   document.title = 'Last ferry to Lazarus · Durian Roll'
+diff --git a/src/swarm/container-port/index.ts b/src/swarm/container-port/index.ts
+--- a/src/swarm/container-port/index.ts
++++ b/src/swarm/container-port/index.ts
+@@ -9,6 +9,7 @@
+ import { Yard, labels, giantGate } from './yard'
+ import { PortView } from './view'
+ import './port.css'
++import '../trip-insets/trips.css'
+
+ export async function launchPort() {
+   const url = new URL(location.href),
