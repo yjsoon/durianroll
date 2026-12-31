@@ -8,7 +8,9 @@ const sun = new T.Vector3(-0.84, 1.76, -0.45).normalize()
 const gamma = Uint8Array.from({ length: 1024 }, (_, i) =>
   Math.min(255, Math.round(255 * Math.pow(i / 800, 1 / 2.2))),
 )
-type Level = { w: number; h: number; bytes: Uint8ClampedArray; lower?: Level }
+// Match the framebuffer's packed RGBA layout. Mip generation and sampling
+// share the same words, so each lookup needs one load and no extra copy.
+type Level = { w: number; h: number; words: Uint32Array; lower?: Level }
 const samples = new WeakMap<T.Texture, Level>()
 const versions = new WeakMap<T.Texture, number>()
 // The web renderer gets mipmaps from Three. Match them here so rows of HDB
@@ -17,7 +19,7 @@ function mip(tex: Level) {
   if (tex.lower) return tex.lower
   const w = tex.w >> 1,
     h = tex.h >> 1
-  const arr = new Uint32Array(tex.bytes.buffer, tex.bytes.byteOffset, tex.w * tex.h)
+  const arr = tex.words
   const out = new Uint32Array(w * h)
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -31,7 +33,7 @@ function mip(tex: Level) {
       out[j * w + i] = 0xff000000 | (rb & 0xff00ff) | (g & 0xff00)
     }
   }
-  return (tex.lower = { w, h, bytes: new Uint8ClampedArray(out.buffer) })
+  return (tex.lower = { w, h, words: out })
 }
 function texture(map: T.Texture | undefined) {
   if (!map?.image?.getContext) return
@@ -41,7 +43,8 @@ function texture(map: T.Texture | undefined) {
     const c = map.image as HTMLCanvasElement,
       ctx = c.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
-    t = { w: c.width, h: c.height, bytes: ctx.getImageData(0, 0, c.width, c.height).data }
+    const { data } = ctx.getImageData(0, 0, c.width, c.height)
+    t = { w: c.width, h: c.height, words: new Uint32Array(data.buffer, data.byteOffset, data.length / 4) }
     samples.set(map, t)
   }
   return t
@@ -291,6 +294,7 @@ export class LiteRenderer {
       this.tint.g *= 0.15
       this.tint.b *= 0.36
     }
+    const ground = !!g.userData.ground && material.fog
     const reservoir = this.night && material.userData.waterField === 1
     const len = Math.min(g.drawRange.count, idx ? idx.length : P.length / 3)
     // Approximate the WebGL vehicle lens dissolve with a near clip.
@@ -355,13 +359,12 @@ export class LiteRenderer {
           v = n[1] * nx + n[4] * ny + n[7] * nz,
           b = n[2] * nx + n[5] * ny + n[8] * nz
         const dot = (sun.x * u + sun.y * v + sun.z * b) / Math.sqrt(u * u + v * v + b * b)
-        const cosine = dot * (az < near || bz < near || cz < near ? 1 : face > 0 ? -1 : 1)
+        const cosine = dot * (clipped ? 1 : face > 0 ? -1 : 1)
         const direct = toon
           ? bands[Math.max(0, Math.min(15, Math.floor((cosine + 1) * 8)))] / 255
           : Math.max(0, cosine)
         intensity = 0.575 + 0.66 * direct
       }
-      const ground = !!g.userData.ground && material.fog
       const mist =
         material.fog && !ground
           ? Math.max(0, Math.min(1, ((az + bz + cz) * 0.333 - this.fogStart) / (this.fogEnd - this.fogStart)))
@@ -501,10 +504,17 @@ export class LiteRenderer {
     if (x0 > x1 || y0 > y1) return
     const det = (x - u) * (t - v) - (s - u) * (y - v)
     if (!det) return
+    // Read the three UV pairs once, including for near-clipped triangles
+    // whose coordinates come from a short array rather than the mesh.
+    const coords = tex && uv
+    const u0 = coords ? coords[i] : 0,
+      v0 = coords ? coords[i + 1] : 0,
+      u1 = coords ? coords[j] : 0,
+      v1 = coords ? coords[j + 1] : 0,
+      u2 = coords ? coords[k] : 0,
+      v2 = coords ? coords[k + 1] : 0
     if (tex && uv && tex.w > 16 && tex.h > 16) {
-      const sampling = Math.abs(
-        ((uv[i] - uv[k]) * (uv[j + 1] - uv[k + 1]) - (uv[j] - uv[k]) * (uv[i + 1] - uv[k + 1])) / det,
-      )
+      const sampling = Math.abs(((u0 - u2) * (v1 - v2) - (u1 - u2) * (v0 - v2)) / det)
       // Give signs and dishes a little extra sharpness. Take the closest
       // vertex into account on triangles severely foreshortened by a road.
       let area = sampling * tex.w * tex.h
@@ -518,6 +528,11 @@ export class LiteRenderer {
     const red = ((color & 255) * (256 - fog)) | 0,
       green = (((color >> 8) & 255) * (256 - fog)) | 0,
       blue = (((color >> 16) & 255) * (256 - fog)) | 0
+    const fogR = fog * this.mistR * 256,
+      fogG = fog * this.mistG * 256,
+      fogB = fog * this.mistB * 256
+    const tw = tex?.w ?? 0,
+      th = tex?.h ?? 0
     const dx = (t - v) / det,
       ex = (v - y) / det,
       dy = (u - s) / det,
@@ -525,9 +540,17 @@ export class LiteRenderer {
     const pixels = this.buf,
       depth = this.depth
     const wide = (x1 - x0) * (y1 - y0) > 200
+    // Most market and street triangles are opaque, flat colours. Keep the
+    // same depth arithmetic and edge tests while skipping the material work.
+    const solid =
+      !tex && opacity >= 1 && mist >= 0 && this.focusReach === Infinity &&
+      !this.clearing && this.writeDepth && this.depthScale === 1
+    const startU = dx * (x0 - u),
+      startV = ex * (x0 - u),
+      wx = -dx - ex
     for (let row = y0; row <= y1; row++) {
-      let U = dx * (x0 - u) + dy * (row - v),
-        V = ex * (x0 - u) + ey * (row - v)
+      let U = startU + dy * (row - v),
+        V = startV + ey * (row - v)
       let left = x0,
         right = x1
       if (wide) {
@@ -542,8 +565,7 @@ export class LiteRenderer {
         if (ex > 0) lo = Math.max(lo, -V / ex)
         else if (ex < 0) hi = Math.min(hi, -V / ex)
         else if (V < 0) continue
-        const wx = -dx - ex,
-          W = 1 - U - V
+        const W = 1 - U - V
         if (wx > 0) lo = Math.max(lo, -W / wx)
         else if (wx < 0) hi = Math.min(hi, -W / wx)
         else if (W < 0) continue
@@ -554,10 +576,24 @@ export class LiteRenderer {
         left += d
         right = x0 + Math.floor(hi + 1e-8)
       }
+      if (solid) {
+        const start = row * this.w + left,
+          end = start + right - left
+        for (let off = start; off <= end; off++, U += dx, V += ex) {
+          if (!wide && (U < 0 || V < 0 || U + V > 1)) continue
+          const iz = U * a + V * b + (1 - U - V) * c
+          if (iz <= depth[off]) continue
+          depth[off] = iz
+          pixels[off] = color
+        }
+        continue
+      }
       for (let col = left, off = row * this.w + left; col <= right; col++, U += dx, V += ex, off++) {
         if (!wide && (U < 0 || V < 0 || U + V > 1)) continue
-        const W = 1 - U - V,
-          iz = U * a + V * b + W * c
+        const d0 = U * a,
+          d1 = V * b,
+          d2 = (1 - U - V) * c,
+          iz = d0 + d1 + d2
         if (this.clearing) {
           depth[off] = 0
           continue
@@ -567,24 +603,27 @@ export class LiteRenderer {
         if (iz > this.focusReach && (col - this.focusX) ** 2 + (row - this.focusY) ** 2 < this.focusRadius)
           continue
         if (tex && uv) {
-          const A = (U * a * uv[i] + V * b * uv[j] + W * c * uv[k]) / iz,
-            B = 1 - (U * a * uv[i + 1] + V * b * uv[j + 1] + W * c * uv[k + 1]) / iz
+          const A = (d0 * u0 + d1 * u1 + d2 * u2) / iz,
+            B = 1 - (d0 * v0 + d1 * v1 + d2 * v2) / iz
           // Clamp atlas edges. Exactly 1 on the last row would otherwise
           // repeat the opposite coast in a thin line across the sea.
           const n = this.shoreAtlas
-            ? (Math.min(tex.w - 1, Math.max(0, Math.floor(A * tex.w))) +
-                Math.min(tex.h - 1, Math.max(0, Math.floor(B * tex.h))) * tex.w) * 4
-            : (Math.floor((A - Math.floor(A)) * tex.w) + Math.floor((B - Math.floor(B)) * tex.h) * tex.w) * 4
-          const rgba = tex.bytes
-          if (rgba[n + 3] < 110) continue
-          if (this.shoreAtlas === 1 && rgba[n + 2] > rgba[n] + 74 && rgba[n + 2] > rgba[n + 1] + 6) continue
+            ? Math.min(tw - 1, Math.max(0, Math.floor(A * tw))) +
+              Math.min(th - 1, Math.max(0, Math.floor(B * th))) * tw
+            : (((A - Math.floor(A)) * tw) | 0) + (((B - Math.floor(B)) * th) | 0) * tw
+          const sample = tex.words[n]
+          if ((sample >>> 24) < 110) continue
+          const sr = sample & 255,
+            sg = (sample >>> 8) & 255,
+            sb = (sample >>> 16) & 255
+          if (this.shoreAtlas === 1 && sb > sr + 74 && sb > sg + 6) continue
           const under = pixels[off]
           pixels[off] =
             0xff000000 |
-            (((rgba[n + 2] * blue + fog * this.mistB * 256) >>> 16) << 16) |
-            (((rgba[n + 1] * green + fog * this.mistG * 256) >>> 16) << 8) |
-            ((rgba[n] * red + fog * this.mistR * 256) >>> 16)
-          if (this.cleared && rgba[n + 1] > rgba[n + 2] * 0.963) {
+            (((sb * blue + fogB) >>> 16) << 16) |
+            (((sg * green + fogG) >>> 16) << 8) |
+            ((sr * red + fogR) >>> 16)
+          if (this.cleared && sg > sb * 0.963) {
             const x = this.streetX,
               z = this.streetZ
             const gain =
