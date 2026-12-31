@@ -23,10 +23,16 @@ function guide(t: SkyVille) {
   if (ride) return `Lift to ${ride.to} · ${names[ride.to]}`
   if (!t.armed) return toward(g.x, 9 * s, 'Roll out of the lift')
   if (u < 3.5) return toward(g.x, 0, 'Roll to the yellow circle')
-  if (t.complete) return t.bonus ? 'Both blooms + kite!  +1500' : 'Both blooms home!  +1000'
+  if (t.complete && t.bonus) return 'Both blooms + kite!  +1500'
+  if (t.complete && level === 1 && !g.book.has('Diamond kite')) return 'Both blooms home!  +1000'
+  if (t.complete && level === 47 && !g.book.has('Diamond kite')) {
+    const lane = g.x < 0 ? -16 : 16
+    if (Math.abs(g.x - lane) > 1 && u < 14) return toward(lane, 12, 'Follow the path to the kites')
+    return toward(lane, 19, 'Collect a diamond kite')
+  }
   if (level === 1 && t.found === 2) return toward(g.x, 13, 'Cross the peach path')
   const bloom = t.blooms.find(b => b.level === level && !g.taken.has(b.id))
-  const dest = !g.book.has('Ixora') ? 36 : !g.book.has('Frangipani') ? 47 : 1
+  const dest = !g.book.has('Ixora') ? 36 : !g.book.has('Frangipani') || (t.complete && !g.book.has('Diamond kite')) ? 47 : 1
   const x = bloom?.x ?? stops[level].find(a => a.to === dest)!.x
   const label = bloom ? `Pick up ${bloom.name}` : `Lift to ${dest} · ${names[dest]}`
   if (u > 14.5 && Math.abs(g.x - x) > 2) return toward(x, 19 * s, 'Follow the outer path')
@@ -63,7 +69,7 @@ export async function launch() {
     <a class="osm" href="/swarm/skyville/SOURCES.txt" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     <dialog aria-label="SkyVille at Dawson"><h2>SkyVille at Dawson</h2><strong></strong>
       <button class="resume">Resume</button><button>Back to my roll</button>
-      <p>Ride either lift. Find the red flower markers on 36 and 47, then roll across the peach path on 1 for a stamp.</p>
+      <p>Ride either lift. Find both flowers on 36 and 47 to earn a tiny SkyVille block. Cross the peach path on 1 for your stamp.</p>
       <p>For 500 extra points, grow to 2.28 m and bring a diamond kite from the roof’s outer path. Too big for the trellis? Go round the side.</p>
       <button class="steady"></button>
       <small>Roll with WASD, arrows or a left drag. Shift, Space or drag farther to boost. Q/E or drag right to look. T turns, R resets, B flicks, +/− zooms. Esc pauses.</small>
