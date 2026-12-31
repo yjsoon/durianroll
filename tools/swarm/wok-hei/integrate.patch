@@ -1,0 +1,301 @@
+diff --git a/src/collection.ts b/src/collection.ts
+index 1d665f5..edbd62d 100644
+--- a/src/collection.ts
++++ b/src/collection.ts
+@@ -252,6 +252,8 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
+     })
+   }
+   for (const [k, [name, size, caption]] of specs.entries()) {
++    // The loose lime is a bonus discovery outside the printed checklist.
++    if (k === g.service.lime.k && !history[name]) continue
+     add(
+       name,
+       k === 39 ? postHeight(2) : size,
+diff --git a/src/diners.ts b/src/diners.ts
+index 6d0254e..c84be80 100644
+--- a/src/diners.ts
++++ b/src/diners.ts
+@@ -26,7 +26,7 @@ const palette = [
+   [0x874128, 0x281f28, 0xfcf7e5, 0x283650, 0xf06c24],
+ ]
+ 
+-function bar(a: Art, c: number, p: Point, q: Point, d: number, cap = false) {
++export function bar(a: Art, c: number, p: Point, q: Point, d: number, cap = false) {
+   const v = new T.Vector3(...q).sub(new T.Vector3(...p))
+   const length = v.length()
+   const turn = new T.Euler().setFromQuaternion(
+@@ -131,7 +131,7 @@ function face(k: number) {
+   return a.geo()
+ }
+ 
+-function body(a: Art, k: number, motion = 0) {
++export function body(a: Art, k: number, motion = 0) {
+   const [skin, , shirt, pants, trim] = palette[k],
+     up = k >= 4
+   const shoulders = up ? 1.136 : 1.004
+@@ -220,7 +220,7 @@ function body(a: Art, k: number, motion = 0) {
+   a.add(face(k), 0xffffff, lean + 0.041, shoulders + 0.261, 0, 1, 1, 1, yaw, tilt)
+ }
+ 
+-function arm(a: Art, k: number, j: number, elbow: Point, hand: Point) {
++export function arm(a: Art, k: number, j: number, elbow: Point, hand: Point) {
+   const [skin, , shirt] = palette[k],
+     up = k >= 4,
+     armColour = k === 6 ? shirt : skin
+diff --git a/src/finds.ts b/src/finds.ts
+index dd2b48c..15be59a 100644
+--- a/src/finds.ts
++++ b/src/finds.ts
+@@ -12,6 +12,7 @@ const cells: Record<string, number> = ids
+ const sheetRows = Math.ceil((1 + Math.max(...Object.values(cells))) / 20)
+ export const badge = (name: string) => cells[name] ?? 0
+ export function badgeStyle(name: string) {
++  if (name === 'Lime') return 'background-image:radial-gradient(circle at 47% 51%,#d9ef40 8%,#83ba19 34%,#447c12 44%,transparent 46%)'
+   const n = badge(name)
+   return (
+     'background-size:2000% ' +
+@@ -181,7 +182,10 @@ export function filmRail(p: CanvasRenderingContext2D, g: Game, sheet: CanvasImag
+     chartBox(p, 0, y, 164, 44, 24, '#103146eb')
+     chartBox(p, 3, y + 3, 38, 38, 20, badgeTint(t))
+     const n = badge(t.name)
+-    p.drawImage(sheet, (n % 20) * 96, Math.floor(n / 20) * 96, 96, 96, 2, y + 2, 40, 40)
++    if (t.name === 'Lime') {
++      chartBox(p, 8, y + 9, 27, 27, 14, '#83ba19')
++      chartBox(p, 14, y + 13, 8, 5, 3, '#d9ef40')
++    } else p.drawImage(sheet, (n % 20) * 96, Math.floor(n / 20) * 96, 96, 96, 2, y + 2, 40, 40)
+     p.fillStyle = i === 0 ? gold : cream
+     p.font = '900 14px Nunito'
+     p.fillText(badgeTitle(t), 48, y + 14, 106)
+diff --git a/src/game.ts b/src/game.ts
+index 7d67e49..96a6a3c 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -2,6 +2,7 @@ import { walkingLimit, type RowHouses } from './rows'
+ import type { CableRide } from './cable-ride'
+ import { CableTraffic, gondola, touchesCabin } from './ropeway'
+ import { Shunt } from './shunt'
++import { Service } from './swarm/wok-hei/service'
+ import { Delivery } from './spill'
+ import { Flick } from './flick'
+ import { Shore } from './water'
+@@ -255,6 +256,7 @@ export class Game {
+   readonly queues = new Queues()
+   actors: Item[] = []
+   stock: Item[] = opening()
++  readonly service = new Service(this.stock)
+   private objects: Item[] = []
+   set items(items: Item[]) {
+     this.objects = items
+@@ -711,6 +713,7 @@ export class Game {
+     if (t.k === -3) t = this.islands.find((i) => i.id === t.id)!
+     if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
+     if (t.toss?.drink) this.delivery.catchDrink(this, t)
++    if (t === this.service.lime || t === this.service.dish) t.toss = undefined
+     this.taken.add(t.id)
+     this.walk?.pick(this, t)
+     this.count++
+@@ -1186,6 +1189,7 @@ export class Game {
+     const oldX = this.x,
+       oldZ = this.z
+     this.tick = dt
++    if (this.service.lime.toss) this.service.advance(this.elapsed)
+     if (this.delivery.moving) this.delivery.advance(this)
+     if (this.shunt.moving) this.shunt.advance(this)
+     this.slide.begin(this.elapsed, dt)
+diff --git a/src/hall.ts b/src/hall.ts
+index 3ed3f99..9e4966c 100644
+--- a/src/hall.ts
++++ b/src/hall.ts
+@@ -1,4 +1,6 @@
+ import { MarketBoards } from './market-boards'
++import { bayU } from './swarm/wok-hei/service'
++import { counter, Servings, work } from './swarm/wok-hei/stalls'
+ import { menus } from './menus'
+ import { marketWings, sengPoh } from './market-wings'
+ import * as T from 'three'
+@@ -83,13 +85,13 @@ function stall(i: number, servers: T.BufferGeometry[]) {
+   const cook = new T.Mesh(servers[i % 4], mat)
+   cook.name = 'cook'
+   cook.rotation.y = -Math.PI * 0.5
+-  cook.position.set(-0.426, 0, -1.118)
++  cook.position.set(i === 0 ? -0.62 : i === 1 ? -0.49 : -0.426, 0, i < 2 ? -0.84 : -1.118)
+   g.add(cook)
+   for (let j = 0; j < 3; j++) {
+     const x = -1.584 + j * 0.215
+     for (let k = 0; k < 5; k++) a.cyl(j % 2 ? red : white, x, 0.963 + k * 0.052, -0.16, 0.187, 0.041)
+   }
+-  for (let n = 0; n < 4; n++) {
++  for (let n = 0; n < (i < 2 ? 2 : 4); n++) {
+     const x = -0.968 + n * 0.147
+     a.cyl([0xd03526, 0x59261c, 0x148b73, cream][n], x, 1.041, -0.042, 0.096, 0.167)
+     a.cyl(gold, x, 1.142, -0.042, 0.068, 0.051)
+@@ -122,7 +124,8 @@ function stall(i: number, servers: T.BufferGeometry[]) {
+     }
+     a.cyl(0xbd7e40, 1.16, 1.104, -0.223, 0.46, 0.145)
+   } else if (i === 0 || i === 5 || i === 9) {
+-    for (let j = 0; j < 3; j++) displayFood(a, k, 0.683 + 0.42 * j, 1.034, -0.218, 1.22)
++    if (i === 0) counter(a)
++    else for (let j = 0; j < 3; j++) displayFood(a, k, 0.683 + 0.42 * j, 1.034, -0.218, 1.22)
+     for (let j = 0; j < 2; j++) {
+       a.cyl(i === 0 ? 0xb88658 : steel, 0.829 + 0.58 * j, 1.424, -0.276, 0.489, 0.224)
+       a.cyl(i === 0 ? 0xe2ad78 : cream, 0.829 + 0.58 * j, 1.552, -0.276, 0.505, 0.052)
+@@ -145,7 +148,7 @@ function stall(i: number, servers: T.BufferGeometry[]) {
+           )
+       }
+   }
+-  displayFood(a, k, 0.183, 0.963, -0.053, 1.12)
++  if (i !== 0) displayFood(a, k, 0.183, 0.963, -0.053, 1.12)
+   for (let j = 0; j < 4; j++) {
+     a.cyl(0x92a7a7, 0.296 + j * 0.4, 1.047, -2, 0.343, 0.277)
+     a.cyl(0xdce0d0, 0.296 + j * 0.4, 1.197, -2, 0.362, 0.049)
+@@ -165,6 +168,12 @@ function stall(i: number, servers: T.BufferGeometry[]) {
+   b.box(0x859398, 0, 3.106, -0.341, 3.88, 0.53, 0.631)
+   for (let z = 0; z < 5; z++)
+     b.box([cream, red, yellow, white, cream][z], z * 0.511 - 0.127, 1.164, -0.06, 0.347, 0.302, 0.249)
++  if (i < 2) {
++    b.box(i ? gold : red, -0.52, 1.135, -0.061, 0.396, 0.284, 0.18)
++    b.box(0xc78049, -0.52, 1.412, -0.061, 0.25, 0.281, 0.19)
++    b.box(i ? white : ink, -0.52, 1.557, -0.061, 0.302, 0.103, 0.212)
++    b.cyl(steel, -0.771, i ? 1.539 : 1.104, 0.05, 0.144, 0.187)
++  }
+   const far = b.mesh(false)
+   far.name = 'far'
+   g.add(fine, far)
+@@ -406,6 +415,7 @@ export class Hall {
+     60,
+   )
+   puff = new T.Object3D()
++  servings = new Servings()
+   bays: T.Group[] = []
+   interior = floor()
+   wall = ramp()
+@@ -419,11 +429,11 @@ export class Hall {
+     this.root.add(this.roof, this.interior, this.wall, this.wings, this.approach)
+     this.vapour.frustumCulled = false
+     this.wings.add(this.boards.outer)
+-    this.root.add(this.vapour, this.boards.inner)
++    this.root.add(this.vapour, this.boards.inner, this.servings)
+     const servers = Array.from({ length: 4 }, (_, i) => eating(4 + i, 0))
+     for (let i = 0; i < 10; i++) {
+       const bay = stall(i, servers)
+-      bay.position.set(i * 4.05 - 3.62, 0, -3.26)
++      bay.position.set(bayU(i), 0, -3.26)
+       this.bays.push(bay)
+       this.root.add(bay)
+     }
+@@ -533,6 +543,7 @@ export class Hall {
+     this.root.visible = g.indoors
+     if (!this.root.visible) return
+     const { u } = hallLocal(g.x, g.z)
++    this.servings.update(g, u)
+     this.approach.visible = u < 19
+     this.roof.visible = g.d < 1.89
+     this.roof.getObjectByName('hawker-sign')!.visible = u < 7.35
+@@ -551,13 +562,13 @@ export class Hall {
+       const person = b.getObjectByName('cook') as T.Mesh
+       person.visible = close
+       if (!close) continue
+-      person.geometry = eating(4 + (i % 4), t * (1.73 + (i % 3) * 0.73) + i * 2.18)
+-      if ([1, 3, 8].includes(i)) continue
++      person.geometry = i < 2 ? work(i, g) : eating(4 + (i % 4), t * (1.73 + (i % 3) * 0.73) + i * 2.18)
++      if (i === 3 || i === 8) continue
+       for (let j = 0; j < 5; j++) {
+         const f = (t * 0.75 + j * 0.2 + i * 0.1847) % 1
+         const m = Math.sin(f * Math.PI) * 0.149
+         ob.position.set(
+-          b.position.x + 0.167 + 0.063 * Math.sin(7 * f + i),
++          b.position.x + (i === 1 ? -0.29 : 0.167) + 0.063 * Math.sin(7 * f + i),
+           1.08 + f * 0.65,
+           -3.32 + 0.074 * Math.cos(f * 6.1),
+         )
+diff --git a/src/main.ts b/src/main.ts
+index 6cc1b4d..c4016d5 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -544,6 +544,7 @@ async function launch() {
+     if (game.countdown && !game.remaining) game.result = 'Time’s up!'
+     hud.setPace()
+     for (const id of taken) game.taken.add(id)
++    game.service.advance(game.elapsed, game.taken)
+     game.delivery.restore(game, deliveries)
+     game.shunt.restore(game, shifted)
+     game.delivery.restoreDrinks(game, drinks)
+diff --git a/src/map.ts b/src/map.ts
+index 3b3e2ad..4fc7a16 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -1634,6 +1634,7 @@ export class IslandMap {
+       }
+       if (
+         s.motion ||
++        s === g.service.dish || s === g.service.lime ||
+         isMatchBall(s.k) ||
+         (!!s.indoor !== this.indoor && (!exiting || (s.s < 0.4 && !(d < 3.8 && s.id.startsWith('produce/')))))
+       )
+diff --git a/src/market-boards.ts b/src/market-boards.ts
+index 9189def..53e7120 100644
+--- a/src/market-boards.ts
++++ b/src/market-boards.ts
+@@ -1,4 +1,5 @@
+ import * as T from 'three'
++import { bayU } from './swarm/wok-hei/service'
+ import { menus, outerStalls } from './menus'
+ import { menu } from './swarm/hawker-signs'
+ import { tileReader } from './relief'
+@@ -38,7 +39,7 @@ function strip(aisle: boolean, material: T.MeshBasicMaterial) {
+   const positions: number[] = [],
+     uv: number[] = [],
+     ix: number[] = []
+-  const rows = aisle ? menus.map((_, i) => [i * 4.05 - 3.62, -3.12, 1]) : wings.food
++  const rows = aisle ? menus.map((_, i) => [bayU(i), -3.12, 1]) : wings.food
+   for (const [i, [x, z, side]] of rows.entries()) {
+     const t = rectangle(aisle ? i : wingCell(i))
+     const base = positions.length / 3
+diff --git a/src/props.ts b/src/props.ts
+index 3fe925d..fc8041e 100644
+--- a/src/props.ts
++++ b/src/props.ts
+@@ -1,4 +1,5 @@
+ import { Body, type P } from './coachwork'
++import { limeModel, limeSpec } from './swarm/wok-hei/food'
+ import { beachItem, beachItems, beachModel } from './beach-finds'
+ import { crabModel, sandCrab, sandCrabSpec } from './sand-crab'
+ import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
+@@ -99,6 +100,7 @@ export const specs = [
+   ...bayItems,
+   ...beachItems,
+   sandCrabSpec,
++  limeSpec,
+ ] as const
+ const cache = new Map<number, T.BufferGeometry>()
+ export function model(k: number) {
+@@ -108,6 +110,11 @@ export function model(k: number) {
+   if (k === 39) return signGeometry(2)
+   const saved = cache.get(k)
+   if (saved) return saved
++  if (specs[k] === limeSpec) {
++    const shape = limeModel()
++    cache.set(k, shape)
++    return shape
++  }
+   if ((k >= keruing && k <= trailMarker) || k === giantTaro) {
+     const shape = forestModel(k)
+     cache.set(k, shape)
+diff --git a/src/view.ts b/src/view.ts
+index 64061d2..f151f78 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -1,4 +1,5 @@
+ import { lionCopy } from './merlion'
++import { boat } from './swarm/wok-hei/food'
+ import { pocketLandmark } from './landmarks'
+ import { LoadContact } from './load-contact'
+ import { Pile } from './cargo-draw'
+@@ -313,6 +314,7 @@ export class View {
+     let estate = false
+     const panel = railStyle(t)
+     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
++    else if (t.id === g.service.dish.id) mesh = new T.Mesh(boat(), mat)
+     else if (panel) mesh = new T.Mesh(marinaRail(panel), mat)
+     else if (t.k === 76) mesh = new T.Mesh(parkingSouvenir(t.stop ?? 'P'), mat)
+     else if (t.k === 63) mesh = new T.Mesh(signKeepsake(t), mat)
