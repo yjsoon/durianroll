@@ -25,6 +25,7 @@ export class Watch {
     // An explicit choice during a ride remains in effect after taking over.
     // Only the initial autoplay mute is temporary. Leave the saved preference alone.
     el('sound').addEventListener('click', () => (this.soundChanged = true), { once: true })
+    view.boom.manual = true
     // Auto-playing replays have no audio permission. The first tap on
     // the sound icon must turn audio on and leave the free roll alone.
     hud.sound = false
@@ -74,6 +75,7 @@ export class Watch {
     this.hud.watching = false
     if (!this.soundChanged) this.hud.sound = this.soundBefore
     this.hud.setSound()
+    this.view.boom.manual = false
     el('hud').classList.remove('watching')
     el('replay').hidden = true
     el('location').removeAttribute('disabled')

@@ -566,4 +566,5 @@ for (const name of ['eng-watt', 'little-india']) {
   console.log('Bugis tour:', frames, 'frames identical to Boom')
 }
 console.log(checks, 'checks')
+await import('./shortlist')
 process.exit(0)

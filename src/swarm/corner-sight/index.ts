@@ -3,6 +3,7 @@ import type { Boom } from '../../boom'
 import type { Game } from '../../game'
 import { clamp, smooth } from '../../geo'
 import { Field } from './field'
+import { CameraCells } from './cells'
 import { Eased } from './ease'
 
 // Tight corners, without the jump cut. The street camera sits behind the
@@ -48,6 +49,7 @@ export class CornerSight {
   /** Counters for the bench and the tests. */
   readonly stats = { rays: 0, triangles: 0, gathers: 0, calls: 0, cranes: 0, outlines: 0 }
   readonly field = new Field()
+  private readonly cells = new CameraCells()
   /** Natural log of the share of the full boom in use. */
   private zoom = new Eased(0)
   private lift = new Eased(0)
@@ -79,6 +81,9 @@ export class CornerSight {
   ) {}
 
   /** Height of the ceiling over the camera arm, as Boom reports it. */
+  get shoulder() {
+    return (this.passing ? this.street : this.outline).shoulder || 0
+  }
   get clearance() {
     return this.passing ? this.street.clearance : this.outline.clearance
   }
@@ -87,6 +92,9 @@ export class CornerSight {
   reset() {
     this.street.reset()
     this.outline.reset()
+    this.cells.clear()
+    this.field.clear()
+    this.fresh = false
     this.zoom.set(0)
     this.lift.set(0)
     this.held.ratio = 1
@@ -142,7 +150,7 @@ export class CornerSight {
         this.field.gather(models.values(), models.size, g.x, g.z, reach, floor + 0.14 * d, top)
         this.stats.gathers++
       }
-    } else this.field.count = 0
+    } else this.field.clear()
 
     // Where the turn and the roll will have taken the fruit.
     const { x, z, yaw } = g
@@ -159,16 +167,19 @@ export class CornerSight {
       g.x = x + g.vx * step
       g.z = z + g.vz * step
       g.yaw = yaw + ahead
-      const guess = this.outline.measure(g, d, radius, pitch, floor, 0, portrait)
+      const shoulder = this.outline.shoulder
+      const guess = this.outline.measure(g, d, radius, pitch, floor, 0, portrait, 0, this.cells)
       this.stats.outlines++
       this.note(1, g, guess.radius / radius, guess.lift, this.known < 1e6 || this.outline.clearance < 1e6)
       g.x = x
       g.z = z
       g.yaw = yaw
+      this.outline.shoulder = shoulder
       this.fresh = true
     }
     // Ask about the present last. The view reads `clearance` afterwards.
-    const here = this.outline.measure(g, d, radius, pitch, floor, 0, portrait)
+    // Keep bus avoidance smooth even though the outline answer must be immediate.
+    const here = this.outline.measure(g, d, radius, pitch, floor, 0, portrait, dt, this.cells)
     this.stats.outlines++
     const roofed = this.known < 1e6 || this.outline.clearance < 1e6 || !!g.underLink || !!g.underBlock
     this.note(0, g, here.radius / radius, here.lift, roofed)
@@ -272,8 +283,8 @@ export class CornerSight {
       q = this.asked
     q[o] = g.x
     q[o + 1] = g.z
-    q[o + 2] = Math.sin(g.yaw)
-    q[o + 3] = Math.cos(g.yaw)
+    q[o + 2] = Math.sin(g.yaw + this.shoulder)
+    q[o + 3] = Math.cos(g.yaw + this.shoulder)
     // How far behind the fruit the outlines let the lens stand, as a share
     // of the full boom. At its shortest Boom reports the rest as lift.
     q[o + 4] = ratio <= least + 1e-4 && lift > 0 ? least * Math.cos(base + lift) : ratio * Math.cos(base)
@@ -300,6 +311,19 @@ export class CornerSight {
     const room = states > 1 ? Math.min(q[4], q[11]) : q[4]
     const ceiling = Math.max(lift, craneTop - base)
     const probing = this.field.count > 0
+    if (probing) {
+      // Changing boom length or elevation keeps all four rays in the
+      // same strip of the street. Shortlist building faces once per pose.
+      const side = 0.4 * this.d
+      const edge = Math.min(0.14, 0.22 * this.d)
+      const reach = Math.max(side, this.reach + 0.1 + 0.05 * this.d)
+      const level = this.floor + 0.065 + this.d * 0.559
+      const near = base + ceiling > Math.PI / 2 ? reach : 0
+      for (let i = 0; i < states; i++) {
+        const k = i * 7
+        this.field.select(i * 3, q[k], q[k + 1], q[k + 2], q[k + 3], reach, side, edge, near, level)
+      }
+    }
     // Find the cheapest clear pose, giving up on each at its first blocked
     // ray. If none is clear, settle for the cheapest that still shows the
     // middle of the fruit, and failing that for Boom's own answer.
@@ -386,10 +410,11 @@ export class CornerSight {
     const side = 0.4 * d,
       edge = Math.min(0.14, 0.22 * d)
     // 2: the middle is covered. 1: only an edge is. 0: all four are clear.
-    if (field.blocked(lx, ly, lz, x, cy, z)) return 2
-    if (field.blocked(lx + cos * edge, ly, lz + sin * edge, x + cos * side, cy, z + sin * side)) return 1
-    if (field.blocked(lx - cos * edge, ly, lz - sin * edge, x - cos * side, cy, z - sin * side)) return 1
-    return field.blocked(lx, ly, lz, x, cy + 0.4 * d, z) ? 1 : 0
+    const which = o === 0 ? 0 : 3
+    if (field.blocked(lx, ly, lz, x, cy, z, which)) return 2
+    if (field.blocked(lx + cos * edge, ly, lz + sin * edge, x + cos * side, cy, z + sin * side, which + 1)) return 1
+    if (field.blocked(lx - cos * edge, ly, lz - sin * edge, x - cos * side, cy, z - sin * side, which + 2)) return 1
+    return field.blocked(lx, ly, lz, x, cy + 0.4 * d, z, which) ? 1 : 0
   }
 }
 

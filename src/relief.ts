@@ -3,6 +3,7 @@ import type { Trail } from './trail'
 import * as T from 'three'
 import { clamp } from './geo'
 import squares from './atlas-files.json'
+import { sheet } from './swarm/night-memory'
 
 const ox = -28170,
   oz = -20940
@@ -27,13 +28,8 @@ export const tileReader: { read: TextureRead } = {
     return image
   },
 }
-function tile(img: CanvasImageSource) {
-  const { width, height } = img as HTMLImageElement
-  const c = document.createElement('canvas')
-  c.width = width
-  c.height = height
-  c.getContext('2d')!.drawImage(img, 0, 0)
-  const map = new T.CanvasTexture(c)
+function tile(img: CanvasImageSource, lite = false) {
+  const map = sheet(img, lite)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 2
   return map
@@ -105,7 +101,8 @@ export class Relief {
       void tileReader
         .read('island')
         .then((img) => {
-          this.overview = tile(img)
+          // The mainland keepsake shows this sheet in the Collection.
+          this.overview = tile(img, true)
           for (const s of this.patches) if (!s.detail) s.mesh.material.map = this.overview
         })
         .catch(() => {

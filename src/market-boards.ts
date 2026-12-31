@@ -3,6 +3,7 @@ import { bayU } from './swarm/wok-hei/service'
 import { menus, outerStalls } from './menus'
 import { menu } from './swarm/hawker-signs'
 import { tileReader } from './relief'
+import { picture } from './swarm/night-memory'
 import wings from './market-wings.json'
 
 // A single 2048 square. Aisle panels get twice as many pixels in
@@ -61,7 +62,7 @@ function strip(aisle: boolean, material: T.MeshBasicMaterial) {
 }
 
 export class MarketBoards {
-  private readonly map = new T.CanvasTexture(document.createElement('canvas'))
+  private readonly map: T.Texture = new T.CanvasTexture(document.createElement('canvas'))
   private readonly material = new T.MeshBasicMaterial({ map: this.map })
   readonly inner = strip(true, this.material)
   readonly outer = strip(false, this.material)
@@ -101,11 +102,8 @@ export class MarketBoards {
     void tileReader
       .read('hawker')
       .then((image) => {
-        const sheet = document.createElement('canvas')
-        sheet.width = sheet.height = boardSize
-        sheet.getContext('2d')!.drawImage(image, 0, 0, boardSize, boardSize)
         this.map.dispose()
-        this.map.image = sheet
+        this.map.image = picture(image, false, boardSize, boardSize)
         this.map.needsUpdate = true
       })
       .catch(() => {

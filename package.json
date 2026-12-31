@@ -205,6 +205,8 @@
     "test-retry-tab": "node --import tsx tools/swarm/retry-tab/test.ts",
     "test-river-lanterns": "node --import tsx tools/swarm/river-lanterns/test.ts",
     "test-turnout": "node --import tsx tools/swarm/turnout/test.ts",
+    "test-night-memory": "node --import tsx tools/swarm/night-memory/test.ts",
+    "test-corner-sight": "node --import tsx tools/swarm/corner-sight/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

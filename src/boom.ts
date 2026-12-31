@@ -7,11 +7,13 @@ import { malls } from './malls'
 import { cbd, cbdBase, cbdTower, cbdWings } from './cbd'
 import { type Pt, polygonCuts, inPoly, clamp, smooth } from './geo'
 import type { Game } from './game'
+import type { CameraCells } from './swarm/corner-sight/cells'
 import { walkUpStairs } from './frontage'
 
 // Looking up from the street, keep a small positive elevation on
 // the camera orbit (the lens sits 0.177 rad above its aim).
 export const streetPitch = -0.15
+const shoulders = [0, -0.31, 0.31]
 
 /** Cast a centre ray and two shoulder rays for a third-person camera.
  * Keep looking towards the road, even when the player backs up to a
@@ -39,7 +41,7 @@ export class Boom {
     const { cuts, end, origin, span, d, dx, dz } = this
     const x = origin[0],
       z = origin[1]
-    for (const offset of [0, -0.31, 0.31]) {
+    for (const offset of shoulders) {
       origin[0] = x + offset * d * dx
       origin[1] = z + offset * d * dz
       cuts.length = 0
@@ -70,7 +72,7 @@ export class Boom {
   // entering the vehicle and seeing the wrong side of its windows.
   // The input heading and all physical contact stay in world space.
   shoulder = 0
-  private sidestep(g: Game, floor: number, dt: number) {
+  private sidestep(g: Game, floor: number, dt: number, cells?: CameraCells) {
     const { x, z, yaw } = g
     let target = 0
     const arm = this.span
@@ -80,7 +82,7 @@ export class Boom {
       const eyeX = x - v * arm,
         eyeZ = z + u * arm
       const y = floor + this.d * 0.559 + arm * Math.tan(this.pitch)
-      for (const it of g.actors) {
+      for (const it of cells ? cells.passing(g.actors) : g.actors) {
         if (
           it.k !== 19 ||
           it.motion?.highway ||
@@ -115,7 +117,17 @@ export class Boom {
     this.shoulder = 0
     this.ratio = 1
   }
-  measure(g: Game, d: number, radius: number, pitch: number, floor: number, dt: number, portrait: number) {
+  measure(
+    g: Game,
+    d: number,
+    radius: number,
+    pitch: number,
+    floor: number,
+    dt: number,
+    portrait: number,
+    shoulderDt = dt,
+    cells?: CameraCells,
+  ) {
     this.goal = 1
     this.lift = 0
     this.clearance = Infinity
@@ -125,7 +137,7 @@ export class Boom {
       this.min = Math.min(1, ((2.28 - 0.31 * portrait) * d) / radius)
       this.span = radius * Math.cos(this.pitch)
       this.d = d
-      const yaw = this.sidestep(g, floor, dt)
+      const yaw = this.sidestep(g, floor, shoulderDt, cells)
       this.dx = Math.cos(yaw)
       this.dz = Math.sin(yaw)
       this.origin[0] = x
@@ -156,10 +168,15 @@ export class Boom {
           for (const { h, loop } of flyerRoofs) this.test(loop, h)
         }
       }
-      g.nearby(x, z, reach + 185, (i) => {
+      const building = (i: number) => {
         if (g.taken.buildings[i]) return
-        const [u, v, w, b, height] = g.sky[i]
-        if (height < this.y || Math.abs(x - u) > reach + w * 0.5 + 2 || Math.abs(z - v) > reach + b * 0.5 + 2)
+        const row = g.sky[i],
+          height = row[4]
+        if (
+          height < this.y ||
+          Math.abs(x - row[0]) > reach + row[2] * 0.5 + 2 ||
+          Math.abs(z - row[1]) > reach + row[3] * 0.5 + 2
+        )
           return
         const site = cbd.get(i)
         const plan = g.opening(i)
@@ -173,9 +190,13 @@ export class Boom {
           const footprint = cbdBase(i) ?? mall?.points ?? g.footprints.get(i)
           if (!footprint || (g.d <= deckLimit && g.deck(i))) return
           if (!under) {
-            this.test(footprint, mall?.podium ?? height)
+            const pad = 0.31 * d
+            if (!cells || cells.touches(footprint, x, z, this.end, pad))
+              this.test(footprint, mall?.podium ?? height)
             const stairs = walkUpStairs.get(footprint)
-            if (stairs) for (const loop of stairs) this.test(loop, height)
+            if (stairs)
+              for (const loop of stairs)
+                if (!cells || cells.touches(loop, x, z, this.end, pad)) this.test(loop, height)
             if (mall) for (const part of mall.sections) this.test(part.points, part.height)
             return
           }
@@ -188,13 +209,15 @@ export class Boom {
           }
           for (const part of plan.parts) if (nearPart(part, x, z, reach)) this.test(part.wall, plan.clearance)
         }
-      })
-      for (const t of g.special)
+      }
+      if (cells) cells.visit(g, x, z, reach, building)
+      else g.nearby(x, z, reach + 185, building)
+      for (const t of cells ? cells.landmarks : g.special)
         if (
           t.points &&
-          !g.taken.has(t.id) &&
           Math.abs(t.x - x) < reach + t.r &&
-          Math.abs(t.z - z) < reach + t.r
+          Math.abs(t.z - z) < reach + t.r &&
+          !g.taken.has(t.id)
         ) {
           if (t.id === 'market' && outsideGate(g.x, g.z, g.yaw, d)) continue
           if (t.id === 'LION Orchard') {

@@ -2,7 +2,7 @@
 
 On a tight turn in a back lane the street camera used to jump to 60 % of its distance and tip over within a few frames, and a fin or canopy on a block could still hide the durian for up to a second. It now cranes up over the fruit at the same distance, starts before the turn, and eases every move.
 
-Base: `72a340aee4ffc42cc30f81b549a27c3d0de8803b`. Apply `git apply tools/swarm/corner-sight/integrate.patch` once on this branch, then `npm ci` and `npm run local` (Node 24). The patch touches the camera arm in `src/view.ts` and one flag in `src/watch.ts`. It adds no mode, setting, asset or HUD element, and no traffic or vehicle code.
+The camera is already integrated. Run `npm ci` and `npm run local` with Node 24. The original `integrate.patch` targeted `72a340aee4ffc42cc30f81b549a27c3d0de8803b` and is kept as a record of the contribution. Applying it again will conflict with the current view and replay controls.
 
 ## How to play
 
@@ -38,6 +38,16 @@ Watch for three things. The lens starts to rise as you roll at the end wall, bef
 6. **Tours.** `Watch` sets `view.boom.manual`. Replays and the four street tours then get Boom itself, with its own easing and no rays. The test compares all 661 frames of the Bugis tour with a second Boom and requires equal numbers.
 
 The sea, the market hall, expressway carriages and fruit of 12 m or more also get Boom unchanged. Between 9 m and 12 m the two blend.
+
+## Camera cost in the integrated game
+
+The arm follows Boom’s actual shoulder angle behind a bus. A predicted turn gets a separate shoulder estimate so it cannot change the current easing. The camera reads live vehicle positions and collection flags every frame. Only the nearby building IDs, landmark candidates and traffic membership are reused. The bounded search refreshes when the game replaces its index, the cells change or the camera can reach past the cached area.
+
+Large stationary façades reuse local bounds for runs of 32 triangles, preserving their draw order and the 2,048-face cap. For each heading the camera projects faces into the centre, left and right ray strips once. It still checks each possible obstruction against the original triangle, including the crown of the fruit. The six candidate arrays use 12 KiB initially and at most 48 KiB at the cap. Mesh bounds use 24 bytes per run on translated meshes with at least 512 triangles and are released with the geometry.
+
+A local Node 24 run of `bench.ts` measured 0.049 ms median and 0.230 ms p95 over 1,745 timed frames across eight drives. The 2,048-face spiral measured 0.071 ms p95. Individual drives can be slower. Eng Watt reached 0.366 ms p95 in the same run. These are host timings for camera calculations. They exclude rendering and do not predict a specific handset’s frame rate.
+
+The comparisons and evidence files below describe the original camera contribution before integration with bus avoidance.
 
 ## Before and after, from real play
 
@@ -111,7 +121,7 @@ Behind Blk 73 Eng Watt Street, 3.4 s to 4.6 s into the drive. Top row: the base,
 
 Off Veerasamy Road, 4.6 s to 5.6 s. Top row: the base pulls in until the durian fills a third of the height. Bottom row: the patch keeps its distance and looks down. Frames are 640 × 360 from the software renderer, shown at half size.
 
-## Cost and the phone budget
+## Original benchmark and phone budget
 
 Budget, in `budget.ts`: the whole camera arm, Boom plus this, takes at most 1 ms per frame at p95 on a phone, 6 % of a 60 Hz frame, with at most 60 segment tests and 1.6 outline questions a frame and at most 2,048 triangles (123 kB) held. The orb's Xeon 2.6 GHz vCPU is taken as four times a phone core, which makes the host limit 0.25 ms. That factor is an assumption. No phone was measured, and there is no GPU cost: nothing is drawn.
 
@@ -141,11 +151,12 @@ Steady state allocates one small result object per frame, as Boom does. Refillin
 ## Tests
 
 ```sh
-git apply tools/swarm/corner-sight/integrate.patch
-node --import tsx tools/swarm/corner-sight/test.ts
+npm run test-corner-sight
+npm run test-bus-visibility
+node --import tsx tools/swarm/corner-sight/bench.ts
 ```
 
-`test.ts` needs the patch for its second half and takes about a minute. Its last run on this code printed `2163 checks without the map`, `Bugis tour: 661 frames identical to Boom` and `2210 checks`, with the arm at p95 0.246 ms over its four drives.
+The 2,210 original checks run first. Then `shortlist.ts` compares 4,320 casts against a full triangle scan and 820 outlines against uncached Boom, including shoulder sidesteps, changing draw ranges and reloaded geometry. The service 123 check separately verifies that the bus stays full size and the lens stays outside it on landscape, portrait and ultrawide screens.
 
 Without the map, 2,163 checks cover:
 
@@ -156,7 +167,7 @@ Without the map, 2,163 checks cover:
 
 With the map it drives the Eng Watt and Veerasamy Road lanes both ways through `tools/play-route` and requires, on each: at least 98 % of the time in clear view, no hidden stretch over 0.1 s, the lens inside a building at most 1 % of the time, lens distance changing no faster than 2.7 per second, tilt no faster than 2.97 rad/s, pavement ahead in view at least 95 % of the time, and the counts in `budget.ts`. All four drives measured 100 % clear. The timing fails the test only at twice the budget, since a busy machine can double a timing; `bench.ts` gives the careful numbers. Last, it plays the Bugis street tour, which swings its own camera under a link bridge, beside a second Boom and requires every frame to match.
 
-With the patch applied these shared checks still pass: `npx tsc --noEmit -p .`, `look-test`, `passage-test`, `location-test`, `market-test`, `bay-test`, `render-test`, `skyline-test`, `park-canopy-test`, `civic-test`, `void-deck-test`, `deck-approach-test`, and `tools/play-route/cats.ts` and `obstacle.ts`.
+The original contribution also passed `npx tsc --noEmit -p .`, `look-test`, `passage-test`, `location-test`, `market-test`, `bay-test`, `render-test`, `skyline-test`, `park-canopy-test`, `civic-test`, `void-deck-test`, `deck-approach-test`, and `tools/play-route/cats.ts` and `obstacle.ts`.
 
 ## Limits
 
@@ -164,7 +175,6 @@ With the patch applied these shared checks still pass: `npx tsc --noEmit -p .`, 
 - Only building models in `map.details` are probed. Trees, vehicles, shopfront instances and landmark models keep their existing handling.
 - Where the fruit itself overlaps a fin, as beside Blk 73 at 90 cm, part of it is covered from every angle. The camera keeps the pose that shows its middle.
 - The lane survey found ten corners with both arms under 3.5 m. The narrowest is 1.96 m; the map has no drivable L-turn at footpath width.
-- The patch is cut against the base commit and applies cleanly there. Main has moved since. At `6573e74` it conflicts on three adjacent lines in `src/view.ts` and `src/watch.ts`, and Boom has gained `shoulder`, a small turn of the lens that keeps a passing bus on its own side, which the view reads from `this.boom`. `CornerSight` does not forward `shoulder`, and its rays assume the lens stands straight behind the fruit. That combination is not built or tested here.
 - Under ceilings the framing is Boom's, eased. A large fruit under a void deck is still pinned by the view as before.
 
 ## Sources

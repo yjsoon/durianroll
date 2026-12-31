@@ -4,6 +4,7 @@ import { scaleBridge } from './swarm/scale-bridge'
 import { boat } from './swarm/wok-hei/food'
 import { FlockArt } from './swarm/kampong-flock/art'
 import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
+import { drawnBy } from './swarm/night-memory'
 import { trackJet } from './swarm/apron-life/crew'
 import { pocketLandmark } from './landmarks'
 import { LoadContact } from './load-contact'
@@ -31,6 +32,7 @@ import { passengerCar, bodyVariant } from './fleet'
 import { Boom, streetPitch } from './boom'
 import { Sightline } from './sightline'
 import { closeFocus } from './swarm/close-focus'
+import { CornerSight } from './swarm/corner-sight'
 import { tradeWinds } from './tropics'
 import { drift } from './swarm/cloud-parade'
 import { parkSticker } from './park-canopy'
@@ -87,7 +89,7 @@ const temp = new T.Vector3()
 export class View {
   renderer: T.WebGLRenderer | LiteRenderer
   private mouth = false
-  private boom = new Boom()
+  readonly boom = new CornerSight(new Boom(), new Boom())
   private sightline = new Sightline()
   private flockArt?: FlockArt
   camera = new T.PerspectiveCamera(62, 1, 0.04, 1250)
@@ -224,6 +226,7 @@ export class View {
     this.waterline.use(this.shell)
     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
+    drawnBy(renderer)
     if (renderer instanceof T.WebGLRenderer) {
       renderer.domElement.addEventListener('webglcontextlost', () =>
         releaseBuffers(renderer, this.scene, this.shell),
@@ -607,17 +610,18 @@ export class View {
       pitch -= pitchAt(route.road, route.at, route.lateral) * Math.cos(route.road.point(route.at).yaw - yaw)
     const { radius, lift: autoRise } = route
       ? { radius: desired, lift: 0 }
-      : this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)
+      : this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait, this.map.details)
     const look = route ? yaw : yaw + this.boom.shoulder
     const s = Math.sin(look),
       c = Math.cos(look)
     // Tiny gaps between the piers would otherwise send the lens up
     // and down with every bay, obscuring what is on the pavement.
     const arcade = g.underLink ?? (!g.moving ? g.arcadeAt(g.x, g.z, g.d) : undefined)
-    const rise = arcade?.source.startsWith('five/') ? Math.min(autoRise, 0.085) : autoRise
-    this.rise = dt
-      ? this.rise + (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 10 : 4.5)))
-      : rise
+    const rise = this.boom.rise(autoRise, !!arcade?.source.startsWith('five/'))
+    this.rise =
+      dt && !this.boom.eased
+        ? this.rise + (rise - this.rise) * (1 - Math.exp(-dt * (rise > this.rise ? 10 : 4.5)))
+        : rise
     pitch = T.MathUtils.lerp(
       clamp(pitch + this.rise, indoor ? 0.03 : streetPitch, 1.285),
       clamp(0.99 + this.tilt, 0.49, 1.32),
@@ -643,7 +647,9 @@ export class View {
     if (!route && !indoor) {
       const low =
         g.d <= deckLimit && this.crest < soffit && (g.underBlock ?? g.deckAt(x - s * dist, z + c * dist, g.d))
-      const limit = Math.min(low ? soffit : Infinity, this.boom.clearance, arcade?.clearance ?? Infinity)
+      const limit = this.boom.ceiling(
+        Math.min(low ? soffit : Infinity, this.boom.clearance, arcade?.clearance ?? Infinity),
+      )
       if (y > limit - 0.36 && this.crest < limit) {
         dist = Math.max(dist, radius * 0.88)
         y = limit - 0.36

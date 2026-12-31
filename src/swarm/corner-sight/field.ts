@@ -3,7 +3,63 @@ import * as T from 'three'
 // A few hundred triangles of the real building models around the player,
 // kept in world space. Building outlines miss the fins, canopies and
 // ledges that the models add, and those are what the lens meets in an
-// alley. Rays are short, so a flat list with a box test is enough.
+// alley. The field is updated independently of the camera orientation.
+
+// Nearby facades can contain over 16,000 triangles. Consecutive faces
+// often form a window, a flight of stairs or a strip of the same floor.
+// Keep small local boxes for the large translated meshes. Reusing the
+// geometry's draw order keeps the gather limit deterministic.
+const block = 32 * 3
+type Runs = {
+  position: T.BufferAttribute
+  index: T.BufferAttribute | null
+  pv: number
+  iv?: number
+  first: number
+  last: number
+  boxes: Float32Array
+}
+const cache = new WeakMap<T.BufferGeometry, Runs>()
+
+function runs(g: T.BufferGeometry, position: T.BufferAttribute, first: number, last: number) {
+  const previous = cache.get(g)
+  const index = g.index
+  if (
+    previous &&
+    previous.position === position &&
+    previous.index === index &&
+    previous.first === first &&
+    previous.last === last &&
+    previous.pv === position.version &&
+    previous.iv === index?.version
+  )
+    return previous.boxes
+  const P = position.array, I = index?.array
+  const boxes = new Float32Array(Math.ceil((last - first) / block) * 6)
+  for (let i = first, o = 0; i < last; i += block, o += 6) {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
+    const end = Math.min(last, i + block)
+    for (let k = i; k < end; k++) {
+      const j = 3 * (I ? I[k] : k)
+      const x = P[j], y = P[j + 1], z = P[j + 2]
+      x0 = Math.min(x0, x)
+      x1 = Math.max(x1, x)
+      y0 = Math.min(y0, y)
+      y1 = Math.max(y1, y)
+      z0 = Math.min(z0, z)
+      z1 = Math.max(z1, z)
+    }
+    boxes[o] = x0
+    boxes[o + 1] = x1
+    boxes[o + 2] = y0
+    boxes[o + 3] = y1
+    boxes[o + 4] = z0
+    boxes[o + 5] = z1
+  }
+  cache.set(g, { position, index, pv: position.version, iv: index?.version, first, last, boxes })
+  return boxes
+}
+
 const stride = 15
 const point = new T.Vector3()
 const ball = new T.Sphere()
@@ -14,12 +70,20 @@ export class Field {
   /** Segment tests since the last call to `tally`. */
   rays = 0
   private data = new Float32Array(stride * 512)
+  // Each pose has three lanes: centre (also crown), right and left.
+  private readonly selected = Array.from({ length: 6 }, () => new Uint32Array(512))
+  private readonly counts = new Uint32Array(6)
   private x = Infinity
   private z = Infinity
   private reach = 0
   private top = 0
   private sources = -1
   private age = 0
+
+  clear() {
+    this.count = 0
+    this.sources = -1
+  }
 
   /** True once the player has left the middle of the gathered box, the
    * box has become too small or the set of models has changed. */
@@ -110,7 +174,28 @@ export class Field {
     const tx = e[12],
       ty = e[13],
       tz = e[14]
+    const boxes =
+      moved && last - first >= block * 16 && P instanceof Float32Array
+        ? runs(geometry, position, first, last)
+        : undefined
+    let next = first, k = 0
     for (let i = first; i + 2 < last; i += 3) {
+      if (boxes && i === next) {
+        const j = k
+        k += 6
+        next += block
+        if (
+          boxes[j] + tx > x1 ||
+          boxes[j + 1] + tx < x0 ||
+          boxes[j + 2] + ty > top ||
+          boxes[j + 3] + ty < floor ||
+          boxes[j + 4] + tz > z1 ||
+          boxes[j + 5] + tz < z0
+        ) {
+          i = next - 3
+          continue
+        }
+      }
       const ja = (index ? index[i] : i) * 3,
         jb = (index ? index[i + 1] : i + 1) * 3,
         jc = (index ? index[i + 2] : i + 2) * 3
@@ -186,15 +271,62 @@ export class Field {
     }
   }
 
+  /** Index the faces that can intersect the current or predicted camera
+   * arm. Every lens lies on the same vertical plane, bounded by the two
+   * shoulders. Testing a strip once can replace over 150 full scans on
+   * a difficult turn. The exact test still decides every obstruction. */
+  select(
+    which: number, x: number, z: number, sin: number, cos: number,
+    reach: number, width: number, edge: number, near: number, level: number,
+  ) {
+    // Keep projections conservative at map-scale Float32 coordinates.
+    width += 0.01
+    edge -= 0.01
+    const D = this.data
+    const lanes = this.selected
+    if (this.count > lanes[which].length)
+      for (let i = which; i < which + 3; i++) lanes[i] = new Uint32Array(D.length / stride)
+    const middle = lanes[which], right = lanes[which + 1], left = lanes[which + 2]
+    const endX = x - sin * reach, endZ = z + cos * reach
+    const x0 = Math.min(x, endX) - width - near, x1 = Math.max(x, endX) + width + near
+    const z0 = Math.min(z, endZ) - width - near, z1 = Math.max(z, endZ) + width + near
+    const far2 = (reach + 0.01) ** 2
+    let m = 0, r = 0, l = 0
+    for (let o = 0; o < this.count * stride; o += stride) {
+      if (D[o] > x1 || D[o + 1] < x0 || D[o + 4] > z1 || D[o + 5] < z0) continue
+      if (D[o + 3] < level - 0.01 || D[o + 2] > level + reach + 0.01) continue
+      const xA = D[o + 6] - x, zA = D[o + 8] - z
+      const ax = xA * cos + zA * sin
+      const bx = ax + D[o + 9] * cos + D[o + 11] * sin
+      const cx = ax + D[o + 12] * cos + D[o + 14] * sin
+      const low = Math.min(ax, bx, cx), high = Math.max(ax, bx, cx)
+      if (low > width || high < -width) continue
+      const az = zA * cos - xA * sin
+      const bz = az + D[o + 11] * cos - D[o + 9] * sin
+      const cz = az + D[o + 14] * cos - D[o + 12] * sin
+      if (Math.max(az, bz, cz) < -near - 0.01) continue
+      // On this vertical plane every lens lies inside the circle of
+      // radius reach, even if the crane has swung past the vertical.
+      const back = Math.max(0, Math.min(az, bz, cz)), up = Math.max(0, D[o + 2] - level)
+      if (back * back + up * up > far2) continue
+      if (low <= 0.01 && high >= -0.01) middle[m++] = o
+      if (high >= edge) right[r++] = o
+      if (low <= -edge) left[l++] = o
+    }
+    this.counts[which] = m
+    this.counts[which + 1] = r
+    this.counts[which + 2] = l
+  }
+
   /** Does the segment from a to b pass through any gathered triangle?
    * Both faces count: a lens behind a wall must not look out through it. */
-  blocked(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
-    return this.first(ax, ay, az, bx, by, bz, true) < 1
+  blocked(ax: number, ay: number, az: number, bx: number, by: number, bz: number, which = -1) {
+    return this.first(ax, ay, az, bx, by, bz, true, which) < 1
   }
 
   /** Share of the way from a to b that is clear: 1 when nothing is hit.
    * With `any`, stop at the first triangle found instead of the nearest. */
-  first(ax: number, ay: number, az: number, bx: number, by: number, bz: number, any = false) {
+  first(ax: number, ay: number, az: number, bx: number, by: number, bz: number, any = false, which = -1) {
     this.rays++
     let nearest = 1
     const D = this.data
@@ -207,7 +339,10 @@ export class Field {
       highY = Math.max(ay, by),
       lowZ = Math.min(az, bz),
       highZ = Math.max(az, bz)
-    for (let o = 0, end = this.count * stride; o < end; o += stride) {
+    const picks = which < 0 ? undefined : this.selected[which]
+    const end = picks ? this.counts[which] : this.count
+    for (let k = 0; k < end; k++) {
+      const o = picks ? picks[k] : k * stride
       if (
         D[o] > highX ||
         D[o + 1] < lowX ||
