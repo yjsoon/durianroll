@@ -52,6 +52,8 @@ Tanah Merah reversal and 20 unloads during a stop. No route changes position or 
    `coach.ts` joints only between present neighbours and reuses the station sign cleanup and camera cuts.
    Near cabs show the current destination. The gold pointer is for eligible tails within 400 m below
    200 m diameter. Batches are reused, with no extra clock, data fetch, or new dependency.
+4. `src/guide.ts` lets successive carriage pickups refresh the same ticker. `src/hud.ts` puts
+   progress in its caption because a separate toast sat behind the pickup banner in portrait.
 
 ## Fixed-camera cost
 

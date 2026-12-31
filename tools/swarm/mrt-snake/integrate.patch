@@ -1,0 +1,338 @@
+diff --git a/src/game.ts b/src/game.ts
+index 7d67e49..f873c33 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -41,7 +41,8 @@ import { box, polygon, support, surfaces, yields, pressedHeight, type Contact }
+ import { malls, mallSkip, setMallHeights } from './malls'
+ import { cbdWings, cbd, cbdBase, cbdTower, cbdSkip, setCbdHeights } from './cbd'
+ import { cityItems, cityReplacements, keepsake, isFind, souvenirKey, isSite } from './districts'
+-import { isMrt, MRT } from './mrt-data'
++import { isMrt, MRT, type RailItem } from './mrt-data'
++import { rollUp, touchesCar } from './swarm/mrt-snake/rail'
+ import { measureIsland, landingRadius, islandGain, finalSize, type Island } from './islands'
+ import { Pavements } from './pavements'
+ import { postHeight } from './signs'
+@@ -925,6 +926,10 @@ export class Game {
+       if (touchesCabin(dist, this.baseHeight, d, t)) this.take(t)
+       return
+     }
++    if (t.k === -8 && this.eligible(t)) {
++      if (touchesCar(t as RailItem, this)) this.take(t)
++      return
++    }
+     if (isAir(t) && (t.lift || 0) > d + this.baseHeight) return
+     if (t.k === -3) {
+       if (dist <= landingRadius(t, d)) this.take(t)
+@@ -1078,7 +1083,7 @@ export class Game {
+   }
+   private touchDoor = (t: Item, hit: Contact) => this.resolve(t, hit)
+   private touchVehicle = (t: Item) => this.contact(t)
+-  private streets() {
++  private streets(oldX: number, oldZ: number) {
+     const d = this.visual
+     this.air?.near(this.x, this.z, d * 0.74 + 80, this.touchVehicle)
+     this.cables?.contact(this.streetTime, this.taken, this.x, this.z, d, this.touchVehicle)
+@@ -1104,7 +1109,7 @@ export class Game {
+         if (Math.abs(tree.x - this.x) < d * 0.61 && Math.abs(tree.z - this.z) < d * 0.61) this.contact(tree)
+     const rail = this.mrt?.near(this.x, this.z, d * 0.78 + 90)
+     if (rail) {
+-      for (const t of rail) if (t.k === -8) this.contact(t)
++      rollUp(this, rail, oldX, oldZ)
+       for (const t of rail) if (t.k !== -8) this.contact(t)
+     }
+     const reach = d * 0.78 + 180
+@@ -1278,7 +1283,7 @@ export class Game {
+     else {
+       this.onDeck = false
+       if (!highway) {
+-        this.streets()
++        this.streets(oldX, oldZ)
+         // The garden lift adds support after solid walls and before
+         // gravity so a fruit that outgrows the gate can roll off the roof.
+         this.stepHeight = Math.max(this.stepHeight, flyerLift(this.x, this.z, this.d, this.baseHeight, dt))
+diff --git a/src/guide.ts b/src/guide.ts
+index 2d66252..f01809a 100644
+--- a/src/guide.ts
++++ b/src/guide.ts
+@@ -324,7 +324,8 @@ export class Ticker {
+                   : 2
+     const remaining = this.until - g.elapsed
+     if (!landmark && !isMrt(t) && t.k < 45 && t.s / g.visual < 0.032) return false
+-    if (remaining > 0 && score < 8) {
++    // Successive cars have the same name but a different progress caption.
++    if (remaining > 0 && score < 8 && !(t.k === -8 && this.item?.k === -8)) {
+       if (
+         score < this.priority ||
+         (score === this.priority && (remaining > (score >= 5 ? 1.1 : 0.94) || this.item?.name === t.name))
+diff --git a/src/hud.ts b/src/hud.ts
+index 629167a..539afd0 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -1,4 +1,5 @@
+ import { cableLines } from './ropeway'
++import { trainCaption } from './swarm/mrt-snake/rail'
+ import { pastries, giftBox } from './kueh'
+ import { trips, visited } from './day-trips'
+ import { walkKey, walks, walkNames } from './walks'
+@@ -463,8 +464,8 @@ export class Hud {
+       this.beep(pickupTone(t, g))
+     if (!announce) return
+     const m = el('pickup')
+-    m.innerHTML =
+-      icon('star') + '<b>' + escapeHTML(label(t)) + '</b><span>' + escapeHTML(caption(t)) + '</span>'
++    const text = t.k === -8 ? trainCaption(g, t.id) ?? caption(t) : caption(t)
++    m.innerHTML = icon('star') + '<b>' + escapeHTML(label(t)) + '</b><span>' + escapeHTML(text) + '</span>'
+   }
+   update(t: number) {
+     const g = this.g
+diff --git a/src/mrt-art.ts b/src/mrt-art.ts
+index 0ee71f3..f9ce726 100644
+--- a/src/mrt-art.ts
++++ b/src/mrt-art.ts
+@@ -106,9 +106,11 @@ function coach(a: Art, cab: boolean, variant: number, tail: boolean, lod: RailLo
+   }
+   for (const s of both) {
+     if (cab && s === 1) continue
+-    a.box(ink, s * (halfLength - 0.21), 1.93, 0, 0.402, 2.37, 2.26)
+-    if (close)
+-      for (const u of [0.075, 0.199, 0.33]) a.box(steel, s * (halfLength - u), 1.89, 0, 0.059, 2.51, 2.41)
++    // The flexible section belongs to the pair. Leave a sealed door
++    // behind when the neighbouring car comes off.
++    a.box(ink, s * (halfLength - 0.34), 1.93, 0, 0.16, 2.37, 2.26)
++    a.box(steel, s * (halfLength - 0.23), 1.91, 0, 0.07, 2.22, 1.28)
++    a.box(glass, s * (halfLength - 0.18), 2.31, 0, 0.06, 0.84, 0.89)
+   }
+   // Two low rooftop air conditioning boxes, visible as the player grows.
+   for (const sign of both) {
+@@ -135,6 +137,8 @@ function coach(a: Art, cab: boolean, variant: number, tail: boolean, lod: RailLo
+       const x = (i - 1.5) * 4.9
+       patch(a, silver, x, 1.981, 1.581, 1.673, 2.54, side)
+       patch(a, snow, x, 1.981, 1.585, 1.499, 2.47, side)
++      patch(a, ribbon, x, 1.36, 1.59, 1.49, 0.23, side)
++      patch(a, red, x, 1.087, 1.59, 1.49, 0.198, side)
+       patch(a, ink, x, 2.293, 1.59, 1.335, 1.03, side)
+       patch(a, glass, x, 2.29, 1.595, 1.201, 0.905, side)
+       patch(a, snow, x, 2.297, 1.597, 0.108, 1.024, side)
+@@ -142,7 +146,7 @@ function coach(a: Art, cab: boolean, variant: number, tail: boolean, lod: RailLo
+       if (close) {
+         patch(a, gold, x, 0.745, 1.6, 1.3, 0.067, side)
+         patch(a, 0xb6cace, x, 3.21, 1.59, 1.732, 0.064, side)
+-        patch(a, steel, x, 1.29, 1.59, 0.097, 0.42, side)
++        patch(a, steel, x, 1.29, 1.596, 0.097, 0.42, side)
+       }
+     }
+     for (const sign of both) {
+diff --git a/src/mrt-data.ts b/src/mrt-data.ts
+index dcd2d41..0c82cb3 100644
+--- a/src/mrt-data.ts
++++ b/src/mrt-data.ts
+@@ -4,6 +4,7 @@
+ import type { Item } from './items'
+ import type { Sky } from './game'
+ import source from './mrt.json'
++import { delay, onRails } from './swarm/mrt-snake/rail'
+ 
+ type RailData = {
+   names: Record<string, [string, string[]]>
+@@ -46,6 +47,8 @@ export type RailItem = Item & {
+   railY?: number
+   reversed?: boolean
+   visibleLength?: number
++  set?: number
++  tail?: boolean
+ }
+ const widths: Record<string, number> = Object.fromEntries(data.platforms.map((s) => [s[0], s[4]]))
+ // Additional platform height on the Tuas West Extension. Keep these
+@@ -92,6 +95,8 @@ type Path = {
+ }
+ type Train = {
+   revision: number
++  braked: number
++  release: number
+   path: Path
+   cars: RailItem[]
+   offset: number
+@@ -221,6 +226,7 @@ function makeTrains(paths: Path[]) {
+           mrtLine(code) + ' carriage',
+           10.5,
+         )
++        a.set = trains.length
+         a.active = false
+         cars.push(a)
+       }
+@@ -237,6 +243,8 @@ function makeTrains(paths: Path[]) {
+       const offset = (phase + cycle * (i / count)) % cycle
+       trains.push({
+         revision: -1,
++        braked: -Infinity,
++        release: -Infinity,
+         cars,
+         speed,
+         dwell,
+@@ -281,7 +289,7 @@ function trainPosition(path: Path, dwell: number, at: number) {
+ function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>, x = 0, z = 0, range = Infinity) {
+   const { cars, speed, dwell, cycle } = t
+   let { path, reverse } = t
+-  let phase = t.offset + (t.returnPath ? 1 : reverse ? -1 : 1) * time * speed
++  let phase = t.offset + (t.returnPath ? 1 : reverse ? -1 : 1) * (time - delay(t, time)) * speed
+   let flipped = false
+   if (t.returnPath) {
+     // Build a triangle wave around the terminal berth. When travelling
+@@ -316,39 +324,27 @@ function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>, x = 0,
+     if (dx * dx + dz * dz > (range + 58) ** 2) return false
+   }
+   const sign = t.reverse ? -1 : 1
+-  for (let n = 0; n < 6; n++) {
++  let tail = true
++  for (let k = 0; k < 6; k++) {
++    const n = flipped ? k : 5 - k
+     const it = cars[n],
+       at = centre + sign * spacing[n]
+     it.reversed = flipped
++    it.tail = false
+     if (at <= 0 || at >= path.end) {
+       it.active = false
+       continue
+     }
+     const room = Math.min(at, path.end - at)
+     it.visibleLength = Math.min(1, room / (it.s * 0.5))
+-    const i = segment(path, at),
+-      span = path.spans[i],
+-      j = i * 4
+-    it.span = span.id
+-    const f = (at - path.dist[i]) / (path.dist[i + 1] - path.dist[i])
+-    it.x = (p[j] + (p[j + 4] - p[j]) * f) * 0.1
+-    it.z = (p[j + 1] + (p[j + 5] - p[j + 1]) * f) * 0.1
+-    it.lift = (p[j + 2] + (p[j + 6] - p[j + 2]) * f) * 0.1
+-    it.box.bottom = it.lift
+-    it.active = !(taken && (taken.has(it.id) || taken.has(span.id)))
+-    const dir = t.reverse !== (n === 5)
+-    // Interpolate the tangent between adjacent spans rather than snapping
+-    // the whole carriage body to the next direction at each track joint.
+-    const other = path.spans[i + (f > 0.5 ? 1 : -1)]
+-    let yaw = span.yaw
+-    if (other) {
+-      let delta = other.yaw - yaw
+-      if (delta > Math.PI) delta -= Math.PI * 2
+-      else if (delta < -Math.PI) delta += Math.PI * 2
+-      yaw += delta * Math.abs(f - 0.5)
++    const i = segment(path, at)
++    it.span = path.spans[i].id
++    onRails(it, path, i, at, t.reverse !== (n === 5), time)
++    it.active = !(taken && (taken.has(it.id) || taken.has(it.span)))
++    if (it.active) {
++      it.tail = tail
++      tail = false
+     }
+-    it.yaw = yaw + (dir ? Math.PI : 0)
+-    it.tilt = dir ? -span.tilt : span.tilt
+   }
+   return true
+ }
+diff --git a/src/mrt.ts b/src/mrt.ts
+index a93daf0..fa1f030 100644
+--- a/src/mrt.ts
++++ b/src/mrt.ts
+@@ -1,13 +1,14 @@
+ import * as T from 'three'
+ import { mat } from './art'
+ import { beamGeo, beamScale, endGeo, pierGeo, stationGeo, trainGeo, wayfinding } from './mrt-art'
+-import { type RailItem, MRT, mrtBounds, mrtConcourse } from './mrt-data'
++import { type RailItem, MRT, mrtBounds, mrtConcourse, trainCar } from './mrt-data'
++import { destination, display, gangway, tailPin } from './swarm/mrt-snake/coach'
+ export * from './mrt-data'
+ export { mrtModel, type RailLod } from './mrt-art'
+ 
+ type Plate = NonNullable<ReturnType<typeof wayfinding>>
+ type Copy = { mesh: T.InstancedMesh; slot: number }
+-type Cut = { a: RailItem; copy: Copy; base: number; sign?: Plate; pier?: Copy; portal?: Copy }
++type Cut = { a: RailItem; copy: Copy; base: number; sign?: Plate; pier?: Copy; portal?: Copy; joint?: Copy }
+ const hidden = new T.Matrix4().makeScale(0, 0, 0)
+ const ob = new T.Object3D()
+ const atZero = () => 0
+@@ -79,33 +80,49 @@ export class MRTView {
+       const lod = near ? 'detail' : 'far'
+       const y = scaled ? ground(a.x, a.z) : 0
+       let plate: Plate | undefined, pier: Copy | undefined, portal: Copy | undefined, copy: Copy
++      let joint: Copy | undefined
+       ob.position.set(a.x, y, a.z)
+       ob.rotation.set(0, a.yaw, 0, 'YXZ')
+       ob.scale.set(1, 1, 1)
+-      if (station || sign) {
+-        // A near gate has an individual sign. Keep sign textures only
+-        // for the handful currently legible at pavement level.
+-        copy = this.instance(stationGeo(a, lod), station ? 1 : 185, near)
+-        if (near) {
+-          plate = this.signs.get(a.id)
+-          if (!plate) {
+-            plate = wayfinding(a)
+-            if (plate) {
+-              this.signs.set(a.id, plate)
+-              this.root.add(plate)
+-            }
+-          }
++      const n = train ? trainCar(a) : -1
++      if (train) {
++        ob.position.y += a.lift || 0
++        ob.rotation.z = a.tilt
++        ob.scale.x = a.visibleLength ?? 1
++      }
++      // Only keep signs close enough to read. A turning train changes
++      // destination at the same instant its driving lights switch ends.
++      const cab = (n === 0 || n === 5) && ob.scale.x === 1 && radius2 < 120 ** 2
++      if (near && (station || sign || cab) && typeof document !== 'undefined') {
++        const title = cab ? destination(a) : '', key = a.id + title
++        plate = this.signs.get(key)
++        if (!plate) {
++          plate = cab ? display(title) : wayfinding(a)
+           if (plate) {
+-            plate.visible = true
+-            plate.position.copy(ob.position)
+-            plate.rotation.copy(ob.rotation)
++            this.signs.set(key, plate)
++            this.root.add(plate)
+           }
+         }
++        if (plate) {
++          plate.visible = true
++          plate.position.copy(ob.position)
++          plate.rotation.copy(ob.rotation)
++        }
++      }
++      if (station || sign) {
++        copy = this.instance(stationGeo(a, lod), station ? 1 : 185, near)
+       } else if (train) {
+-        ob.position.y += a.lift || 0
+-        ob.rotation.z = a.tilt
+-        ob.scale.x = a.visibleLength ?? 1
+         copy = this.instance(trainGeo(a, lod), near ? 96 : 420, near)
++        if (near && ob.scale.x === 1) {
++          const neighbour = this.network.trains[a.set!].cars[n - 1]
++          if (neighbour?.active && neighbour.visibleLength === 1)
++            joint = this.instance(gangway(ob, a, neighbour, n), 350, false)
++        }
++        if (a.tail && d >= 4 * a.s && d < 200 && radius2 < 400 ** 2) {
++          ob.position.set(a.x, y + a.lift!, a.z)
++          ob.rotation.y = a.yaw + ((n === 5) !== a.reversed ? Math.PI : 0)
++          this.instance(tailPin(ob, d, time), 70, false)
++        }
+       } else {
+         let slope = a.tilt
+         // At low zoom the relief interpolates the endpoint ground heights.
+@@ -143,7 +160,7 @@ export class MRTView {
+         }
+       }
+       if (d < 82 && radius2 < (a.r + Math.max(9, d * 7)) ** 2)
+-        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal })
++        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal, joint })
+     }
+     for (const [id, m] of this.signs) {
+       if (m.visible) continue
+@@ -212,6 +229,7 @@ export class MRTView {
+         copy.mesh.setMatrixAt(copy.slot, hidden)
+         if (sign) sign.visible = false
+         if (cut.portal) cut.portal.mesh.setMatrixAt(cut.portal.slot, hidden)
++        if (cut.joint) cut.joint.mesh.setMatrixAt(cut.joint.slot, hidden)
+       }
+       if (pier && a.pier && hit(a.pier.x, a.pier.z, a.yaw, 1.88, 1.88, base, a.pier.height))
+         pier.mesh.setMatrixAt(pier.slot, hidden)

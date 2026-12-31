@@ -106,7 +106,12 @@ export function rollUp(g: Game, cars: RailItem[], oldX: number, oldZ: number) {
     if (g.streetTime >= train.braked + 3) train.braked = g.streetTime
     train.release = g.streetTime + 0.24
     g.take(car)
-    const n = train.cars.filter(a => g.taken.has(a.id)).length
-    if (!g.sea) g.message(n === 6 ? 'Whole train! · 6/6' : `${car.tail ? 'Tail car' : 'MRT'} · ${n}/6`)
   }
+}
+
+export function trainCaption(g: Game, id: string) {
+  const car = g.mrt?.byId.get(id)
+  if (car?.set === undefined) return
+  const n = g.mrt!.trains[car.set].cars.filter(a => g.taken.has(a.id)).length
+  return n === 6 ? 'Whole train! · 6/6' : `${car.tail ? 'Tail car' : 'MRT'} · ${n}/6`
 }
