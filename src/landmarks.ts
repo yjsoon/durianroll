@@ -3,6 +3,7 @@ import { flyerPlan } from './flyer-plan'
 import { ionBase, ionUpper, ionCanopy, ionPosts, ionTower, ionOrigin, ionRadius } from './orchard'
 import { stencil } from './stencil'
 import { lion } from './merlion-jet'
+import { controlTowerSkin, jewelSkin } from './swarm/jewel-skin'
 /**
  * Original, low-poly architectural miniatures. World positions, approximate
  * outlines and heights from fly-around-sg's survey / OSM, credited in-game.
@@ -866,135 +867,6 @@ function pinnacle(b: Batch) {
   }
 }
 
-function jewel(b: Batch, glassShell = b, pocket = false) {
-  // Rain Vortex and offset ring of faceted, triangular glass panes.
-  const profile = [
-    [1, 0],
-    [1.01, 8],
-    [0.992, 15],
-    [0.947, 21],
-    [0.88, 27],
-    [0.79, 32],
-    [0.68, 35.5],
-    [0.55, 37],
-    [0.43, 36.5],
-    [0.33, 35],
-    [0.23, 32],
-    [0.14, 27],
-    [0.066, 24.5],
-  ]
-  const shell = (i: number, j: number): V => {
-    const [r, y] = profile[j],
-      angle = (TAU * (i + (j % 2) * 0.48)) / 32
-    return [-10 * r + 103 * r * cos(angle), y, -2 * r + 84 * r * sin(angle)]
-  }
-  for (let j = 0; j < profile.length - 1; j++)
-    for (let i = 0; i < 32; i++) {
-      const a = shell(i, j),
-        c = shell(i + 1, j),
-        d = shell(i + 1, j + 1),
-        e = shell(i, j + 1)
-      const facets = [0x6dc2cb, 0x83d2d7, 0xa0e1e5, 0x87c8db, 0x7cbad0]
-      glassShell.tri(a, c, d, j < 2 ? glass : facets[(i + j) % 5])
-      glassShell.tri(a, d, e, j < 2 ? blue : facets[(i + j + 2) % 5])
-      if (pocket) {
-        if (i % 4 === 0) b.rod(a, e, 0.85, pearl, 3)
-        continue
-      }
-      b.rod(a, c, 0.29, j < 3 ? slate : pearl, 3)
-      b.rod(a, e, 0.36, white, 3)
-      if (j % 2) b.rod(a, d, 0.26, pearl, 3)
-      else b.rod(c, e, 0.26, pearl, 3)
-    }
-  if (pocket) {
-    b.drum(0, 0, 0, 6.5, 24.7, cyan, 12, 7.2)
-    b.drum(0, 24, 0, 8.1, 1.3, 0x056b96, 12)
-    b.drum(-10, 0, -2, 86, 0.6, slate, 20)
-    return
-  }
-  // The rest of the Rain Vortex descends through the basement.
-  b.drum(0, 0, 0, 25, 0.59, 0x25b9d8, 25)
-  b.drum(0, 0.63, 0, 12, 0.5, 0x9af5fd, 22)
-  b.drum(0, 0.72, 0, 7.6, 24, 0x19b8f1, 18, 5.3)
-  b.drum(0, 24, 0, 5.6, 1.58, cyan, 24, 6.63)
-  for (let j = 0; j < 18; j++) {
-    const a = (TAU * j) / 18
-    b.rod(
-      [7.61 * cos(a), 1, 7.61 * sin(a)],
-      [5.68 * cos(a), 25, 5.68 * sin(a)],
-      0.337,
-      j % 3 === 0 ? white : 0x96fffc,
-      4,
-    )
-  }
-  for (let i = 0; i < 4; i++) {
-    const count = 16 + i * 7
-    for (let j = 0; j < count; j++) {
-      const a = (TAU * j) / count,
-        x = (35 + i * 16) * cos(a) - 4,
-        z = (27 + i * 12) * sin(a)
-      if (abs(z) < 11 || abs(x) < 12) continue
-      b.drum(x, 0, z, 8 + i * 0.75, 4 + i * 3, j % 3 === 2 ? 0x297863 : 0x43904b, 7)
-      b.orb(
-        x,
-        4 + i * 3,
-        z,
-        10,
-        4.4 + (j % 3),
-        8,
-        j % 3 === 0 ? 0xaed946 : j % 3 === 1 ? 0x63c444 : 0x1da678,
-        7,
-        4,
-      )
-    }
-  }
-  for (const dir of signs) {
-    for (let j = -7; j <= 7; j++) {
-      const a = (PI * j) / 24 + (dir < 0 ? PI : 0)
-      b.rod([82 * cos(a) - 6, 0, 66 * sin(a)], [64 * cos(a) - 6, 34, 53 * sin(a)], 0.76, ivory, 4)
-    }
-  }
-  for (const dir of signs) {
-    b.box(-8, 0, dir * 82, 45, 8, 9, slate)
-    b.box(-8, 8, dir * 82, 49, 1.5, 12, white)
-    for (let i = -3; i <= 3; i++) b.box(-8 + i * 6, 0, dir * 86.5, 1, 8.4, 1, white)
-  }
-}
-function controlTower(b: Batch) {
-  b.drum(0, 0, 0, 3, 58, white, 16)
-  for (const d of signs) b.box(0, 0, d * 3, 1.4, 57, 0.3, dark)
-  const bands = [
-    [57, 3, 8.6, 1, slate],
-    [58, 8.6, 9.7, 1.5, pearl],
-    [59.5, 9.7, 10.6, 3.2, dark],
-    [62.7, 10.6, 11.1, 1.1, white],
-    [63.8, 10.4, 11.4, 3.9, glass],
-    [67.7, 11.7, 11.7, 1.1, white],
-    [68.8, 5, 6, 3.7, dark],
-    [72.5, 6.5, 6.5, 1, white],
-    [73.5, 2, 2, 1.5, slate],
-  ]
-  for (const [y, r, t, h, color] of bands) b.drum(0, y, 0, r, h, color, 16, t)
-  for (let i = 0; i < 12; i++) {
-    const a = (i * TAU) / 12
-    b.rod([8.8 * cos(a), 58, 8.8 * sin(a)], [11.7 * cos(a), 68, 11.7 * sin(a)], 0.45, white)
-  }
-  b.orb(0, 77.6, 0, 3.4, 3.4, 3.4, white, 12, 7)
-  for (let k = 0; k < 24; k++) {
-    const a = (TAU * k) / 24
-    b.rod([11.37 * cos(a), 67.48, 11.37 * sin(a)], [10.61 * cos(a), 63.25, 10.61 * sin(a)], 0.16, dark, 4)
-    if (k % 4 === 0) {
-      b.drum(8.8 * cos(a), 68, 8.8 * sin(a), 0.124, 3.2, slate, 5)
-      b.drum(8.8 * cos(a), 71.2, 8.8 * sin(a), 0.23, 0.47, 0xff5143, 5)
-    }
-    if (k % 3 === 1)
-      b.rod([2.98 * cos(a), 0.28, 2.98 * sin(a)], [2.98 * cos(a), 57, 2.98 * sin(a)], 0.17, 0xb6d6e4, 4)
-  }
-  b.drum(0, 62.92, 0, 11.25, 0.38, 0xeda833, 24)
-  b.drum(0, 0.1, 0, 4.01, 1.32, slate, 12)
-  b.drum(0, 1.44, 0, 4.06, 0.32, pearl, 12)
-}
-
 function stadium(b: Batch) {
   const p = frame(0, 0, -0.785)
   // Open sliding roof reveals a ring of red seats and the pitch.
@@ -1268,16 +1140,16 @@ function landmark(name: string, x: number, z: number, size: number, radius: numb
     radius,
     make() {
       const b = new Batch()
-      if (model === jewel) {
+      if (model === jewelSkin) {
         const outer = new Batch()
-        jewel(b, outer)
+        jewelSkin(b, outer)
         const root = b.build(name)
         const pane = outer.build('Jewel glass lattice').children[0] as T.Mesh
         const glaze = mat.clone() as T.MeshToonMaterial
         glaze.transparent = true
         glaze.opacity = 0.448
         glaze.depthWrite = false
-        glaze.side = T.DoubleSide
+        glaze.side = T.FrontSide
         pane.material = glaze
         pane.castShadow = false
         root.add(pane)
@@ -1310,7 +1182,7 @@ const reduced: Record<string, (b: Batch) => void> = {
   'ION Orchard': (b) => ion(b, true),
   'Supertree Grove': (b) => grove(b, true),
   'Marina Bay Sands': (b) => sands(b, true),
-  'Jewel Changi Airport': (b) => jewel(b, b, true),
+  'Jewel Changi Airport': (b) => jewelSkin(b, b, true),
 }
 const pocketCache = new Map<string, T.Group>()
 export function pocketLandmark(name: string) {
@@ -1335,8 +1207,8 @@ export const landmarks: Landmark[] = [
   landmark('Merlion', lion.x, lion.z, 8.6, lion.plinth, merlion),
   landmark('ION Orchard', ...ionOrigin, ionTower.high, ionRadius, ion),
   landmark('The Pinnacle@Duxton', -1640, 905, 291, 46, pinnacle),
-  landmark('Jewel Changi Airport', 14893, -8314, 208, 85, jewel),
-  landmark('Changi Control Tower', 14839, -8201, 81, 4, controlTower),
+  landmark('Jewel Changi Airport', 14893, -8314, 208, 85, jewelSkin),
+  landmark('Changi Control Tower', 14839, -8201, 81, 4, controlTowerSkin),
   landmark('National Stadium', 2041, -2149, 312, 145, stadium),
   landmark('Sultan Mosque', 332, -1904, 62, 19, sultan),
   landmark('Buddha Tooth Relic Temple', -1309, 387, 68, 22, temple),

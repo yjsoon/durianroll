@@ -35,6 +35,7 @@ import {
   sandsLobby,
   supertrees,
 } from './landmarks'
+import { jewelBase, towerPlan } from './swarm/jewel-skin'
 import { mrtBounds, mrtConcourse, mrtPier, isMrt } from './mrt-data'
 
 export type Contact = { distance: number; nx: number; nz: number; top: number; bottom?: number }
@@ -178,10 +179,6 @@ function museum(x: number, z: number, reach: number) {
   return hits
 }
 
-const jewelBase: Pt[] = Array.from({ length: 32 }, (_, i) => [
-  -10 + 104 * Math.cos((i * Math.PI) / 16),
-  -2 + 84.8 * Math.sin((i * Math.PI) / 16),
-])
 // Horizontal sections through the granite, wave crest, curved back and mane.
 // The base is wider than the body. Only test the head when it can be reached.
 const lionMane: Pt[] = Array.from({ length: 16 }, (_, i) => {
@@ -264,8 +261,9 @@ function architecture(t: Item, x: number, z: number, reach: number): Contact[] |
     return hits
   }
   if (t.id === 'LChangi Control Tower') {
-    const out: Contact[] = [circle(u, v, 3.2, 58)]
-    if (reach > 57) out.push({ ...circle(u, v, 11.7, 81), bottom: 57 })
+    const out: Contact[] = [circle(u, v, towerPlan.shaft, towerPlan.soffit)]
+    if (reach > towerPlan.soffit)
+      out.push({ ...circle(u, v, towerPlan.deck, towerPlan.top), bottom: towerPlan.soffit })
     return out
   }
   if (t.id === 'LJewel Changi Airport') return [polygon(u, v, jewelBase, 37)]
