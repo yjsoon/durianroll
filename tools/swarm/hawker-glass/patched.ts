@@ -1,24 +1,39 @@
-// Scratch copies of the game source with integrate.patch applied or removed,
-// so the shared files in this checkout are never touched.
-import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+// Historical control for the one module that supplies the display cases.
+// The old chwee kueh stall had eight rice moulds, the drinks stalls none.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import { Art, white } from '../../../src/art'
 
-const repo = resolve(import.meta.dirname, '../../..')
-const integrated = readFileSync(join(repo, 'src/hall.ts'), 'utf8').includes('swarm/hawker-glass')
+export function counterware(i: number) {
+  if (i !== 0) return
+  const a = new Art()
+  for (let n = 0; n < 8; n++) {
+    const x = 0.59 + 0.15 * n
+    a.cyl(0xb1ccd1, x, 1.066, -0.14, 0.135, 0.069)
+    a.cyl(white, x, 1.108, -0.14, 0.115, 0.026)
+  }
+  return a.geo()
+}
 
-export function copy(patched: boolean) {
-  const base = mkdtempSync(join(tmpdir(), 'hawker-glass-'))
-  process.on('exit', () => rmSync(base, { recursive: true, force: true }))
-  for (const path of ['src', 'package.json']) cpSync(join(repo, path), join(base, path), { recursive: true })
-  symlinkSync(join(repo, 'node_modules'), join(base, 'node_modules'))
-  if (patched !== integrated)
-    execFileSync('git', ['apply', ...(patched ? [] : ['-R']), join(import.meta.dirname, 'integrate.patch')], {
-      stdio:'inherit',
-      cwd: base,
-      env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() },
-    })
-  return <M>(path: string) => import(pathToFileURL(join(base, 'src', path)).href) as Promise<M>
+// Give just this Hall import its own ESM identity. All other dependencies
+// and the unmodified Hall under test use the normal game modules.
+export async function controlHall() {
+  const url = new URL('../../../src/hall.ts?plain-case', import.meta.url).href
+  let redirected = 0
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      if (context.parentURL === url && specifier === './swarm/hawker-glass') {
+        redirected++
+        return { url: import.meta.url, shortCircuit: true }
+      }
+      return next(specifier, context)
+    },
+  })
+  try {
+    const { Hall } = (await import(url)) as typeof import('../../../src/hall')
+    assert.equal(redirected, 1, 'plain hall must load the control display exactly once')
+    return Hall
+  } finally {
+    hook.deregister()
+  }
 }

@@ -19,12 +19,10 @@ Cups are 75 mm across and 105 mm tall. Tins are 75 × 82 mm, and kueh cups are 7
 
 ## Integration
 
-Main includes this change. Run `npm run test-hawker-glass` to verify it.
-
-The patch makes two changes:
+The current game includes both changes. Keep `integrate.patch` for historical reference.
 
 - `stall()` in `src/hall.ts` adds the geometry to the stall's existing `fine` batch.
-- `counter()` in `src/swarm/wok-hei/stalls.ts` loses its eight placeholder rice moulds, which were 135 mm wide and stood where the trays go.
+- `counter()` in `src/swarm/wok-hei/stalls.ts` leaves room for the trays where eight 135 mm rice moulds once stood.
 
 Because the pieces belong to that batch, they follow the stall's own rules. They disappear beyond 12 m, when the simple model takes over, and whenever the stall is cut away for the camera. Nothing runs per frame. No sign, pickup, floor, collision or save changes.
 
@@ -44,10 +42,12 @@ Timings are from Node on a shared Linux orb. The raster difference is about 1 ms
 ## Check
 
 ```sh
-node --import tsx tools/swarm/hawker-glass/test.ts
+npm run test-hawker-glass
 ```
 
-It needs no browser, network or server. It builds the real hall from temporary copies with and without the patch, so it passes in either state. It checks:
+Run the check from the repository root with Node.js 24 and the installed dependencies. Both halls use the current game. For the control hall only, [the fixture](patched.ts) substitutes the original eight rice moulds and omits the new drinks displays. A temporary module hook isolates this change in memory. The check needs no Git checkout, browser, network or server.
+
+The test verifies that
 
 - every piece stands on a surface, at life size, without overlapping its neighbours or the stall's existing small fixtures;
 - cooks keep 2 cm clear through their animation, pickups keep 5 cm clear, and the served dish and rolling lime miss everything;

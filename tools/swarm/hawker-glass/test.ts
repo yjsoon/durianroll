@@ -1,32 +1,24 @@
 // node --import tsx tools/swarm/hawker-glass/test.ts
-// Builds the real hall with and without integrate.patch and compares them.
+// Compare two real halls differing only in the contents of their display cases.
 import assert from 'node:assert/strict'
 import { createCanvas } from '@napi-rs/canvas'
 import * as T from 'three'
 import { caseFloor, caseTop, counterTop, counterware } from '../../../src/swarm/hawker-glass'
-import { copy } from './patched'
+import { controlHall } from './patched'
 
 Object.assign(globalThis, {
   document: { createElement: () => Object.assign(createCanvas(8, 8), { style: {} }) },
 })
-type HallFile = typeof import('../../../src/hall')
-type GameFile = typeof import('../../../src/game')
-type MarketFile = typeof import('../../../src/market')
-type StallsFile = typeof import('../../../src/swarm/wok-hei/stalls')
-type PropsFile = typeof import('../../../src/props')
-type DinersFile = typeof import('../../../src/diners')
-async function world(patched: boolean) {
-  const load = copy(patched)
-  const { Hall } = await load<HallFile>('hall.ts')
-  const { Game } = await load<GameFile>('game.ts')
-  const { aisle, hallLocal, hallYaw, deck } = await load<MarketFile>('market.ts')
-  const { work } = await load<StallsFile>('swarm/wok-hei/stalls.ts')
-  const { eating } = await load<DinersFile>('diners.ts')
-  const { model, specs } = await load<PropsFile>('props.ts')
-  return { hall: new Hall(), game: new Game(), aisle, hallLocal, hallYaw, deck, work, eating, model, specs }
-}
-const base = await world(false),
-  next = await world(true)
+const { Hall } = await import('../../../src/hall')
+const { Game } = await import('../../../src/game')
+const { aisle, hallLocal, hallYaw, deck } = await import('../../../src/market')
+const { work } = await import('../../../src/swarm/wok-hei/stalls')
+const { eating } = await import('../../../src/diners')
+const { model, specs } = await import('../../../src/props')
+
+const PlainHall = await controlHall()
+const base = { hall: new PlainHall(), game: new Game() },
+  next = { hall: new Hall(), game: new Game() }
 
 type Part = { box: T.Box3; triangles: number[] }
 /** Pieces of a mesh that share corners. */
@@ -111,7 +103,7 @@ for (const [i, list] of pieces) {
   }
 }
 
-// The patch adds this geometry to four stalls and changes nothing else.
+// The display replaces the moulds and adds geometry to three drinks stalls.
 const shape = (root: T.Object3D) => {
   const out: string[] = []
   root.traverse((o) => out.push([o.name, o.type, o.position.toArray(), (o as T.Mesh).geometry?.attributes.position.count].join()))
@@ -119,6 +111,7 @@ const shape = (root: T.Object3D) => {
 }
 const was = shape(base.hall.root),
   now = shape(next.hall.root)
+assert.equal(standing, 62, 'expected the cups, trays and tins across all four displays')
 assert.equal(now.length, was.length, 'No object, mesh or draw is added')
 assert.equal(was.filter((line, k) => line !== now[k]).length, 4)
 const added: Record<number, number> = {}
@@ -156,7 +149,7 @@ for (const [i, list] of pieces) {
   cook.updateMatrix()
   for (let f = 0; f < 48; f++) {
     Object.assign(next.game, { elapsed: f < 12 ? f * 0.052 : 9, streetTime: f / 12 })
-    const g = i < 2 ? next.work(i, next.game) : next.eating(4 + (i % 4), f * 0.27)
+    const g = i < 2 ? work(i, next.game) : eating(4 + (i % 4), f * 0.27)
     for (let k = 0; k < g.attributes.position.count; k++) {
       v.fromBufferAttribute(g.attributes.position, k).applyMatrix4(cook.matrix)
       assert(!list.some((p) => p.box.distanceToPoint(v) < 0.02), `stall ${i}: the cook reaches the display`)
@@ -167,10 +160,10 @@ Object.assign(next.game, { elapsed: 0, streetTime: 0 })
 assert.deepEqual(next.game.stock.map((t) => [t.id, t.k, t.x, t.z, t.s]), base.game.stock.map((t) => [t.id, t.k, t.x, t.z, t.s]))
 let nearest = Infinity
 for (const t of next.game.stock) {
-  if (!t.indoor || t.toss || t.motion || !next.specs[t.k]) continue
-  const { u, v } = next.hallLocal(t.x, t.z)
-  const at = next.model(t.k).attributes.position,
-    pose = new T.Matrix4().makeRotationY(t.yaw - next.hallYaw).scale(new T.Vector3(t.s, t.s, t.s)).setPosition(u, t.lift || 0, v),
+  if (!t.indoor || t.toss || t.motion || !specs[t.k]) continue
+  const { u, v } = hallLocal(t.x, t.z)
+  const at = model(t.k).attributes.position,
+    pose = new T.Matrix4().makeRotationY(t.yaw - hallYaw).scale(new T.Vector3(t.s, t.s, t.s)).setPosition(u, t.lift || 0, v),
     p = new T.Vector3()
   for (const i of dressed) {
     const bay = next.hall.bays[i].position
@@ -181,12 +174,12 @@ for (const t of next.game.stock) {
     }
   }
 }
-assert(nearest > 0.05, `a pickup is ${nearest} m from the counter display`)
+assert(Number.isFinite(nearest) && nearest > 0.05, `a pickup is ${nearest} m from the counter display`)
 const { service } = next.game
 for (let t = 0; t < 7; t += 0.01) {
   service.advance(t)
   for (const item of [service.dish, service.lime]) {
-    const { u, v } = next.hallLocal(item.x, item.z)
+    const { u, v } = hallLocal(item.x, item.z)
     for (const i of dressed) {
       const at = new T.Vector3(u, (item.lift || 0) + item.s / 4, v).sub(next.hall.bays[i].position)
       assert(!pieces.get(i)!.some((p) => p.box.distanceToPoint(at) < item.s / 2), `${item.id} flies through stall ${i}`)
@@ -197,7 +190,7 @@ for (let t = 0; t < 7; t += 0.01) {
 // Same distance switch and camera cutaway as the stall. Walk the whole aisle.
 let most = 0
 for (let u = -6; u <= 34; u += 0.5) {
-  const drawn = [base, next].map(({ hall, game, aisle, deck }) => {
+  const drawn = [base, next].map(({ hall, game }) => {
     Object.assign(game, aisle(u, 0), { d: 0.6, onDeck: true })
     hall.update(game)
     const eye = aisle(u - 2, 0)
@@ -216,7 +209,7 @@ for (let u = -6; u <= 34; u += 0.5) {
   most = Math.max(most, drawn[1].triangles - drawn[0].triangles)
 }
 // A camera pressed behind the counter loses the stall and its contents.
-const { hall, game, aisle, deck } = next
+const { hall, game } = next
 Object.assign(game, aisle(hall.bays[1].position.x, -1))
 hall.update(game)
 const behind = aisle(hall.bays[1].position.x, -5)
