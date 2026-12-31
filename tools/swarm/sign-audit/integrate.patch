@@ -1,0 +1,21 @@
+diff --git a/src/express-signs.ts b/src/express-signs.ts
+--- a/src/express-signs.ts
++++ b/src/express-signs.ts
+@@ -1,4 +1,5 @@
+ import * as T from 'three'
+ import { Art, ink } from './art'
+ import type { Carriageway } from './expressways'
++import { exitDestinations } from './swarm/sign-audit'
+ import { level } from './road-level'
+@@ -139,10 +140,8 @@ export function gantry(root: T.Group, art: Art, r: Carriageway, at: number, exit?: Exit) {
+       t.textAlign = 'center'
+       t.textBaseline = 'middle'
+       t.font = '900 58px Nunito,sans-serif'
+       t.fillText(exit.ref ? 'EXIT ' + exit.ref : 'EXIT', 148, 64, 245)
+-      const towards = [
+-        ...new Set([exit.choice?.name, ...exit.towards, exit.name].filter((s): s is string => !!s)),
+-      ]
++      const towards = exitDestinations(onwards, exit)
+       words(t, short(towards[0] || 'Exit'), 275, 148, 488, 77)
+       if (towards[1]) words(t, short(towards[1]), 275, 224, 488, 65)
+       arrow(t, 132, 303, (exit.choice?.side ?? -1) * Math.PI * 0.25, 0.69)
