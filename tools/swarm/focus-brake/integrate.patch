@@ -1,0 +1,12 @@
+diff --git a/src/main.ts b/src/main.ts
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -896,7 +896,7 @@
+   addEventListener('blur', () => {
+     inFocus = false
+     pad.release()
+-    if (usingPad && game.moving && !watch && !hud.paused) pause()
++    if ((usingPad || game.countdown) && game.moving && !watch && !hud.paused) pause()
+     else clear()
+   })
+   addEventListener('focus', () => {
