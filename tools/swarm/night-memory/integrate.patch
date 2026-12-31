@@ -1,0 +1,92 @@
+diff --git a/src/market-boards.ts b/src/market-boards.ts
+index 53e7120..7e9b6d4 100644
+--- a/src/market-boards.ts
++++ b/src/market-boards.ts
+@@ -3,6 +3,7 @@ import { bayU } from './swarm/wok-hei/service'
+ import { menus, outerStalls } from './menus'
+ import { menu } from './swarm/hawker-signs'
+ import { tileReader } from './relief'
++import { picture } from './swarm/night-memory'
+ import wings from './market-wings.json'
+ 
+ // A single 2048 square. Aisle panels get twice as many pixels in
+@@ -61,7 +62,7 @@ function strip(aisle: boolean, material: T.MeshBasicMaterial) {
+ }
+ 
+ export class MarketBoards {
+-  private readonly map = new T.CanvasTexture(document.createElement('canvas'))
++  private readonly map: T.Texture = new T.CanvasTexture(document.createElement('canvas'))
+   private readonly material = new T.MeshBasicMaterial({ map: this.map })
+   readonly inner = strip(true, this.material)
+   readonly outer = strip(false, this.material)
+@@ -101,11 +102,8 @@ export class MarketBoards {
+     void tileReader
+       .read('hawker')
+       .then((image) => {
+-        const sheet = document.createElement('canvas')
+-        sheet.width = sheet.height = boardSize
+-        sheet.getContext('2d')!.drawImage(image, 0, 0, boardSize, boardSize)
+         this.map.dispose()
+-        this.map.image = sheet
++        this.map.image = picture(image, false, boardSize, boardSize)
+         this.map.needsUpdate = true
+       })
+       .catch(() => {
+diff --git a/src/relief.ts b/src/relief.ts
+index 9d85208..358cc4c 100644
+--- a/src/relief.ts
++++ b/src/relief.ts
+@@ -3,6 +3,7 @@ import type { Trail } from './trail'
+ import * as T from 'three'
+ import { clamp } from './geo'
+ import squares from './atlas-files.json'
++import { sheet } from './swarm/night-memory'
+ 
+ const ox = -28170,
+   oz = -20940
+@@ -27,13 +28,8 @@ export const tileReader: { read: TextureRead } = {
+     return image
+   },
+ }
+-function tile(img: CanvasImageSource) {
+-  const { width, height } = img as HTMLImageElement
+-  const c = document.createElement('canvas')
+-  c.width = width
+-  c.height = height
+-  c.getContext('2d')!.drawImage(img, 0, 0)
+-  const map = new T.CanvasTexture(c)
++function tile(img: CanvasImageSource, lite = false) {
++  const map = sheet(img, lite)
+   map.colorSpace = T.SRGBColorSpace
+   map.anisotropy = 2
+   return map
+@@ -105,7 +101,8 @@ export class Relief {
+       void tileReader
+         .read('island')
+         .then((img) => {
+-          this.overview = tile(img)
++          // The mainland keepsake shows this sheet in the Collection.
++          this.overview = tile(img, true)
+           for (const s of this.patches) if (!s.detail) s.mesh.material.map = this.overview
+         })
+         .catch(() => {
+diff --git a/src/view.ts b/src/view.ts
+index 9a7f967..ca16040 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -2,6 +2,7 @@ import { lionCopy } from './merlion'
+ import { boat } from './swarm/wok-hei/food'
+ import { FlockArt } from './swarm/kampong-flock/art'
+ import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
++import { drawnBy } from './swarm/night-memory'
+ import { trackJet } from './swarm/apron-life/crew'
+ import { pocketLandmark } from './landmarks'
+ import { LoadContact } from './load-contact'
+@@ -201,6 +202,7 @@ export class View {
+     this.waterline.use(this.shell)
+     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
+     this.renderer = renderer
++    drawnBy(renderer)
+     if (renderer instanceof T.WebGLRenderer) {
+       renderer.domElement.addEventListener('webglcontextlost', () => releaseBuffers(renderer, this.scene, this.shell))
+       this.pile = new Pile((sheet) => this.waterline.use(sheet))
