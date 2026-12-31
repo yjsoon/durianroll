@@ -1,0 +1,33 @@
+Container Shuffle | Pasir Panjang, Singapore | checked 31 December 2026
+
+Map © OpenStreetMap contributors. Adapted from Fly Around SG by garfield-oo7
+and contributors, c8254746c3e579b1c9bb9a5f6f60780d47d1383d. Includes derived
+Google Open Buildings data under its ODbL option. The derived quay database
+is available at /swarm/container-port/quay.json under ODbL 1.0. See also
+/map/HARBOUR.txt, /map/CREDITS.txt and /FLY_LICENSE.txt.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://sites.research.google/gr/open-buildings/
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+
+Offline rebuild: python3 tools/swarm/container-port/pack.py in Durian Roll.
+Inputs: /map/overview.bin and /map/harbour.bin. X east, Z south in metres
+from 1.285 N, 103.856 E. Project cranes 312–322 (decimetres) onto the
+straight quay between (-8622,2855) and (-7850,3317). Crane 319's projection
+is the local origin. Local x runs northwest along the edge; z runs inland.
+Add x times axis and z times (-axis[1],axis[0]) to origin for map metres.
+Only along-edge spacing is retained. The rest is an imaginary play yard.
+
+Public references for facts, not asset or text licences:
+https://www.mpa.gov.sg/port-marine-ops/operations/port-infrastructure/terminals
+https://www.singaporepsa.com/our-business/port
+https://sogo-unyu.co.jp/useful/size/
+
+MPA identifies Pasir Panjang as a container terminal; PSA describes large
+quay cranes reaching across 24 rows and automated yard equipment. The game
+condenses this into one working spreader, three bays and a small feeder.
+Box sizes follow Sogo Unyu's standard dry external dimensions rather than
+the map's aggregate stack footprints: 6.058 or 12.192 m long, 2.438 m wide,
+2.591 m high. No high cubes. Models, markings, sounds, timings, ship course
+and loading puzzle are original inventions, not instructions for a real
+terminal. No live traffic, operations data, photographs or map tiles.

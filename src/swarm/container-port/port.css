@@ -1,0 +1,216 @@
+#port {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  --edge: max(12px, env(safe-area-inset-bottom));
+}
+#port :is(button, dialog, #pt-stick) {
+  pointer-events: auto;
+  touch-action: none;
+}
+#port button {
+  min-height: 46px;
+  padding: 6px 14px;
+}
+#port header,
+#pt-panel,
+#port dialog div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#port header {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  align-items: flex-start;
+}
+#port #pt-info {
+  margin-right: auto;
+  flex-direction: column;
+  align-items: start;
+  gap: 0;
+  border-radius: 19px;
+}
+#pt-info b,
+#port h2 {
+  font:
+    700 22px/1.12 Fredoka,
+    sans-serif;
+}
+#pt-info span {
+  color: #096955;
+  font-size: 14px;
+}
+#port header button:has(svg) {
+  width: 46px;
+  padding: 8px;
+}
+#port svg {
+  width: 23px;
+  height: 23px;
+}
+#pt-mission {
+  position: absolute;
+  bottom: calc(var(--edge) + 12px);
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+#pt-tip {
+  background: #102f46f2;
+  border-radius: 20px;
+  padding: 8px 16px;
+  max-width: 95vw;
+  color: var(--paper);
+  text-align: center;
+}
+#pt-panel button {
+  flex-direction: column;
+  gap: 0;
+  border-radius: 15px;
+  min-width: 78px;
+  font-size: 15px;
+}
+#pt-panel span {
+  color: #116753;
+  font-size: 14px;
+}
+#pt-panel button:disabled {
+  background: #cbdede;
+  cursor: default;
+}
+#pt-panel button[aria-pressed='true'],
+#pt-sail,
+#pt-home,
+#pt-boost,
+#pt-resume {
+  background: var(--gold);
+}
+#port small {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: white;
+  background: #163649bf;
+  padding: 1px 6px;
+  font-size: 10px;
+}
+#port dialog {
+  pointer-events: auto;
+  color: var(--navy);
+  border: 3px solid;
+  border-radius: 24px;
+  background: var(--paper);
+  width: min(460px, 95vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 18px;
+  text-align: center;
+  touch-action: pan-y;
+}
+#port dialog::backdrop {
+  background: #0e314a85;
+}
+#port h2 {
+  font-size: 28px;
+  margin: 0 0 12px;
+}
+#port dialog div {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#port dialog button {
+  font-size: 14px;
+  padding: 5px 10px;
+  margin-bottom: 6px;
+}
+#port dialog p {
+  font-weight: 700;
+  line-height: 1.32;
+}
+#port dialog #pt-state {
+  color: #086657;
+  font-weight: 900;
+}
+#port dialog a {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 13px;
+}
+#pt-stick,
+#port #pt-boost {
+  display: none;
+  position: absolute;
+  bottom: calc(var(--edge) + 15px);
+  border-radius: 50%;
+}
+#pt-stick {
+  left: 14px;
+  width: 106px;
+  height: 106px;
+  background: #16364977;
+  border: 3px solid #fffbea99;
+  place-items: center;
+}
+#pt-stick i {
+  background: var(--paper);
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  border: 3px solid;
+}
+#port #pt-boost {
+  right: 15px;
+  width: 76px;
+  height: 76px;
+}
+#port.touch :is(#pt-stick, #pt-boost) {
+  display: grid;
+}
+#port.touch #pt-mission {
+  bottom: calc(var(--edge) + 136px);
+}
+@media (max-width: 540px) {
+  #pt-panel {
+    gap: 5px;
+  }
+  #port #pt-panel button {
+    min-width: 65px;
+    padding: 6px;
+    font-size: 14px;
+  }
+  #pt-tip {
+    font-size: 14px;
+  }
+}
+@media (max-height: 560px) and (min-width: 540px) {
+  #pt-mission:has(#pt-panel:not([hidden])) #pt-tip {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 360px);
+  }
+  #pt-mission:has(#pt-panel:not([hidden])) #pt-sail {
+    position: fixed;
+    right: 14px;
+    top: 75px;
+  }
+  #port.touch #pt-mission {
+    bottom: 24px;
+    left: 125px;
+    width: calc(100% - 225px);
+  }
+  #port #pt-panel button {
+    padding: 3px 6px;
+    min-width: 58px;
+    font-size: 13px;
+  }
+  #pt-tip {
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+}
