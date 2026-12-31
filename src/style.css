@@ -379,6 +379,18 @@ kbd:last-child {
   gap: 18px;
   text-align: center;
 }
+#splash.under-lights {
+  background:
+    radial-gradient(ellipse at 46% 115%, #54449a, transparent 60%),
+    radial-gradient(ellipse at top, #203673, #07122e);
+  color: var(--paper);
+}
+#splash.under-lights .loading {
+  filter: drop-shadow(0 0 17px #ffdc768e);
+}
+#splash.under-lights button {
+  color: var(--navy);
+}
 #splash .logo {
   font-size: clamp(40px, min(14vw, 11vh), 104px);
   letter-spacing: -0.035em;

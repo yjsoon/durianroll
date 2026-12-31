@@ -1,4 +1,4 @@
-import { isTrip, leaveTrip, stampTrip, withReturnSlot } from './day-trips'
+import { isTrip, leaveTrip, stampTrip, tripFor, withReturnSlot } from './day-trips'
 import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
@@ -17,13 +17,13 @@ import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { restoreResume, saveResume } from './swarm/rail-resume'
 import { markDemoReturn } from './swarm/return-ticket'
 import { announce } from './swarm/quota-rescue'
-import { depart, holdDeparture, routeQuota } from './swarm/trip-quota'
+import { holdDeparture, routeQuota } from './swarm/trip-quota'
 import { guardRoll, keepGuide, progress } from './swarm/parallel-save'
 import { direct } from './swarm/landing'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
-import { Hud, setup, el } from './hud'
+import { Hud, setup, el, showLaunchError } from './hud'
 import { View } from './view'
 import { load, IslandMap } from './map'
 import { clamp } from './geo'
@@ -32,10 +32,10 @@ import { isSite } from './districts'
 import { streetStarts, isStreetTour, stops } from './street-tour'
 import { findArrival, stopView } from './bus-stops'
 import { Watch } from './watch'
-setup()
 async function launch() {
-  const options = new URLSearchParams(location.search)
-  const visitor = options.get('trip') ?? (options.get('f1') === '1' ? 'night-lap' : options.get('tricks') === '1' ? 'trick-lines' : null)
+  const opening = tripFor(new URLSearchParams(location.search))
+  setup(opening)
+  const visitor = opening?.id
   if (visitor === 'night-lap') return (await import('./night-lap')).launch()
   if (visitor === 'mandai-wings') return (await import('./swarm/mandai-wings')).launch()
   if (visitor === 'supertrees') return (await import('./swarm/supertrees')).launchGrove()
@@ -59,7 +59,7 @@ async function launch() {
   const requested = new URLSearchParams(location.search)
   // A dedicated trip owns its spawn and timer, even on a shared URL with
   // older map, replay or trial arguments. Jewel has already handed off.
-  const outing = isTrip(visitor) && !interior
+  const outing = !!opening && !interior
   if (outing)
     for (const k of [...requested.keys()]) {
       if (!['trip', 'save', 'webgl', 'lite', 'return'].includes(k)) requested.delete(k)
@@ -181,9 +181,15 @@ async function launch() {
     steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
   if (game.trial) game.ghost = new TrialGhost(game.trial)
   const guide: Record<string, boolean> = readCollection()
+  if (!outing && (here || tour || streetSlot || game.spotting)) {
+    el('loadtext').textContent = 'Finding your place in Singapore…'
+    el('firstTip').textContent = 'Pick up objects up to a quarter of your diameter.'
+  }
   if (tour) el('firstTip').textContent = stops[tour][2] + ' Take over any time.'
   else if (watching)
-    el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
+    el('firstTip').textContent = full
+      ? 'From a tissue packet at Tiong Bahru to all 22 islands.'
+      : 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
   else if (game.cableRide) {
     el('loadtext').textContent = game.cableRide.session
     el('firstTip').textContent = game.cableRide.intro
@@ -1104,25 +1110,4 @@ async function launch() {
   then = performance.now()
   requestAnimationFrame(frame)
 }
-launch().catch((e) => {
-  console.error(e)
-  el('firstTip').hidden = true
-  const retry = el('retry')
-  retry.hidden = false
-  retry.onclick = () => void depart(() => location.reload())
-  const options = new URLSearchParams(location.search)
-  const visitor = options.get('trip') ?? (options.get('f1') === '1' ? 'night-lap' : options.get('tricks') === '1' ? 'trick-lines' : null)
-  const tripFailed = isTrip(visitor)
-  if (tripFailed) {
-    const back = document.createElement('button')
-    back.textContent = 'Back to my roll'
-    back.style.cssText = 'min-height:44px;padding-inline:18px'
-    back.onclick = () => leaveTrip()
-    retry.before(back)
-  }
-  el('loadtext').textContent = String(e).includes('WebGL')
-    ? 'Enable WebGL 2 in your browser to start rolling.'
-    : tripFailed
-      ? 'Couldn’t open this trip.'
-      : 'Couldn’t load Singapore. Check your connection.'
-})
+launch().catch(showLaunchError)

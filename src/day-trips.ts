@@ -103,6 +103,13 @@ export const trips = [
 ] as const
 export type DayTrip = (typeof trips)[number]['id']
 export const isTrip = (value: string | null): value is DayTrip => trips.some((t) => t.id === value)
+// A named trip takes precedence, even when a stale alias is also present.
+// Match the same registered destination for the splash, launch and retry.
+export function tripFor(options: URLSearchParams) {
+  const requested = options.get('trip') ??
+    (options.get('f1') === '1' ? 'night-lap' : options.get('tricks') === '1' ? 'trick-lines' : null)
+  return trips.find((trip) => trip.id === requested)
+}
 const progressKey = (id: DayTrip) => 'sgTrip/' + id
 export const visited = (id: DayTrip) => saves.getItem(progressKey(id)) === '1'
 export function stampTrip(id: DayTrip) {

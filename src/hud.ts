@@ -1,8 +1,9 @@
+import { depart } from './swarm/trip-quota'
 import { cableLines } from './ropeway'
 import { CableTouch } from './swarm/cable-touch'
 import { trainCaption } from './swarm/mrt-snake/rail'
 import { pastries, giftBox } from './kueh'
-import { trips, visited } from './day-trips'
+import { leaveTrip, tripFor, trips, visited } from './day-trips'
 import { streetTours, stops as tourStops } from './street-tour'
 import { walkKey, walks, walkNames } from './walks'
 import { specs } from './props'
@@ -116,7 +117,27 @@ const btn = (id: string, text: string, k = id) =>
   `<button class="round" id="${id}" aria-label="${text}" title="${text}">${icon(k)}</button>`
 const logo = `<div class="logo" role="img" aria-label="Durian Roll"><span data-text="Durian">Durian</span> <span data-text="Roll">Roll</span><i aria-hidden="true">✦</i><b aria-hidden="true">✦</b></div>`
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
-export function setup() {
+export function showLaunchError(e: unknown) {
+  console.error(e)
+  el('firstTip').hidden = true
+  const retry = el('retry')
+  retry.hidden = false
+  retry.onclick = () => void depart(() => location.reload())
+  const trip = tripFor(new URLSearchParams(location.search))
+  if (trip) {
+    const back = document.createElement('button')
+    back.textContent = 'Back to my roll'
+    back.style.cssText = 'min-height:44px;padding-inline:18px'
+    back.onclick = () => leaveTrip()
+    retry.before(back)
+  }
+  el('loadtext').textContent = String(e).includes('WebGL')
+    ? 'Enable WebGL 2 in your browser to start rolling.'
+    : trip
+      ? 'Couldn’t open this trip.'
+      : 'Couldn’t load Singapore. Check your connection.'
+}
+export function setup(opening?: (typeof trips)[number]) {
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
@@ -140,6 +161,11 @@ export function setup() {
  </div>
  <dialog id="recover" aria-label="Graphics interrupted"><span role="status">Restoring graphics…</span> <button id="reopen">Reload game</button></dialog>
  <dialog id="menu" aria-labelledby="menuTitle"></dialog>`
+  if (opening) {
+    el('loadtext').textContent = 'Opening ' + opening.title + '…'
+    el('firstTip').textContent = opening.caption
+    if (opening.id === 'night-lap') el('splash').classList.add('under-lights')
+  }
 }
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
 export class Hud {
