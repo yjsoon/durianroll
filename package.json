@@ -137,6 +137,13 @@
     "test-snack-trails": "node --import tsx tools/swarm/snack-trails/test.ts",
     "test-cloud-parade": "node --import tsx tools/swarm/cloud-parade/test.ts",
     "test-bus-visibility": "node --import tsx tools/swarm/bus-bends/visibility.ts",
+    "test-jewel-skin": "node --import tsx tools/swarm/jewel-skin/test.ts",
+    "test-shop-chope": "node --import tsx tools/swarm/shop-chope/test.ts",
+    "test-lift-lobby": "node --import tsx tools/swarm/lift-lobby/test.ts",
+    "test-wet-footprints": "node --import tsx tools/swarm/wet-footprints/test.ts",
+    "test-mural-walls": "node --import tsx tools/swarm/mural-walls/test.ts",
+    "test-orchard-lights": "node --import tsx tools/swarm/orchard-lights/test.ts",
+    "test-kampong-flock": "node --import tsx tools/swarm/kampong-flock/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {
