@@ -92,6 +92,8 @@ import { malls } from './malls'
 import { mallFacade } from './mall-art'
 import { cbd } from './cbd'
 import { MRTView } from './mrt'
+import { ionBase, ionOrigin } from './orchard'
+import { addOrchardLights, orchardLightsName } from './swarm/orchard-lights'
 import { load } from './map-loader'
 export { load }
 const walkKeys = new Set(walks)
@@ -406,6 +408,7 @@ export class IslandMap {
       const model = make()
       root.name = model.name
       root.add(...model.children.slice())
+      if (id === 'LION Orchard') addOrchardLights(root, -1, ionOrigin, ionBase.points)
       this.pendingLandmarks.delete(id)
     }
     return root
@@ -1128,6 +1131,10 @@ export class IslandMap {
       )
       const obj = visible && !far ? this.landmark(s.id) : this.specials.get(s.id)!
       obj.visible = visible && !far
+      if (s.id === 'LION Orchard' && obj.visible) {
+        const storefront = obj.getObjectByName(orchardLightsName)
+        if (storefront) storefront.visible = d < 40 && near(x, z, s.x, s.z, 165)
+      }
       if (s.id === 'LSingapore Flyer' && obj.visible) {
         const range = Math.hypot(x - s.x, z - s.z)
         if (!this.flyer && range < 900 && g.visual < 204) this.flyer = new Flyer(obj)

@@ -8,6 +8,7 @@ import { malls, type Mall } from './malls'
 import { edge, lowerFloor, type Edge } from './passage-art'
 import type { Passage } from './passages'
 import { MallArt } from './mall-letters'
+import { addOrchardLights } from './swarm/orchard-lights'
 
 const steel = 0x96b1bd,
   dark = 0x17354a
@@ -732,6 +733,7 @@ export function mallFacade(m: Mall, passage?: Passage) {
   const group = new T.Group()
   const building = artwork(m, false, passage?.clearance ?? 0)
   const view = passage && lowerFloor(group, building, passage, m.x, m.z, m.wall, 0, m.points, true)
+  addOrchardLights(group, m.index, [m.x, m.z], m.points, passage)
   const mesh = building.mesh()
   group.add(mesh)
   if (view) group.userData.revealPiers = view.reveal.bind(view, mesh.geometry)
