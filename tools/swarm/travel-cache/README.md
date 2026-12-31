@@ -12,7 +12,7 @@ A chunk's file name hashes its code and the file names it loads. `src/main.ts` n
 
 ## Implementation
 
-`chunks.ts` (72 lines) exports `apart(name)`, a wrapper for the existing `manualChunks` function. `integrate.patch` (`git apply tools/swarm/travel-cache/integrate.patch`) adds it to `vite.config.ts`: 5 lines added, 2 removed. `main.ts` and the trips are untouched.
+`vite.config.ts` wraps the chunk naming function in `apart(name)` from `chunks.ts`. The historical patch is included for reference.
 
 - **The entry keeps only `main.ts`** and Vite's preload shim. Nothing imports it, so its name can change without renaming anything else.
 - **The 119 other modules of the old entry move to a `game` chunk**, in the same execution order. Only code already loaded at boot can join, so lazy trips stay lazy. Vite preloads `game` from `index.html` like the other boot chunks.
@@ -46,7 +46,7 @@ A visitor who opens no trip downloads 210.5 kB again after a trip or `main.ts` e
 
 ## Verification
 
-`node --import tsx tools/swarm/travel-cache/test.ts` (about 45 s, existing packages only, no browser, network or server; nothing is written). It builds nine times, under the base plan and the patched plan, and gives the same result whether or not the patch is applied to the tree. It checks that:
+`npm run test-travel-cache` builds the game nine times in memory with the plain and production chunk plans. No server or temporary patch is required. The test checks the following results.
 
 - the base plan shows the fault, and an unchanged rebuild under the patched plan matches every name and `index.html`;
 - a Tekka edit renames exactly `index` and `little-india`, and a `main.ts` edit exactly `index`;
@@ -54,7 +54,7 @@ A visitor who opens no trip downloads 210.5 kB again after a trip or `main.ts` e
 - every module is in the chunk of the same name as before, except the old entry's, which are in `game` in their former order;
 - the boot set gains `game` and nothing else, `index.html` preloads it, and asset names are unchanged;
 - total gzip grows by under 1 kB, and a `game.ts` edit renames the same files as before plus `game`;
-- `integrate.patch` applies to the tree, or reverses if already applied.
+- the current build uses the split dispatcher and exposes the original chunk plan to the test.
 
 Two deliberate mistakes in `chunks.ts` each fail it: a dispatcher pattern that never matches, and dropping the rule that keeps existing chunks intact.
 
@@ -62,7 +62,7 @@ With the patch applied these also pass: `npm run build` (`tsc` and `vite build`;
 
 ## Limits
 
-- Not run in a browser or against the deployed host. The saving assumes hashed files are cached long-term and `index.html` is revalidated; the host's cache headers were not inspected.
+- The original branch measurements used local builds. The saving assumes hashed files are cached long-term and `index.html` is revalidated; the host's cache headers were not inspected.
 - The spotter and weekend figures come from the same builds run by hand, not from `test.ts`. The full `ui-test.ts` list was not run.
 - Vite's preload shim now runs after the game modules instead of before them, still ahead of `main.ts`.
 - The entry is as large as `main.ts` (41 kB source). Its static imports join `game` automatically; its own code is downloaded again on every trip edit.

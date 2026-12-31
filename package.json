@@ -220,6 +220,7 @@
     "test-hawker-glass": "node --import tsx tools/swarm/hawker-glass/test.ts",
     "test-paw-steps": "node --import tsx tools/swarm/paw-steps/test.ts",
     "test-range-pets": "node --import tsx tools/swarm/range-pets/test.ts",
+    "test-travel-cache": "node --import tsx tools/swarm/travel-cache/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

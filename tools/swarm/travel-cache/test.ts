@@ -6,25 +6,21 @@
 // plan of the base commit, where it must show the fault, and under the plan
 // of integrate.patch, clean and with one statement added to a source file.
 // A chunk "changes" when its hashed file name does. Nothing is written and no
-// browser, network or server is used. The result is the same whether or not
-// the patch is applied to the working tree.
+// browser, network or server is used. The active plan and its baseline come
+// from the current Vite config.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { build, type Plugin } from 'vite'
 import config from '../../../vite.config'
-import { apart, dispatcher } from './chunks'
+import { dispatcher } from './chunks'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const patch = fileURLToPath(new URL('integrate.patch', import.meta.url))
 type Chunks = (id: string, meta: never) => string | void
 const current = config.build!.rollupOptions!.output as { manualChunks: Chunks & { plain?: Chunks } }
-const applied = !!current.manualChunks.plain
-const before = current.manualChunks.plain ?? current.manualChunks
-const after = applied ? current.manualChunks : apart(before as (id: string) => string | void)
-// The patch is the plan tested here: it fits the tree, forwards or backwards.
-execFileSync('git', ['apply', '--check', ...(applied ? ['-R'] : []), patch], { cwd: root })
+const before = current.manualChunks.plain
+assert(before, 'the production plan must keep the dispatcher separate')
+const after = current.manualChunks
 
 const edits = {
   tekka: '/src/swarm/little-india/index.ts',
@@ -185,4 +181,4 @@ console.log(`Boot JavaScript        ${size(old, boot(old))} B  →  ${size(fresh
 console.log(
   `All JavaScript         ${total(old)} B  →  ${total(fresh)} B gzip, ${old.chunks.size}  →  ${fresh.chunks.size} files`,
 )
-console.log(`travel-cache: ok, 9 builds in ${seconds} s, patch ${applied ? 'applied' : 'not applied'}`)
+console.log(`travel-cache: ok, 9 builds in ${seconds} s`)
