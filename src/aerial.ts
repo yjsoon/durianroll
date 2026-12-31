@@ -102,6 +102,7 @@ function flush(mesh: T.InstancedMesh) {
 }
 
 const fullView = 5500
+const entryScale = smooth(800, fullView, 1600)
 function instance(
   mesh: T.InstancedMesh,
   x: number,
@@ -272,11 +273,31 @@ export class AerialCity {
     for (const island of this.game.islands) if (this.game.taken.has(island.id)) this.visited[island.idx!] = 1
     return this.visited
   }
+  private primed = 0
+  private roof(i: number, scale: number) {
+    const [u, v, , , height, length, depth, angle, style] = this.game.sky[i]
+    // Far away, use a minimum legible footprint and lift the relief
+    // like a tabletop map. Collision dimensions always remain in metres.
+    const w = length * (1 + 0.65 * scale) + 22 + 27 * scale
+    const b = depth * (1 + 0.68 * scale) + 16 + 27 * scale
+    const h = height * (1.5 + 2.1 * scale) + scale * 36 + 14
+    const a = (angle * Math.PI) / 180
+    instance(this.blocks, u, h * 0.5, v, a, w, h, b, roofs[style ?? 6])
+    instance(this.shade, u + h * 0.39, 1, v + h * 0.236, a, w * 1.31, 1, b * 1.29)
+  }
   update(floor: (x: number, z: number) => number) {
     const g = this.game,
       { x, z, visual: d } = g
     this.root.visible = d > 46 && !g.won
     if (!this.root.visible) return
+    // These two buffers are idle until sea entry. Stage a small slice
+    // at the entry scale without drawing or uploading any of it yet.
+    if (!g.sea && d > 1100 && !this.lastSea) {
+      const end = Math.min(this.primed + 256, this.skyline.length, this.blocks.instanceMatrix.count)
+      this.blocks.count = this.shade.count = this.primed
+      while (this.primed < end) this.roof(this.skyline[this.primed++], entryScale)
+      this.blocks.count = this.shade.count = 0
+    }
     const scale = smooth(800, fullView, d)
     const change = Math.hypot(x - this.lastX, z - this.lastZ)
     const reach = Math.max(1010, d * 10.5)
@@ -313,19 +334,26 @@ export class AerialCity {
     const alive = (i: number) => !(this.coast[i] && gone[this.coast[i]]) && !g.taken.buildings[i]
     this.blocks.count = this.shade.count = 0
     if (g.sea) {
-      for (const i of this.skyline) {
+      // Apply the current removal mask and window, not the ones on the
+      // approach. Compaction only moves left, preserving the unread suffix.
+      const prepared = scale === entryScale ? this.primed : 0
+      this.primed = 0
+      for (let k = 0; k < this.skyline.length; k++) {
+        const i = this.skyline[k]
         if (!alive(i)) continue
-        const [u, v, , , height, length, depth, angle, style] = g.sky[i]
+        const [u, v] = g.sky[i]
         if (Math.abs(u - x) > window || Math.abs(v - z) > window) continue
-        // Far away, use a minimum legible footprint and lift the relief
-        // like a tabletop map. Collision dimensions always remain in metres.
-        const w = length * (1 + 0.65 * scale) + 22 + 27 * scale
-        const b = depth * (1 + 0.68 * scale) + 16 + 27 * scale
-        const h = height * (1.5 + 2.1 * scale) + scale * 36 + 14
-        const a = (angle * Math.PI) / 180
-        if (this.blocks.count < this.blocks.instanceMatrix.count) this.buildings.push(i)
-        instance(this.blocks, u, h * 0.5, v, a, w, h, b, roofs[style ?? 6])
-        instance(this.shade, u + h * 0.39, 1, v + h * 0.236, a, w * 1.31, 1, b * 1.29)
+        const dest = this.blocks.count
+        if (dest >= this.blocks.instanceMatrix.count) break
+        this.buildings.push(i)
+        if (k >= prepared) this.roof(i, scale)
+        else {
+          this.blocks.instanceMatrix.array.copyWithin(dest * 16, k * 16, k * 16 + 16)
+          this.shade.instanceMatrix.array.copyWithin(dest * 16, k * 16, k * 16 + 16)
+          this.blocks.instanceColor!.array.copyWithin(dest * 3, k * 3, k * 3 + 3)
+          this.blocks.count++
+          this.shade.count++
+        }
       }
     }
     finish(this.blocks)

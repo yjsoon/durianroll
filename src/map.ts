@@ -438,6 +438,9 @@ export class IslandMap {
   // them. Only the usual distance check can actually put one in the scene.
   prepare() {
     if (!this.ready || this.dirty || this.game.sea) return
+    // While the aisle hides every street, the other queues below can
+    // consume the entire approach. Reserve one cell per frame for the ramp.
+    if (this.inAisle) this.survey.warmOne()
     // Split the downtown models over the approach. Leave alternate
     // frames for road cells, market props and nearby frontage.
     this.warmFrame++
@@ -497,7 +500,7 @@ export class IslandMap {
         return
       }
     }
-    this.survey.warmOne()
+    if (!this.inAisle) this.survey.warmOne()
   }
   sample = new T.Object3D()
   horizon = skylineBatch()

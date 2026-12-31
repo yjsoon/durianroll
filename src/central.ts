@@ -33,6 +33,17 @@ export class Central {
   }
   warm(g: Game) {
     if (g.sea || g.won) return false
+    // The ramp reveals distant civic silhouettes together. Prime one in
+    // the existing cache; replaceCivic still owns visibility and elevation.
+    if (g.indoors) {
+      for (const [name, site] of civicByName) {
+        if (this.civic.has(name)) continue
+        const range = Math.max(Math.abs(site.x - g.x), Math.abs(site.z - g.z))
+        if (range < 620 || range > 1690) continue
+        this.civicShell(name).visible = false
+        return true
+      }
+    }
     for (const b of cbd.values()) {
       if (!g.sky[b.index] || g.taken.buildings[b.index]) continue
       const x = b.x - g.x,
@@ -98,16 +109,18 @@ export class Central {
       this.visible.set(b.index, mesh)
     }
   }
+  private civicShell(name: string) {
+    const mesh = civicByName.get(name)!.makeFar()
+    this.root.add(mesh)
+    this.civic.set(name, mesh)
+    return mesh
+  }
   replaceCivic(name: string, visible: boolean, close: boolean, y: number) {
     const site = civicByName.get(name)
     if (!site) return false
     let m = this.civic.get(name)
     const draw = visible && !close
-    if (!m && draw) {
-      m = site.makeFar()
-      this.root.add(m)
-      this.civic.set(name, m)
-    }
+    if (!m && draw) m = this.civicShell(name)
     if (m) {
       m.visible = draw
       m.position.set(site.x, y, site.z)
