@@ -1369,6 +1369,11 @@ export class Hud {
     const seePile = () => action('On my durian', () => this.show('haul'), 'pile-link')
     const outings = () =>
       action(
+        '<b>Marina Bay Night Lap</b><span>' + (visited('night-lap') ? 'Race again' : 'Race') + '</span>',
+        () => this.switchMode('night-lap'),
+        'split night-trip',
+      ) +
+      action(
         '<b>Day trips</b><span>' +
           trips.filter((t) => visited(t.id)).length +
           '/' +

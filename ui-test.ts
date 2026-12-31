@@ -44,9 +44,11 @@ const tripCases: Record<string, string> = {
   soundwalk: 'soundwalk',
   'southern-ferry': 'southern-ferry',
   'mandai-wings': 'mandai-wings',
+  'night-lap': 'night-lap',
 }
 const solo: Record<string, { root: string; pause: string; resume: string; url?: string }> = {
   'southern-ferry': { root: 'ferry', pause: '#sf-pause', resume: '#sf-resume', url: 'shore.json' },
+  'night-lap': { root: 'nightLap', pause: '.pause', resume: '.resume' },
   'mandai-wings': { root: 'mandai', pause: '.pause', resume: '.resume' },
   skyville: { root: 'skyville', pause: '.actions button:last-child', resume: '.resume', url: 'dawson.json' },
   seletar: { root: 'seletar', pause: '.pause', resume: '.go' },
@@ -233,11 +235,12 @@ if (mode === 'invalid') {
   data.set('sgGuide', '["one", "two"]')
   data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), d: 0, step: null }))
 }
+const raceMode = mode === 'night-lap'
 const riverMode = mode === 'river'
 const tripMode = Object.hasOwn(tripCases, mode)
 const standalone = riverMode || Object.hasOwn(solo, mode)
 const custom = solo[mode]
-if (standalone)
+if (standalone && !raceMode)
   Object.assign(globalThis, {
     fetch: async (path: string) => {
       const expected = riverMode
@@ -379,7 +382,7 @@ if (shortRide) {
   data.set('sgSave', existing)
   if (mode === 'lunch' || mode === 'troop') data.set('sgSound', 'off')
 }
-const touchTrip = ['mandai-wings', 'southern-ferry', 'kallang-wave'].includes(mode)
+const touchTrip = raceMode || ['mandai-wings', 'southern-ferry', 'kallang-wave'].includes(mode)
 const matchMedia = (query = '') => ({
   matches: touchTrip && /pointer:\s*coarse/.test(query),
   addEventListener() {},
@@ -422,7 +425,7 @@ Object.assign(globalThis, {
   matchMedia,
   requestAnimationFrame: (fn: (t: number) => void) => callbacks.push(fn),
   cancelAnimationFrame: () => {},
-  ...(!standalone ? { Worker } : {}),
+  ...(!standalone || raceMode ? { Worker } : {}),
 })
 const gp = {
   index: 0,
@@ -439,7 +442,7 @@ const gp = {
 }
 let pulses: GamepadEffectParameters[] = []
 const tripQuota = process.argv.includes('--trip-quota')
-if (tripQuota || ['controller', 'jewel', 'replay', 'train'].includes(mode)) {
+if (raceMode || tripQuota || ['controller', 'jewel', 'replay', 'train'].includes(mode)) {
   Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
   // LinkeDOM fires focus events but does not track the active element.
   let focused: HTMLElement | undefined
@@ -631,6 +634,113 @@ if (production) {
       process.exit(0)
     }
   }
+}
+if (raceMode) {
+  const panel = $('nightLap')
+  assert(panel && $('view') && !$('splash'))
+  const get = (selector: string) => panel.querySelector(selector)
+  const menu = get('dialog')
+  const canvas = $('view')
+  const begin = get('.start')
+  const audio = get('.mute')
+  const stamp = 'sgTrip/night-lap'
+  const fire = (obj: HTMLElement, name: string, id = 1, x = 133) =>
+    obj.dispatchEvent(Object.assign(new window.Event(name, { bubbles: true }), {
+      pointerId: id, button: 0, clientX: x, clientY: 350, pointerType: 'touch',
+    }))
+  const tap = async (code: string) => {
+    key('keydown',code)
+    await step(1,200)
+    key('keyup',code)
+  }
+  await step(3)
+  assert(!menu.open && !get('.grid').hidden && get('.drive').hidden)
+  assert(!data.has(stamp))
+  assert.equal(audio.getAttribute('aria-pressed'),'true')
+  audio.click()
+  assert.equal(data.get('sgSound'),'off')
+  await tap('KeyM')
+  assert.equal(data.get('sgSound'),'on')
+  get('.pause').click()
+  assert(menu.open && get('.again').hidden)
+  get('.steady').click()
+  assert.equal(data.get('sgSteady'),'on')
+  get('.ghost').click()
+  assert.equal(data.get('sgLapGhost'),'off')
+  get('.resume').click()
+  assert(!menu.open)
+  begin.click()
+  await step(4,200)
+  assert(get('.grid').hidden && !get('.drive').hidden && !data.has(stamp))
+  await step(13,200)
+  assert.equal(get('output').textContent,'Go!')
+  fire(canvas,'pointerdown')
+  fire(canvas,'pointermove',1,83)
+  fire(get('.brake'),'pointerdown',2)
+  fire(get('.boost'),'pointerdown',3)
+  assert(!get('.stick').hidden && get('.brake').classList.contains('held'))
+  await step(2,200)
+  fire(get('.brake'),'pointercancel',2)
+  assert(!get('.stick').hidden && !get('.brake').classList.contains('held'))
+  fire(canvas,'lostpointercapture')
+  assert(get('.stick').hidden)
+  key('keydown','KeyD')
+  await step(2,200)
+  window.dispatchEvent(new window.Event('blur'))
+  assert(menu.open)
+  const paused = get('.report').textContent
+  await step(5,900)
+  assert.equal(get('.report').textContent,paused)
+  get('.resume').click()
+  await step(1,200)
+  key('keydown','Escape')
+  assert(menu.open && get('.report').textContent === paused)
+  key('keyup','Escape')
+  fire(canvas,'webglcontextlost')
+  assert(menu.open && get('.resume').disabled)
+  await step(2)
+  gp.buttons[0].pressed=true
+  fire(canvas,'webglcontextrestored')
+  await step(3)
+  assert(menu.open && !get('.resume').disabled && !changed)
+  gp.buttons[0].pressed=false
+  await step(2)
+  gp.buttons[0].pressed=true
+  await step(1)
+  gp.buttons[0].pressed=false
+  assert(!menu.open)
+  await tap('KeyP')
+  assert(menu.open)
+  get('.again').click()
+  assert(!menu.open && !data.has(stamp))
+  await step(3,200)
+  if (!production) {
+    // Coast from lights to the chequered flag at 5 rendered frames per
+    // second. Check the real stopwatch, not the simulation's wall clock.
+    await step(595,200)
+    assert(data.has(stamp) && data.get('sgMarinaLap1'))
+    assert(!menu.open, 'show the flag and the celebration first')
+    await step(12,200)
+    assert(menu.open && !get('.finish').hidden)
+    assert.match(get('.time').textContent, /^1:55[.]58[0-9]$/)
+    assert.equal(get('.splits').childElementCount,3)
+    const ghost = data.get('sgMarinaLap1')
+    get('.ghost').click()
+    get('.again').click()
+    assert(!menu.open)
+    await step(26,200)
+    assert.equal(data.get('sgMarinaLap1'),ghost)
+    assert.equal(data.get('sgLapGhost'),'on')
+  }
+  get('.pause').click()
+  get('.exit').click()
+  assert.equal(new URL(changed).search,'?save=street')
+  assert(!data.has('sgTrial'))
+  assert.equal(data.get('sgMarketSave'),existing)
+  assert.equal(data.get('sgSave'),'remember-street-slot')
+  assert(!data.has('sgNight'))
+  console.log(production?'Built':'Source', 'Night Lap controls, guard, recovery, reset and street exit passed')
+  process.exit(0)
 }
 if (custom || specials[mode]) {
   const canvas = $('view')

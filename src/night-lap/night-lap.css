@@ -1,0 +1,526 @@
+#nightLap {
+  --ink: #132139;
+  --paper: #fff8de;
+  --navy: #112141f2;
+  --mint: #65f6ed;
+  --sun: #ffda3b;
+  --ledge: max(14px, env(safe-area-inset-bottom));
+  --top: max(14px, env(safe-area-inset-top));
+  --gutter: max(15px, env(safe-area-inset-right));
+  --shadow: 0 4px 0 #0a172d, 0 6px 16px #09143245;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  color: var(--paper);
+  pointer-events: none;
+  font-weight: 900;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#nightLap .readout {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#nightLap :is(a, button, dialog) {
+  pointer-events: auto;
+}
+#nightLap :is(a, button):focus-visible,
+#nightLap .pad-focus {
+  outline: 3px solid var(--mint);
+  outline-offset: 4px;
+}
+#nightLap :is(button, kbd) {
+  color: var(--ink);
+  font-weight: 900;
+  line-height: 1.06;
+}
+#nightLap button {
+  min-height: 44px;
+  padding: 8px 14px;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+#nightLap button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+#nightLap :is(button:active, button.held) {
+  transform: translateY(2px);
+  box-shadow: 0 1px var(--ink);
+}
+#nightLap .primary,
+#nightLap .start {
+  background: var(--sun);
+}
+#nightLap nav {
+  position: absolute;
+  top: var(--top);
+  right: var(--gutter);
+  display: flex;
+  gap: 9px;
+}
+#nightLap nav button {
+  background: var(--navy);
+  color: var(--paper);
+  width: 45px;
+  height: 45px;
+  padding: 6px;
+  border: 2.5px solid currentColor;
+}
+#nightLap .grid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2.2vw, 38px);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--ledge) + 7px);
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 11px 12px 11px 23px;
+  text-align: left;
+  background: var(--navy);
+  border: 2.5px solid var(--paper);
+  border-radius: 24px 42px 42px 24px;
+  box-shadow: var(--shadow);
+}
+#nightLap .title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#nightLap .title b {
+  font:
+    700 clamp(24px, 2.4vw, 36px) / 1.1 Fredoka,
+    sans-serif;
+  letter-spacing: -0.018em;
+}
+#nightLap .objective {
+  font:
+    800 clamp(13px, 1.2vw, 17px) / 1.3 Nunito,
+    sans-serif;
+  color: #dee8ff;
+}
+#nightLap .start {
+  font:
+    700 clamp(19px, 1.8vw, 25px) / 1 Fredoka,
+    sans-serif;
+  padding: 8px 20px;
+  min-height: 54px;
+  border-color: #ffe899;
+  box-shadow: 0 4px #bb7325;
+}
+#nightLap kbd {
+  font:
+    900 15px/1 Nunito,
+    sans-serif;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: #fffb;
+  box-shadow: 0 2px #93641e77;
+}
+#nightLap .hint {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  max-width: calc(100% - 450px);
+  width: max-content;
+  font-size: clamp(14px, 1.2vw, 18px);
+  line-height: 1.26;
+}
+#nightLap .hint :is(span, b) {
+  background: #0b1933db;
+  padding: 5px 13px;
+  border-radius: 15px;
+}
+#nightLap .hint b {
+  color: var(--mint);
+  font-size: 0.93em;
+}
+#nightLap .credit {
+  font:
+    800 11px/1.2 Nunito,
+    sans-serif;
+  color: #f8fcff;
+  position: absolute;
+  left: max(4px, env(safe-area-inset-left));
+  bottom: max(0px, env(safe-area-inset-bottom));
+  background: #0a172dc9;
+  text-decoration: none;
+  padding: 3px 6px;
+  border-radius: 7px 7px 0 0;
+}
+#nightLap output {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+#nightLap .drive {
+  position: absolute;
+  right: var(--gutter);
+  bottom: calc(var(--ledge) + 7px);
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+#nightLap .drive button {
+  touch-action: none;
+  font:
+    700 17px/1 Fredoka,
+    sans-serif;
+  gap: 2px;
+  width: 68px;
+  height: 68px;
+  flex-direction: column;
+  padding: 0;
+  border: 3px solid var(--paper);
+}
+#nightLap .drive .boost {
+  width: 80px;
+  height: 80px;
+  background: var(--navy);
+  color: #e9f4ff;
+}
+#nightLap .drive .brake {
+  background: #ff785e;
+}
+#nightLap .drive .charged {
+  background: var(--sun);
+  color: var(--ink);
+}
+#nightLap .drive .surging {
+  background: var(--mint);
+  color: var(--ink);
+}
+#nightLap .stick {
+  position: absolute;
+  width: 98px;
+  height: 39px;
+  border-radius: 99px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fffa;
+  background: #11213c77;
+  display: grid;
+  place-items: center;
+}
+#nightLap .stick i {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 100%;
+  background: #ffda3bde;
+}
+#nightLap dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  padding: 23px 24px 15px;
+  width: min(452px, calc(100% - 20px));
+  max-width: calc(100% - max(20px, env(safe-area-inset-right) + env(safe-area-inset-left)));
+  max-height: calc(100% - var(--ledge) - var(--top));
+  border-radius: 26px;
+  border: 3px solid var(--paper);
+  background: #122447;
+  box-shadow: var(--shadow);
+  color: var(--paper);
+  font-weight: 800;
+  line-height: 1.35;
+}
+#nightLap dialog::backdrop {
+  background: #09132ba6;
+}
+#nightLap dialog .strap {
+  color: var(--mint);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 12px;
+  font-weight: 900;
+}
+#nightLap dialog h1 {
+  font:
+    700 clamp(26px, 5vw, 37px) / 1.03 Fredoka,
+    sans-serif;
+  margin: 4px 0;
+}
+#nightLap dialog p {
+  margin: 8px auto;
+  font-size: 15px;
+  text-wrap: pretty;
+}
+#nightLap .report {
+  color: #e2ecff;
+  font-weight: 900;
+  margin: 5px 0 13px;
+}
+#nightLap .actions {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 14px auto;
+}
+#nightLap .actions .primary {
+  min-width: 100%;
+  font:
+    700 22px/1 Fredoka,
+    sans-serif;
+  min-height: 50px;
+}
+#nightLap .actions button {
+  flex: 1;
+}
+#nightLap .lesson {
+  color: #d7e6fa;
+}
+#nightLap .input {
+  color: var(--paper);
+}
+#nightLap .time {
+  font:
+    700 46px/1.06 Fredoka,
+    sans-serif;
+  color: var(--sun);
+}
+#nightLap .record {
+  margin: 3px auto 11px;
+  color: var(--mint);
+}
+#nightLap .stats {
+  font-size: 15px;
+}
+#nightLap .splits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px auto;
+}
+#nightLap .splits span {
+  display: grid;
+  color: #c5d5ec;
+  background: #0a1936;
+  padding: 7px 2px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+#nightLap .splits b {
+  font-size: 16px;
+  color: white;
+}
+#nightLap .options {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 14px 0 12px;
+}
+#nightLap .options button {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 6px 10px;
+  background: #0a1936;
+  border: 2px solid #8ca3c8;
+  color: #ecf4ff;
+  box-shadow: none;
+}
+#nightLap .options button::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 100%;
+  outline: 1.5px solid #8ca3c8;
+}
+#nightLap .options button[aria-pressed='true']::before {
+  background: var(--mint);
+  outline: 2px solid #064851;
+}
+#nightLap .options button[aria-pressed='true'] {
+  border-color: var(--mint);
+}
+#nightLap .source {
+  color: #c1d8f5;
+  font-size: 13px;
+  display: inline-block;
+  padding: 5px 0;
+}
+@media (hover: hover) {
+  #nightLap button:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+  #nightLap .credit:hover {
+    text-decoration: underline;
+  }
+}
+@media (width < 860px) {
+  #nightLap .hint {
+    max-width: calc(100% - 355px);
+    font-size: 13px;
+  }
+  #nightLap .hint b {
+    padding: 2px 9px;
+  }
+}
+@media (width < 670px), (height < 435px) {
+  #nightLap {
+    --top: max(8px, env(safe-area-inset-top));
+    --gutter: max(10px, env(safe-area-inset-right));
+    --ledge: max(8px, env(safe-area-inset-bottom));
+  }
+  #nightLap .grid {
+    padding: 6px 7px 6px 15px;
+    gap: 9px;
+    bottom: calc(var(--ledge) + 13px);
+  }
+  #nightLap .objective {
+    display: none;
+  }
+  #nightLap .title b {
+    font-size: 21px;
+  }
+  #nightLap .start {
+    min-height: 44px;
+    font-size: 18px;
+    padding: 7px 13px;
+  }
+  #nightLap .hint {
+    max-width: calc(100% - 317px);
+    font-size: 12px;
+  }
+  #nightLap .hint b {
+    display: none;
+  }
+  #nightLap .hint span {
+    padding: 4px 9px;
+  }
+  #nightLap nav {
+    gap: 5px;
+  }
+  #nightLap nav button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (width < 520px) {
+  #nightLap .hint {
+    top: calc(var(--top) + 56px);
+    max-width: calc(100% - 36px);
+  }
+  #nightLap .grid {
+    width: calc(100% - 24px);
+    gap: 5px;
+    padding: 6px 6px 6px 13px;
+  }
+  #nightLap .title {
+    flex: 1;
+  }
+  #nightLap .title b {
+    font-size: clamp(18px, 5vw, 21px);
+    text-wrap: balance;
+  }
+  #nightLap .start {
+    padding: 6px 10px;
+  }
+  #nightLap .start kbd {
+    display: none;
+  }
+  #nightLap dialog {
+    padding: 16px 12px 12px;
+  }
+  #nightLap .actions button {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  #nightLap .options button {
+    padding: 6px 9px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  #nightLap .splits b {
+    font-size: 14px;
+  }
+  #nightLap .drive {
+    gap: 8px;
+  }
+  #nightLap .drive button {
+    width: 63px;
+    height: 63px;
+  }
+  #nightLap .drive .boost {
+    width: 74px;
+    height: 74px;
+  }
+}
+@media (height > 600px) and (width < 670px) {
+  #nightLap .grid {
+    display: grid;
+    padding: 12px 12px 13px;
+    text-align: center;
+    gap: 10px;
+    border-radius: 22px;
+    width: min(348px, calc(100% - 24px));
+  }
+  #nightLap .title b {
+    font-size: 25px;
+  }
+  #nightLap .objective {
+    display: block;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  #nightLap .start {
+    min-height: 48px;
+  }
+  #nightLap .hint {
+    top: calc(var(--top) + 65px);
+    max-width: 85%;
+    font-size: 14px;
+  }
+  #nightLap .hint b {
+    display: inline;
+  }
+}
+@media (height < 395px) and (width >= 465px) {
+  #nightLap .grid {
+    padding: 3px 4px 3px 13px;
+  }
+  #nightLap .title b {
+    font-size: 19px;
+  }
+  #nightLap .start {
+    min-height: 40px;
+  }
+  #nightLap .hint {
+    max-width: calc(100% - 269px);
+    left: 55%;
+    font-size: 12px;
+  }
+  #nightLap .drive .boost {
+    width: 70px;
+    height: 70px;
+  }
+  #nightLap .drive button {
+    width: 58px;
+    height: 58px;
+  }
+  #nightLap dialog {
+    padding: 14px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #nightLap button {
+    transition: none;
+  }
+}

@@ -80,5 +80,11 @@ Last ferry to Lazarus   /   Marina South Pier and St John’s
 Start the Kallang Wave   /   Stadium MRT and the National Stadium
 /swarm/kallang-wave/SOURCES.txt
 
+Marina Bay Night Lap   /   Pit Building and Marina Bay street circuit
+/map/LAP.txt
+Original open-wheel cars, floodlights, racing line, snacks and drivers.
+The standing start, traffic, lap times and light show are fictional.
+https://github.com/yjsoon/durianroll/tree/main/tools/night-lap
+
 Design notes and source references for each trip
 https://github.com/yjsoon/durianroll/tree/main/tools/swarm

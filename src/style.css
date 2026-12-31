@@ -2313,6 +2313,32 @@ button.geocard {
   .walk-row small { font-size: 12px }
 }
 
+.night-trip {
+  flex-wrap: nowrap;
+  padding-left: 15px;
+  background: #172b52;
+  color: #fff8de;
+  border-color: #0d1d37;
+  text-align: left;
+}
+.night-trip:hover, .night-trip:focus-visible { background: #203a6f }
+.night-trip span { color: #ffda3b; white-space: nowrap }
+.night-trip b { display: flex; gap: 10px; align-items: center; }
+.night-trip b::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 16px;
+  flex-shrink: 0;
+  background: repeating-conic-gradient(#fff8de 0 25%, #14213b 0 50%) 50% 50%/10px 10px;
+  border: 1.5px solid #fff8de;
+  transform: skew(-8deg);
+}
+@media (width < 435px) {
+  .night-trip { font-size: 17px; padding: 11px 9px; }
+  .night-trip span { font-size: 14px; }
+  .night-trip b::before { display: none; }
+}
 .day-trips {
   background: #156960;
   color: var(--paper);

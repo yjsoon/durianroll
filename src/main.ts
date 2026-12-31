@@ -34,7 +34,8 @@ import { Watch } from './watch'
 setup()
 async function launch() {
   const options = new URLSearchParams(location.search)
-  const visitor = options.get('trip') ?? (options.get('tricks') === '1' ? 'trick-lines' : null)
+  const visitor = options.get('trip') ?? (options.get('f1') === '1' ? 'night-lap' : options.get('tricks') === '1' ? 'trick-lines' : null)
+  if (visitor === 'night-lap') return (await import('./night-lap')).launch()
   if (visitor === 'mandai-wings') return (await import('./swarm/mandai-wings')).launch()
   if (visitor === 'supertrees') return (await import('./swarm/supertrees')).launchGrove()
   if (visitor === 'skyville') return (await import('./swarm/skyville')).launch()
@@ -1108,9 +1109,8 @@ launch().catch((e) => {
   retry.hidden = false
   retry.onclick = () => void depart(() => location.reload())
   const options = new URLSearchParams(location.search)
-  const visitor = options.get('trip') ?? (options.get('tricks') === '1' ? 'trick-lines' : null)
-  // Night Lap's route may land before it is listed in the day-trip menu.
-  const tripFailed = isTrip(visitor) || visitor === 'night-lap'
+  const visitor = options.get('trip') ?? (options.get('f1') === '1' ? 'night-lap' : options.get('tricks') === '1' ? 'trick-lines' : null)
+  const tripFailed = isTrip(visitor)
   if (tripFailed) {
     const back = document.createElement('button')
     back.textContent = 'Back to my roll'
