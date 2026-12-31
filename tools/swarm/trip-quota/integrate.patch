@@ -1,0 +1,71 @@
+diff --git a/src/day-trips.ts b/src/day-trips.ts
+index 2d24f0c..83fc9d5 100644
+--- a/src/day-trips.ts
++++ b/src/day-trips.ts
+@@ -1,4 +1,5 @@
+ import { saves, session } from './saves'
++import { depart, type Desk } from './swarm/trip-quota'
+ 
+ // Keep the menu independent of the scene modules. Their JS, CSS and art
+ // should only be requested when opening a trip, never at normal startup.
+@@ -116,7 +117,11 @@ export function tripLink(id?: DayTrip, current = location.href) {
+   if (id) url.searchParams.set('trip', id)
+   return withReturnSlot(url.href, current)
+ }
+-export function leaveTrip(id?: DayTrip) {
+-  session.removeItem('sgTrial')
+-  location.replace(tripLink(id))
++// A full browser store may hold this trip's stamp in memory only, so ask
++// before the page goes. main.ts has asked already and passes straight through.
++export function leaveTrip(id?: DayTrip, desk?: Desk) {
++  depart(() => {
++    session.removeItem('sgTrial')
++    location.replace(tripLink(id))
++  }, desk)
+ }
+diff --git a/src/swarm/junction-rally/index.ts b/src/swarm/junction-rally/index.ts
+index c9c4e3d..5d7838c 100644
+--- a/src/swarm/junction-rally/index.ts
++++ b/src/swarm/junction-rally/index.ts
+@@ -5,6 +5,7 @@ import type { View } from '../../view'
+ import { upcoming } from '../../road-level'
+ import { Rally } from './rally'
+ import { markers } from './markers'
++import { hudDesk } from '../trip-quota'
+ import './rally.css'
+ 
+ export function prepare(params: URLSearchParams) {
+@@ -35,8 +36,9 @@ export function mount(g: Game, view: View, hud: Hud) {
+   const [fork, drive, retry, leave] = Array.from(card.querySelectorAll('button'))
+   fork.onclick = () => document.getElementById('slip')!.click()
+   drive.onclick = () => document.getElementById('cruise')!.click()
+-  retry.onclick = () => leaveTrip('junction-rally')
+-  leave.onclick = () => leaveTrip()
++  const desk = hudDesk(hud)
++  retry.onclick = () => leaveTrip('junction-rally', desk)
++  leave.onclick = () => leaveTrip(undefined, desk)
+   rally.sound = hz => hud.beep(hz)
+   const badge = find('.route b'), goal = find('.route strong'), detail = find('.detail')
+   const ref = find('.fork span'), name = find('.fork strong'), select = find('.fork small')
+diff --git a/src/swarm/mandai-wings/index.ts b/src/swarm/mandai-wings/index.ts
+index a4b6a21..e69e88c 100644
+--- a/src/swarm/mandai-wings/index.ts
++++ b/src/swarm/mandai-wings/index.ts
+@@ -5,6 +5,7 @@ import { icon } from '../../hud'
+ import { LiteRenderer } from '../../lite'
+ import { saves } from '../../saves'
+ import { releaseBuffers } from '../phone-mile'
++import { depart } from '../trip-quota'
+ import { birds, Trail } from './trail'
+ import { Aviary } from './view'
+ import './style.css'
+@@ -146,7 +147,8 @@ export function launch() {
+   button('pause').onclick = button('log').onclick = pause
+   button('resume').onclick = resume
+   button('exit').onclick = () => leaveTrip()
+-  button('restart').onclick = () => location.reload()
++  // A reload reads the stamp back from the browser, not from this tab.
++  button('restart').onclick = () => void depart(() => location.reload())
+   button('turn').onclick = () => {
+     g.yaw += Math.PI
+     view.tilt = 0
