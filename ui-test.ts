@@ -435,7 +435,16 @@ const gp = {
 let pulses: GamepadEffectParameters[] = []
 if (['controller', 'jewel', 'replay', 'train'].includes(mode)) {
   Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
+  // LinkeDOM fires focus events but does not track the active element.
+  let focused: HTMLElement | undefined
+  Object.defineProperty(document, 'activeElement', {
+    get: () => focused?.isConnected ? focused : document.body,
+  })
   Object.assign(window.HTMLElement.prototype, {
+    focus() {
+      focused = this
+      this.dispatchEvent(new window.Event('focus'))
+    },
     getClientRects() {
       return [{}]
     },

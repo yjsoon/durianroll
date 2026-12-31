@@ -160,6 +160,9 @@
     "test-rail-resume": "node --import tsx tools/swarm/rail-resume/test.ts",
     "test-sticky-save": "node --import tsx tools/swarm/sticky-save/test.ts",
     "test-quota-rescue": "node --import tsx tools/swarm/quota-rescue/test.ts",
+    "test-cable-touch": "node --import tsx tools/swarm/cable-touch/test.ts",
+    "test-focus-brake": "node --import tsx tools/swarm/focus-brake/test.ts",
+    "test-safe-retry": "node --import tsx tools/swarm/safe-retry/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

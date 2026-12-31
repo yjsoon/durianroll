@@ -72,7 +72,7 @@ button:active {
   white-space: normal;
   text-align: center;
 }
-.pad-focus,
+.pad-focus:focus,
 button:focus-visible {
   outline: 4px solid #fc803b;
   outline-offset: 4px;
@@ -2185,6 +2185,34 @@ button.geocard {
   #hud.cable #center { left:50%; right:auto; top:9px; transform: translateX(-50%); justify-items:center }
   #hud.cable #location {display:none}
   #wires { bottom: 21px }
+}
+
+#wires .cable-pace { display: none }
+@media (any-pointer: coarse) {
+  #wires .cable-pace {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+  }
+  #wires .cable-pace button {
+    min-width: 84px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 17px;
+    touch-action: none;
+    transform: none;
+    transition: none;
+    box-shadow: var(--shadow);
+    background: var(--paper);
+  }
+  #wires .cable-pace button[data-held] {
+    background: var(--navy);
+    color: var(--paper);
+    border-color: var(--paper);
+  }
 }
 
 #timer.fixture[data-tray] {

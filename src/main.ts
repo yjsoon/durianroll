@@ -676,6 +676,7 @@ async function launch() {
     usingPad = on
     el('tips').classList.toggle('using-pad', on)
     if (on) hud.enable()
+    else pad.clearMenuFocus()
   }
   pad.connect()
   let lost = false
@@ -701,6 +702,7 @@ async function launch() {
     game.flick.cancel()
     tapTime = -1
     turn.cancel()
+    hud.cableTouch?.clear()
     touchBoost = false
     side = forward = 0
     el('stick').hidden = true
@@ -720,6 +722,8 @@ async function launch() {
     event.preventDefault()
     lost = true
     clear()
+    pad.release()
+    controllerMode(false)
     hud.ambient?.quiet()
     if (!watch && !hud.paused && game.moving) pause()
     if (watch && !watch.paused && !watch.driver.done) watch.toggle()
@@ -906,7 +910,7 @@ async function launch() {
   addEventListener('blur', () => {
     inFocus = false
     pad.release()
-    if (usingPad && game.moving && !watch && !hud.paused) pause()
+    if ((usingPad || game.countdown) && game.moving && !watch && !hud.paused) pause()
     else clear()
   })
   addEventListener('focus', () => {
@@ -922,6 +926,7 @@ async function launch() {
     }
   })
   addEventListener('pagehide', (event) => {
+    hud.cableTouch?.clear()
     hud.ambient?.quiet()
     if (!event.persisted) tricks?.leave(game, view)
     if (!changing) save()
@@ -993,8 +998,9 @@ async function launch() {
     if (watch) watch.frame(dt, document.hidden ? 0 : realFrame)
     else if (!hud.paused) {
       t += dt
+      const cablePace = hud.cableTouch?.pace
       const a = side + pad.side + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft')
-      const b = forward + pad.forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
+      const b = cablePace === -1 ? -1 : forward + pad.forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
       game.yaw += (key('KeyE') - key('KeyQ') + pad.yaw * 1.27) * dt * 2 + turn.advance(dt, game.steady)
       if (pad.pitch) view.tilt = clamp(view.tilt + dt * pad.pitch * 1.54, game.indoors ? -0.11 : -0.46, 0.74)
       view.zoom = clamp(view.zoom + dt * (pad.zoom + key('Minus') - key('Equal')), 0.66, 2.15)
@@ -1005,7 +1011,7 @@ async function launch() {
         n = Math.ceil(dt * 90)
       for (let i = 0; i < n; i++) {
         const { x, z } = game
-        game.step(dt / n, a, b, pad.boost || touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
+        game.step(dt / n, a, b, pad.boost || touchBoost || cablePace === 1 || !!key('ShiftLeft', 'ShiftRight', 'Space'))
         if (!game.orchard?.frameChanged) view.roll(game.x - x, game.z - z)
       }
       if (usingPad && hud.rumble) pad.feedback(game, before, count)

@@ -49,7 +49,7 @@ export class Controller {
   private old = 0
   private pressed = 0
   private nextPulse = -1
-  private padItem?: HTMLElement
+  private padFocus?: HTMLElement
   private repeat = 0
   private scroll = 0
   active = false
@@ -151,6 +151,7 @@ export class Controller {
   // Menus use regular DOM focus so the current action is also visible
   // when the player switches back to a mouse or keyboard.
   menu(root: HTMLDialogElement, dt: number, turntable = false) {
+    if (this.block) return
     const step =
       this.push(12) || this.push(14) || this.forward > 0.48 || this.side < -0.48
         ? -1
@@ -161,48 +162,53 @@ export class Controller {
     this.scroll = step
     this.repeat -= dt
     const confirm = this.edge(0)
+    const navigate = !confirm && step && (once || this.repeat <= 0)
+    const focused = root.ownerDocument.activeElement
+    const selector = 'button,summary,a[href]'
     if (!turntable && this.pitch) root.scrollTop += this.pitch * dt * 530
-    if (
-      !confirm &&
-      !once &&
-      (!step || this.repeat > 0) &&
-      this.padItem &&
-      root.contains(this.padItem) &&
-      !this.padItem.hidden
-    )
-      return
-    const choices = [...root.querySelectorAll<HTMLElement>('button,summary,a[href]')].filter(
+    if (!confirm && !navigate && focused === this.padFocus) return
+    // Leave inputs and other non-actions (e.g. the atlas canvas) alone
+    // unless the player explicitly navigates away with the pad.
+    if (!navigate && focused && focused !== root && root.contains(focused) && !focused.matches(selector)) return
+    const choices = [...root.querySelectorAll<HTMLElement>(selector)].filter(
       (el) =>
-        !el.matches('[disabled]') &&
-        !el.closest('[hidden]') &&
+        !el.matches(':disabled') &&
+        !el.closest('[hidden],[inert]') &&
         (!el.closest('details:not([open])') || el.tagName === 'SUMMARY') &&
+        el.checkVisibility?.({ visibilityProperty: true }) !== false &&
         el.getClientRects?.().length !== 0,
     )
     if (!choices.length) return
-    let index = this.padItem ? choices.indexOf(this.padItem) : -1
+    let index = choices.findIndex((choice) => choice === focused)
+    const canConfirm = confirm && index >= 0
     if (index < 0)
       index = Math.max(
         0,
         choices.findIndex((n) => n.classList.contains('primary')),
       )
-    if (step && (once || this.repeat <= 0)) {
+    if (navigate) {
       index = (index + step + choices.length) % choices.length
       this.repeat = once ? 0.38 : 0.12
     }
     const target = choices[index]
-    if (this.padItem !== target) {
-      this.padItem?.classList.remove('pad-focus')
+    if (this.padFocus !== target) {
+      this.padFocus?.classList.remove('pad-focus')
       target.classList.add('pad-focus')
+      this.padFocus = target
+    }
+    if (target !== focused) {
       target.focus({ preventScroll: true })
       target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-      this.padItem = target
     }
-    if (confirm) target.click()
+    if (canConfirm) target.click()
+  }
+  clearMenuFocus() {
+    this.scroll = this.repeat = 0
+    this.padFocus?.classList.remove('pad-focus')
+    this.padFocus = undefined
   }
   leaveMenu() {
-    this.scroll = 0
-    this.padItem?.classList.remove('pad-focus')
-    this.padItem = undefined
+    this.clearMenuFocus()
     this.block = true
   }
   feedback(g: Game, before: number, count: number) {

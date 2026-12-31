@@ -1,31 +1,11 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { parseHTML } from 'linkedom'
-import ts from 'typescript'
 
-// Exercise the integration patch without touching the checkout.
-const hudUrl = new URL('../../../src/hud.ts', import.meta.url)
-const baseline = process.argv.includes('--baseline')
-const source = baseline
-  ? undefined
-  : execFileSync('patch', ['--batch', '--silent', '--forward', '-o', '-', hudUrl.pathname], {
-      input: readFileSync(new URL('integrate.patch', import.meta.url)),
-      encoding: 'utf8',
-    })
 registerHooks({
   resolve(spec, context, next) {
     if (spec.endsWith('.css')) return { url: 'data:text/javascript,export {}', shortCircuit: true }
     return next(spec, context)
-  },
-  load(url, context, next) {
-    if (url === hudUrl.href && source)
-      return {
-        format: 'module', shortCircuit: true,
-        source: ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }),
-      }
-    return next(url, context)
   },
 })
 
@@ -41,6 +21,21 @@ Object.assign(window.HTMLElement.prototype, {
   close(this: HTMLDialogElement) { this.open = false },
   getClientRects() { return [{}] },
 })
+// LinkeDOM fires focus events but does not track the active element.
+let focused: HTMLElement | undefined
+Object.defineProperty(document, 'activeElement', {
+  get: () => focused?.isConnected ? focused : document.body,
+})
+Object.assign(window.HTMLElement.prototype, {
+  focus() {
+    focused = this
+    this.dispatchEvent(new window.Event('focus'))
+  },
+  getClientRects() {
+    return [{}]
+  },
+})
+
 const { Hud, setup } = await import('../../../src/hud')
 const { Game, rollLimit, trials } = await import('../../../src/game')
 let resets = 0

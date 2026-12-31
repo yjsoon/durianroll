@@ -1,4 +1,5 @@
 import { cableLines } from './ropeway'
+import { CableTouch } from './swarm/cable-touch'
 import { trainCaption } from './swarm/mrt-snake/rail'
 import { pastries, giftBox } from './kueh'
 import { trips, visited } from './day-trips'
@@ -135,6 +136,7 @@ export function setup() {
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
 export class Hud {
   readonly controller = new Controller()
+  readonly cableTouch?: CableTouch
   rumble = saves.getItem('sgRumble') === 'on'
   paused = false
   travelling = false
@@ -203,8 +205,22 @@ export class Hud {
     if (g.cableRide) {
       el('hud').classList.add('cable')
       el('wires').hidden = false
-      el('leftWire').onclick = () => g.cableRide?.press(-1)
-      el('rightWire').onclick = () => g.cableRide?.press(1)
+      this.cableTouch = new CableTouch(el('wires'), () => !this.paused && !g.result)
+      for (const [id, side] of [['leftWire', -1], ['rightWire', 1]] as const) {
+        const wire = el(id)
+        // A second finger can hop while the first holds a pace button.
+        wire.onpointerdown = (e) => {
+          if (e.button === 0 && !this.paused) g.cableRide?.press(side)
+        }
+        wire.onclick = (e) => {
+          if (!e.detail && !this.paused) g.cableRide?.press(side)
+        }
+      }
+      el('pause').onpointerdown = (e) => {
+        if (e.pointerType !== 'touch' || e.button !== 0 || !this.cableTouch?.pace || this.paused) return
+        e.preventDefault()
+        this.show('pause')
+      }
       el('challenge').hidden = true
       el('radar').hidden = true
       el('location').onclick = () => this.show('pause')
@@ -957,7 +973,7 @@ export class Hud {
   close() {
     if (this.travelling) return
     if (this.g.result && this.panel === 'result') return
-    if (this.g.result && this.panel === 'haul') {
+    if (this.g.result && (this.panel === 'haul' || this.panel === 'retry')) {
       this.show('result')
       return
     }
@@ -1298,9 +1314,10 @@ export class Hud {
     if (which === 'walks') this.walksFrom = this.panel || 'pause'
     this.panel = which
     this.paused = true
+    this.cableTouch?.clear()
     this.ambient?.quiet()
-    const actions: (() => void)[] = []
-    const action = (s: string, fn: () => void, style = '') =>
+    const actions: ((event: MouseEvent) => void)[] = []
+    const action = (s: string, fn: (event: MouseEvent) => void, style = '') =>
       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
     let title = '',
       body = ''
@@ -1352,6 +1369,12 @@ export class Hud {
       action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
       fresh = () => this.restart()
+    const confirmAfter = performance.now() + 500
+    // A second pointer click can land on the new button without moving.
+    const deliberate = (confirm: () => void) => (event: MouseEvent) => {
+      if (!event.detail || (event.detail === 1 && performance.now() >= confirmAfter)) confirm()
+      else this.dialog.querySelector<HTMLButtonElement>('.primary')?.focus({ preventScroll: true })
+    }
     if (miniTrip && which === 'pause') {
       title = g.soundwalk
         ? 'Soundwalk'
@@ -1416,7 +1439,7 @@ export class Hud {
             ' s</p>'
           : '<p>' +
             cable.intro +
-            ' Gold bells are on the left and jade on the right. Hold ↑ to go faster, ↓ to brake or Space to boost.</p>') +
+            ' Gold bells are on the left and jade on the right. On touch, hold Brake or Boost. With a keyboard, hold ↑ to go faster, ↓ to brake or Space to boost.</p>') +
         (result ? '' : action('Resume', resume, 'primary')) +
         action('Ride again', fresh, result ? 'primary' : '') +
         action('Try the ' + cable.other.title, () => this.switchMode(cable.other.id)) +
@@ -1572,10 +1595,13 @@ export class Hud {
             ? 'Return to the runway. Your usual roll is safe.'
             : g.outing
               ? 'Return to the shared location. Your usual roll is safe.'
-              : 'Your current roll will be reset. The collection stays in your field guide.') +
+              : 'Restarting deletes your current roll. Your collection stays in the field guide.') +
         '</p>' +
         action('Keep rolling', resume, 'primary') +
-        action(which === 'end' ? 'Back to free roll' : 'Restart roll', fresh)
+        action(
+          which === 'end' ? 'Back to free roll' : 'Restart roll',
+          which === 'reset' && !g.spotting && !g.outing ? deliberate(fresh) : fresh,
+        )
     } else if (which === 'tours') {
       title = 'Watch &amp; play'
       body =
@@ -1749,6 +1775,18 @@ export class Hud {
             outings() +
             stroll() +
             school())
+    } else if (which === 'retry') {
+      title = 'Start a new countdown?'
+      body =
+        '<p>Starting a new countdown deletes this roll. Your collection stays in the field guide.</p>' +
+        action('Back to results', resume, 'primary') +
+        action(
+          'Start new countdown',
+          deliberate(() => {
+            saves.setItem('sgPace', 'countdown')
+            fresh()
+          }),
+        )
     } else if (which === 'result' && g.timedOut) {
       title = 'Time’s up!'
       body =
@@ -1776,10 +1814,7 @@ export class Hud {
           },
           'primary',
         ) +
-        action('Try another 4 minutes', () => {
-          if (!g.outing) saves.setItem('sgPace', 'countdown')
-          fresh()
-        })
+        action('Try another 4 minutes', g.outing ? fresh : () => this.show('retry'))
     } else if (which === 'result') {
       title = g.result
 
@@ -2335,6 +2370,8 @@ export class Hud {
     // The picker opens where the short rides start, even on a short screen.
     if (which === 'tours')
       this.dialog.querySelector<HTMLButtonElement>('.ride-card')?.focus({ preventScroll: true })
+    if (which === 'reset' || which === 'retry' || (which === 'result' && g.timedOut))
+      this.dialog.querySelector<HTMLButtonElement>('.primary')?.focus({ preventScroll: true })
     this.dialog.scrollTop = 0
   }
 }
