@@ -1,6 +1,7 @@
 import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
 import { produce, pomelo, wholeFruit } from './fruit'
 import { outside, yardModel } from './playground'
+import { pavementItems, pavementItem, pavementModel } from './crumb-art'
 import { erp } from './erp'
 import { erpModel } from './erp-art'
 import { cornerArt, cornerSpecs } from './corner-art'
@@ -86,6 +87,7 @@ export const specs = [
   ...neighbours,
   ...wildlife,
   ...flora,
+  ...pavementItems,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -97,6 +99,11 @@ export function model(k: number) {
   if (saved) return saved
   if (k >= keruing && k <= trailMarker) {
     const shape = forestModel(k)
+    cache.set(k, shape)
+    return shape
+  }
+  if (pavementItem(k)) {
+    const shape = pavementModel(k, false)
     cache.set(k, shape)
     return shape
   }
@@ -375,6 +382,10 @@ const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
   if (k >= keruing && k <= trailMarker) {
     if (!coarse.has(k)) coarse.set(k, forestModel(k, true))
+    return coarse.get(k)!
+  }
+  if (pavementItem(k)) {
+    if (!coarse.has(k)) coarse.set(k, pavementModel(k, true))
     return coarse.get(k)!
   }
   if (k >= tuxedo || isRider(k)) return model(k)

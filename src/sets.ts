@@ -47,6 +47,9 @@ export const sets = [
   { title: 'A walk in the park', items: ['Corgi', 'Singapore Special', 'Long-tailed macaque'] },
   { title: 'All aboard', items: ['Market auntie', 'Kopi uncle', 'Parasol walker', 'Commuter'] },
   { title: 'One more turn', items: ['Spring rider', 'Playground slide', 'Air walker'] },
+  { title: 'Recess games', items: ['Five stones', 'Chapteh', 'Rattan ball'] },
+  { title: 'School run', items: ['Transit card', 'Folded umbrella', 'School backpack'] },
+  { title: 'Breakfast delivery', items: ['Kopi bag', 'Pandan waffle', 'Delivery bag'] },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))
 export type CollectionSet = (typeof sets)[number]

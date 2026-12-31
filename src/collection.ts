@@ -106,6 +106,15 @@ const stories: Record<number, string> = {
   117: 'Look for five pink petals and bright yellow stamens along the Prunus Trail.',
   118: 'The giant taro has broad leaves with a deep notch at the base. In the reserve, leave the plants where they grow.',
   119: 'The numbers along the MacRitchie loop tell you the distance in each direction around the reservoir.',
+  120: 'Toss a little cloth pyramid in the air. Scoop up another and catch the first before it lands.',
+  121: 'A stack of rubber discs and a bright tuft of feathers. Keep it off the ground with the inside of your foot.',
+  122: 'The woven ball used in sepak takraw. Look for one on the way to the court or near a void deck.',
+  123: 'Tap in, tap out. Look for a blue card near the bus stop and try to spot the tiny skyline on it.',
+  124: 'A compact red umbrella, rolled up and ready for the afternoon shower.',
+  125: 'Spot the little chick on the front pocket. A water bottle fits in the side.',
+  126: 'Kopi to go. Hold the little green tie and sip through the straw.',
+  127: 'The neighbourhood bakery sends you home with a hot green waffle in a paper sleeve.',
+  128: 'A wide insulated bag keeps the orders warm on the trip from the stalls to the lift lobby.',
   9: 'The neighbourhood cat knows all the shady spots.',
   10: 'Smooth-coated otters travel in family groups along Singapore’s waterways.',
   11: 'A shopping trolley for the walk home from the wet market.',
@@ -220,12 +229,16 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         : k === 62
           ? 'Look for a small green leaf plaque and broad roots. The map lists each Heritage Tree by its NParks name and reference number. The game uses a representative 22 m tree.'
           : (stories[k] ?? caption),
-      [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44, 93, 94, 95, 96, 115, 116, 117, 118].includes(k),
-      k >= 98
-        ? -0.62
-        : [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k)
-          ? -0.57
-          : 0.16,
+      [
+        0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44, 93, 94, 95, 96, 115, 116, 117, 118, 120, 123, 124, 127,
+      ].includes(k),
+      k === 123 || k === 127
+        ? -0.21
+        : k >= 98
+          ? -0.62
+          : [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k)
+            ? -0.57
+            : 0.16,
     )
   }
   add(

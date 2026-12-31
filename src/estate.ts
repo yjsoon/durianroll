@@ -21,7 +21,10 @@ const density = [0.74, 0.25, 0.105, 0.28, 0.36, 0.17, 0.17, 0.23, 0.34]
 const yardFraction = [
   0.46, 0.65, 0.19, 0.23, 0.19, 0.067, 0.109, 0.115, 0.88, 0.4, 0.31, 0.12, 0.8, 0.6, 0.04, 0.014, 0.024,
 ]
+// Packed lunches are heavier than hollow balls and folded umbrellas.
+const pavementFraction = [0.46, 0.38, 0.58, 0.24, 0.21, 0.43, 0.64, 0.49, 0.39]
 export function fillFraction(k: number) {
+  if (k >= 120 && k < 120 + pavementFraction.length) return pavementFraction[k - 120]
   if (isRider(k)) return 0.103
   if (k >= tuxedo && isAnimal(k)) return isBird(k) ? 0.26 : 0.42
   if (k === 91 || k === 92) return 0.195
