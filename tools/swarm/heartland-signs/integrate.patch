@@ -1,0 +1,94 @@
+diff --git a/src/mrt.ts b/src/mrt.ts
+index 737d518..e5effce 100644
+--- a/src/mrt.ts
++++ b/src/mrt.ts
+@@ -4,6 +4,7 @@ import { beamGeo, beamScale, endGeo, pierGeo, stationGeo, trainGeo, wayfinding }
+ import { type RailItem, MRT, mrtBounds, mrtConcourse, trainCar } from './mrt-data'
+ import { destination, display, gangway, tailPin } from './swarm/mrt-snake/coach'
+ import { RailGlow, reach } from './swarm/rail-glow'
++import { SignGlow, type Slot } from './swarm/heartland-signs'
+ export * from './mrt-data'
+ export { mrtModel, type RailLod } from './mrt-art'
+ 
+@@ -11,6 +12,7 @@ type Plate = NonNullable<ReturnType<typeof wayfinding>>
+ type Copy = { mesh: T.InstancedMesh; slot: number }
+ type Cut = { a: RailItem; copy: Copy; base: number; sign?: Plate; pier?: Copy; portal?: Copy; joint?: Copy } & {
+   glow?: ReturnType<RailGlow['car']>
++  trim?: Slot
+ }
+ const hidden = new T.Matrix4().makeScale(0, 0, 0)
+ const ob = new T.Object3D()
+@@ -25,6 +27,7 @@ export class MRTView {
+   private signs = new Map<string, Plate>()
+   private cuts: Cut[] = []
+   private glow?: RailGlow
++  private signGlow?: SignGlow
+   constructor(
+     scene: T.Scene,
+     public network: MRT,
+@@ -63,6 +66,8 @@ export class MRTView {
+   ) {
+     if (night && !this.glow) this.root.add((this.glow = new RailGlow()).mesh)
+     this.glow?.begin(x, z)
++    if (night && !this.signGlow) this.root.add((this.signGlow = new SignGlow()).mesh)
++    this.signGlow?.begin(x, z)
+     const lit = night ? reach(d) : 0
+     this.cuts.length = 0
+     for (const m of this.active) {
+@@ -88,7 +93,7 @@ export class MRTView {
+       const lod = near ? 'detail' : 'far'
+       const y = scaled ? ground(a.x, a.z) : 0
+       let plate: Plate | undefined, pier: Copy | undefined, portal: Copy | undefined, copy: Copy
+-      let joint: Copy | undefined, glow: Cut['glow']
++      let joint: Copy | undefined, glow: Cut['glow'], trim: Slot | undefined
+       ob.position.set(a.x, y, a.z)
+       ob.rotation.set(0, a.yaw, 0, 'YXZ')
+       ob.scale.set(1, 1, 1)
+@@ -119,6 +124,7 @@ export class MRTView {
+       }
+       if (station || sign) {
+         copy = this.instance(stationGeo(a, lod), station ? 1 : 185, near)
++        if (night && plate) trim = this.signGlow!.add(a, ob.matrix, Math.sqrt(radius2), d)
+       } else if (train) {
+         copy = this.instance(trainGeo(a, lod), near ? 96 : 420, near)
+         if (radius2 < lit * lit) {
+@@ -173,9 +179,10 @@ export class MRTView {
+         }
+       }
+       if (d < 82 && radius2 < (a.r + Math.max(9, d * 7)) ** 2)
+-        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal, joint, glow })
++        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal, joint, glow, trim })
+     }
+     this.glow?.end()
++    this.signGlow?.end()
+     for (const [id, m] of this.signs) {
+       if (m.visible) continue
+       m.material.map!.dispose()
+@@ -243,6 +250,7 @@ export class MRTView {
+         copy.mesh.setMatrixAt(copy.slot, hidden)
+         if (sign) sign.visible = false
+         if (cut.glow) this.glow!.hide(cut.glow)
++        if (cut.trim) this.signGlow!.hide(cut.trim)
+         if (cut.portal) cut.portal.mesh.setMatrixAt(cut.portal.slot, hidden)
+         if (cut.joint) cut.joint.mesh.setMatrixAt(cut.joint.slot, hidden)
+       }
+diff --git a/tools/swarm/rail-glow/test.ts b/tools/swarm/rail-glow/test.ts
+index 1eee083..c99d493 100644
+--- a/tools/swarm/rail-glow/test.ts
++++ b/tools/swarm/rail-glow/test.ts
+@@ -92,13 +92,13 @@ const day = build(),
+ const lights = (s: typeof day) => s.scene.getObjectByName('Rail glow') as T.Mesh | undefined
+ const drawn = (s: T.Object3D) => {
+   let n = 0
+-  s.traverseVisible((o) => void (o instanceof T.Mesh && n++))
++  s.traverseVisible((o) => void (o instanceof T.Mesh && o.name !== 'Heartland signs' && n++))
+   return n
+ }
+ const state = (s: typeof day) => {
+   const all: unknown[] = []
+   s.view.root.traverse((o) => {
+-    if (o.name === 'Rail glow' || !o.visible) return
++    if (o.name === 'Rail glow' || o.name === 'Heartland signs' || !o.visible) return
+     if (o instanceof T.InstancedMesh) all.push(Array.from(o.instanceMatrix.array.slice(0, o.count * 16)))
+     else if (o instanceof T.Mesh) all.push([o.name, o.matrix.compose(o.position, o.quaternion, o.scale).toArray()])
+   })
