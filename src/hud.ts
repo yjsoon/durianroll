@@ -21,7 +21,7 @@ import { cargoManifest } from './port-run'
 import { harbourTypes } from './harbour'
 import { sets } from './sets'
 import { isSite, shortName } from './districts'
-import { badgeStyle, badgeTint, badgeTitle, badgeInfo, recent, comparison, distanceLabel } from './finds'
+import { badgeStyle, badgeTint, badgeTitle, badgeInfo, recent, compareIsland, comparison, distanceLabel } from './finds'
 import { malls } from './malls'
 import { stationVisits, downtownItems, landingPlace } from './visits'
 import { AtlasView, type Destination } from './atlas-view'
@@ -361,9 +361,10 @@ export class Hud {
         : g.sea && !this.watching
           ? this.directions.strait(g)
           : undefined
-    const target = g.targetIsland
-    canvas.hidden = !g.sea || !target || g.won
-    if (canvas.hidden || !target) return
+    const goal = g.targetIsland
+    canvas.hidden = !g.sea || !goal || g.won
+    if (canvas.hidden || !goal) return
+    const target = compareIsland(g, goal, this.chartId)
     if (this.chartId === target.id && this.chartTime === g.d) return
     this.chartId = target.id
     this.chartTime = g.d
@@ -372,7 +373,8 @@ export class Hud {
       target.name +
         ' is ' +
         distanceLabel(target.s) +
-        ' across. Collect at ' +
+        ' across. ' +
+        (g.eligible(target) ? 'Ready to collect at ' : 'Needs ') +
         distanceLabel(4 * target.s) +
         '.',
     )
@@ -553,7 +555,11 @@ export class Hud {
     el('size').innerHTML = n + ' <small>' + unit + '</small>'
     el('progress').style.width = 100 * progress(g.d) + '%'
     el('count').textContent = g.sea
-      ? g.collectedIslands + ' / ' + g.islands.length + ' islands'
+      ? g.collectedIslands +
+        '/' +
+        g.islands.length +
+        ' islands' +
+        (g.visual < g.d && !g.won ? ' · Durian scaled down' : '')
       : g.count.toLocaleString() + ' picked up'
     this.dist = place(g)
     el('district').textContent = this.dist
@@ -703,7 +709,8 @@ export class Hud {
         'rad)">▲</i>' +
         escapeHTML(objective.name) +
         ' · ' +
-        format(Math.hypot(dx, dz))
+        format(Math.hypot(dx, dz)) +
+        (g.sea ? ' away' : '')
     }
     if (playing && !this.course) {
       const shot = g.play.last
@@ -2079,7 +2086,7 @@ export class Hud {
         '<p class="mapHint">' +
         (disabled
           ? g.sea
-            ? 'Collect the gold diamonds now. Blue dots need a bigger durian. Tap an island to see it on the map.'
+            ? 'Gold islands are ready. Blue ones need a bigger durian. Above 1.9 km the map draws your durian smaller. The circle compares both at the same scale. Tap an island to inspect it.'
             : g.trial
               ? 'Fast travel is off during a trial.'
               : 'Wait for the hotel to land before fast travel.'
@@ -2100,7 +2107,7 @@ export class Hud {
                 '"><b>' +
                 escapeHTML(o.name) +
                 '</b><span>' +
-                (ready ? 'Ready' : distanceLabel(o.s * 4)) +
+                (ready ? 'Ready' : 'Needs ' + distanceLabel(o.s * 4)) +
                 '</span></button>'
               )
             })

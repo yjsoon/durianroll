@@ -6,7 +6,8 @@ import { isSite, shortName } from './districts'
 import { railCode } from './mrt-data'
 import { format, type Item, type Game } from './game'
 import { bounds } from './game'
-import type { Island } from './islands'
+import { inPoly } from './geo'
+import { landingRadius, type Island } from './islands'
 
 const cells: Record<string, number> = ids
 const sheetRows = Math.ceil((1 + Math.max(...Object.values(cells))) / 20)
@@ -77,6 +78,35 @@ export function distanceLabel(m: number) {
   if (m < 1000) return Math.ceil(m) + ' m'
   return (Math.ceil(m) / 1000).toFixed(3).replace(/\.?0+$/, '') + ' km'
 }
+// The route points to an island we can take. If we roll up to a larger
+// one, briefly compare that island instead, without retargeting the arrow.
+export function compareIsland(g: Game, target: Island, previous: string) {
+  const d = g.visual
+  const range = (it: Island) => Math.hypot(g.x - it.x, g.z - it.z)
+  if (g.eligible(target) && range(target) <= landingRadius(target, d)) return target
+  let closest = target
+  let best = Infinity
+  for (const it of g.islands) {
+    // Crossing Singapore en route to another island is ordinary play.
+    // Keep its final requirement for when it is the last island left.
+    const held = it.id === previous
+    if (!it.idx || it === target || g.taken.has(it.id) || (!held && g.eligible(it))) continue
+    const distance = range(it)
+    // Reclaimed coastlines can extend far beyond the landing point.
+    if (
+      distance > landingRadius(it, d) * (held ? 1.9 : 1.5) &&
+      (distance > it.s || !inPoly(g.x, g.z, it.points))
+    )
+      continue
+    const score = distance * (held ? 0.8 : 1)
+    if (score < best) {
+      closest = it
+      best = score
+    }
+  }
+  return closest
+}
+
 const cream = '#fffbea',
   ink = '#153649',
   gold = '#ffda46',
@@ -103,52 +133,56 @@ export function comparison(p: CanvasRenderingContext2D, g: Game, target: Island)
   p.save()
   p.lineJoin = 'round'
   chartBox(p, 0, 0, 219, 78, 20, '#123449ec')
-  chartBox(p, 7, 7, 64, 64, 32, '#24556c')
+  chartBox(p, 10, 3, 58, 58, 29, '#24556c')
   const ready = g.eligible(target)
-  const ratio = 54 / Math.max(g.d, target.s)
+  const ratio = 50 / Math.max(g.d, target.s)
   const r = g.d * 0.5 * ratio
-  p.strokeStyle = ready ? gold : water
-  p.lineWidth = 1.55
-  p.beginPath()
-  p.arc(39, 39, r, 0, Math.PI * 2)
-  p.stroke()
-  // The gold bar marks the maximum pickup span at this diameter.
-  p.beginPath()
-  p.moveTo(39 - r * 0.25, 21)
-  p.lineTo(39 + r * 0.25, 21)
-  p.moveTo(39 - r * 0.25, 19)
-  p.lineTo(39 - r * 0.25, 23)
-  p.moveTo(39 + r * 0.25, 19)
-  p.lineTo(39 + r * 0.25, 23)
-  p.strokeStyle = gold
-  p.stroke()
   if (!ranges.has(target)) {
     const { x, z } = bounds(target.points.flat())
     ranges.set(target, [x, z])
   }
   const [cx, cz] = ranges.get(target)!
   p.beginPath()
-  for (const [x, z] of target.points) p.lineTo(39 + (x - cx) * ratio, 39 + (z - cz) * ratio)
+  for (const [x, z] of target.points) p.lineTo(39 + (x - cx) * ratio, 32 + (z - cz) * ratio)
   p.closePath()
   p.fillStyle = ready ? '#95ec77' : water
   p.fill()
   p.strokeStyle = cream
   p.lineWidth = 1.1
   p.stroke()
+  p.beginPath()
+  p.arc(39, 32, r, 0, Math.PI * 2)
+  p.strokeStyle = ink
+  p.lineWidth = 3
+  p.stroke()
+  p.strokeStyle = ready ? gold : cream
+  p.lineWidth = 1.5
+  p.stroke()
+  // The gold bar marks the maximum pickup span at this diameter.
+  p.beginPath()
+  p.moveTo(39 - r * 0.25, 16)
+  p.lineTo(39 + r * 0.25, 16)
+  p.moveTo(39 - r * 0.25, 14)
+  p.lineTo(39 - r * 0.25, 18)
+  p.moveTo(39 + r * 0.25, 14)
+  p.lineTo(39 + r * 0.25, 18)
+  p.strokeStyle = gold
+  p.stroke()
   p.textBaseline = 'middle'
   p.textAlign = 'center'
   p.fillStyle = cream
-  p.font = '900 9.5px Nunito'
-  p.fillText('1:1', 39, 55)
+  p.font = '900 12px Nunito'
+  p.fillText('To scale', 39, 67, 60)
   p.textAlign = 'left'
   p.font = '700 16px Fredoka'
   p.fillText(target.name, 79, 17, 130)
-  p.fillStyle = '#d3eeef'
-  p.font = '900 12.4px Nunito'
-  p.fillText(distanceLabel(target.s) + ' across', 79, 37, 132)
-  p.fillStyle = ready ? gold : cream
+  p.fillStyle = ready ? gold : water
+  p.font = '900 15px Nunito'
   const needed = distanceLabel(4 * target.s)
-  p.fillText((ready ? 'Ready · ' : 'Needs ') + needed, 79, 56, 129)
+  p.fillText((ready ? 'Ready · ' : 'Needs ') + needed, 79, 39, 133)
+  p.fillStyle = '#d3eeef'
+  p.font = '900 13px Nunito'
+  p.fillText(distanceLabel(target.s) + ' across', 79, 59, 131)
   p.restore()
 }
 

@@ -2477,6 +2477,8 @@ if (mode === 'offshore') {
   key('keydown', 'KeyM')
   const remaining = Array.from(document.querySelectorAll('button[data-island]')) as HTMLButtonElement[]
   assert.equal(remaining.length, 21)
+  assert(remaining.find((it) => it.dataset.island === 'i2')!.textContent!.includes('Needs 38.56 km'))
+  assert(remaining.find((it) => it.dataset.island === 'i1')!.textContent!.includes('Needs 51.176 km'))
   assert(remaining[0].textContent!.includes('Ready'))
   const large = remaining.at(-1)!
   assert(large.textContent!.includes('Singapore'))
@@ -2493,6 +2495,26 @@ if (mode === 'offshore') {
   assert(!$('target').hidden && !$('menu').open)
   window.dispatchEvent(new window.Event('pagehide'))
   assert.equal(JSON.parse(data.get('sgMarketSave')!).sticky.length, 1)
+  const g = game!
+  const goal = g.focusIsland
+  const chart = $('scaleChart')
+  assert($('count').textContent.includes('Durian scaled down'))
+  for (const [id, need] of [['i2', '38.56 km'], ['i1', '51.176 km']]) {
+    const island = g.islands.find((i) => i.id === id)!
+    // Approaching a blocked island should explain the miss, without
+    // changing the selected course or granting a pickup.
+    Object.assign(g, { x: island.x, z: island.z })
+    await step(4)
+    assert(chart.getAttribute('aria-label').includes(island.name))
+    assert(chart.getAttribute('aria-label').includes('Needs ' + need))
+    assert.equal(g.focusIsland, goal)
+    assert(!g.taken.has(id))
+    g.d = island.s * 4
+    await step(4)
+    assert(chart.getAttribute('aria-label').includes('Ready to collect at ' + need))
+    assert.equal(g.focusIsland, goal)
+    g.d = 3500
+  }
 }
 if (mode === 'invalid') {
   assert.equal(game!.d, 0.6)

@@ -1445,6 +1445,28 @@ button.row span {
   width: 219px;
   height: 78px;
 }
+#score:has(#scaleChart:not([hidden])) #count {
+  margin-left: 0;
+  padding-inline: 8px;
+}
+/* Keep long island names and the arrival distance clear of the score. */
+@media (min-width: 641px) and (max-width: 1024px) {
+  #hud:has(#scaleChart:not([hidden])) #target {
+    max-width: calc(100vw - 560px);
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (min-width: 641px) and (max-width: 850px) {
+  #hud:has(#scaleChart:not([hidden])) #target {
+    max-width: calc(100vw - 432px);
+  }
+}
+@media (max-height: 375px) {
+  #score:has(#scaleChart:not([hidden])) .logo {
+    display: none;
+  }
+}
 #hud.watching #pace {
   display: none;
 }
@@ -1676,8 +1698,23 @@ button.geocard {
   }
   #scaleChart {
     margin-left: -5px;
-    width: 252px;
-    height: 90px;
+    width: 264px;
+    height: auto;
+  }
+  #hud:has(#scaleChart:not([hidden])) :is(#target, #location) {
+    max-width: min(60vw, 100vw - 210px);
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .isleList span {
+    font-size: 14px;
+  }
+}
+@media (max-width: 375px) {
+  #hud:has(#scaleChart:not([hidden])) :is(#target, #location) {
+    max-width: calc(100vw - 195px);
+    padding-inline: 5px;
+    font-size: 12px;
   }
 }
 @media (max-height: 510px) {
@@ -1691,7 +1728,7 @@ button.geocard {
     display: none;
   }
   #scaleChart {
-    width: 200px;
+    width: 252px;
     height: auto;
   }
   #hud:not(.watching) #toasts,
