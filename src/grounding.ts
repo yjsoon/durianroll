@@ -50,6 +50,11 @@ const sn = Math.sin(heading),
 export class Grounding {
   readonly shadow = spot()
   private wasRamp = false
+  floor = 0
+  slopeX = 0
+  slopeZ = 0
+  ramp = false
+  hallU = 0
   update(g: Game, d: number, terrain: number, wet: boolean) {
     const m = this.shadow
     m.visible = !g.won
@@ -71,6 +76,10 @@ export class Grounding {
           : g.underBlock
             ? 0.082
             : 0.039
+    this.slopeX = this.slopeZ = 0
+    this.ramp = slope
+    this.hallU = u
+    this.floor = terrain + arch + base + g.roof
     const relief = slope ? smooth(34.17, 35.14, u) * smooth(46.72, 45.92, u) : 0
     const radius = wet
       ? 0.85
@@ -96,7 +105,11 @@ export class Grounding {
     }
     if (g.carriage) {
       const { road, at, lateral } = g.carriage
-      m.rotation.set(pitchAt(road, at, lateral), -road.point(at).yaw, 0, 'YXZ')
+      const grade = pitchAt(road, at, lateral),
+        yaw = road.point(at).yaw
+      this.slopeX = Math.sin(yaw) * Math.tan(grade)
+      this.slopeZ = -Math.cos(yaw) * Math.tan(grade)
+      m.rotation.set(grade, -yaw, 0, 'YXZ')
     } else m.rotation.set(0, 0, 0)
     // Correct for the perpendicular distance from a sphere to a ramp.
     return wet ? 0 : base + 0.021 * relief + 0.5 * d * (Math.sqrt(1 + (4.22 / 11) ** 2) - 1) * relief

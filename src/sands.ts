@@ -3,12 +3,11 @@ import { clamp, smooth, mulberry } from './geo'
 import { white, gold, teal, red } from './art'
 import type { View } from './view'
 import { bayfront } from './bayfront'
-import { heading } from './market'
 const up = new T.Vector3(0, 1, 0)
 const face = new T.Vector3(0.91, 0, 0.413).normalize()
 const front = new T.Vector3(0.287, 0.953, 0.13).normalize()
 const look = new T.Quaternion().setFromEuler(
-  new T.Euler(-0.037, Math.atan2(face.x, face.z) + heading - 0.08, -0.08, 'YXZ'),
+  new T.Euler(-0.17, Math.atan2(face.x, face.z) - 0.08, -0.08, 'YXZ'),
 )
 export const shotSeconds = 6.4
 // Close-up at Bayfront, then pull back alongside the actual collected model.

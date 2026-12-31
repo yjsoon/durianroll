@@ -1,3 +1,4 @@
+import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
 import { sessionName, AfterSchool } from './after-school'
@@ -453,9 +454,14 @@ async function launch() {
         view.last = -1
         view.attach({ ...saved.item, x: game.x, z: game.z }, true)
         const o = view.stickers.at(-1)!
-        o.position.fromArray(saved.p)
-        o.userData.direction.copy(o.position).normalize()
-        o.quaternion.fromArray(saved.q).normalize()
+        // Older games could park pieces in the area now reserved for
+        // the permanent face. Keep that souvenir on a free patch.
+        const direction = o.position.clone().fromArray(saved.p).normalize()
+        if (clearSeat(direction, saved.s)) {
+          o.position.fromArray(saved.p)
+          o.userData.direction.copy(direction)
+          o.quaternion.fromArray(saved.q).normalize()
+        }
         o.userData.d = saved.d
         o.userData.original = saved.s
       }
@@ -809,15 +815,15 @@ async function launch() {
       view.zoom = clamp(view.zoom + dt * (pad.zoom + key('Minus') - key('Equal')), 0.66, 2.15)
       if (look !== undefined && press >= 0) press += dt
       game.flick.held = pad.wind || keys.has('KeyB') || (look !== undefined && press >= 0.235)
-      const x = game.x,
-        z = game.z,
-        before = game.elapsed,
+      const before = game.elapsed,
         count = game.count,
         n = Math.ceil(dt * 90)
-      for (let i = 0; i < n; i++)
+      for (let i = 0; i < n; i++) {
+        const { x, z } = game
         game.step(dt / n, a, b, pad.boost || touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
+        view.roll(game.x - x, game.z - z)
+      }
       if (usingPad && hud.rumble) pad.feedback(game, before, count)
-      view.roll(game.x - x, game.z - z)
       view.draw(dt, t, document.hidden ? 0 : realFrame)
       hud.update(t)
       if (game.elapsed - lastSave > 6) {

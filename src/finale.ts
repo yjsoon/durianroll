@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { gold, white, teal, red, Art, gem } from './art'
 import { clamp, mulberry, smooth, inPoly } from './geo'
-import { heading } from './market'
 import type { Item } from './game'
 import type { View } from './view'
 
@@ -123,7 +122,7 @@ export function souvenir(v: Pick<View, 'map'>, t: Item) {
   return group
 }
 export const celebration = 5
-const turn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), heading)
+const turn = new T.Quaternion().setFromEuler(new T.Euler(-0.095, 0, 0.04))
 const face = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI * 0.5)
 const axis = new T.Vector3(0, 1, 0)
 export class Finale {

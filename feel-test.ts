@@ -145,20 +145,10 @@ for (const y of [0, 1, 2, 3]) {
 g.elapsed += 1
 ride.shape(g, shell, 1, 0, cam)
 assert(!ride.burst.visible && shell.matrixAutoUpdate)
-shell.rotation.set(0, 0, 0)
-g.vx = 1.5
-const load = new T.Group()
-load.userData = { direction: new T.Vector3(0, -1, 0), d: 1, original: 0.35 }
-const sample = (wet = false) => ride.sample(g, shell, [load], 1, 1 / 30, wet).spring
-const first = sample()
-assert(first > 0 && first <= 0.042)
-assert(sample(true) < first)
-for (let i = 0; i < 30; i++) sample(true)
-assert(sample(true) < 1e-8)
 const pos = aisle(50, 0)
 assert(outsideGate(pos.x, pos.z, heading, 3.5))
 assert(!outsideGate(pos.x, pos.z, heading + Math.PI, 3.5))
-console.log('Checked exact object, expiry, indoor exit, size, directional squash and cargo compliance.')
+console.log('Checked exact object, expiry, indoor exit, size, directional squash and impact timing.')
 
 // A slow sustained push climbs a low roof without giving away a boost,
 // taking the building or tunnelling into a taller one.

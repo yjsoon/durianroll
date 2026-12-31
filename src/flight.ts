@@ -15,8 +15,6 @@ const cameraToShell = new T.Quaternion(),
   inv = new T.Quaternion()
 const landingQ = new T.Quaternion(),
   euler = new T.Euler()
-const inHead = new T.Quaternion(),
-  projected = new T.Vector3()
 const arch = new T.Vector3(),
   start = new T.Vector3()
 
@@ -79,14 +77,12 @@ export function placeFlights(
   flights: Flight[],
   shell: T.Group,
   camera: T.Camera,
-  head: T.Object3D,
   dt: number,
   clock: number,
   won: boolean,
 ) {
   inv.copy(shell.quaternion).invert()
   cameraToShell.copy(inv).multiply(camera.quaternion)
-  inHead.copy(head.quaternion).invert()
   for (let i = flights.length - 1; i >= 0; i--) {
     const m = flights[i],
       { obj, to, from, orient, hero, island, side } = m
@@ -116,10 +112,9 @@ export function placeFlights(
       obj.scale.setScalar(T.MathUtils.lerp(m.initial, size, Math.sqrt(f)) * (1 + 0.465 * hop))
     } else {
       // Show the miniature in a clear three-quarter view at shoulder height,
-      // then let it find its seat on the rotating rind. Keep Sands on the
-      // crown as a trophy during the island run.
+      // then let it find its seat on the rotating rind.
       const rise = smooth(0, 0.37, p),
-        join = hero ? 0 : smooth(0.61, 1, p)
+        join = smooth(0.61, 1, p)
       const leap = Math.sin(pi * rise)
       const bounce = 0.035 * Math.sin(13 * clock + side) * Math.sin(pi * rise)
       const rock = hero ? Math.sin(clock * 2.91) : Math.cos(p * pi * 2)
@@ -145,10 +140,9 @@ export function placeFlights(
       const scale = T.MathUtils.lerp(m.initial, large, Math.sqrt(rise))
       obj.scale.setScalar(T.MathUtils.lerp(scale, size, join) * (1 + 0.165 * leap))
     }
-    // The shell and the expression yaw separately. Bend a crossing arc
-    // around the cheeks in face space and tuck it under the peel if the
-    // rotating landing point is directly behind the eyes.
-    projected.copy(obj.position).applyQuaternion(inHead)
+    // The cheek patch travels with the peel. Deflect a crossing arc
+    // around it, but leave size and orientation intact on landing.
+    const projected = obj.position
     if (projected.z > 0.15 && !hero) {
       const edge = Math.hypot(projected.x, 1.27 * projected.y)
       const distance = 0.328 + 0.55 * obj.scale.x
@@ -161,11 +155,9 @@ export function placeFlights(
         const adjust = push / Math.max(0.056, Math.hypot(dx, dy))
         projected.x += dx * adjust
         projected.y += (dy * adjust) / 1.27
-        obj.position.copy(projected).applyQuaternion(head.quaternion)
-        obj.scale.multiplyScalar(1 - ahead * join * (1 - smooth(0.264, 0.445, edge)))
       }
     }
-    if (p >= 1 && !hero) {
+    if (p >= 1) {
       obj.position.copy(to)
       obj.quaternion.copy(orient)
       obj.userData.flying = false

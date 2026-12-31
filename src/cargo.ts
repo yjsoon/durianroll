@@ -3,7 +3,7 @@ import * as T from 'three'
 import { gold, cream, white, ink, Art } from './art'
 import { isSite, souvenirKey } from './districts'
 import { isMrt } from './mrt-data'
-import { clamp, hash, mulberry, smooth } from './geo'
+import { clamp, hash, mulberry } from './geo'
 import type { Game } from './game'
 import type { Item } from './items'
 
@@ -115,11 +115,16 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
   return index
 }
 
-const scratch = new T.Vector3(),
-  candidate = new T.Vector3(),
+// Keep a permanent patch clear for the face and leave the stem a hinge.
+// A seat stays usable through a full revolution and on saved postcards.
+export function clearSeat(v: T.Vector3, size: number) {
+  const edge = v.x * v.x + 1.6 * v.y * v.y
+  if (v.z > 0 && edge < (0.614 + size * 0.52) ** 2) return false
+  return v.y < 0.75 || Math.abs(v.x + 0.064) > 0.315 || Math.abs(v.z) > 0.19 + size * 0.53
+}
+const candidate = new T.Vector3(),
   ax = new T.Vector3()
 const inv = new T.Quaternion(),
-  orientation = new T.Quaternion(),
   up = new T.Vector3(0, 1, 0)
 // A fixed seed gives the same packing on replay. The first candidates aim
 // toward the visible shoulder at the end of the pickup's flight, the rest
@@ -162,6 +167,7 @@ export function landing(
       const a = phi + 2.39996323 * j
       candidate.set(Math.cos(a) * r, y, Math.sin(a) * r)
     }
+    if (!clearSeat(candidate, size)) continue
     let separation = 2.2
     for (const o of stickers) {
       const dir = o.userData.direction as T.Vector3
@@ -211,16 +217,7 @@ export function landing(
   obj.rotateZ((rand() > 0.5 ? 1 : -1) * lift * (0.35 + rand() * 0.65))
 }
 
-export function positionCargo(
-  list: T.Object3D[],
-  head: T.Object3D,
-  shell: T.Group,
-  d: number,
-  winning: boolean,
-  game?: Game,
-  held = false,
-) {
-  const loaded = smooth(0.75, 4.25, d)
+export function positionCargo(list: T.Object3D[], d: number, winning: boolean, game?: Game) {
   const impact = game ? game.elapsed - game.lastHit : 10
   const bump = game && impact < 0.455 ? Math.sin(impact * 34) * Math.exp(-impact * 8.6) * game.hitPower : 0
   const load = game?.traction
@@ -229,8 +226,6 @@ export function positionCargo(
     game && !game.steady && !winning
       ? Math.min(0.18, Math.abs(bump * 0.12 + launch * 0.16) + load!.brake * 0.045)
       : 0
-  inv.copy(head.quaternion).invert()
-  orientation.copy(shell.quaternion)
   for (const o of list) {
     const a = o.userData,
       it = a.item as Item
@@ -242,24 +237,15 @@ export function positionCargo(
       o.visible = true
       continue
     }
-    const face = scratch.copy(a.direction).applyQuaternion(inv)
-    const edge = Math.hypot(face.x, face.y * 1.29)
-    const stalk = face.y > 0.73 && Math.abs(face.x + 0.032) < 0.24 && Math.abs(face.z) < 0.34
-    const front = face.z <= 0 ? 1 : smooth(0.49 - loaded * 0.1, 0.739 - loaded * 0.076, edge)
-    const amount = front * (stalk ? 0.58 : 1)
-    o.visible = amount > 0.055
-    if (!o.visible) continue
-    // Tuck objects into the peel as they meet the floor. The underside is
-    // compressed on contact without lifting the whole ball off the ground.
-    const y = scratch.copy(a.direction).applyQuaternion(orientation).y
-    const ground = winning || held ? 1 : smooth(-1, -0.678, y)
+    // The distance from the floor is handled by the support solver.
+    // Keep the same mesh at full size throughout a complete revolution.
+    o.visible = true
     if (!a.seat) a.seat = o.position.clone()
     const spring = shake ? shake * (0.44 + 0.55 * Math.sin(a.direction.x * 4.3 + a.direction.z * 3)) : 0
     // A wrapper, kopi or kueh must stay nestled among spikes during
     // the little loads and rebounds, even with a sparse first layer.
     const small = it.k >= 0 && it.s < 0.4
     o.position.copy(a.seat).multiplyScalar(1 + (small ? Math.min(0.055, spring) : spring))
-    if (ground < 1) o.position.multiplyScalar(0.847 + ground * 0.153)
     const base =
       it.k === -3
         ? 0.271
@@ -284,7 +270,7 @@ export function positionCargo(
                         : 0.165
     const shrink = Math.min(1, a.d / d) ** 0.114
     const size = Math.max(base, a.original * shrink)
-    o.scale.setScalar(size * amount * ground)
+    o.scale.setScalar(size)
   }
 }
 

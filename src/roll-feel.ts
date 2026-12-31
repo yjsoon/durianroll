@@ -2,24 +2,14 @@ import * as T from 'three'
 import { clamp, smooth } from './geo'
 import type { Game } from './game'
 
-interface ContactLoad {
-  spring: number
-  tilt: number
-}
 const shape = new T.Matrix4()
-const n = new T.Vector3()
-// Rise very slightly over bulky objects as each one rolls under the shell.
-// The world-space direction comes from the actual attached object's place
-// on the rotating husk. Opposing loads cancel the sideways tilt.
+// Deform the whole load in world space at the point of an impact.
 export class Ride {
-  private lift = 0
-  private bank = 0
   private impact = -10
   private span = 0
   private x = 0
   private y = 0
   private z = 0
-  private load: ContactLoad = { spring: 0, tilt: 0 }
   readonly burst = new T.Group()
   constructor() {
     // A handful of radial wedges, with a coloured edge rather than an
@@ -58,39 +48,8 @@ export class Ride {
     this.burst.visible = false
   }
   reset() {
-    this.lift = this.bank = 0
     this.impact = -10
     this.burst.visible = false
-  }
-  sample(g: Game, shell: T.Group, objects: T.Object3D[], d: number, dt: number, wet: boolean) {
-    let high = 0,
-      tilt = 0
-    const roll = g.moving ? g.traction.speed : Math.hypot(g.vx, g.vz) / d
-    const speed =
-      wet || g.sea || g.won || g.showcase > 0 || g.underBlock || g.underLink || g.carriage
-        ? 0
-        : smooth(0.02, 0.57, roll)
-    const c = Math.cos(g.yaw),
-      s = Math.sin(g.yaw)
-    if (speed > 0)
-      for (const o of objects) {
-        const a = o.userData
-        if (a.flying || !a.direction || a.original < 0.147) continue
-        n.copy(a.direction).applyQuaternion(shell.quaternion)
-        if (n.y > -0.801) continue
-        const force =
-          smooth(-0.801, -0.994, n.y) * Math.min(1, a.d / d) ** 0.61 * clamp((a.original - 0.115) * 5, 0, 1)
-        high = Math.max(high, force)
-        tilt += force * (c * n.x + s * n.z)
-      }
-    // Frame-rate independent compliance. Gently settle when reversing
-    // or stopping, including the tall end of a car or a lamp post.
-    const f = dt > 0 ? 1 - Math.exp(-dt * 22) : 0
-    this.lift += (high * speed - this.lift) * f
-    this.bank += (clamp(tilt * speed, -0.23, 0.23) - this.bank) * f
-    this.load.spring = this.lift * 0.042
-    this.load.tilt = this.bank * 0.24
-    return this.load
   }
   shape(g: Game, shell: T.Group, d: number, pop: number, cam: T.Camera) {
     const age = g.elapsed - g.lastHit
@@ -109,7 +68,7 @@ export class Ride {
     )
     const squash = Math.abs(load) > 0.002 && !g.sea
     shell.matrixAutoUpdate = !hit && !squash
-    shell.position.y += d * (this.load.spring + shock * 0.026)
+    shell.position.y += d * shock * 0.026
     // The first column is always parallel to the ACTUAL contact, even
     // when the camera or the fruit turns. Do not scale in spinning axes.
     if (squash) {

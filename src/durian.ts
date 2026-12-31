@@ -251,9 +251,8 @@ export function durian() {
   const shell = new T.Group()
   const head = new T.Group()
   head.name = 'custard'
-  head.rotation.set(-0.19, -(Math.PI - 0.662), 0.064, 'YXZ')
   const peel = new Art()
-  peel.add(husk(true, false, false), 0xffffff, 0, 0, 0)
+  peel.add(husk(true, true, false), 0xffffff, 0, 0, 0)
   const coat = peel.mesh()
   coat.name = 'husk'
   const mask = new Art()
@@ -282,6 +281,9 @@ export function durian() {
   leaf.add(gem, 0x7bd739, -0.109, 0.652, 0.014, 0.35, 0.096, 0.089, 0.12, 0.23)
   leaf.add(pipe, 0xd4e976, -0.071, 0.643, 0.058, 0.011, 0.247, 0.012, 0, 1.32)
   const stem = leaf.mesh()
+  // Put the hinge at the stalk's root, not at the centre of the fruit.
+  stem.geometry.translate(0, -0.414, 0)
+  stem.position.y = 0.414
   stem.name = 'stem'
   head.add(stem)
   for (const k of kinds) {
@@ -334,9 +336,8 @@ export function mood(g: Game, time: number): Mood {
   return 'smile'
 }
 
-const pose = new T.Quaternion(),
-  local = new T.Quaternion(),
-  euler = new T.Euler()
+// Only the shell has an orientation. Eyelids and smiles change in the
+// local frame of the fruit, even while the face points into the floor.
 export class Expression {
   head: T.Object3D
   eyes: T.Object3D
@@ -345,14 +346,14 @@ export class Expression {
   cheeks: T.Object3D
   current: Mood = 'smile'
   phase = 0
-  constructor(public shell: T.Group) {
+  constructor(shell: T.Group) {
     this.head = shell.getObjectByName('custard')!
     this.cheeks = this.head.getObjectByName('cheeks')!
     this.eyes = this.head.getObjectByName('eyes-smile')!
     this.mouth = this.head.getObjectByName('mouth-smile')!
     this.stem = this.head.getObjectByName('stem')!
   }
-  update(g: Game, camera: T.PerspectiveCamera, time: number, dt: number, tilt = 0) {
+  update(g: Game, time: number, dt: number) {
     const next = mood(g, time)
     if (next !== this.current) {
       this.eyes.visible = this.mouth.visible = false
@@ -364,19 +365,16 @@ export class Expression {
     const loaded = smooth(0.75, 4.25, g.d)
     const span = 1 - loaded * 0.122
     this.cheeks.scale.set(span, span, 1)
-    this.cheeks.position.z = this.eyes.position.z = this.mouth.position.z = loaded * 0.012
+    this.cheeks.position.z = this.eyes.position.z = this.mouth.position.z = -0.03 + loaded * 0.012
     const blink = clamp(Math.abs(((time + 0.35) % 3.87) - 1.935) * 15, 0.09, 1)
     const eat = g.elapsed - g.lastPickup
-    const punch = Math.max(0, 1 - (g.elapsed - g.lastHit) / 0.78) * g.hitPower
     const speed = clamp(Math.hypot(g.vx, g.vz) / g.visual, 0, 2.6)
     this.phase += dt * (speed * 3.1 + 0.23)
-    const swoop = Math.sin(this.phase)
-    const side = (g.vx * Math.cos(g.yaw) + g.vz * Math.sin(g.yaw)) / Math.max(Math.hypot(g.vx, g.vz), 0.4)
     const swing = Math.min(1, speed) + 0.35
     const laugh = next === 'laugh' || next === 'star'
     this.eyes.scale.y = next === 'smile' || next === 'bite' ? blink : 1
     this.eyes.position.y = (1 - this.eyes.scale.y) * 0.025 + 0.004 * Math.sin(2.35 * time)
-    this.eyes.position.x = side * 0.012 + Math.sin(time * 0.95) * 0.007
+    this.eyes.position.x = g.traction.lean * 0.011 + Math.sin(time * 0.95) * 0.007
     this.mouth.scale.y =
       next === 'bite' ? 0.55 + 0.63 * smooth(0.24, 0.03, eat) : laugh ? 0.97 + 0.12 * Math.sin(12 * time) : 1
     this.mouth.position.y = -(1 - this.mouth.scale.y) * 0.06
@@ -390,21 +388,5 @@ export class Expression {
       0.19 * g.traction.brake +
       0.063 * Math.sin(this.phase * 1.46) * swing +
       0.061 * Math.sin(time * 2.37)
-    // The soft centre swivels within the rind. The spines and all attached
-    // objects keep the full physical rotation of the rolling body.
-    pose.copy(camera.quaternion)
-    const shake = punch * Math.sin((g.elapsed - g.lastHit) * 31)
-    euler.set(
-      -0.135 + swoop * 0.142 * swing + shake * 0.15,
-      side * 0.31 + 0.151 * Math.sin(this.phase * 0.6) + g.hitSide * punch * 0.42,
-      tilt +
-        g.traction.lean * 0.166 -
-        0.16 * side +
-        0.117 * Math.cos(this.phase * 0.84) * swing +
-        shake * 0.22,
-      'YXZ',
-    )
-    pose.multiply(local.setFromEuler(euler))
-    this.head.quaternion.copy(this.shell.quaternion).invert().multiply(pose)
   }
 }

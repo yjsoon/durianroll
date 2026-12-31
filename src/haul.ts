@@ -22,45 +22,26 @@ function group(view: View) {
   const { shell, stickers, game: g } = view
   const head = view.expression.head
   const fruit = new T.Group()
-  const peel = new T.Group()
   const face = head.clone()
   face.visible = true
   const coat = shell.getObjectByName('husk')!.clone()
-  face.quaternion.identity()
   // Avoid freezing a half blink on the postcard.
   const eyes = face.getObjectByName(view.expression.eyes.name)!
   if (eyes.scale.y < 0.55) {
     eyes.scale.y = face.getObjectByName('cheeks')!.scale.y
     eyes.position.y = 0
   }
-  peel.quaternion.copy(head.quaternion).invert()
-  fruit.add(peel, face)
-  peel.add(coat)
+  fruit.add(coat, face)
   const attachments = stickers.map((o) => {
     const obj = piece(o),
       a = o.userData
     obj.position.copy(a.finalPos ?? a.seat ?? o.position)
     obj.quaternion.copy(a.finalRot ?? o.quaternion)
     obj.userData = { item: a.item, original: a.original, d: a.d, direction: obj.position.clone().normalize() }
-    peel.add(obj)
+    fruit.add(obj)
     return obj
   })
-  // No ground in a turntable. Let the underside spring all the way out.
-  const axes = new T.Group()
-  axes.quaternion.copy(head.quaternion)
-  positionCargo(attachments, axes, new T.Group(), g.visual, false, undefined, true)
-  const count = attachments.length
-  for (let i = 0; i < count; i++) {
-    const p = attachments[i],
-      item = p.userData.item as Item
-    if (item.id === 'LMarina Bay Sands') {
-      fruit.add(p)
-      p.visible = true
-      p.position.set(-0.348, 0.491, 0.124)
-      p.rotation.set(0.28, -1.03, 0.386, 'ZXY')
-      p.scale.setScalar(0.419)
-    }
-  }
+  positionCargo(attachments, g.visual, false)
   fruit.rotation.x = -0.1
   return fruit
 }

@@ -1,4 +1,5 @@
 import { pocketLandmark } from './landmarks'
+import { LoadContact } from './load-contact'
 import { Pile } from './cargo-draw'
 import { pocketRow } from './pocket-row'
 import { pocketBlock } from './pocket-block'
@@ -53,8 +54,7 @@ import { signKeepsake } from './street-art'
 import { model, bus } from './props'
 import { deck, heading, hallLocal, hallFloor, outsideGate } from './market'
 
-const axis = new T.Vector3(),
-  temp = new T.Vector3()
+const temp = new T.Vector3()
 export class View {
   renderer: T.WebGLRenderer | LiteRenderer
   private mouth = false
@@ -66,6 +66,7 @@ export class View {
   private fill = new T.HemisphereLight(0xfffaff, 0xc4d8ff, 1.93)
   sunlight = new T.DirectionalLight(0xfff1d2, 2)
   shell = durian()
+  readonly support = new LoadContact(this.shell)
   gleam = new Gleam()
   match = new MatchView()
   readonly skip = new Skipping()
@@ -85,7 +86,6 @@ export class View {
   private lastCarriage = -10
   private seaBlend = 0
   private chute = 0
-  crown?: T.Group
   readonly drinks = new Drinks()
   readonly sparks = new Sparks()
   readonly ride = new Ride()
@@ -168,6 +168,7 @@ export class View {
     public game: Game,
     renderer = makeRenderer(),
   ) {
+    this.settleFruit()
     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
     if (renderer instanceof T.WebGLRenderer) {
@@ -224,13 +225,19 @@ export class View {
     this.boom.reset()
     this.rise = 0
   }
+  // The initial pose presents the face to the player once, on arrival.
+  // From here on the peel, cheek patch and leaf share one rolling frame.
+  private settleFruit() {
+    this.shell.rotation.set(-0.243, -this.game.yaw, 0.039, 'YXZ')
+  }
   arrive() {
     this.wake?.clear(this.game)
     this.homeYaw = this.game.yaw
     this.centreCamera()
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
-    this.shell.rotation.set(0, heading - this.game.yaw, 0)
+    this.settleFruit()
     this.ride.reset()
+    this.support.reset()
     this.skip.reset()
     this.chute = 0
     this.match.reset()
@@ -238,19 +245,15 @@ export class View {
     this.drinks.clear()
     this.coffee.mesh.visible = false
     this.flights.forEach((a) => {
-      if (!a.hero) {
-        a.obj.position.copy(a.to)
-        a.obj.quaternion.copy(a.orient)
-        a.obj.userData.flying = false
-      }
+      a.obj.position.copy(a.to)
+      a.obj.quaternion.copy(a.orient)
+      a.obj.userData.flying = false
     })
-    this.flights = this.flights.filter((a) => a.hero)
+    this.flights.length = 0
     this.pop = 0
   }
   roll(dx: number, dz: number) {
-    const l = Math.hypot(dx, dz)
-    const roll = this.game.cableRide ? Math.min(0.34, 8 / Math.max(1, this.game.cableRide.velocity)) : 1
-    if (l > 0) this.shell.rotateOnWorldAxis(axis.set(dz, 0, -dx).normalize(), (l * 2 * roll) / this.d)
+    this.support.turn(dx, dz, this.d)
   }
   attach(t: Item, restoring = false) {
     const g = this.game,
@@ -360,7 +363,6 @@ export class View {
     this.pile?.add(obj)
     this.shell.add(obj)
     this.stickers.push(obj)
-    if (t.id === 'LMarina Bay Sands') this.crown = obj
     if (restoring) return
     if (t.id === 'LMarina Bay Sands' && g.showcase > 0) {
       this.shot = new SandsShot(this, obj)
@@ -439,9 +441,9 @@ export class View {
     this.crest = g.roof
     this.shell.position.set(g.x, g.roof + d * 0.478, g.z)
     this.shell.scale.setScalar(d * (1 + this.pop + ride.impact * 0.035))
-    this.expression.update(g, cam, t, dt, ride.transfer * 0.073)
-    placeFlights(this.flights, this.shell, cam, this.expression.head, dt, t, false)
-    positionCargo(this.stickers, this.expression.head, this.shell, d, false, g)
+    this.expression.update(g, t, dt)
+    placeFlights(this.flights, this.shell, cam, dt, t, false)
+    positionCargo(this.stickers, d, false, g)
     this.pile?.update()
     this.sparks.update(dt, d)
     this.sky.scale.setScalar(cam.far)
@@ -481,9 +483,7 @@ export class View {
     const wet = this.wake.update(g, terrain)
     const offset = this.grounding.update(g, d, terrain, wet)
     this.shell.position.set(x, this.crest + offset + d * ((wet ? 0.537 : 0.511) - this.wake.immersion), z)
-    const ride = this.ride.sample(g, this.shell, this.stickers, d, dt, wet)
     this.ride.shape(g, this.shell, d, this.pop, this.camera)
-    g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
     this.skip.update(g, d, ground + offset, t, wet)
     this.sparks.update(dt, d)
     this.coffee.update(g, d, ground)
@@ -677,6 +677,12 @@ export class View {
       }
     }
     if (this.victory) this.victory.pose(g.winTime)
+    this.expression.update(g, t, dt)
+    placeFlights(this.flights, this.shell, cam, dt, t, g.won)
+    positionCargo(this.stickers, d, g.won, g)
+    this.support.place(this.grounding, this.stickers, d, dt, wet || g.sea || g.won || g.showcase > 0)
+    g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
+    this.pile?.update()
     const cut = !(this.renderer instanceof LiteRenderer)
     this.map.highway?.prepareLens(g)
     this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
@@ -688,23 +694,6 @@ export class View {
       this.sightline.use(this.map.horizon)
       for (const mesh of this.map.central.root.children) this.sightline.use(mesh)
     }
-    if (this.crown && !this.shot && !this.crown.userData.flying && !g.won) {
-      const trophy = makeFlight(
-        this.crown,
-        this.crown.userData.item,
-        this.shell.position.clone(),
-        d,
-        0.01,
-        true,
-      )
-      trophy.time = 1
-      this.flights.push(trophy)
-      this.crown.userData.flying = true
-    }
-    this.expression.update(g, cam, t, dt, ride.tilt)
-    placeFlights(this.flights, this.shell, cam, this.expression.head, dt, t, g.won)
-    positionCargo(this.stickers, this.expression.head, this.shell, d, g.won, g)
-    this.pile?.update()
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)
     this.sky.children[1].rotation.y = t * 0.0016

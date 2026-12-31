@@ -155,7 +155,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
     angle: 0,
     object: () => {
       const fruit = durian()
-      fruit.children[0].rotation.set(-0.14, 0, 0.033)
+      fruit.rotation.set(-0.14, 0, 0.033)
       return fruit
     },
   }

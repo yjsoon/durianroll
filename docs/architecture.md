@@ -5,7 +5,7 @@
 1. `src/main.ts` reads the chosen mode, initialises the scene, loads the overview, skyline and street network, then restores a saved roll when applicable. It turns keyboard or pointer input into forward and sideways motion. It subdivides each frame before calling `Game.step`.
 2. `src/game.ts` advances the street clock even while a new durian is stationary. The run clock, growth and rolling physics wait for the first movement. The pause menu suspends the simulation. The input driver in `src/drive.ts` uses the same simulation at 60 Hz.
 3. `src/map.ts` requests nearby chunks, manages the terrain, chooses the detail level and removes collected objects. `src/view.ts` rotates the shell by distance travelled divided by radius, animates pickups, then positions the camera. `src/sightline.ts` cuts out foreground fragments that obscure the fruit.
-4. `src/boom.ts` checks the centre and edges of the camera path before placing the lens. `src/flight.ts` animates a notable pickup towards its slot, and `src/cargo.ts` chooses that slot on the rotating fruit. The face looks towards the lens independently of shell rotation.
+4. `src/boom.ts` checks the centre and edges of the camera path before placing the lens. `src/flight.ts` animates a notable pickup towards its slot, and `src/cargo.ts` chooses that slot on the rotating fruit. The face, stalk, leaf and raised patch share the shell’s rotation. Looking around never turns the fruit.
 5. `src/hud.ts` updates the location, size, compass, radar, collection and menus. `film.ts` draws the equivalent overlays for the offline capture tool. Both use the same names, captions and scale rules.
 
 ## Drawing budget
@@ -32,6 +32,8 @@ The view measures presented frames over two-second windows. Pauses, hidden tabs 
 `src/traction.ts` measures post-collision motion in diameters per second. A short running average separates lateral load, braking and sustained descents. `src/roll-feel.ts` uses that load to squash the rotating shell in world space. It compensates height to keep contact with the floor and leaves the camera steady. A descent of more than 8.4% of a diameter can trigger one landing. The travelator, slide chute and water each have separate support rules.
 
 `src/grounding.ts` projects a soft contact patch onto the grade. At the food-centre exit, each ring vertex follows the actual level or slope below it, even across either hinge. `src/ambience.ts` varies husk gain and playback rate with resolved speed. The loop fades at rest and in water. The short landing sound shares the simulation's landing clock and an audio cooldown with hard bumps. The Sound-generated effects are local MP3 files loaded after a gesture.
+
+The face, stem, peel and souvenirs turn together with each step of resolved travel. The initial pose is chosen on arrival. Looking around never winds the shell. `src/load-contact.ts` projects each model's oriented bounds onto the supporting plane. For candidates it checks the mesh vertices, including the rotation and squash used to draw this frame. The deepest contact raises the whole durian and changes its effective rolling radius. Free pieces in the catch arc lift separately until seated. The ramp test evaluates the piecewise floor at each vertex. The local road grade is planar, water deliberately allows immersion, and the camera is damped independently. Run `npm run test-load` to check the rotating stem and face, full-size cargo, ramp, flat ground and free pieces.
 
 ## Metres, size and collisions
 
