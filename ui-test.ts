@@ -509,13 +509,18 @@ for (const panel of standalone ? [] : ['hud', 'splash']) {
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
   assert.equal(Array.from(brand.querySelectorAll('span'), (s) => s.textContent).join(' '), 'Durian Roll')
 }
-const launched = async () => {
-  const deadline = performance.now() + 12000
-  while (!callbacks.length && performance.now() < deadline && $('retry')?.hidden !== false)
+// Shared CI workers can be compiling another route while the disk worker
+// drains. Wait for the actual first frame (or the retry control), including
+// the second scene of the Jewel handoff, instead of counting event-loop turns.
+const launched = async (fromJewel = false) => {
+  const deadline = performance.now() + 45000
+  const pending = () => !callbacks.length || (fromJewel && (!!$('jewel') || $('hud').hidden))
+  while (pending() && performance.now() < deadline && $('retry')?.hidden !== false)
     await new Promise((resolve) => setTimeout(resolve, 4))
+  if (pending() && $('retry')?.hidden !== false)
+    assert.fail('No playable frame for ' + mode + ' · ' + $('loadtext')?.textContent)
 }
-if (tripMode) await launched()
-else for (let n = 0; n < 250 && !callbacks.length; n++) await wait()
+await launched()
 if (mode === 'network') {
   assert(!callbacks.length)
   assert($('hud').hidden && !$('splash').hidden)
@@ -927,7 +932,7 @@ if (tripMode) {
     $j('.pause').click()
     $j('.exit').click()
     await step(1)
-    await launched()
+    await launched(true)
     assert(!$('jewel') && !$('hud').hidden && $('splash').hidden)
     assert.equal($('view'), canvas)
     assert.equal(game.count, first)
