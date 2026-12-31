@@ -60,7 +60,7 @@ export async function play(view: View) {
     <output></output><div class="help"></div><div class="thumb" hidden><i></i></div>
     <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
     <dialog aria-label="Jewel after landing"><h2>Jewel after landing</h2>
-      <p></p><ol><li>Catch a gold bag on each belt.</li><li>Collect three orchids on the upper rim.</li>
+      <p aria-live="polite"></p><ol><li>Catch a gold bag on each belt.</li><li>Collect three orchids on the upper rim.</li>
       <li>Stop on the blue circle and face the Skytrain.</li></ol>
       <small>All three earn the Jewel stamp in Day trips. You can leave at any time.</small>
       <button class="primary">Resume</button><button class="exit">Exit to Changi with my finds</button>
@@ -120,6 +120,7 @@ export async function play(view: View) {
     bed?.update(sound)
   }
   function pause(on: boolean) {
+    if (lost && !on) return
     keys.clear()
     move = look = press = tap = -1
     side = forward = 0
@@ -131,7 +132,11 @@ export async function play(view: View) {
     trip.paused = on
     bed?.update(sound)
     if (on) {
-      find('dialog p').textContent = `${trip.goals.size}/3 stamps · ${g.count} finds · ${g.points} points`
+      for (const btn of menu.querySelectorAll<HTMLButtonElement>('.primary, .exit, .steady'))
+        btn.disabled = lost
+      find('dialog p').textContent = lost
+        ? 'Waiting for graphics to recover. Your trip is paused. You can also go back to your saved roll.'
+        : `${trip.goals.size}/3 stamps · ${g.count} finds · ${g.points} points`
       hud
         .querySelectorAll('li')
         .forEach((el, i) =>
@@ -203,10 +208,11 @@ export async function play(view: View) {
   find('.pause').onclick = () => pause(true)
   find('.primary').onclick = () => pause(false)
   find('.exit').onclick = () => {
-    trip.departed = true
+    if (!lost) trip.departed = true
   }
   find('.back').onclick = () => leaveTrip()
   find('.steady').onclick = () => {
+    if (lost) return
     g.steady = !g.steady
     saves.setItem('sgSteady', g.steady ? 'on' : 'off')
     pause(false)
@@ -218,7 +224,7 @@ export async function play(view: View) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.ctrlKey || e.altKey || e.metaKey) return
+      if (lost || e.ctrlKey || e.altKey || e.metaKey) return
       enable()
       if (!e.repeat && e.code === 'Escape') {
         e.preventDefault()
@@ -258,6 +264,7 @@ export async function play(view: View) {
     'webglcontextrestored',
     () => {
       lost = false
+      pause(true)
       scene.draw(0)
     },
     { signal },
@@ -272,6 +279,7 @@ export async function play(view: View) {
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (trip.paused || lost) return
       view.zoom = clamp(view.zoom + e.deltaY * 0.001, 0.66, 2.15)
     },
     { signal },
@@ -362,7 +370,7 @@ export async function play(view: View) {
     function frame(now: number) {
       const dt = clamp((now - last) / 1000, 0, 0.1)
       last = now
-      if (trip.departed) return resolve()
+      if (trip.departed && !lost) return resolve()
       try {
         if (navigator.getGamepads) pad.read(navigator.getGamepads())
       } catch {

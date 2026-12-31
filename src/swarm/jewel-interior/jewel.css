@@ -31,6 +31,7 @@
 #jewel dialog small { padding: 6px 0 0 }
 #jewel .done { color: #007263 }
 #jewel .done::marker { content: '★ ' }
+#jewel dialog button:disabled { opacity: .55; cursor: wait }
 #jewel dialog button { width: 100%; margin: 12px 0; padding: 9px }
 #jewel .primary { background: var(--gold) }
 @media (max-width: 790px) {
