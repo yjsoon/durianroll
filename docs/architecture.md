@@ -8,6 +8,20 @@
 4. `src/boom.ts` checks the centre and edges of the camera path before placing the lens. `src/flight.ts` animates a notable pickup towards its slot, and `src/cargo.ts` chooses that slot on the rotating fruit. The face, stalk, leaf and raised patch share the shell’s rotation. Looking around never turns the fruit.
 5. `src/hud.ts` updates the location, size, compass, radar, collection and menus. `film.ts` draws the equivalent overlays for the offline capture tool. Both use the same names, captions and scale rules.
 
+## Day trips
+
+`src/day-trips.ts` holds the small menu records and the per-trip completion key `sgTrip/<id>`. The cards in `public/trips/` load when the panel opens. `tripLink` starts with a clean query and keeps only the optional street return slot. Switching from the ordinary game saves the active roll. Each trip is a new outing with its own clock. `leaveTrip` removes a stale trial and goes back to the same slot. Stamps persist locally through the storage adapter. They do not replace the player's saved game.
+
+The three entry paths in `src/main.ts` use dynamic imports. The game needs to know which coordinate system it is in.
+
+- Orchard starts at the public NS22 Exit 7 point. On entry the game switches to interior coordinates, positive along the passage as Z decreases. The station controller resolves the six changes of level, gates, doors and rides. The rolling shell, pile and orientation move between the street scene and the station. The first interior frame skips rotation for the coordinate change. Camera sweeps shorten at partitions and closed screens and can extend through open doors. The postcard reads the train or station name while underground. `Route.completed` requires a ride, transfer and exit at the opposite end. Four lost-and-found categories are a separate bonus.
+- Jewel draws arrivals, the connecting bridge, terrace and fountain before starting the outdoor map. Its scripted dimensions are local to the airport scene. Collect both gold bags, three orchids and a Skytrain sighting for a stamp. On departure the original view and cargo move to a mapped Changi start. The temporary input handlers, audio and indoor scene are released. The roll remains an untimed outing.
+- River Run streams its own surveyed corridor from `public/swarm/river-run/river.json`. Its scene batches quays, boat wakes and skyline details. The bank and the water below the bridges are separate contact layers. Normal mode earns the stamp on delivery of the four parcels. The giant trip earns it by returning with eight boats. A larger camera near plane in giant mode keeps the river visible above the ground mesh.
+
+Use `npm run test-trips` for the interactive source scenarios. After building, `npm run test-bundle` imports each production entry in a fresh process. It checks for the correct route-specific module, stylesheet bytes, fallback canvas, input, pause and exit. The DOM harness uses local map files and dispatches stylesheet load events. It cannot check browser layout or device frame pacing. The route and rendering tests are separate from the UI harness.
+
+The player guides, recorded assumptions and original handoff notes live in `tools/swarm/<slug>/`. The old `integrate.patch` files describe integration against the incoming branches' bases. Main already includes the final shared hooks. For a new feature, follow the [team handoff](ten-teams.md#delivery-instructions-for-every-team).
+
 ## Drawing budget
 
 The default renderer uses WebGL 2. If context creation fails, `src/lite.ts` draws the same Three.js meshes into a 2D canvas. It uses reciprocal depth, clips faces at the near plane, samples smaller textures in the distance and applies the land clearing mask. It has simpler lighting, a gradient sky and no shadow map. This path can be slower on large scenes.

@@ -42,6 +42,14 @@ Follow these checks in the playable build after changing the map, movement or mo
 - [x] Check the plaques on Connaught Drive and the smaller tree models in the parks. Run `npm run test-rain-trees` and `npm run test-greenery`.
 - [x] Follow the floating toys in `?walk=siloso`. Check shore entry, rebound, the wake and the landing beside the sandcastle. Check that the swim ring leaves the water when picked up. Run `npm run test-strand`, `npm run test-floats` and `npm run test-walks`.
 
+## Day trips
+
+- [x] From Time trials and Pause, check the three pictured trips. Verify countdown and Free Play with the market and street slots. Visit, pause, exit and resume the same game. A trip stamp never consumes the original clock.
+- [x] At Orchard, enter through Exit 7. Miss departures and catch the next train in each direction. Take lifts and both sets of escalators. Turn the camera towards the tracks on the way down and towards the brown line on the way up. Verify the name on a postcard while underground.
+- [x] At Jewel, find a gold suitcase on each carousel, gather three orchids and wait at the Skytrain marker. Leave with cargo attached. Steer a large load out through the bridge. Verify that two far-apart taps never reverse the camera. Lose graphics while rolling. Resume by controller without exiting the trip.
+- [x] At Robertson Quay, cross Read Bridge and find the letter at the Fullerton. Follow a wake for two seconds. On the giant return take eight bumboats. Verify the map, pause and audio controls, the depth of the water and the removal of old wakes.
+- [x] Build and run `npm run test-bundle` to check separate scene loads. Verify the default route imports none of the trip modules, including on a system with a software renderer.
+
 ## Release checks
 
 - [x] Keep the title **Durian Roll**, earlier location links, prior saves, the countdown default and Free Play.

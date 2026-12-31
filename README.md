@@ -27,6 +27,8 @@ Open the address printed by Vite. For deployment, run `npm run build` and serve 
 
 A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
 
+Choose **Day trips** from Pause or Time trials. All three are untimed. Collect one stamp per trip, then keep rolling or return to your saved game. The stations, airport and quays use mapped locations with illustrated interiors, compressed journeys and simulated departures. These outings are for play. They are unsuitable for planning a real journey.
+
 Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all nine groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
@@ -34,6 +36,10 @@ Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
+| `/?trip=orchard-underground` | Start outside Exit 7 at ION. Take a train out and back, transfer between NS22 and TE14, then roll out the other end |
+| `/?trip=jewel-interior` | Find a gold suitcase on each belt, pick up three orchids and face the Skytrain from the blue circle. Leave for Changi with your haul |
+| `/?trip=river-run` | Follow the quays to the Fullerton, gathering pepper, tea, silk and a letter. Dive into a moving wake for a 12-second speed boost |
+| `/?trip=river-run&return=giant` | Bring eight bumboats back to Robertson Quay with a 48 m durian. Wait for the last boat to approach or double back for it |
 | `/?walk=merlion` | Follow the souvenirs to the fountain. Look behind the statue for the Merlion cub, or swim through the jet for a shower. |
 | `/?walk=macritchie` | Gather fallen fruit at the Prunus trail junction, then roll up three long-tailed macaques |
 | `/?walk=cats` | Pick up five different community cats along Seng Poh Road |
@@ -124,6 +130,22 @@ Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed
 - Open `/?watch=mbs` to watch the same game steered by an input driver. Continue with **Island finale** or use `/?watch=full` for both stages. The replay starts muted, has speed and pause controls and leaves player saves untouched.
 
 ## Places to try
+
+| [Orchard Underground](tools/swarm/orchard-underground/README.md) | Take a train | Change lines |
+| --- | --- | --- |
+| ![A busy Orchard MRT platform with the train due for Somerset](docs/images/orchard-platform.webp) | ![A durian inside a carriage with red and black window frames](docs/images/orchard-ride.webp) | ![B4 link to the brown line, with a lift and escalator](docs/images/orchard-transfer.webp) |
+| Follow the yellow strip to a platform. | Stay on board for the return or get out and catch the next train. | Try the moving walkway. In Rush hour, race the departure. |
+
+| [Jewel after landing](tools/swarm/jewel-interior/README.md) | Rain Vortex | Skytrain spotter |
+| --- | --- | --- |
+| ![Baggage claim with cases on two belts at Terminal 3](docs/images/jewel-arrivals.webp) | ![Rain Vortex under the glass dome at Jewel](docs/images/jewel-vortex.webp) | ![Skytrain passing behind the waterfall](docs/images/jewel-skytrain.webp) |
+| Luggage circles the carousels. Get one gold bag from each. | Leave the bridge and follow the orchids around the terrace. | Stop on the blue circle and turn towards the guideway. |
+
+| [Singapore River Run](tools/swarm/river-run/README.md) | Wake rider | Giant return |
+| --- | --- | --- |
+| ![Bumboat and lettered shops at Robertson Quay](docs/images/robertson-quay.webp) | ![Chasing a bumboat across the Singapore River](docs/images/river-surf.webp) | ![Rolling upstream between the downtown towers with a boat on the shell](docs/images/river-giant.webp) |
+| The guide follows the promenade. You steer and set the pace. | Hold a wake for two seconds. Back off boost as you approach. | Collect the whole fleet and reach Robertson Quay. |
+
 
 | Seng Poh Road | Moh Guan Terrace |
 | --- | --- |
@@ -249,7 +271,11 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
-| `npm run test-bundle` | Start the built site with local tiles and a software renderer, roll and open the outing picker after `npm run build` |
+| `npm run test-bundle` | After `npm run build`, boot the actual game and all three day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
+| `npm run test-trips` | Check Day trips cards, stamps, the two saved rolls, Jewel touch and graphics recovery, station postcards and the river menu |
+| `npm run test-orchard` | Ride and miss trains in both directions, transfer, take lifts and check doorway, escalator and camera clearance |
+| `npm run test-jewel` | Steer from baggage claim to the waterfall and back out, with normal and oversized cargo, at 12, 30 and 60 Hz |
+| `npm run test-river`, `npm run test-river-art` | Deliver four parcels, ride a wake, pick up eight boats and verify the scene budget and cleanup |
 | `npm run test-rows` | Check the facade meshes, playable gaps, columns, blocked walls and stops along the five-foot ways |
 | `npm run test-tea` | Roll down each of 75 kueh trails at two speeds, turn back for the box on Joo Chiat Road and check scores at three frame rates |
 | `npm run paint-rows` | Regenerate the painted shophouse panels and signs. See [font requirements](public/map/ROWS.txt) |
