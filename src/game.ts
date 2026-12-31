@@ -479,6 +479,12 @@ export class Game {
   names = new Map<number, string>()
   housing?: Housing
   underBlock?: VoidDeck
+  // The view can reuse the solid faces already found by the last physics
+  // substep. Rendering never feeds a correction back into the controller.
+  cargoWalls?: {
+    begin(): void
+    wall(hit: Contact, x: number, z: number): void
+  }
   deck(i: number) {
     return planDeck(this.housing?.byIndex.get(i), this.footprints.get(i))
   }
@@ -867,6 +873,8 @@ export class Game {
       }
       return
     }
+    if (t.k === -1 && !pier && this.underBlock?.home[0] !== t.idx && !this.sea && step > d * 0.58)
+      this.cargoWalls?.wall(hit, this.x, this.z)
     if (distance >= r) return
     const force = Math.max(0, -(nx * this.vx + nz * this.vz))
     const speed = Math.max(1.6, Math.pow(d, 0.77) * 2.1)
@@ -1166,6 +1174,7 @@ export class Game {
       this.showcase = Math.max(0, this.showcase - dt)
       return
     }
+    this.cargoWalls?.begin()
     this.streetTime += dt
     if (!this.indoors && !this.orchard?.inside) {
       this.mrt?.schedule(this.streetTime, this.taken)

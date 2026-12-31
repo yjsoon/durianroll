@@ -8,7 +8,7 @@ import { hallLocal, heading } from '../../market'
 
 const local = new T.Matrix4(), strain = new T.Matrix4()
 const normal = new T.Vector3(), start = new T.Vector3(), end = new T.Vector3(), slide = new T.Vector3()
-const row = new T.Matrix3(), delta = new T.Quaternion()
+const row = new T.Matrix3()
 
 // Maximum projection onto a wall normal, in shell coordinates. Reject an
 // entire oriented box before considering any of its actual painted vertices.
@@ -32,7 +32,41 @@ function projection(n: T.Vector3, part: ReturnType<typeof parts>[number], best: 
 // leaving steering, score, saved seats and the next pickup radius alone.
 export class Clearance {
   private previous = new T.Quaternion()
+  private delta = new T.Quaternion()
   private rolling = false
+  // Reuse the closest solid facades from Game.resolve. Store a plane in
+  // world space since resolving this wall or a later one can shift the
+  // physics centre before the next draw. Never mutate the original contact.
+  private faces = Array.from({ length: 3 }, () => ({ nx: 0, nz: 0, distance: 0, top: 0, offset: 0 }))
+  private count = 0
+  begin() {
+    this.count = 0
+  }
+  wall(hit: Contact, x: number, z: number) {
+    const { nx, nz, distance, top } = hit
+    const offset = distance - x * nx - z * nz
+    let far = 0
+    for (let i = 0; i < this.count; i++) {
+      const p = this.faces[i]
+      if (Math.abs(nx - p.nx) + Math.abs(nz - p.nz) < 1e-6) {
+        if (offset < p.offset) {
+          p.offset = offset
+          p.distance = distance
+          p.top = top
+        }
+        return
+      }
+      if (p.distance > this.faces[far].distance) far = i
+    }
+    if (this.count === this.faces.length && distance >= this.faces[far].distance) return
+    const p = this.faces[this.count < this.faces.length ? this.count++ : far]
+    p.nx = nx
+    p.nz = nz
+    p.distance = distance
+    p.offset = offset
+    p.top = top
+  }
+
   private walls: Contact[] = []
   private collect = (hit: Contact) => {
     const walls = this.walls
@@ -45,7 +79,7 @@ export class Clearance {
   }
 
   private reach(v: View, limit: number) {
-    const { shell } = v
+    const { shell } = v, { delta } = this
     end.copy(normal).applyMatrix3(row.setFromMatrix4(shell.matrix).transpose())
     start.copy(end).applyQuaternion(delta)
     // An airborne piece can hit the lintel before the peel. Slide it in
@@ -89,17 +123,26 @@ export class Clearance {
 
   reset() {
     this.rolling = false
+    this.begin()
   }
 
   fit(v: View, terrain: number, dt: number) {
     const { game: g, d, shell, grounding } = v
-    if (this.rolling && dt) delta.copy(this.previous).invert().multiply(shell.quaternion)
-    else delta.identity()
+    // Paused redraws repeat the last swept arc. Forgetting that arc
+    // releases the shoulder prematurely when the view refreshes at dt=0.
+    if (!this.rolling) this.delta.identity()
+    else if (dt) this.delta.copy(this.previous).invert().multiply(shell.quaternion)
     this.previous.copy(shell.quaternion)
     this.rolling = true
-    if (!v.stickers.length) return
     const span = d * (v.flights.length ? 1.6 : 1.1)
     const deck = g.underBlock, link = g.underLink
+    if (!g.indoors) {
+      for (let i = 0; i < this.count; i++) {
+        const p = this.faces[i]
+        p.distance = p.offset + g.x * p.nx + g.z * p.nz
+        if (p.distance < span && p.top > g.roof) this.collect(p)
+      }
+    }
     if (deck) deckContacts(deck, g.x, g.z, span, this.collect)
     if (link) passageContacts(link, g.x, g.z, span, this.collect)
     if (g.indoors && grounding.hallU >= 35 - 1.1 * d && grounding.hallU <= 45 + 1.1 * d) {

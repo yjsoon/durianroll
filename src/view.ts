@@ -191,6 +191,7 @@ export class View {
     renderer = makeRenderer(),
   ) {
     this.settleFruit()
+    game.cargoWalls = this.clearance
     this.waterline.use(this.shell)
     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
