@@ -1,0 +1,136 @@
+diff --git a/src/actors.ts b/src/actors.ts
+index ad372f9..84e81d9 100644
+--- a/src/actors.ts
++++ b/src/actors.ts
+@@ -36,7 +36,7 @@ export function floorAt(it: Item) {
+ // climbs onto it. Use the lower part of the *visible* durian instead.
+ export function vehicleBlocksView(it: Item, x: number, z: number, d: number, floor: number, cam: T.Vector3) {
+   const [width, height] = vehicleDimensions(it.k, it.route)
+-  const top = height + floorAt(it) + 0.045
++  const top = (it.height ?? height) + floorAt(it) + 0.045
+   const start = floor + 0.065 + d * 0.225
+   if (start > top && cam.y > top) return false
+   const limit = cam.y > top ? (top - start) / (cam.y - start) : 1
+@@ -170,7 +170,7 @@ export class Actors {
+       const flap = pet && !!it.lift && m.flight !== undefined
+       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
+       const frame = peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
+-      const trim = car ? bodyVariant(it.k, it.id) : 0
++      const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : 0
+       const single = it.k === 19 && it.route && singleDeck(it.route)
+       const electric = single && batteryBus(it.route!)
+       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
+diff --git a/src/contact.ts b/src/contact.ts
+index 4bc754c..5fb6420 100644
+--- a/src/contact.ts
++++ b/src/contact.ts
+@@ -543,7 +543,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
+     case 21:
+     case 19: {
+       const [width, height] = vehicleDimensions(t.k, t.route)
+-      return fixed(l * (t.k === 19 ? 0.98 : 0.97), width, height)
++      return fixed(l * (t.k === 19 ? 0.98 : 0.97), width, t.height ?? height)
+     }
+     case 13:
+       return fixed(l * 0.92, 0.37, 1.05)
+diff --git a/src/districts.ts b/src/districts.ts
+index 4db7256..1387978 100644
+--- a/src/districts.ts
++++ b/src/districts.ts
+@@ -84,5 +84,6 @@ export function souvenirKey(t: Item) {
+ // only the immutable information needed to reconstruct a find on reload.
+ export function keepsake(i: Item): Item {
+   const { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift, crown } = i
++  if (i.cabTrim) return { k, id, x, z, name, yaw, s, r, cabTrim: i.cabTrim, height: i.height }
+   return { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift, crown }
+ }
+diff --git a/src/items.ts b/src/items.ts
+index 6e47ae4..77e5f20 100644
+--- a/src/items.ts
++++ b/src/items.ts
+@@ -56,6 +56,7 @@ export type Item = {
+   crown?: [radius: number, kind: number]
+   points?: Pt[]
+   height?: number
++  cabTrim?: number
+   pavingY?: number
+   /** Phase of a floating toy on the sea surface, in radians. */
+   afloat?: number
+diff --git a/src/lanes.ts b/src/lanes.ts
+index 13ccb6c..ff622c2 100644
+--- a/src/lanes.ts
++++ b/src/lanes.ts
+@@ -5,6 +5,7 @@ import { roadKind } from './fleet'
+ import { mulberry } from './geo'
+ import { makeProp, type Item } from './items'
+ import { advance, motor, pathFor } from './motion'
++import { rankFor } from './swarm/taxi-ranks/ranks'
+ 
+ export const laneData: Record<number, number[][]> = paths
+ const lanes = new WeakMap<Item, Lane>()
+@@ -49,7 +50,7 @@ class Lane {
+   }
+ }
+ export function moveTraffic(car: Item, time: number, dt: number, player: Player) {
+-  const lane = lanes.get(car)
++  const lane = car.cabTrim ? rankFor(car.motion!.path) : lanes.get(car)
+   if (lane) lane.update(time, dt, player)
+   else advance(car, time, dt, player)
+ }
+diff --git a/src/traffic.ts b/src/traffic.ts
+index 755b012..17abfa9 100644
+--- a/src/traffic.ts
++++ b/src/traffic.ts
+@@ -10,6 +10,7 @@ import { clamp, mulberry } from './geo'
+ import { aisle, local } from './market'
+ import { makeProp, type Item, type Path } from './items'
+ import { distribute, moveTraffic } from './lanes'
++import { addRanks } from './swarm/taxi-ranks/ranks'
+ import { motor, patrol, pathFor, position } from './motion'
+ type Stop = [number, string, string, string]
+ export type Service = [string, number, number, number[], Stop[]]
+@@ -377,6 +378,7 @@ export class Traffic {
+       objects: Item[] = []
+     this.neighbourhood(x, z, reach, ids, arms)
+     const player = { x, z, d, taken }
++    addRanks(this, ids, player, reach, objects, this.streams)
+     if (d < 14)
+       for (const site of this.visits) {
+         if (Math.abs(site.x - x) > 67 || Math.abs(site.z - z) > 67) continue
+diff --git a/src/vehicles.ts b/src/vehicles.ts
+index af630bc..735abca 100644
+--- a/src/vehicles.ts
++++ b/src/vehicles.ts
+@@ -9,6 +9,7 @@ import { cream, white, ink, gold, red, teal } from './art'
+ 
+ import { Body, front, side, wheel, plate, reflection, type Face, type P } from './coachwork'
+ import { busBody, distantBus } from './bus-body'
++import { cabModel } from './swarm/taxi-ranks/cabs'
+ const { cos, PI, sin } = Math
+ const directions = [-1, 1]
+ const tyre = 0x18273a,
+@@ -468,6 +469,11 @@ export function roadModel(k: number, trim = 0, far = false, single = false, elec
+   const key = k + '/' + trim + '/' + Number(far) + '/' + Number(single) + '/' + Number(electric)
+   const old = simple.get(key)
+   if (old) return old
++  if (k === 15 && Number.isInteger(trim) && trim >= 10 && trim <= 21) {
++    const mesh = cabModel(trim, far)
++    simple.set(key, mesh)
++    return mesh
++  }
+   if (!far) {
+     const mesh = vehicle(k, single ? '33' : '80', single ? 'BEDOK' : 'SENGKANG', trim)
+     simple.set(key, mesh)
+diff --git a/src/view.ts b/src/view.ts
+index 64061d2..a014b52 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -322,7 +322,7 @@ export class View {
+       // Older saved stickers retain the surveyed size, but no platform.
+       const length = t.s === 6 || t.s === 12 || t.s === 9 ? t.s : 0
+       mesh = new T.Mesh(shelter(t.platform?.[0] ?? length, true), mat)
+-    } else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
++    } else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, t.cabTrim ?? bodyVariant(t.k, t.id)), mat)
+     else if (heritageRainTree(t)) mesh = new T.Mesh(oldRainTree(), mat)
+     else if (
+       parkKind(t) !== undefined ||
