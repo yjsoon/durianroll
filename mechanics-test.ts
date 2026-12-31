@@ -107,6 +107,7 @@ function fullRoll(quick: boolean) {
     ticks = 0,
     crossing = 0,
     carry = 0,
+    cityCars = 0,
     atMBS = 0,
     plane = 0
   const items = new Set<string>()
@@ -116,7 +117,10 @@ function fullRoll(quick: boolean) {
     assert.notEqual(t.k, -4)
     items.add(t.id)
     if (t.id === 'LMarina Bay Sands') atMBS = g.elapsed
-    if (t.k === -8) carry++
+    if (t.k === -8) {
+      carry++
+      if (!atMBS) cityCars++
+    }
     if (t.k === -9) plane++
     if (t.k === -3) {
       crossing++
@@ -148,6 +152,7 @@ function fullRoll(quick: boolean) {
   assert.equal(g.count, items.size)
   assert.equal(g.collectedIslands, 22)
   assert(carry > 0 && plane > 0)
+  assert(cityCars > 0, 'expected a visible MRT pickup before Marina Bay Sands')
   assert(atMBS > 0 && atMBS < g.elapsed - 55)
   if (quick) assert(g.elapsed <= 240)
   else assert(g.elapsed > 360)

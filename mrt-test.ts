@@ -359,6 +359,13 @@ for (const id of [
   const shift = touch(0.73, box.length / 2 + 0.15)
   if (it.k === -6 || it.k === -5) assert(shift > 0.11, 'missed a solid entrance ' + id)
   else assert(shift === 0, 'blocked under the viaduct ' + id)
+  if (it.k === -7) {
+    // A large fruit can overlap the viaduct in plan without its curved
+    // underside touching the deck. The train still needs its track.
+    const d = Math.max(200, it.s * 4)
+    touch(d, box.length / 2 + d * 0.4)
+    assert(!game.taken.has(id), 'span disappeared before contact')
+  }
   touch(it.s * 4 - 0.051, 0)
   assert(!game.taken.has(id), 'pickup too soon ' + id)
   touch(it.s * 4, 0)

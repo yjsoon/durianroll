@@ -986,7 +986,10 @@ export class Game {
     if (t.k === -1 && (this.visitDeck(t, d) || this.visitPassage(t, d))) return
     const hits = surfaces(t, this.x, this.z, d + this.baseHeight)
     if (canTake(this.d, t.s)) {
-      const r = d * (isAir(t) ? 0.5 : 0.545)
+      // Meet a viaduct and the train above it with the same rolling sphere.
+      // A flat pickup disc would remove the track before the train touches.
+      const spherical = t.k === -7 || isAir(t)
+      const r = d * (spherical ? 0.5 : 0.545)
       // At the apron the ball can be riding the lip of a low terminal
       // while a wing passes just beneath it. Let the hanging cargo brush
       // the ground without extending reach upwards into passing flights.
@@ -994,7 +997,7 @@ export class Game {
       const y = this.baseHeight + d * 0.5
       if (
         hits.some((h) =>
-          isAir(t)
+          spherical
             ? Math.hypot(Math.max(0, h.distance), Math.max(0, (h.bottom || 0) - y, y - h.top - fringe)) <= r
             : h.distance <= r,
         )

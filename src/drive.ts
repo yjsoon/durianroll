@@ -37,7 +37,8 @@ export const turns = [
   via(-729, -190, 338),
   via(-1626, -739, 332),
   via(-2986, -661, 377),
-  via(-4360, -495, 371),
+  // Follow the East West Line out of the tunnel before turning at Redhill.
+  via(-4700, -508, 110),
   via(-2191, -133, 355),
   via(-1902, 834, 406),
   via(-1223, 994, 412),
