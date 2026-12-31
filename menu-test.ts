@@ -50,6 +50,10 @@ assert.deepEqual(
   menus.map((r) => r[4]),
   [42, 2, 22, 27, 23, 43, 26, 25, 24, 44],
 )
+assert.deepEqual(
+  menus.slice(0, 2).map(([name, chinese, , , , unit]) => [name, chinese, unit]),
+  [['Jian Bo Shui Kueh', '楗柏水粿', '#02-05'], ['238 Coffee Stall', '238咖啡', '#02-81']],
+)
 const ctx = sheet.getContext('2d')!,
   indices = new Set<number>()
 for (const mesh of [stalls.inner, stalls.outer]) {

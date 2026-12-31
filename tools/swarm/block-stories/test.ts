@@ -126,6 +126,25 @@ for (const [code, number, year, floors, span, depth] of [
             'courtyard number must face the return approach: ' + code,
           )
           assert.equal(game.deck(id)!.distance, depth)
+          if (code === '521619') {
+            // Decoration has no collision bodies. Check the rendered court itself
+            // for a continuous canopy and unobstructed lanes from both mouths.
+            const next = homes.byPostal.get('521620')!
+            const start = z + depth + 0.5, end = next[7] - next[11]! - 0.5
+            const link = x - 6
+            for (let p = start; p < end; p += 2) {
+              const up = new T.Raycaster(new T.Vector3(link, 0.1, p), new T.Vector3(0, 1, 0))
+              const roof = up.intersectObject(group)[0]
+              assert(roof && roof.point.y > 2.5 && roof.point.y < 3.5, 'covered link with headroom')
+            }
+            for (const lane of [x, next[6], link])
+              for (const offset of [-1.25, 0, 1.25])
+                for (const height of [0.35, 1.2, 2.5]) {
+                  const eye = new T.Vector3(lane + offset, height, start)
+                  const ray = new T.Raycaster(eye, new T.Vector3(0, 0, 1), 0, end - start)
+                  assert.equal(ray.intersectObject(group).length, 0, `blocked courtyard at ${eye.toArray()}`)
+                }
+          }
           // Sight the entire text and arrow, not just the centre of the sign.
           for (const k of [0, 4]) {
             const vertex = (i: number) =>
@@ -262,5 +281,23 @@ await play({
       assert.equal(released, (i + 1) * 4)
     }
     console.log('20 round trips, disposed:', released)
+  },
+})
+
+// At this diameter the camera rises above the link while the fruit is underneath.
+await play({
+  start: { x: 9222, z: -8475, yaw: Math.PI, d: 2.5 },
+  fixedStart: true,
+  hz: 30,
+  seconds: 0.2,
+  controls: () => ({}),
+  capture: ({ frame }) => frame === 5,
+  png({ view }) {
+    const r = view.renderer as LiteRenderer
+    const eye = view.shell.position.clone().applyMatrix4(view.camera.matrixWorldInverse)
+    const p = eye.clone().applyMatrix4(view.camera.projectionMatrix)
+    const pixel = Math.floor((1 - p.y) * r.h / 2) * r.w + Math.floor((1 + p.x) * r.w / 2)
+    const surface = 1 / r.depth[pixel]
+    assert(surface > -eye.z - 1.5 && surface < -eye.z, 'fruit visible through the covered link')
   },
 })

@@ -1,5 +1,6 @@
 import { Art, white, cream } from './art'
 import { mulberry, area, type Pt } from './geo'
+import { stairLanding } from './seng-poh'
 
 const digits: Record<string, string> = {
   '0': '123567',
@@ -96,6 +97,16 @@ export function frontage(
     if (width >= 20) {
       for (const sign of [-1, 1]) {
         const u = width * stairAt * sign
+        // 1949 HDB records: 17 & 18 Tiong Bahru Rd, 19 Lim Liak St.
+        if (id === 60829 || id === 57146 || id === 57143) {
+          add(0x264958, u, h / 2, 0.29, 2.68, h, 0.18)
+          for (const side of [-1, 1]) add(white, u + side * 1.2, h / 2, 0.4, 0.34, h, 0.83)
+          add(cream, u, 2.76, 0.5, 2.78, 0.32, 1.06)
+          add(0x55988c, u, 1.22, 0.4, 1.54, 2.44, 0.08)
+          add(white, u, h + 0.24, 0.42, 2.78, 0.51, 1.05)
+          stairLanding(a, x + c * u, z - s * u, angle, face, step)
+          continue
+        }
         add(0xeee4cc, u, h * 0.501, 0.379, 2.61, h + 0.427, 0.871)
         add(white, u, h + 0.42, 0.477, 3, 0.283, 1.33)
         add(0x385860, u, 1.27, 0.851, 2.25, 2.565, 0.077)

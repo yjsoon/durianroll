@@ -6,6 +6,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game'
 import { area, offsetLine } from './src/geo'
 import { streamlineBlock } from './src/tiong-bahru'
+import { walkUpStairs } from './src/frontage'
 import { finishTiles } from './tiles-test'
 
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
@@ -116,3 +117,40 @@ for (const y of [0.15, 0.85, 1.5, 2.75, 3.57]) {
   }
 }
 console.log('Tiong Bahru · three 1937 facades and the 3.58 m playable route under Block 78')
+
+// The lunch heading crosses the hotel, not a residential stair bay.
+await map.jump(-2501, -41, true)
+await finishTiles()
+map.update(1)
+scene.updateMatrixWorld(true)
+const hotel = map.details.get(60879)!
+const heading = 111.15381 * Math.PI / 180
+const lunch = new T.Raycaster(new T.Vector3(-2501, 8, -41), new T.Vector3(Math.sin(heading), 0, -Math.cos(heading)))
+const hit = lunch.intersectObject(hotel, true)[0]
+assert(hit.distance > 53 && hit.distance < 55, 'projecting balcony on the lunch sightline')
+assert.equal(hotel.children.length, 1, 'hotel trim stays in the shell draw')
+assert(!walkUpStairs.has(game.footprints.get(60879)!))
+
+await map.jump(-2557, -58, true)
+await finishTiles()
+map.update(1)
+scene.updateMatrixWorld(true)
+for (const [id, number] of [[60829, '17'], [57146, '18'], [57143, '19']] as const) {
+  const home = game.housing!.byIndex.get(id)!
+  assert.deepEqual([home[1], home[4], home[5]], [number, 4, 1949])
+  const stairs = walkUpStairs.get(game.footprints.get(id)!)!
+  assert(stairs.length >= 4)
+  const [left, right, outer] = stairs[0].map(([x, z]) => new T.Vector3(x, 0, z))
+  const inward = right.clone().sub(outer).normalize()
+  const origin = left.lerp(right, 0.5).addScaledVector(inward, -2)
+  const shell = map.details.get(id)!.children[0]
+  const depth = (y: number) => {
+    origin.y = y
+    return 2 - new T.Raycaster(origin, inward).intersectObject(shell)[0].distance
+  }
+  assert(depth(1.5) < 0.5, 'door set back from the landing')
+  for (let floor = 1; floor <= 3; floor++) {
+    const projection = depth(floor * game.sky[id][4] / 4 + 0.57)
+    assert(projection > 1 && projection <= 1.06, 'porthole within camera bounds')
+  }
+}

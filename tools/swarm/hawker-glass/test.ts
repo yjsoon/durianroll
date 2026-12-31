@@ -111,7 +111,7 @@ const shape = (root: T.Object3D) => {
 }
 const was = shape(base.hall.root),
   now = shape(next.hall.root)
-assert.equal(standing, 62, 'expected the cups, trays and tins across all four displays')
+assert.equal(standing, 64, 'expected the cups, trays, topping bowls and tins across all four displays')
 assert.equal(now.length, was.length, 'No object, mesh or draw is added')
 assert.equal(was.filter((line, k) => line !== now[k]).length, 4)
 const added: Record<number, number> = {}

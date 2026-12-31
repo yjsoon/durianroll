@@ -153,13 +153,30 @@ function kueh(w: Ware) {
   w.tray(1.44, false)
   w.glass()
   for (const [i, n] of [6, 8, 5, 7, 3].entries()) w.moulds(0.56 + i * 0.082, caseTop, -0.04, n)
+  // Open enamel bowls of chai poh and dried-shrimp chilli beside the moulds.
+  for (const [x, topping] of [[1.18, 0xb8621b], [1.47, 0xe73310]]) {
+    w.turn(10, x, caseTop, -0.1, [
+      [0, 0.057], [0.074, 0.094, cream], [0.09, 0.096, red],
+      [0.09, 0.084, white], [0.119, 0.05, topping],
+    ], topping)
+    w.tube([x, caseTop + 0.11, -0.1], [x + 0.09, caseTop + 0.22, -0.1], 0.009, foil, 5, true)
+  }
 }
 function kopi(w: Ware) {
   row(w, -1.76, counterTop, 0.09, 0.086, [6, 9, 7], 0)
   w.milk(-1.46, counterTop, 0.1, true)
   w.milk(-1.37, counterTop, 0.095)
   tins(w, 0.56, 8)
-  row(w, 1.43, caseTop, -0.04, 0.086, [4, 5, 3], 2)
+  // Nested porcelain cups with the same jade stripe as the sign.
+  for (const [i, count] of [2, 3, 2].entries()) {
+    const rows: Row[] = [[0, 0.028]]
+    for (let j = 0; j < count; j++) {
+      const y = j * 0.055
+      rows.push([y + 0.04, 0.04, cream], [y + 0.058, 0.044, 0x008973], [y + 0.069, 0.045, white])
+      if (j < count - 1) rows.push([y + 0.069, 0.032, white])
+    }
+    w.turn(8, 1.34 + i * 0.125, caseTop, -0.06, rows, 0xd5c7aa)
+  }
 }
 function juice(w: Ware) {
   row(w, -1.76, counterTop, 0.09, 0.086, [6, 9, 7, 10], 1)
