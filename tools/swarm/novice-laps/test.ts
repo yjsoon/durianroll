@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { lap, profiles, rates } from './laps'
 
@@ -27,8 +27,12 @@ for (const l of laps) {
     assert(l.end.time > straight.end.time + 0.5, `${tag}: no distinct late approach`)
   }
 }
-const base = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({ revision: base, laps }, null, 2) + '\n')
+if (process.argv[2]) {
+  // The source archive works without Git. Do not record an enclosing repo as the game revision.
+  const head = spawnSync('git', ['--git-dir=.git', 'rev-parse', 'HEAD'], { encoding: 'utf8' })
+  const revision = head.status === 0 ? head.stdout.trim() : null
+  writeFileSync(process.argv[2], JSON.stringify({ revision, laps }, null, 2) + '\n')
+}
 console.table(laps.map((l) => ({
   lap: l.id, hz: l.hz, first: +(l.pickups[0].time - l.firstMove!).toFixed(3), ramp: l.ramp, exit: l.end.time,
   pickups: l.pickups.length, named: l.pickups.filter((p) => p.announced).length,

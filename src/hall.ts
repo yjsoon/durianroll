@@ -4,6 +4,7 @@ import { counter, Servings, work } from './swarm/wok-hei/stalls'
 import { Markers } from './swarm/chope-chain/markers'
 import { menus } from './menus'
 import { marketWings, sengPoh } from './market-wings'
+import { returnCounter } from './swarm/tray-art/trolley'
 import * as T from 'three'
 import { Art, cream, gold, red, teal, ink, mat, gem, white, label } from './art'
 import { aisle, deck, hallYaw, hallLocal, hallFloor } from './market'
@@ -359,6 +360,8 @@ function floor() {
     '#fff4da',
     Math.PI / 2,
   )
+  // Slim enough to stand between the wall and the edge of the running area.
+  rear.add(returnCounter(), 0xffffff, -7.056, 0, 0.41, 1, 1, 1, Math.PI / 2)
   back.add(rear.mesh(false))
   return g
 }
