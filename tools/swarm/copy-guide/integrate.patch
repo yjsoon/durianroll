@@ -1,0 +1,135 @@
+--- a/src/directions.ts
++++ b/src/directions.ts
+@@ -1,4 +1,5 @@
+ import { turns } from './drive'
+-import { aisle, hallLocal, local, world } from './market'
++import { local, world } from './market'
++import { marketExit } from './swarm/copy-guide'
+ import type { GoalPoint } from './guide'
+ import type { Game } from './game'
+@@ -119,10 +120,7 @@
+     }
+     if (g.indoors) {
+       this.at = 0
+-      const { u } = hallLocal(g.x, g.z)
+-      const exit = u < 22 ? 23 : u < 32 ? 34 : 51
+-      this.next = exit < 51 ? aisleGoal(exit === 23 ? 34 : 51) : undefined
+-      return (this.goal = { ...aisle(exit, 0), name: exit === 23 ? 'Food stalls' : 'Market exit' })
++      return (this.goal = marketExit)
+     }
+     if (g.d < 4.08) {
+       const p = local(g.x, g.z)
+@@ -218,6 +216,3 @@
+     p.restore()
+   }
+ }
+-function aisleGoal(u: number) {
+-  return { ...aisle(u, 0), name: 'Market exit' }
+-}
+--- a/src/guide.ts
++++ b/src/guide.ts
+@@ -5,7 +5,8 @@
+ import { spots, canTake, requirement, type Game, type Item } from './game'
+ import { lion } from './merlion-jet'
+ import { parkName } from './parks'
+-import { marketLimit, aisle, hallLocal } from './market'
++import { marketLimit, aisle } from './market'
++import { marketExit } from './swarm/copy-guide'
+ import { isSite, shortName } from './districts'
+ import { inPoly } from './geo'
+ import { bridgeSite } from './bridge-sites'
+@@ -237,7 +238,7 @@
+ // landmark the player just collected.
+ export type HitNotice = {
+   text: string
+-  kind: 'hit' | 'ready' | 'bonus' | 'climb'
++  kind: 'hit' | 'ready' | 'bonus' | 'climb' | 'size'
+   age: number
+   duration: number
+   turn?: number
+@@ -413,10 +414,7 @@
+   const hotel = g.special.find((i) => i.id === 'LMarina Bay Sands')
+   if (hotel && !g.taken.has(hotel.id) && canTake(g.d, hotel.s)) return hotel
+   if (g.elapsed - last < 5) return
+-  if (g.indoors && g.d >= 2.45) {
+-    const { u } = hallLocal(g.x, g.z)
+-    return { name: 'Seng Poh Road', ...aisle(u < 32 ? 34 : 51, 0) }
+-  }
++  if (g.indoors && g.d >= 2.45) return marketExit
+   if (g.bank > 0) return
+   let best: GoalPoint | undefined,
+     score = Infinity
+@@ -437,7 +435,7 @@
+     if (it.k < 0 || !!it.indoor !== g.indoors || (it.motion && !it.motion.turn)) continue
+     consider(it)
+   }
+-  if (g.indoors) return best ?? { name: 'Seng Poh Road', ...aisle(34, 0) }
++  if (g.indoors) return best ?? marketExit
+   for (const site of g.special) consider(site)
+   if (g.air) for (const t of g.air.parked) consider(t)
+   if (g.mrt && g.d > 12)
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -41,6 +41,7 @@
+ import type { View } from './view'
+ import { IslandMap } from './map'
+ import { heading, aisle, start } from './market'
++import { MarketBumps } from './swarm/copy-guide'
+ import {
+   Ticker,
+   notice,
+@@ -158,6 +159,7 @@
+   radar = new RadarBase()
+   course?: Destination
+   directions = new Directions()
++  private marketBumps = new MarketBumps()
+   showRoute = saves.getItem('sgDirections') !== 'off'
+   museum?: Turntable
+   keepsakes?: Keepsakes
+@@ -247,6 +249,7 @@
+       this.lastMap = -1
+     }
+     g.bump = (t, power) => {
++      this.marketBumps.bump(g, t, power)
+       if (power > 0.32) this.beep(knockTone(power))
+     }
+     g.delivery.sound = () => this.beep(279)
+@@ -416,7 +419,7 @@
+   }
+   displayImpact(allowSteer: boolean) {
+     const chip = el('impact'),
+-      tag = notice(this.g, allowSteer)
++      tag = this.marketBumps.read(this.g, notice(this.g, allowSteer), this.paused)
+     chip.hidden = !tag || this.paused
+     if (!tag) return
+     if (tag.turn !== undefined)
+--- a/src/style.css
++++ b/src/style.css
+@@ -1577,13 +1577,16 @@
+   color: #fff5e8;
+   background: #8c371ff2;
+ }
+-#impact.hit {
++#impact:is(.hit, .size) {
+   background: #652615;
+   color: #fffbea;
+   font-size: 16px;
+   line-height: 1.25;
+   overflow-wrap: anywhere;
+ }
++#impact.size {
++  font-size: 17px;
++}
+ #impact.bonus {
+   color: #163649;
+   background: #ffcf36;
+@@ -1770,6 +1773,9 @@
+   #impact.hit {
+     font-size: 14px;
+   }
++  #impact.size {
++    font-size: 15px;
++  }
+ }
+ @media (max-width: 400px) and (min-height: 511px) {
+   /* The pace button lives outside the centre grid. Clear it on narrow phones. */
