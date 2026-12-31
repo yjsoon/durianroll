@@ -77,6 +77,7 @@ if (!mode || mode === '--trips') {
     'cruise',
     'erp',
     'wrongPostal',
+    'pace',
     'countdown',
     'airport',
     'ferry',
@@ -356,9 +357,12 @@ const query = tripMode
               ? '?cable=' + mode
               : afterSchool
                 ? '?play=' + mode
-                : mode === 'paceLaunch'
+                : ['paceLaunch', 'countdown', 'onCourse'].includes(mode)
                   ? '?pace=countdown'
-                  : initialQuery
+                  // These two fixtures measure the fast dash and its exact four-item haul.
+                  : mode === 'flick' || mode === 'haul'
+                    ? '?pace=turbo'
+                    : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -1281,12 +1285,12 @@ if (mode === 'controller') {
   assert(focus() !== 'Resume')
   await tap(12)
   assert.equal(focus(), 'Resume')
-  for (let i = 0; i < 6 && !focus().includes('Watch & play'); i++) await tap(13)
+  for (let i = 0; i < 7 && !focus().includes('Watch & play'); i++) await tap(13)
   assert.match(focus(), /Watch & play/)
   await tap(0)
   assert.equal($('menu').querySelector('.pad-focus'), $('menu').querySelector('.ride-card'))
   assert.match(focus(), /Last carriage/)
-  assert.equal(g.elapsed, 0, 'the picker must not start Countdown')
+  assert.equal(g.elapsed, 0, 'the picker must not start the roll clock')
   await tap(1)
   assert(!changed && !$('menu').open)
   await tap(9)
@@ -1773,7 +1777,7 @@ if (mode === 'night' || mode === 'nightLink') {
   assert.equal(g.night, night)
   assert.equal(sceneNight, night)
   assert(!data.has('sgNight'), 'opening a night link changed the daylight preference')
-  assert(g.countdown && !g.elapsed)
+  assert(!g.countdown && !g.quick && !g.elapsed)
   const keep = [g.count,g.d,g.x,g.z]
   key('keydown','KeyN')
   window.dispatchEvent(Object.assign(new window.Event('keydown'), {code:'KeyN',repeat:true}))
@@ -1794,6 +1798,42 @@ if (mode === 'night' || mode === 'nightLink') {
   assert.deepEqual([g.count,g.d,g.x,g.z],keep)
   assert.equal(g.elapsed,0)
   console.log(mode,'light, persisted controls, repeat filtering, game clock and pickup state OK')
+}
+if (mode === 'pace') {
+  const g = game!
+  assert(!g.countdown && !g.fast && $('clock').textContent === '0:00')
+  $('pause').click()
+  action('Start size rally')
+  await step(5)
+  assert($('split').textContent.includes('2 m') && !g.elapsed)
+  key('keydown', 'KeyF')
+  key('keyup', 'KeyF')
+  assert(g.fast && !g.countdown && $('pace').textContent.includes('Turbo'))
+  key('keydown', 'KeyW')
+  await step(105, 60)
+  key('keyup', 'KeyW')
+  assert(g.d >= 2 && $('split').textContent.includes('✓'))
+  const keep = [g.d, g.bank, g.count, g.elapsed]
+  const left = g.rallyClock!.left
+  assert(left > 0 && left < 1)
+  $('pace').click()
+  assert.equal(g.rallyClock!.left, left)
+  assert.deepEqual([g.d, g.bank, g.count, g.elapsed], keep)
+  assert(!g.fast && !g.countdown && data.get('sgPace') === 'free')
+  // Even at rest the last few pickups can still grow the fruit past 4 m.
+  await step(620, 60)
+  assert($('split').textContent.includes('Missed') && !g.result)
+  window.dispatchEvent(new window.Event('pagehide'))
+  assert.equal(JSON.parse(data.get('sgMarketSave')!).rallyClock.left, 0)
+  const missed = g.rallyClock!.target
+  key('keydown', 'KeyW')
+  for (let i = 0; i < 350 && g.d < missed; i++) await step(1, 60)
+  key('keyup', 'KeyW')
+  assert(g.d >= missed && g.rallyClock!.target > missed && g.rallyClock!.left > 0.95)
+  assert.equal(g.rallyClock!.hits, g.rallyClock!.attempts - 1)
+  $('pause').click()
+  action('End size rally')
+  assert($('split').hidden && !g.result)
 }
 if (mode === 'countdown') {
   const g = game!
@@ -1831,7 +1871,8 @@ if (mode === 'countdown') {
   assert(!g.countdown && !g.quick && g.elapsed === elapsed)
   await step(3)
   assert($('target').hidden)
-  $('pace').click()
+  $('pause').click()
+  action('Switch to Countdown')
   assert(g.countdown && g.elapsed > elapsed)
   g.elapsed = 239.95
   await step(3, 60)
@@ -2195,7 +2236,7 @@ if (mode === 'controls') {
   action('Back')
   action('Resume')
   key('keydown', 'KeyW')
-  await step(55)
+  await step(80)
   key('keyup', 'KeyW')
   checkShell()
   assert(game!.count >= 5)

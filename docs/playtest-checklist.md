@@ -66,7 +66,7 @@ Follow these checks in the playable build after changing the map, movement or mo
 
 ## Release checks
 
-- [x] Keep the title **Durian Roll**, earlier location links, prior saves, the countdown default and Free Play.
+- [x] Keep the title **Durian Roll**, earlier location links and prior saves. Check the Free Play default, Turbo and optional Countdown.
 - [x] Keep map credits available in the game and document generated data and rebuild steps.
 - [x] [Cloudflare](cloudflare.md#release-history), `60f1e8b`. Chromium touch emulation passed 25 layouts across 12 viewport sizes. The location label cleared the steering tips at Helix, Cavenagh, Orchard and Bedok. On the live site, the Bedok label sat 14 px below Cruise at 320 × 568. In a fresh Chromium profile, collect a Chope tissue at the market, toggle night with N, enter Night Lap and choose **Back to my roll**. The tissue and the 3:59 countdown survived a reload.
 - [x] A fresh build from the source archive reproduced all 1,087 files in `dist/` byte for byte. The 65 gallery images and three launcher shortcuts led to 55 distinct URLs. Each opened the current game directly over HTTPS.

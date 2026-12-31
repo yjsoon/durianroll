@@ -33,6 +33,7 @@ import { directory, stopView, searchStops, arrivalLink, type Arrival } from './b
 import { saves } from './saves'
 import { Controller } from './controller'
 import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item } from './game'
+import { SizeRally } from './size-rally'
 import { collection, ticket, Turntable } from './collection'
 import { Keepsakes } from './swarm/keepsakes/history'
 import { directions, shelf } from './swarm/keepsakes/shelf'
@@ -146,7 +147,7 @@ export function setup(opening?: (typeof trips)[number]) {
   // Move the inline skyline into the loading view. No second image request.
   const waterfront = document.getElementById('waterfront')
   el('root').innerHTML = `<div id="hud" hidden>
- <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
+ <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="split" hidden></div><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
@@ -313,20 +314,14 @@ export class Hud {
       !!this.g.soundwalk ||
       !!this.g.rally
     if (button.hidden) return
+    const label = this.g.countdown ? 'Countdown' : this.g.quick ? 'Turbo' : 'Free Play'
     button.innerHTML =
-      icon(this.g.countdown ? 'timer' : 'pace') +
-      (this.g.countdown ? 'Countdown' : this.g.quick ? 'Quick Roll' : 'Free Play') +
-      '<strong id="clock"></strong>'
-    button.setAttribute('aria-pressed', String(this.g.countdown))
-    button.title =
-      this.g.countdown || this.g.quick
-        ? 'Switch to Free Play (F)'
-        : this.g.elapsed < rollLimit
-          ? 'Switch to Countdown (F)'
-          : 'Switch to faster movement and growth (F)'
+      icon(this.g.countdown ? 'timer' : 'pace') + label + '<strong id="clock"></strong>'
+    button.setAttribute('aria-pressed', String(this.g.quick))
+    button.title = this.g.quick ? 'Switch to Free Play (F)' : 'Switch to Turbo (F)'
     this.clock()
     this.updateCombo()
-    button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
+    button.setAttribute('aria-label', label + ' · ' + button.title)
   }
   toggleNight() {
     const g = this.g
@@ -336,15 +331,15 @@ export class Hud {
     saves.setItem('sgNight', g.night ? 'on' : 'off')
     this.notify(g.night ? 'Night in Singapore' : 'Sunny Singapore')
   }
-  togglePace() {
+  togglePace(countdown = false) {
     if (this.g.orchard || this.g.tricks || this.g.tekka || this.g.counter || this.g.rally || this.g.soundwalk)
       return
     if (this.watching || this.g.trial || this.g.spotting || this.g.cableRide) return
     const g = this.g
-    if (g.quick) g.freePlay()
+    if (g.quick && !countdown) g.freePlay()
     else {
       g.quick = true
-      g.countdown = g.elapsed < rollLimit
+      g.countdown = countdown && g.elapsed < rollLimit
     }
     if (!g.outing) saves.setItem('sgPace', g.countdown ? 'countdown' : g.quick ? 'quick' : 'free')
     this.setPace()
@@ -352,7 +347,7 @@ export class Hud {
       g.countdown
         ? 'Countdown · Roll before time runs out!'
         : g.quick
-          ? 'Quick Roll · Faster growth and speed'
+          ? 'Turbo · Faster growth and speed'
           : 'Free Play · Take your time',
     )
     this.lastMessage = this.g.elapsed + 2.3
@@ -365,6 +360,17 @@ export class Hud {
     const text = time(seconds)
     if (c.textContent !== text) c.textContent = text
     el('pace').classList.toggle('urgent', g.countdown && seconds <= 15)
+    const rally = g.rallyClock
+    const split = el('split')
+    split.hidden = !rally
+    if (!rally) return
+    const result = g.elapsed < rally.until ? rally.last + ' · ' : ''
+    const next = !rally.target
+      ? `Rally ${rally.hits}/${rally.attempts}`
+      : rally.left <= 0
+        ? `Missed ${rally.target} m · Roll on`
+        : `${rally.target} m · ${time(Math.ceil(rally.left * rally.budget(g.quick)))}`
+    if (split.textContent !== result + next) split.textContent = result + next
   }
   private updateCombo() {
     const m = meter(this.g),
@@ -1576,25 +1582,37 @@ export class Hud {
                             : g.d < 220
                               ? 'Roll towards Chinatown. Start with the shophouses and trains.'
                               : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
-      const mode =
-        g.trial || g.rally
-          ? ''
-          : g.spotting
-            ? action('Back to my roll', () => this.switchMode('play'))
-            : action(
-                g.quick
-                  ? 'Switch to Free Play'
-                  : g.elapsed < rollLimit
-                    ? 'Switch to Countdown'
-                    : 'Switch to Quick Roll',
-                () => {
-                  this.togglePace()
-                  resume()
-                },
-              )
+      let mode = ''
+      if (g.spotting) mode = action('Back to my roll', () => this.switchMode('play'))
+      else if (!g.trial && !g.rally) {
+        mode = action(g.quick ? 'Switch to Free Play' : 'Switch to Turbo', () => {
+          this.togglePace()
+          resume()
+        })
+        if (!g.countdown && !g.rallyClock && g.elapsed < rollLimit) {
+          mode += action(`<b>Switch to Countdown</b><span>${time(Math.ceil(g.remaining))} left</span>`, () => {
+            this.togglePace(true)
+            resume()
+          }, 'split')
+        }
+        if (!g.outing && !g.countdown) {
+          const rally = g.rallyClock ?? new SizeRally(g.d)
+          if (rally.target || g.rallyClock) {
+            const label = g.rallyClock
+              ? `<b>End size rally</b><span>${rally.hits}/${rally.attempts} on time</span>`
+              : `<b>Start size rally</b><span>${rally.target} m in ${rally.budget(g.quick)}s</span>`
+            mode += action(label, () => {
+              g.rallyClock = g.rallyClock ? undefined : rally
+              this.clock()
+              resume()
+            }, 'split')
+            mode += '<p>Each size gets a fresh timer. Miss one? Keep rolling to start the next.</p>'
+          }
+        }
+      }
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${pickupLimit(g.d)}</b></p>
    <p>${goal}</p>
-   ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() + shortcuts() : ''}${mode}
+   ${action('Resume', resume, 'primary')}${mode}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() + shortcuts() : ''}
    ${
      !g.trial && !g.spotting && !g.outing && !g.sea
        ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {
@@ -1616,7 +1634,7 @@ export class Hud {
    <p><b>Flick</b> · Hold B or press and hold the right side of the screen before moving. Aim with the movement controls. Release for a short dash. Scoop up three different kinds of things in one dash for 300 bonus points. Pull back to brake.</p>
    <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
-   ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
+   ${g.trial || g.spotting ? '' : '<p>Tap the clock or press F for Turbo growth and speed, then again for slower Free Play. Choose Countdown in Pause to race four minutes from the first move. Switching keeps your haul and elapsed time. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
    <p>Chope a seat with tissues. Pair a curry puff with kopi or bandung, or kaya toast with sugarcane. Pass the tray return rack for bonus points.</p>
    <p>Clip a seat or table while small and a drink can fly off. Steer toward the ring to catch it for 180 points before it hits the floor.</p>
    <p>Pin up to three things in Collection to make a postcard. Tap Track beside a landmark you can collect to put it on the compass.</p>

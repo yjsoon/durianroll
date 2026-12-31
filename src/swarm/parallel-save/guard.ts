@@ -15,10 +15,10 @@ export type Shelf = {
   attended(): boolean
 }
 
-type Progress = { elapsed: number; count: number; countdown: boolean; quick: boolean }
+type Progress = { elapsed: number; count: number; countdown: boolean; quick: boolean; rallyClock?: unknown }
 /** The roll clock stops while a restored roll waits for the first input.
  * The street clock, bobbing water and ambient actors never count. */
-export const progress = (s: Progress) => [s.elapsed, s.count, s.countdown, s.quick].join()
+export const progress = (s: Progress) => [s.elapsed, s.count, s.countdown, s.quick, !!s.rallyClock].join()
 
 export class RollGuard {
   private seen: string | null

@@ -29,7 +29,11 @@ Open the address printed by Vite. The game needs localhost or HTTPS to load its 
 
 ## Play
 
-A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
+New players start in **Free Play**. Tap the clock or press **F** to switch between slower growth and **Turbo** for faster growth and movement. Both count up from your first move. Switching keeps your pickups, size and elapsed time. Your device remembers your choice, and saved rolls resume at their own pace.
+
+Choose **Pause → Start size rally** to race from one size to the next. Each target has its own time budget, shorter in Turbo. Switching pace keeps the same fraction of time left. A miss costs only that check mark. Reach the size to begin the next leg with a fresh timer. You can end the rally in Pause and keep exploring.
+
+For the original four-minute race, choose **Pause → Switch to Countdown** before four minutes have elapsed, outside a rally. Time already spent rolling counts. Tap the clock to leave the race or choose **Continue in Free Play** at zero. Escape pauses play.
 
 Open **Pause → Watch & play** for eight short rides. Take over with a movement key, the left stick, **A** on a controller or **Play now**. Return to your saved roll from Pause. A ride starts muted and accepts a sound change without overwriting your normal sound preference. The two longer guided runs are also here. Use **B** on a controller to leave a replay.
 
