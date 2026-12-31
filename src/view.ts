@@ -24,6 +24,8 @@ import { Boom, streetPitch } from './boom'
 import { Sightline } from './sightline'
 import { tradeWinds } from './tropics'
 import { parkSticker } from './park-canopy'
+import { oldRainTree } from './fig'
+import { heritageRainTree } from './heritage'
 import { parkKind } from './groves'
 import { civicByName, isSite, keepsake } from './districts'
 import { malls } from './malls'
@@ -319,7 +321,12 @@ export class View {
       const length = t.s === 6 || t.s === 12 || t.s === 9 ? t.s : 0
       mesh = new T.Mesh(shelter(t.platform?.[0] ?? length, true), mat)
     } else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
-    else if (parkKind(t) !== undefined) mesh = parkSticker(t)
+    else if (heritageRainTree(t)) mesh = new T.Mesh(oldRainTree(), mat)
+    else if (
+      parkKind(t) !== undefined ||
+      (t.k === 18 && t.crown?.[1] === 0 && t.crown[0] > 0 && t.crown[0] <= 7.4)
+    )
+      mesh = parkSticker(t)
     else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
     else if (t.k === -16) {
       mesh = gondolaModel(t.idx!, true)

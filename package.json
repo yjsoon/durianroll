@@ -47,6 +47,7 @@
     "test-turns": "node --import tsx bus-turn-test.ts",
     "test-lanes": "node --import tsx lane-test.ts",
     "test-greenery": "node --import tsx greenery-test.ts",
+    "test-rain-trees": "node --import tsx rain-trees-test.ts",
     "test-ecolinks": "node --import tsx ecolink-test.ts",
     "test-junctions": "node --import tsx junction-test.ts",
     "test-streets": "node --import tsx wayfinding-test.ts",

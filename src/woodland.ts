@@ -21,7 +21,7 @@ function tree(form: number) {
   return geo
 }
 export function* warmRoadside() {
-  for (let form = 0; form < 5; form++) {
+  for (const form of [0, 1, 3, 4]) {
     if (roadside.has(form)) continue
     tree(form)
     yield
@@ -29,8 +29,7 @@ export function* warmRoadside() {
 }
 function buildTree(form: number) {
   const a = new Art()
-  const forest = form === 1 || form === 2
-  const dark = form === 2
+  const forest = form === 1
   if (form === 3) {
     // Arching palm fronds. The narrow base also matches the near collision radius.
     a.add(stalk, 0x946440, 0, 0.418, 0, 0.097, 0.847, 0.097)
@@ -63,7 +62,7 @@ function buildTree(form: number) {
   const wood = 0x855135
   a.add(stalk, wood, 0, 0.299, 0, 0.138, 0.612, 0.129)
   const h = forest ? 0.649 : 0.744
-  const tint = dark ? 0x409045 : forest ? 0x5b9e36 : 0x79b82d
+  const tint = forest ? 0x5b9e36 : 0x79b82d
   a.add(ico, tint, 0, h, 0, 2.14, forest ? 0.67 : 0.489, 2.04, 0.53)
   const count = forest ? 3 : 4
   for (let j = 0; j < count; j++) {
@@ -74,7 +73,7 @@ function buildTree(form: number) {
     a.add(stalk, wood, x * 0.287, top * 0.76, z * 0.287, 0.087, 0.328, 0.08, angle, -0.34)
     a.add(
       ico,
-      j % 2 ? (dark ? 0x256844 : 0x438d34) : dark ? 0x368954 : 0x68a63c,
+      j % 2 ? 0x438d34 : 0x68a63c,
       x * 0.643,
       top + 0.05,
       z * 0.643,
@@ -86,12 +85,15 @@ function buildTree(form: number) {
   }
   if (forest) {
     // The lower vegetation ties together the forest floor at eye level.
-    a.add(ico, dark ? 0x296337 : 0x448839, 0.247, 0.131, -0.36, 1.31, 0.339, 1.46, 0.637)
-    a.add(ico, dark ? 0x428347 : 0x5c9931, -0.486, 0.081, 0.133, 1.26, 0.214, 1.13, -0.184)
+    a.add(ico, 0x448839, 0.247, 0.131, -0.36, 1.31, 0.339, 1.46, 0.637)
+    a.add(ico, 0x5c9931, -0.486, 0.081, 0.133, 1.26, 0.214, 1.13, -0.184)
   }
   return a.geo()
 }
 const hues = [0xffffff, 0xeef5d8, 0xd0faff, 0xfff5c2, 0xdaf3e8, 0xfbf4de].map((rgb) => new T.Color(rgb))
+// Sunlit and shaded forest instances use identical geometry. Tint the
+// darker ones per instance so the middle rain-tree tier fits the budget.
+const shaded = hues.map((t) => t.clone().multiply(new T.Color(0xb8dfff)))
 type Obstacle = { item: Item; m: T.InstancedMesh; slot: number }
 function batch(geo: T.BufferGeometry, material: T.Material, count: number) {
   const m = new T.InstancedMesh(geo, material, count)
@@ -163,25 +165,31 @@ export class Woodland {
     const fade = (1 - smooth(maxDistance - 91, maxDistance, distance)) * (1 - smooth(90, 150, d))
     if (fade < 0.045) return
     const seed = Math.abs(Math.round(it.x * 17 + it.z * 37))
+    // Fly Around SG's verge and courtyard code 0 is a rain tree.
+    // Share park geometry and keys up close. Distant roadside trees
+    // still draw in a single mixed batch.
+    const distant = distance > 92 + (seed % 49) + d * 0.8 || d > 65
     const form = park
       ? parkForm(kind, distance, d, seed)
       : kind === 9
         ? distance > 38 + (seed % 19) || d > 18
           ? 7
           : 5 + ((seed >> 2) % 2)
-        : distance > 92 + (seed % 49) + d * 0.8 || d > 65
+        : distant
           ? 4
-          : kind === 6
-            ? 3
-            : dense
-              ? 1 + ((seed >> 2) % 2)
-              : 0
+          : kind === 0
+            ? Math.min(20, parkForm(10, distance, d, seed))
+            : kind === 6
+              ? 3
+              : dense
+                ? 1
+                : 0
     let mesh = this.models.get(form)
     if (!mesh) {
       const count = form === 4 || form === 30 ? 512 : park && form < 20 ? 32 : 128
       mesh = batch(tree(form), mat, count)
       this.models.set(form, mesh)
-      mesh.name = (park ? 'Park foliage ' : 'Roadside foliage ') + form
+      mesh.name = (form >= 10 ? 'Park foliage ' : 'Roadside foliage ') + form
       this.scene.add(mesh)
     }
     if (mesh.count >= mesh.instanceMatrix.count) growInstances(mesh)
@@ -193,7 +201,8 @@ export class Woodland {
     ob.updateMatrix()
     if (d < 60 && h > d * 0.37 && distance < 12 + d * 8 + h)
       obstacles.push({ item: it, m: mesh, slot: mesh.count })
-    mesh.setColorAt(mesh.count, hues[seed % hues.length])
+    const colours = form === 1 && (seed >> 2) & 1 ? shaded : hues
+    mesh.setColorAt(mesh.count, colours[seed % colours.length])
     mesh.setMatrixAt(mesh.count++, ob.matrix)
     if (this.shade.count >= this.shade.instanceMatrix.count) growInstances(this.shade)
     ob.position.set(it.x + 0.19 * radius, 0.026, it.z + 0.13 * radius)

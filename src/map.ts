@@ -11,6 +11,8 @@ import { aboveWater } from './bay-paths'
 import { sunShelter, marinaRail, railStyle, footway } from './promenade'
 import { shelter } from './shelter'
 import { Woodland, warmRoadside } from './woodland'
+import { oldRainTree } from './fig'
+import { heritageRainTree } from './heritage'
 import { Groves, type Greenery } from './groves'
 import { lowerFloor, upperTrim } from './passage-art'
 import type { Passage, PassageRow } from './passages'
@@ -99,11 +101,12 @@ function streetTreeWidth(s: Item, height: number) {
   const h = height / s.s
   if (s.crown) {
     const [radius, kind] = s.crown
+    if (kind === 0 || kind === 10) return ((h < 0.25 ? 0.102 : h < 0.43 ? 0.37 : 1.03) * radius) / s.s
     if (kind >= 10) return ((h > (kind === 13 ? 0.61 : 0.36) ? 1.13 : 0.15) * radius) / s.s
     if (kind === 9) return ((h > 0.386 ? 1.23 : h < 0.12 ? 0.28 : 0.132) * radius) / s.s
     return ((kind >= 7 || h > (kind === 6 ? 0.66 : 0.39) ? 1.22 : 0.092) * radius) / s.s
   }
-  if (s.k === 18 && h < 0.19) return 0.118
+  if (s.k === 18 || s.k === 62) return h < 0.26 ? 0.083 : h < 0.43 ? 0.19 : 0.5
   return h < 0.39 ? 0.067 : 0.4
 }
 const streetKeys = new Set(measured)
@@ -1405,7 +1408,7 @@ export class IslandMap {
           ? 0.085
           : k === 39
             ? 0.13
-            : k === 17 || k === 18 || k === 65
+            : k === 17 || k === 18 || k === 65 || heritageRainTree(s)
               ? streetTreeWidth(s, h + edge)
               : k === 63
                 ? (h + edge > blade(s.stop, s.idx).upper
@@ -1669,6 +1672,7 @@ export class IslandMap {
       const board = s.k === 63 ? blade(s.stop, s.idx) : undefined
       const trim = car ? bodyVariant(s.k, s.id) : 0
       const panel = railStyle(s)
+      const rain = heritageRainTree(s)
       // Keep distant models separate from full-resolution kinds above 99.
       const key =
         s.openedAt !== undefined
@@ -1685,7 +1689,11 @@ export class IslandMap {
                     ? 200 + s.sign
                     : panel
                       ? -5250 - panel - (coarse ? 2 : 0)
-                      : s.k + (coarse ? 3000 : 0)
+                      : rain
+                        ? coarse
+                          ? -5401
+                          : -5400
+                        : s.k + (coarse ? 3000 : 0)
       let m = this.props.get(key)
       if (!m) {
         m =
@@ -1708,9 +1716,11 @@ export class IslandMap {
                               ? poleModel(s.k, false, s.timer, s.school, coarse)
                               : panel
                                 ? marinaRail(panel, coarse)
-                                : coarse
-                                  ? smallModel(s.k)
-                                  : model(s.k),
+                                : rain
+                                  ? oldRainTree(coarse)
+                                  : coarse
+                                    ? smallModel(s.k)
+                                    : model(s.k),
                 mat,
                 // Start small for a sign or one of many small food models.
                 // Far trees and lamps are the only common high-count batches.

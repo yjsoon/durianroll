@@ -11,6 +11,7 @@ import { erp } from './erp'
 import { erpModel } from './erp-art'
 import { cornerArt, cornerSpecs } from './corner-art'
 import { oldTree } from './fig'
+import { rainCanopy } from './park-canopy'
 import { heritageTree, heritageHeight } from './heritage'
 import { poleModel, bridgeModel, streetSpecs } from './crossings'
 import { beacon, crossing, signal, overhead } from './wayfinding'
@@ -28,7 +29,7 @@ import { walker } from './people'
 import { neighbours, wildlife, isRider, isAnimal, firstRider, tuxedo } from './neighbours'
 import { husk } from './durian'
 import * as T from 'three'
-import { Art, white, cream, gold, red, ink, teal, gem, cone, tree } from './art'
+import { Art, white, cream, gold, red, ink, teal, gem, cone, palmTree } from './art'
 export const specs = [
   ['Sweet wrapper', 0.064, 'Don’t litter lah!'],
   ['Chope tissue', 0.105, 'Seat taken!'],
@@ -367,7 +368,7 @@ export function model(k: number) {
       break
     case 17:
     case 18:
-      cache.set(k, tree(k === 17))
+      cache.set(k, k === 17 ? palmTree() : rainCanopy(921, 2, 0.49, false))
       return cache.get(k)!
     case 20:
       a.cyl(0x63787c, 0, 0.481, 0, 0.017, 0.962)
@@ -545,8 +546,9 @@ export function smallModel(k: number) {
     coarse.set(k, canopy)
     return canopy
   } else if (k === 18) {
-    a.box(0x896248, 0, 0.28, 0, 0.054, 0.56, 0.054)
-    a.add(gem, 0x66b848, 0, 0.692, 0, 0.7, 0.578, 0.675)
+    const canopy = rainCanopy(921, 0, 0.49, false)
+    coarse.set(k, canopy)
+    return canopy
   } else if (k === 20) a.box(0x4b626b, 0, 0.5, 0, 0.018, 1, 0.018)
   else if (k === 13) {
     for (const d of [-1, 1]) {

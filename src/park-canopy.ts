@@ -3,6 +3,7 @@
  * Horizontal units are canopy radii, vertical units are tree heights. */
 import * as T from 'three'
 import { Art, mat } from './art'
+import { rainTree } from './swarm/rain-trees'
 import type { Item } from './items'
 
 const stem = new T.CylinderGeometry(0.36, 0.55, 1, 5, 1, true)
@@ -38,18 +39,42 @@ function branch(
   )
 }
 
+// The artist's tree is approximately one unit high *and* one unit in
+// radius. Fit its actual envelope once per batch. Never widen the survey
+// radius or change a pickup threshold to accommodate a different model.
+export function rainCanopy(seed: number, detail: 0 | 1 | 2, radius: number, grove: boolean) {
+  let g: T.BufferGeometry
+  if (detail) g = rainTree(seed, detail === 2 ? 'near' : 'far', grove)
+  else {
+    // A distant umbrella costs 38 faces even when hundreds share a tile.
+    const a = new Art()
+    a.add(stem, 0x714736, 0, 0.371, 0, 0.167, 0.742, 0.167)
+    a.add(spray, 0x418f41, 0, 0.743, 0, 2.21, 0.399, 2.16)
+    a.add(bud, 0x77b93a, 0.069, 0.843, 0.054, 1.7, 0.314, 1.74)
+    g = a.geo()
+  }
+  const pos = g.attributes.position
+  let r2 = 0,
+    h = 0
+  for (let i = 0; i < pos.count; i++) {
+    r2 = Math.max(r2, pos.getX(i) ** 2 + pos.getZ(i) ** 2)
+    h = Math.max(h, pos.getY(i))
+  }
+  const w = radius / Math.sqrt(r2)
+  return g.scale(w, 1 / h, w)
+}
+
 function roadside(a: Art, kind: number, detail: number) {
-  const rain = kind === 10,
-    gold = kind === 11
-  const bark = rain ? 0x80503a : gold ? 0x96573a : 0x7b4737
-  const under = rain ? 0x338650 : gold ? 0x579b37 : 0xc5476b
-  const side = rain ? 0x66b543 : gold ? 0x83bf33 : 0xf27797
-  const sun = rain ? 0x93cf4b : gold ? 0xacd438 : 0xffabbb
-  const crownHeight = rain ? 0.76 : 0.73
-  const depth = rain ? 0.322 : 0.444
-  const trunk = rain ? 0.15 : 0.119
-  const fork = rain ? 0.374 : 0.329
-  const reach = rain ? 0.624 : 0.521
+  const gold = kind === 11
+  const bark = gold ? 0x96573a : 0x7b4737
+  const under = gold ? 0x579b37 : 0xc5476b
+  const side = gold ? 0x83bf33 : 0xf27797
+  const sun = gold ? 0xacd438 : 0xffabbb
+  const crownHeight = 0.73
+  const depth = 0.444
+  const trunk = 0.119
+  const fork = 0.329
+  const reach = 0.521
   branch(a, bark, 0, 0, 0, 0, detail ? fork + 0.059 : crownHeight, trunk)
   if (!detail) {
     a.add(spray, side, 0, crownHeight, 0, 2.44, depth * 1.33, 2.39)
@@ -61,8 +86,7 @@ function roadside(a: Art, kind: number, detail: number) {
       const ang = i * 1.57 + 0.22
       branch(a, bark, ang, 0.15, 0.009, 0.026, 0.111, trunk * 0.72)
     }
-  }
-  if (detail === 2 && !rain) {
+
     // Keep fallen petals in the same batch as the trunk so they clear together.
     for (let i = 0; i < 11; i++) {
       const theta = i * 2.4
@@ -115,7 +139,6 @@ function roadside(a: Art, kind: number, detail: number) {
       angle + 0.052,
       -0.022,
     )
-    if (rain) continue
     // Flowers catch the sun on the outside edge of each branch.
     for (let j = 0; j < 5; j++) {
       const off = (j - 2) * 0.2
@@ -341,6 +364,11 @@ export function parkCanopy(form: number) {
   if (saved) return saved
   const kind = (form % 10) + 10
   const detail = form >= 30 ? 0 : form >= 20 ? 1 : 2
+  if (kind === 10) {
+    const geo = rainCanopy(844, detail, 1, true)
+    cache.set(form, geo)
+    return geo
+  }
   const a = new Art()
   if (kind === 14) casuarina(a, detail)
   else if (kind === 13) palm(a, detail)
@@ -352,7 +380,9 @@ export function parkCanopy(form: number) {
 
 export function parkForm(kind: number, distance: number, d: number, seed: number) {
   if (distance > 119 + (seed % 33) + d * 0.5 || d > 63) return kind + 20
-  if (distance > 38 + (seed % 18) || d > 16) return kind + 10
+  // The ferns and extra leaf sprays only resolve within a few tree heights.
+  const close = kind === 10 ? 24 + (seed % 10) : 38 + (seed % 18)
+  if (distance > close || d > 16) return kind + 10
   return kind
 }
 
@@ -367,7 +397,7 @@ export function parkSpecimen(kind: number) {
 
 export function parkSticker(t: Item) {
   const [r, kind] = t.crown!
-  const mesh = new T.Mesh(parkCanopy(kind + 10), mat)
+  const mesh = new T.Mesh(parkCanopy(kind === 0 ? 20 : kind + 10), mat)
   mesh.scale.set(r / t.s, 1, r / t.s)
   return mesh
 }

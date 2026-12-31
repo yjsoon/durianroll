@@ -62,6 +62,11 @@ export const trees: Item[] = heritage
 export function treeName(t: Item) {
   return t.k === heritageTree ? heritage[t.idx!]?.name : undefined
 }
+export function heritageRainTree(t: Item) {
+  if (t.k !== heritageTree) return false
+  const name = treeName(t)
+  return name === 'Rain Tree' || name === 'Samanea saman'
+}
 // Avoid two separate trunks where the canopy survey has an estimate
 // for an individual tree already listed in the NParks register.
 const treeCells = new Map<number, Item[]>()

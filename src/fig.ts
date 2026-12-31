@@ -1,5 +1,6 @@
 import { Art, gem, ink, pipe, cream } from './art'
 import { mulberry } from './geo'
+import { rainCanopy } from './park-canopy'
 import * as T from 'three'
 
 /** An old tree, with flaring buttresses, branch forks and a two-sided
@@ -76,13 +77,7 @@ export function oldTree(simple = false) {
   a.add(gem, 0x72aa36, 0, 0.814, 0, 0.62, 0.392, 0.59)
   if (!simple) {
     a.add(gem, 0x8fbe38, -0.058, 0.91, 0.042, 0.36, 0.177, 0.395, 1)
-    // Plaque and tiny embossed leaf. The text is shown on the map.
-    a.box(ink, 0, 0.027, 0.074, 0.004, 0.054, 0.004)
-    a.box(cream, 0, 0.052, 0.074, 0.041, 0.027, 0.004)
-    a.box(0x1d7044, 0, 0.052, 0.0763, 0.039, 0.025, 0.001)
-    a.add(gem, 0xb7e354, -0.011, 0.053, 0.0771, 0.009, 0.014, 0.002, 0, -0.55)
-    for (const j of [-1, 0, 1])
-      a.box(cream, 0.006, 0.052 + j * 0.004, 0.07725, j === 1 ? 0.018 : 0.014, 0.00165, 0.0005)
+    plaque(a)
   }
   const g = a.geo()
   g.computeBoundingBox()
@@ -90,4 +85,26 @@ export function oldTree(simple = false) {
   g.scale(1, 1 / max.y, 1)
   g.computeBoundingBox()
   return g
+}
+
+function plaque(a: Art) {
+  // Plaque and tiny embossed leaf. The text is shown on the map.
+  a.box(ink, 0, 0.027, 0.074, 0.004, 0.054, 0.004)
+  a.box(cream, 0, 0.052, 0.074, 0.041, 0.027, 0.004)
+  a.box(0x1d7044, 0, 0.052, 0.0763, 0.039, 0.025, 0.001)
+  a.add(gem, 0xb7e354, -0.011, 0.053, 0.0771, 0.009, 0.014, 0.002, 0, -0.55)
+  for (const j of [-1, 0, 1])
+    a.box(cream, 0.006, 0.052 + j * 0.004, 0.07725, j === 1 ? 0.018 : 0.014, 0.00165, 0.0005)
+}
+
+const rains: T.BufferGeometry[] = []
+export function oldRainTree(simple = false) {
+  const i = Number(simple)
+  if (rains[i]) return rains[i]
+  const tree = rainCanopy(216, simple ? 1 : 2, 0.5, simple)
+  if (simple) return (rains[i] = tree)
+  const a = new Art()
+  a.add(tree, 0xffffff, 0, 0, 0)
+  plaque(a)
+  return (rains[i] = a.geo())
 }
