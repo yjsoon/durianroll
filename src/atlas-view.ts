@@ -1,3 +1,4 @@
+import { teaWays } from './after-school'
 import { blockId, flatName, type Flat } from './housing'
 import { ionVisit } from './orchard'
 import { malls } from './malls'
@@ -31,6 +32,7 @@ type Kind =
   | 'tree'
   | 'monument'
   | 'sign'
+  | 'terrace'
   | 'shop'
   | 'block'
   | 'road'
@@ -96,6 +98,7 @@ const colors: Record<Kind, string> = {
   rail: '#a44379',
   tree: '#3f842b',
   monument: '#954027',
+  terrace: '#0e7972',
   shop: '#8754ae',
   block: '#c34935',
   sign: '#067352',
@@ -400,6 +403,22 @@ export class AtlasView {
         (kind === 'all' || kind === t.kind || (kind === 'landmark' && t.name === ionVisit.name)) &&
         matches(t.words ?? t.name.toLowerCase()),
     )
+    if (!g.sea && g.rows && (kind === 'terrace' || (kind === 'all' && query.trim().length >= 2))) {
+      for (const [name, x, z, yaw, id] of teaWays) {
+        const h = g.rows.byIndex.get(id)
+        if (!h || !matches((name + ' ' + h.district + ' shophouses five-foot way kueh').toLowerCase()))
+          continue
+        found.push({
+          kind: 'terrace',
+          name,
+          x,
+          z,
+          yaw,
+          landing: [x, z],
+          note: 'Five-foot way · ' + (g.taken.buildings[id] ? 'Already rolled up' : 'Kueh trail'),
+        })
+      }
+    }
     if ((kind === 'sign' || (query.trim().length >= 2 && kind === 'all')) && g.corners) {
       // Keep one result per street, with the nearest legible sign.
       const closest = new Map<string, Destination>()
@@ -676,6 +695,7 @@ export class AtlasView {
     if (
       this.chosen?.kind === 'road' ||
       this.chosen?.kind === 'sign' ||
+      this.chosen?.kind === 'terrace' ||
       this.chosen?.kind === 'shop' ||
       this.chosen?.kind === 'block'
     )

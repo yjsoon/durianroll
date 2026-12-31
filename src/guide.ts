@@ -67,6 +67,10 @@ const localNames: [string, number, number, number][] = [
 ]
 export function place(g: Game) {
   if (g.won) return 'Singapore'
+  if (!g.sea && g.underLink?.source.startsWith('five/')) {
+    const home = g.rows?.byIndex.get(Number(g.underLink.source.slice(5)))
+    if (home?.street) return home.street
+  }
   if (!g.sea && g.underBlock) return 'Blk ' + g.underBlock.home[1] + ' · Void deck'
   // A radius around Jewel spills into residential Tampines and Pasir Ris.
   // Use the URA subzone for the airport before choosing a street label.

@@ -39,6 +39,7 @@ if (!mode) {
     'port',
     'faber',
     'sentosa',
+    'kueh',
     'hoops',
     'football',
     'slide',
@@ -105,6 +106,7 @@ if (
     'port',
     'faber',
     'sentosa',
+    'kueh',
     'hoops',
     'football',
     'slide',
@@ -228,7 +230,7 @@ const initialQuery =
                             : mode === 'freeRoll'
                               ? '?pace=free'
                               : ''
-const afterSchool = ['hoops', 'football', 'slide'].includes(mode)
+const afterSchool = ['kueh', 'hoops', 'football', 'slide'].includes(mode)
 const rideMode = ['faber', 'sentosa'].includes(mode)
 const query = rideMode ? '?cable=' + mode : afterSchool ? '?play=' + mode : initialQuery
 let changed = ''
@@ -797,6 +799,14 @@ if (mode === 'roads') {
     action('Back to map')
     assert.deepEqual([g.x, g.z, g.d, g.count, g.elapsed], before)
   }
+  action('Shophouses')
+  const rowsQuery = $('atlasSearch')
+  rowsQuery.value = 'Joo Chiat Road'
+  rowsQuery.oninput()
+  const row = $('placeMatches').querySelector('button')
+  assert(row?.textContent.includes('Kueh trail'))
+  row.click()
+  assert.match($('selection').textContent, /Five-foot way/)
   action('Malls')
   const mallSearch = $('atlasSearch')
   for (const [q, first] of [
@@ -1075,6 +1085,48 @@ if (rideMode) {
     ride.line.title,
     'touch, pause, arrows, ' + g.count + ' bells, personal best, haul and save isolation passed',
   )
+  process.exit(0)
+}
+if (mode === 'kueh') {
+  const g = game!
+  const a = g.afterSchool!
+  assert(g.outing && a.item && !g.countdown && !g.indoors)
+  assert(!g.eligible(a.item))
+  assert.equal($('timer').querySelectorAll('i').length, 5)
+  assert.match($('target').textContent, /Ang ku kueh/)
+  key('keydown', 'KeyW')
+  key('keydown', 'ShiftLeft')
+  for (let i = 0; i < 160 && !a.ready; i++) await step(1, 1000 / 18)
+  key('keyup', 'KeyW')
+  await step(3)
+  assert(a.ready && !a.done)
+  assert(!a.boxed && g.eligible(a.item))
+  assert.equal($('timer').querySelectorAll('i.packed').length, 4)
+  assert.match($('target').textContent, /turn/i)
+  const clock = g.elapsed
+  $('pause').click()
+  await step(15, 40)
+  assert.equal(g.elapsed, clock)
+  action('Resume')
+  key('keydown', 'KeyT')
+  await step(9, 1000 / 30)
+  key('keyup', 'KeyT')
+  assert.match($('target').textContent, /Kueh box/)
+  key('keydown', 'KeyW')
+  key('keydown', 'ShiftLeft')
+  for (let i = 0; i < 160 && !a.done; i++) await step(1, 1000 / 18)
+  key('keyup', 'ShiftLeft')
+  key('keyup', 'KeyW')
+  await step(3)
+  assert(a.done && a.boxed)
+  assert(g.taken.has(a.item.id) && g.points >= 750)
+  assert.match($('timer').textContent, /Dabao/)
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert.equal(g.sets.count, 1)
+  console.log('Dabao +750, 4 flavours and the box', g.elapsed, g.points, g.d)
+  $('pause').click()
+  action('Back to my roll')
+  assert(changed && !changed.includes('play'))
   process.exit(0)
 }
 if (afterSchool) {

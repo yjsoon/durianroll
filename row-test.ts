@@ -12,7 +12,7 @@ import { Game, ring, type Chunk } from './src/game'
 import { centroid, inPoly } from './src/geo'
 import { polygon } from './src/contact'
 import { RowHouses, streetWall, walkingLimit } from './src/rows'
-import { firstKueh, pastries } from './src/kueh'
+import { dabao, firstKueh, pastries } from './src/kueh'
 import { model, smallModel, specs } from './src/props'
 import { sets } from './src/sets'
 
@@ -132,7 +132,7 @@ for (const [i, h] of rows.byIndex) {
   for (const t of things) {
     assert(!goods.has(t.id))
     goods.add(t.id)
-    if (t.k >= firstKueh) flavours.add(t.name)
+    if (t.k >= firstKueh && t.k < dabao) flavours.add(t.name)
     assert(inPoly(t.x, t.z, outline))
     assert(
       p.parts.every((a) => polygon(t.x, t.z, a.wall, 0).distance >= 0.59),
@@ -158,6 +158,10 @@ for (const [i, h] of rows.byIndex) {
     assert(g.d > walkingLimit)
     g.d = 0.6
     g.taken.delete(t.id)
+    if (t.k === dabao) {
+      assert(!g.eligible(t))
+      g.d = 0.72
+    }
     g.contact(t)
     assert(g.taken.has(t.id), 'missed ' + t.id)
   }

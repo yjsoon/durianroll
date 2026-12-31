@@ -37,6 +37,7 @@ export type Exhibit = {
 type Entry = { exhibit: Exhibit; known: boolean; threshold: string }
 
 const stories: Record<number, string> = {
+  97: 'Four colours under a paper lid, tied up for the trip home. Pick up the box in the Kueh run on Joo Chiat Road.',
   93: 'A rainbow of nine steamed layers on a banana leaf. Roll under the five-foot ways along Joo Chiat Road.',
   94: 'Red tortoise cake with a stamped shell and a soft filling. Look by the pillars on Pagoda Street.',
   95: 'Coconut on the outside, a burst of palm sugar inside. Look for a little green cluster in the shade of a shophouse.',

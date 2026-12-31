@@ -2,6 +2,7 @@ import * as T from 'three'
 import { clamp, smooth } from './geo'
 import type { Game } from './game'
 import { hallLocal, hallFloor, heading } from './market'
+import { tileLevel } from './rows'
 import { pitchAt } from './road-level'
 
 // A little ambient occlusion reads better than a second, hard-edged
@@ -61,7 +62,15 @@ export class Grounding {
     const arch = hall ? hallFloor(u) : g.highwayY
     // All ordinary props share a grade measured from the local footway.
     // The tile surface is at +63 mm and the raised ramp ribs at +94 mm.
-    const base = hall ? 0.063 : g.carriage ? 0.022 : g.underBlock ? 0.082 : 0.039
+    const base = g.underLink?.source.startsWith('five/')
+      ? tileLevel
+      : hall
+        ? 0.063
+        : g.carriage
+          ? 0.022
+          : g.underBlock
+            ? 0.082
+            : 0.039
     const relief = slope ? smooth(34.17, 35.14, u) * smooth(46.72, 45.92, u) : 0
     const radius = wet
       ? 0.85

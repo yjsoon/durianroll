@@ -3,7 +3,7 @@ import { area, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import type { Game } from './game'
 import type { PassageRow } from './passages'
-import { firstKueh, pastries } from './kueh'
+import { firstKueh, pastries, dabao } from './kueh'
 
 // Building ID, district, street, flags (overlap / trading area),
 // front roof depth in decimetres, exposed walls, lower floor contours.
@@ -92,6 +92,9 @@ export class RowHouses {
           t.table = 'b' + i
           out.push(t)
         }
+        // One small parcel at the shop entrance. Roll over it at the
+        // start, turn back at 72 cm. It is there in ordinary rolls too.
+        if (i === 108523 && !j) add(2, u - 1.066, 1.354, dabao)
         add(0, u, 1.34, firstKueh + (seed % pastries.length))
         if (seed % 4 === 1) add(1, u - 0.91, 1.61, [2, 24, 27][seed % 3])
       }

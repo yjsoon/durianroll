@@ -51,7 +51,8 @@ export class MatchView {
   }
   update(g: Game, dt: number, clock: number) {
     const match = g.play
-    this.root.visible = !g.indoors && g.d <= 12.25 && !g.sea && !g.tunnel && !!match.balls.length
+    const tea = g.afterSchool?.name === 'kueh' && !!g.afterSchool.focus
+    this.root.visible = !g.indoors && g.d <= 12.25 && !g.sea && !g.tunnel && (!!match.balls.length || tea)
     if (!this.root.visible) {
       this.extra = this.pitch = 0
       return
@@ -79,12 +80,12 @@ export class MatchView {
       target &&
       !a.done &&
       !match.moving.has(target.id) &&
-      isMatchBall(a.site.k) &&
+      (isMatchBall(a.site.k) || tea) &&
       Math.hypot(g.x - target.x, g.z - target.z) < 30
     ) {
       focus.visible = true
-      focus.position.set(target.x, 0.03, target.z)
-      focus.scale.setScalar(1 + 0.1 * Math.sin(clock * 6))
+      focus.position.set(target.x, tea ? 0.078 : 0.03, target.z)
+      focus.scale.setScalar((tea ? 0.805 : 1) * (1 + (g.steady ? 0 : 0.1 * Math.sin(clock * 6))))
       focus.material.color.setHex(a.ready ? 0x6bffbe : 0xffed40)
       if (a.scored && !a.ready) near = 0.94
     }
@@ -164,7 +165,10 @@ export class MatchView {
       const t = now - match.kicked
       loft = Math.max(loft, smooth(0.01, 0.27, t) * smooth(1.71, 1.4, t))
     }
-    const goalPitch = near * (g.steady ? 0.189 : following ? 0.58 : 0.196) * (1 - loft) - loft * 0.221
+    const goalPitch =
+      tea && target && g.d < 1.61 && Math.hypot(g.x - target.x, g.z - target.z) < 36
+        ? 0.306
+        : near * (g.steady ? 0.189 : following ? 0.58 : 0.196) * (1 - loft) - loft * 0.221
     const f = !dt || !g.moving ? 1 : 1 - Math.exp(-dt * (loft > 0 ? 15 : 5.5))
     this.pitch += (goalPitch - this.pitch) * f
     this.extra += (loft * 0.065 + near * 0.033 - this.extra) * f

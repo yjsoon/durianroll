@@ -1,3 +1,4 @@
+import { dabao, firstKueh } from './kueh'
 import * as T from 'three'
 import { gold, cream, white, ink, Art } from './art'
 import { isSite, souvenirKey } from './districts'
@@ -40,7 +41,7 @@ export function initialSize(t: Item, d: number) {
     return clamp((t.s / d) * 1.68, 0.208, 0.361)
   return clamp((t.s / d) * 1.57, 0.177, 0.337)
 }
-const flat = new Set([0, 1, 3, 12, 22, 25, 26, 28, 37, 42, 43])
+const flat = new Set([93, 94, 95, 96, 97, 0, 1, 3, 12, 22, 25, 26, 28, 37, 42, 43])
 const favorite = new Set([1, 2, 6, 9, 10, 13, 15, 17, 19, 24, 45, 48, -6, -7, -8, -9, -10, -11])
 // Limit repetition of signs, trees and railings, without continually
 // evicting the small pickups players watched land a second ago.
@@ -177,7 +178,21 @@ export function landing(
   obj.userData.direction = obj.position.clone()
   const long = t.k === -12 || t.k === -8 || t.k === -7 || t.k === 19
   obj.position.multiplyScalar(
-    t.k === -3 ? 0.627 : t.k === -9 ? 0.597 : long ? 0.563 : t.k === -15 ? 0.55 : t.k === -1 ? 0.515 : 0.531,
+    t.k >= 0 && t.s < 0.4
+      ? t.k >= firstKueh && t.k <= dabao
+        ? 0.47
+        : 0.503
+      : t.k === -3
+        ? 0.627
+        : t.k === -9
+          ? 0.597
+          : long
+            ? 0.563
+            : t.k === -15
+              ? 0.55
+              : t.k === -1
+                ? 0.515
+                : 0.531,
   )
   obj.quaternion.setFromUnitVectors(up, obj.userData.direction)
   obj.rotateY(t.yaw + rand() * 0.7)
@@ -240,7 +255,10 @@ export function positionCargo(
     const ground = winning || held ? 1 : smooth(-1, -0.678, y)
     if (!a.seat) a.seat = o.position.clone()
     const spring = shake ? shake * (0.44 + 0.55 * Math.sin(a.direction.x * 4.3 + a.direction.z * 3)) : 0
-    o.position.copy(a.seat).multiplyScalar(1 + spring)
+    // A wrapper, kopi or kueh must stay nestled among spikes during
+    // the little loads and rebounds, even with a sparse first layer.
+    const small = it.k >= 0 && it.s < 0.4
+    o.position.copy(a.seat).multiplyScalar(1 + (small ? Math.min(0.055, spring) : spring))
     if (ground < 1) o.position.multiplyScalar(0.847 + ground * 0.153)
     const base =
       it.k === -3

@@ -1,4 +1,4 @@
-import { kueh, firstKueh, pastries } from './kueh'
+import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
 import { produce, pomelo, wholeFruit } from './fruit'
 import { outside, yardModel } from './playground'
 import { erp } from './erp'
@@ -79,6 +79,7 @@ export const specs = [
   ['Golden bell', 0.51, 'Left side, steady!'],
   ['Jade bell', 0.51, 'Right on time!'],
   ...pastries,
+  giftBox,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -88,8 +89,8 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
-  if (k >= firstKueh && k < firstKueh + pastries.length) {
-    const made = kueh(k)
+  if (k >= firstKueh && k <= dabao) {
+    const made = k === dabao ? takeaway() : kueh(k)
     cache.set(k, made)
     return made
   }
@@ -376,8 +377,8 @@ export function smallModel(k: number) {
   if (roadVehicle(k)) return roadModel(k, 0, true)
   const found = coarse.get(k)
   if (found) return found
-  if (k >= firstKueh && k < firstKueh + pastries.length) {
-    const made = kueh(k, true)
+  if (k >= firstKueh && k <= dabao) {
+    const made = k === dabao ? takeaway(true) : kueh(k, true)
     coarse.set(k, made)
     return made
   }

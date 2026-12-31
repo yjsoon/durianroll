@@ -2137,3 +2137,37 @@ button.geocard {
   #hud.cable #location {display:none}
   #wires { bottom: 21px }
 }
+
+#timer.fixture[data-tray] {
+  background:var(--navy);
+  gap:7px;
+  padding:4px 7px 4px 12px;
+  line-height:1.04;
+  color:white;
+  border:1px solid #fffc;
+}
+.tea-tray {
+ display:flex;
+ gap:3px;
+}
+.tea-tray i.thumb {
+  width:29px;
+  height:29px;
+  box-sizing:border-box;
+  background-color:#eadfcf;
+  filter:grayscale(1);
+  opacity:.69;
+  box-shadow:inset 0 0 0 2px #fff7;
+}
+.tea-tray i.thumb.packed {
+  box-shadow:inset 0 0 0 2px #ffe481;
+  background-color:#fff6cd;
+  filter:none;
+  opacity:1;
+}
+.tea-tray i:last-child {margin-left:3px}
+@media(max-width:640px),(max-height:510px) {
+  #timer.fixture[data-tray] {font-size:12px;padding:4px 6px;max-width:53vw;gap:4px}
+  .tea-tray {gap:1px}
+  .tea-tray i.thumb {width:clamp(16px,5.2vw,24px);height:clamp(16px,5.2vw,24px)}
+}

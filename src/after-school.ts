@@ -1,9 +1,17 @@
+import { dabao, firstKueh, pastries } from './kueh'
+import ways from './tea-ways.json'
 import { makeProp, type Item } from './items'
 import type { Game } from './game'
 
+export const teaWays = ways as [street: string, x: number, z: number, yaw: number, id: number][]
+const [street, teaX, teaZ, bearing, first] = teaWays.find(([name]) => name === 'Joo Chiat Road')!
+const sweets = [first, 108550, 108581, 108644]
+export const parcelId = 'kueh/' + first + '/0/2'
+const sprint = 20
 // These are the actual centres of fixtures in the estate tiles, not extra
 // balls. The replayable starts are lined up for a first shot on either input.
 export const sessions = {
+  kueh: { title: 'Kueh run', area: street, k: dabao, x: teaX, z: teaZ, toX: 0, toZ: 0 },
   hoops: {
     title: 'Shoot hoops',
     area: 'Tiong Bahru',
@@ -42,13 +50,28 @@ export class AfterSchool {
   item?: Item
   collected = 0
 
+  flavours = 0
+  boxed = false
+  private turned = false
+  private tries = -1
+  private bites: Item[] = []
   constructor(readonly name: Session) {
     const s = (this.site = sessions[name])
+    if (name === 'kueh') {
+      this.start = { x: s.x, z: s.z, d: 0.6, yaw: bearing, hall: false }
+      return
+    }
     const yaw = s.k === 72 ? Math.PI / 2 + 1.537 : Math.atan2(s.toX - s.x, s.z - s.toZ)
     const d = s.k === 72 ? 3.48 : 2.58
     this.start = { x: s.x - d * Math.sin(yaw), z: s.z + d * Math.cos(yaw), d: 0.6, yaw, hall: false }
   }
   bind(g: Game) {
+    if (this.name === 'kueh') {
+      this.item = g.items.find((t) => t.id === parcelId)
+      this.bites = sweets.map((id) => g.items.find((t) => t.id === 'kueh/' + id + '/0/0')!).filter(Boolean)
+      this.focus = this.bites[0]
+      return !!this.item && this.bites.length === pastries.length
+    }
     const s = this.site
     this.focus = this.item = g.items.find((t) => t.k === s.k && Math.hypot(t.x - s.x, t.z - s.z) < 0.15)
     return (
@@ -68,11 +91,14 @@ export class AfterSchool {
     if (this.focus === before) this.focus = fresh
   }
   get intro() {
+    if (this.name === 'kueh') return 'Roll up four kinds of kueh, then come back for the box!'
     return this.name === 'slide'
       ? 'Roll up the steps. Let go at the top of the chute!'
       : 'Roll straight into the ball to shoot. Then grab the snacks!'
   }
   get brief() {
+    if (this.name === 'kueh' && !this.done)
+      return 'Roll straight down the tiled path for all four kinds of kueh. Turn back to collect the pink box by the first shop for 500 points. Finish in 20 seconds for 250 more.'
     if (this.missed) return 'You outgrew the ball. Try again for a chance to score!'
     if (this.done) return 'Nice one! Keep exploring or try another outing.'
     if (this.name === 'slide') return 'Roll up the steps. The rails guide you down the slide.'
@@ -83,6 +109,12 @@ export class AfterSchool {
     )
   }
   get status() {
+    if (this.name === 'kueh')
+      return this.done
+        ? 'Dabao! · ' + this.completed.toFixed(1) + 's'
+        : this.ready
+          ? 'Get the box!'
+          : 'Kueh · ' + this.collected + '/4'
     return (
       this.site.title +
       ' · ' +
@@ -139,6 +171,33 @@ export class AfterSchool {
     if (g.items !== g.stock) g.items.push(...this.snacks)
     g.message('Shiok! +500 · Snacks on the sideline')
   }
+  private pack(g: Game, t: Item) {
+    if (this.tries === g.count) return
+    this.tries = g.count
+    let missing: Item | undefined
+    for (const food of this.bites) {
+      const bit = 1 << (food.k - firstKueh)
+      if (g.book.has(food.name)) {
+        if (!(this.flavours & bit)) this.collected++
+        this.flavours |= bit
+      } else if (!missing) missing = food
+    }
+    this.boxed = g.taken.has(t.id)
+    this.ready = !missing
+    this.focus = missing ?? t
+    if (!missing && this.boxed) {
+      this.done = true
+      this.completed = g.elapsed
+      this.focus = undefined
+      const score = 500 + (g.elapsed <= sprint + 1e-7 ? 250 : 0)
+      g.points += score
+      this.finish = 'Dabao! +' + score
+      g.message((score > 500 ? 'Under 20s! ' : '') + this.finish)
+    } else if (!missing && !this.turned) {
+      this.turned = true
+      g.message('Turn back for the pink box!')
+    }
+  }
   update(g: Game) {
     if (this.done) {
       this.focus = undefined
@@ -146,6 +205,7 @@ export class AfterSchool {
     }
     const t = this.item
     if (!t) return
+    if (this.name === 'kueh') return this.pack(g, t)
     if (this.name === 'slide') {
       if (g.slide.thrill > 0 && g.slide.riding?.id === t.id) {
         this.done = true
@@ -189,7 +249,16 @@ export class AfterSchool {
       x: t.x,
       z: t.z,
       id: t.id,
-      name: this.name === 'slide' ? 'Steps' : !this.scored ? 'Shoot' : this.ready ? 'Match ball' : t.name,
+      name:
+        this.name === 'kueh'
+          ? t.name
+          : this.name === 'slide'
+            ? 'Steps'
+            : !this.scored
+              ? 'Shoot'
+              : this.ready
+                ? 'Match ball'
+                : t.name,
     }
   }
 }

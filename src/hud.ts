@@ -1,4 +1,6 @@
 import { cableLines } from './ropeway'
+import { pastries, giftBox } from './kueh'
+import { walkingLimit } from './rows'
 import { sessions, type Session } from './after-school'
 import { freePass, passTone } from './erp'
 import { Directions } from './directions'
@@ -541,7 +543,36 @@ export class Hud {
       const board = el('timer')
       board.classList.toggle('won', !!playing && yard.done && !yard.missed)
       board.classList.add('fixture')
-      board.textContent = playing ? yard.status : ''
+      if (playing && yard.name === 'kueh' && !yard.done) {
+        // Rebuild the five tiny pictures only on a new flavour or box.
+        const stamp = yard.flavours + (yard.boxed ? 16 : 0)
+        if (board.dataset.tray !== String(stamp)) {
+          board.dataset.tray = String(stamp)
+          board.innerHTML =
+            '<span>' +
+            yard.status +
+            '</span><span class="tea-tray">' +
+            [...pastries, giftBox]
+              .map(([name], j) => {
+                const had = !!(stamp & (1 << j))
+                return (
+                  '<i class="thumb' +
+                  (had ? ' packed' : '') +
+                  '" role="img" aria-label="' +
+                  name +
+                  (had ? ' collected' : ' missing') +
+                  '" style="' +
+                  badgeStyle(name) +
+                  '"></i>'
+                )
+              })
+              .join('') +
+            '</span>'
+        }
+      } else {
+        if (board.dataset.tray !== undefined) delete board.dataset.tray
+        board.textContent = playing ? yard.status : ''
+      }
     }
     const target = el('target')
     if (this.course) {
@@ -587,17 +618,26 @@ export class Hud {
       const shot = g.play.last
       const flying = shot && shot.item.id === yard.item?.id && g.play.moving.has(shot.item.id) && !yard.scored
       const stage =
-        yard.name === 'slide'
-          ? 'Roll straight up'
-          : yard.scored && g.elapsed - g.play.scored < 1.04 && !yard.ready
-            ? '+500 · Get snacks'
-            : flying
-              ? 'Watch the shot!'
-              : yard.scored
-                ? ''
-                : g.elapsed - g.play.kicked < 4.6
-                  ? 'Try again'
-                  : 'Roll into the ball'
+        yard.name === 'kueh'
+          ? yard.ready
+            ? yard.focus &&
+              (yard.focus.x - g.x) * Math.sin(g.yaw) - (yard.focus.z - g.z) * Math.cos(g.yaw) < -0.18
+              ? 'ontouchstart' in window
+                ? 'Double-tap right to turn'
+                : 'Tap T to turn'
+              : ''
+            : ''
+          : yard.name === 'slide'
+            ? 'Roll straight up'
+            : yard.scored && g.elapsed - g.play.scored < 1.04 && !yard.ready
+              ? '+500 · Get snacks'
+              : flying
+                ? 'Watch the shot!'
+                : yard.scored
+                  ? ''
+                  : g.elapsed - g.play.kicked < 4.6
+                    ? 'Try again'
+                    : 'Roll into the ball'
       if (stage && !yard.done) {
         target.hidden = false
         target.textContent = stage
@@ -960,8 +1000,9 @@ export class Hud {
       const distance = format(Math.hypot(g.x - x, g.z - z))
       const cancel = this.course?.name === name && this.course.x === x
       const highway = place.route !== undefined ? g.express?.all[place.route] : undefined
-      const limit = highway && highway.span(place.metres ?? 0).grade < 0 ? 4.5 : 6.3
-      const large = highway && g.d > limit
+      const limit =
+        kind === 'terrace' ? walkingLimit : highway && highway.span(place.metres ?? 0).grade < 0 ? 4.5 : 6.3
+      const large = (kind === 'terrace' || highway) && g.d > limit
       const link = place.roadKey && !g.trial ? roadLink(location.href, place) : undefined
       const go = !large && !g.sea && !g.trial && g.showcase === 0
       card.innerHTML =
@@ -1042,9 +1083,11 @@ export class Hud {
         input.placeholder =
           kind === 'road'
             ? 'PIE, CTE Exit 2 or Orchard Rd'
-            : kind === 'mall'
-              ? 'Tangs, Bugis+ or Jurong Point'
-              : 'Place, road or postal code'
+            : kind === 'terrace'
+              ? 'Joo Chiat Road or Pagoda Street'
+              : kind === 'mall'
+                ? 'Tangs, Bugis+ or Jurong Point'
+                : 'Place, road or postal code'
         if (output.hidden) return
         if ((kind === 'block' || kind === 'deck') && !this.map.housing) {
           output.textContent = 'Loading block addresses…'
@@ -1152,7 +1195,7 @@ export class Hud {
       )
     const seePile = () => action('On my durian', () => this.show('haul'), 'pile-link')
     const school = () =>
-      action('<b>After school</b><span>Courts & slide</span>', () => this.show('school'), 'split')
+      action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
       fresh = () => this.restart()
     if (cable && (which === 'pause' || which === 'result')) {
@@ -1339,7 +1382,7 @@ export class Hud {
     } else if (which === 'school') {
       title = 'After school'
       body =
-        '<p>Start at 60 cm. Score a basket or a goal, follow the snacks, then scoop up the same ball. Or try the slide behind Tiong Bahru Market. Your main roll stays saved.</p>' +
+        '<p>Try the kueh run under the shophouses, score on a court or ride the slide behind Tiong Bahru Market. Your main roll stays saved.</p>' +
         (Object.keys(sessions) as Session[])
           .map((key) => {
             const { title, area, k } = sessions[key]
@@ -1349,7 +1392,7 @@ export class Hud {
                 '</b><span>' +
                 area +
                 ' · ' +
-                (k === 72 ? 'Blk 49' : k === 78 ? '98 cm' : '88 cm') +
+                (key === 'kueh' ? '4 flavours' : k === 72 ? 'Blk 49' : k === 78 ? '98 cm' : '88 cm') +
                 '</span>',
               () => this.switchMode(key),
               'split',
@@ -1711,7 +1754,7 @@ export class Hud {
           ? ''
           : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span><span>Heritage tree</span><span>Monument</span><span>Expressway</span><span>Tunnel</span></div>' +
             '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Place, road or postal code">' +
-            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="mall">Malls</button><button data-places="shop">Shops</button><button data-places="sign">Signs</button></div>' +
+            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="mall">Malls</button><button data-places="shop">Shops</button><button data-places="terrace">Shophouses</button><button data-places="sign">Signs</button></div>' +
             '<div id="placeMatches" hidden></div>') +
         '<p class="mapHint">' +
         (disabled

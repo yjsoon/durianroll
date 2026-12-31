@@ -39,6 +39,7 @@
     "test-estates": "node --import tsx estate-test.ts",
     "test-housing": "node --import tsx housing-test.ts",
     "paint-rows": "node --import tsx paint-rows.ts",
+    "test-tea": "node --import tsx tea-test.ts",
     "test-rows": "node --import tsx row-test.ts",
     "test-shops": "node --import tsx shopfront-test.ts",
     "test-corners": "node --import tsx corner-test.ts",
