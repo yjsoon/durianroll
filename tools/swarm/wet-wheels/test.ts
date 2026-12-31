@@ -48,6 +48,7 @@ const cup = dip(2, 0.14, 0, 2),
 const edge = dip(28, 0.39, Math.PI / 2, 2),
   slow = dip(28, 0.39, 0, 0.6),
   ship = dip(-12, 0.5, 0, 2)
+assert.deepEqual(dip(2, 0.002, 0, 2), { strike: 0, draining: 0 }, 'souvenir displaced a bay')
 assert(cup.strike > 0 && bike.strike > cup.strike)
 assert(panel.strike > edge.strike && panel.strike > slow.strike)
 assert(ship.draining > bike.draining && ship.draining > panel.draining)

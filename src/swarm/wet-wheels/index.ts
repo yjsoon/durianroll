@@ -43,6 +43,7 @@ export class WetWheels {
     this.mesh.geometry.setDrawRange(0, 0)
     this.time = this.soaked = this.hit = -10
     this.history = new WeakMap()
+    this.random = mulberry(737)
     this.ring = this.print = this.bead = 0
     for (const pool of [this.beads, this.rings, this.prints]) for (const p of pool) p.at = -10
   }
@@ -52,6 +53,11 @@ export class WetWheels {
   // rather than traversing limbs, individual spokes or GPU pile batches.
   private sample(g: Game, obj: T.Object3D, d: number, level: number, floor: number, dt: number) {
     const it = obj.userData.item as Item
+    // Old keepsakes are deliberately enlarged on the peel. A coffee cup
+    // cannot displace a bay full of water. Skip physically tiny loads before
+    // querying the shoreline so the newest islands get the splash budget.
+    const span = Math.min(0.25, it.s / d)
+    if (span < 0.009) return 0
     const hull = it.k === ship
     const panel = it.k === 28 || it.k === 139 || it.k === 151 || it.sign !== undefined
     const m = this.pose.elements
@@ -76,7 +82,6 @@ export class WetWheels {
       g.waterContact && low < (p.immersed ? 0.013 : -0.007) * d && g.buoyancy!.shore.contactAt(g, x, z)
     // Physical volume is based on the original span, not the minimum
     // display size of a souvenir. Broadside slap adds a swept sheet.
-    const span = Math.min(0.25, it.s / d)
     const face = clamp(Math.abs(m[5]) / size, 0, 1)
     const volume = (4 * span) ** 3 * (hull ? 1.5 : it.k === 13 ? 0.42 : panel ? 0.22 : 0.72)
     const slap = panel ? (4 * span * face) ** 2 : 0
@@ -119,7 +124,7 @@ export class WetWheels {
     r.x = x
     r.y = y + 0.012 * d
     r.z = z
-    r.r = d * (0.17 + 0.42 * Math.sqrt(force))
+    r.r = d * (0.058 + 0.48 * Math.sqrt(force))
     r.at = t
     this.budget--
     const n = Math.round(force * (this.lite ? 8 : 16))
@@ -299,7 +304,10 @@ export class WetWheels {
         const x = radius * Math.cos(a),
           z = radius * Math.sin(a)
         const rise = y + curl * d * (0.046 + 0.14 * speed + 0.064 * load)
-        const width = curl * (0.069 + 0.09 * speed)
+        // Drop the taper into the water before each trailing tip. Split
+        // the outline into foam flecks rather than two solid white arcs.
+        const fleck = 0.5 + 0.5 * Math.sin(i * 2.47 + side + 4.2 * g.streetTime)
+        const width = curl * (0.042 + 0.077 * speed) * (0.57 + fleck * 0.43)
         if (i) {
           this.foam.band(
             g.x,
@@ -316,7 +324,7 @@ export class WetWheels {
             z,
             x * width,
             z * width,
-            0.96,
+            (0.54 + 0.42 * fleck) * smooth(0, 0.4, curl),
             true,
           )
           this.foam.band(
@@ -334,7 +342,7 @@ export class WetWheels {
             z * 0.78,
             x * 0.22,
             z * 0.22,
-            0.62,
+            0.52 * curl,
           )
         }
         u = x
