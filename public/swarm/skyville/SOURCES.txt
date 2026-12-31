@@ -28,3 +28,28 @@ WOHA and DesignSingapore describe different track lengths (300/400 m);
 the game models a short section, not a measured lap. We estimate 3 m
 per level. Wings, foreground streets, planting, paths, labels, deck
 dimensions and the three express lifts are invented for the game.
+
+Neighbourhood detail
+The same local /map/-3_-1.bin and /map/sky.bin supply the nearby
+facade classes, named road segments and tree samples. We rotate into
+the block's local frame and round to metres. The public survey keeps
+201 segments within 450 m and 142 tree samples 45–225 m from Block 87.
+The foreground drop-off, shelters, moving traffic and planting are
+illustrative. The bus does not represent a scheduled service.
+
+Contains information from HDB Property Information and HDB Existing
+Building accessed on 30 December 2026 via data.gov.sg, made available
+under the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+See /map/HDB.txt for address matching and source links.
+
+The vegetation samples are estimates adapted from Fly Around SG,
+with canopy and land-cover inputs under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+High Resolution Canopy Height Maps, Meta and World Resources Institute,
+2024. Source imagery © 2016 Maxar. Accessed 23 December 2026.
+https://registry.opendata.aws/dataforgood-fb-forests/
+ESA WorldCover 10 m 2021 v200, Zanaga et al. © ESA WorldCover project 2021.
+Contains modified Copernicus Sentinel data (2021) processed by the ESA
+WorldCover consortium, including forest and mangrove classes.
+https://doi.org/10.5281/zenodo.7254221

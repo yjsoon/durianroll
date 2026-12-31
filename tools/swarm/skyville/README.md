@@ -1,8 +1,8 @@
 # SkyVille at Dawson
 
-Open [SkyVille](http://localhost:5173/?trip=skyville) on the **patched local build**. Boost straight into the centre lift. Roll through the red flower on 36, turn right along the green path and board the lift to 47. Take the second flower, then cross the roof to the Dawson Road lift. Cross the peach path on 1 for 1,000 points and a Day trips stamp. Keep rolling afterwards.
+Open [SkyVille](http://localhost:5173/?trip=skyville) on the local build. Boost straight into the centre lift. Roll through the red flower on 36, turn right along the green path and board the lift to 47. Take the second flower, then cross the roof to the Dawson Road lift. Cross the peach path on 1 for 1,000 points and a Day trips stamp. Keep rolling afterwards.
 
-Try the outer garden path before you outgrow the 1.6 m trellis, or go around it. Grow to 2.28 m and bring back a roof kite for another 500 points. The western lift lets you do the roof first. The trip keeps its own clock and collection. Only the stamp and preferences persist.
+Try the outer garden path before you outgrow the 1.6 m trellis, or go around it. The second bloom attaches a tiny SkyVille block to your durian. Grow to 2.28 m and bring back a roof kite for another 500 points, even on a later lap. The western lift lets you do the roof first. The trip keeps its own clock and collection. Only the stamp and preferences persist.
 
 ![Dawson Road, lift, ixora, roof entrance, roof crossing, return lift, descent and home](route.webp)
 
@@ -10,13 +10,9 @@ WASD/arrows roll, Shift/Space boosts, Q/E or mouse drag looks, T turns, R centre
 
 ## Reproduce with Node 24
 
-Branch `swarm/skyville`, base `3e3f56aa45cc2d679c3250e54584e0625a5a3c44`. Use a clean checkout of the branch. The patch adds one registry row, one dynamic import and the menu copy of the 31,726-byte gameplay WebP. No new kind numbers. The ordinary outdoor game remains available before applying the patch.
+The integrated build already includes the Day trips link. The old integration patch documents the original branch.
 
 ```sh
-BASE=3e3f56aa45cc2d679c3250e54584e0625a5a3c44
-node tools/expeditions/preflight.mjs skyville "$BASE"
-git apply --check tools/swarm/skyville/integrate.patch
-git apply tools/swarm/skyville/integrate.patch
 npm ci
 node tools/swarm/skyville/pack.mjs
 git diff --exit-code public/swarm/skyville
@@ -24,6 +20,7 @@ npm run build
 npm test
 npm run test-trips
 node --import tsx tools/swarm/skyville/test.ts
+node --import tsx tools/swarm/skyville/lift-test.ts
 node --import tsx tools/swarm/skyville/frames.ts .amp/in/orb-backup/frames
 node --import tsx tools/swarm/skyville/baseline.ts .amp/in/orb-backup/frames
 npm run local
@@ -38,7 +35,27 @@ agent-browser --session skyville --restore wait '#skyville'
 node --import tsx tools/swarm/skyville/browser.ts skyville
 ```
 
-## Playtest, 31 December 2026
+## The three landings
+
+```text
+                       West             Centre          East
+47 · Roof Park         ↕ to 1                           ↕ to 36  Frangipani
+36 · Sky Garden                         ↕ to 1  Ixora   ↕ to 47
+01 · Dawson Road       ↕ to 47          ↕ to 36
+```
+
+The entrances on 1 and 47 face south and those on 36 face north. Every car is 5 m wide and has a clear 6 m floor. Roll to its centre to ride. Backing out before boarding cancels the call. The doors stay open briefly after you leave. A light curtain uses a conservative estimate of the loaded ball's radius and reverses both sliding leaves. The same solver supports the load on all decks and inside the cabin. The small trellis limits the shortcut, with two bypasses for bigger loads. The stamp has no time limit. Steady camera suppresses lift and viewpoint tilts, the flowers stay marked and captions work with audio off.
+
+## Neighbourhood update, 31 December 2026
+
+The survey now has 101 surrounding building records, 201 road segments and 142 sampled trees. The new backdrop uses the island façade atlas. The three landings use distinct paths, plantings and community boards. Traffic, ground-level post boxes and lifts are illustrative. Opening the trip loads 8,782 bytes of survey JSON.
+
+The direct route still takes 35.6–36.2 seconds with 85 finds. The detour yields 109, including 17 diamond kites. We tested the delayed kite bonus and reversing at six entrances at 12, 30 and 60 Hz. The direct route also passed at 20 Hz. The local Lite replay checked contact height each frame, exactly one model block after 20 more rides around the route and stable scene counts (192 on entry, 238 loaded, 1 after leaving). The four shared suites for flats, passages, cargo and angles passed.
+
+- On this shared machine, 37 Lite samples at 864 × 486 in a replay measured 45.5 ms median and 80.9 ms p95 including rasterisation, with 49,832–84,951 triangles. Initial setup took 317 ms. A concurrent run with other tasks was considerably slower. Scene maps take an estimated 21.5 MB in RGBA before mipmaps.
+- Native software GL replays sampled once per second on the direct path and every two seconds on the kite route peaked at 91,367 triangles and 73 submissions. These samples give scene costs only. Browser, controller and handset performance need separate testing.
+
+## Original branch playtest, 31 December 2026
 
 The normal Dawson approach had no lift or pickup trail. Both runs start at 60 cm facing the block and boost forward. The outing then uses steering and a compact local scene, so the costs below are different workloads, not a city speedup.
 

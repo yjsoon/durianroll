@@ -54,6 +54,8 @@ for (let run = 0; run < 2; run++) {
     const before = performance.now()
     gardens.draw(dt)
     const ms = performance.now() - before
+    assert(Math.abs(v.grounding.floor - t.floor - 0.063) < 1e-5, 'cargo and lift share a floor')
+    assert(v.shell.position.y > t.floor)
     if (renderer.capture) {
       raster.push(ms)
       if (dir) writeFileSync(`${dir}/${String(f / 30).padStart(2, '0')}.png`, (renderer.domElement as unknown as Canvas).toBuffer('image/png'))
@@ -66,10 +68,12 @@ for (let run = 0; run < 2; run++) {
   const { lap } = drive(t, 30, draw)
   lap()
   assert(v.stickers.some(p => p.userData.rider))
+  assert.equal(v.stickers.filter(p => p.name === 'SkyVille miniature').length, 1)
   const end = count()
   if (run) {
     for (let i = 0; i < 20; i++) lap()
     assert.equal(count(), end)
+    assert.equal(v.stickers.filter(p => p.name === 'SkyVille miniature').length, 1)
   }
   gardens.leave()
   assert.equal(count(), 1)
