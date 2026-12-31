@@ -92,13 +92,13 @@ const day = build(),
 const lights = (s: typeof day) => s.scene.getObjectByName('Rail glow') as T.Mesh | undefined
 const drawn = (s: T.Object3D) => {
   let n = 0
-  s.traverseVisible((o) => void (o instanceof T.Mesh && n++))
+  s.traverseVisible((o) => void (o instanceof T.Mesh && o.name !== 'Heartland signs' && n++))
   return n
 }
 const state = (s: typeof day) => {
   const all: unknown[] = []
   s.view.root.traverse((o) => {
-    if (o.name === 'Rail glow' || !o.visible) return
+    if (o.name === 'Rail glow' || o.name === 'Heartland signs' || !o.visible) return
     if (o instanceof T.InstancedMesh) all.push(Array.from(o.instanceMatrix.array.slice(0, o.count * 16)))
     else if (o instanceof T.Mesh) all.push([o.name, o.matrix.compose(o.position, o.quaternion, o.scale).toArray()])
   })

@@ -196,6 +196,11 @@
     "test-trip-insets": "node --import tsx tools/swarm/trip-insets/test.ts",
     "test-tiny-can": "node --import tsx tools/swarm/tiny-can/test.ts",
     "test-lost-turn": "node --import tsx tools/swarm/lost-turn/test.ts",
+    "test-close-focus": "node --import tsx tools/swarm/close-focus/test.ts",
+    "test-market-lights": "node --import tsx tools/swarm/market-lights/test.ts",
+    "test-canopy-light": "node --import tsx tools/swarm/canopy-light/test.ts",
+    "test-jalan-lamps": "node --import tsx tools/swarm/jalan-lamps/test.ts",
+    "test-heartland-signs": "node --import tsx tools/swarm/heartland-signs/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

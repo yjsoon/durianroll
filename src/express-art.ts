@@ -322,8 +322,10 @@ function deck(
       !underWildlife(p.x + p.c * post, p.z + p.s * post, 4.45) &&
       !occupied(p.x + p.c * post, p.z + p.s * post, p.y + 9) &&
       !underRail(rails, p.x + p.c * post, p.z + p.s * post, p.y)
-    )
+    ) {
       lamp(a, p, yaw, 1)
+      ;(root.userData.lamps ??= []).push({ road: r, at: s })
+    }
     if (p.y > 5.6 && s % 36 === 0) {
       const h = p.y - 1.16
       a.box(0x87918e, p.x, h - 0.24, p.z, p.w * 1.63, 0.95, 1.6, -yaw)

@@ -30,6 +30,7 @@ import { roadModel } from './vehicles'
 import { passengerCar, bodyVariant } from './fleet'
 import { Boom, streetPitch } from './boom'
 import { Sightline } from './sightline'
+import { closeFocus } from './swarm/close-focus'
 import { tradeWinds } from './tropics'
 import { drift } from './swarm/cloud-parade'
 import { parkSticker } from './park-canopy'
@@ -61,6 +62,8 @@ import { Wake } from './wake'
 import { WetWheels } from './swarm/wet-wheels'
 import { WetFootprints } from './swarm/wet-footprints'
 import { VoidWindows } from './swarm/void-windows'
+import { lightMarket, type MarketLights } from './swarm/market-lights'
+import { JalanLamps } from './swarm/jalan-lamps'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
@@ -151,6 +154,8 @@ export class View {
   private wetFootprints?: WetFootprints
   private railGlow?: RailGlow
   private voidWindows?: VoidWindows
+  private marketLights?: MarketLights
+  private jalanLamps?: JalanLamps
   ferryTour = false
   private coast = new Coast()
   archipelago(t: number) {
@@ -786,6 +791,8 @@ export class View {
     this.map.merlion?.fountain?.cover(this.sightline)
     this.sightline.use(this.map.roofline.mesh)
     for (const frame of this.map.openFrames) this.sightline.use(frame)
+    // Dining tables and the hanging name board, while in the food centre.
+    closeFocus(this.sightline, this.map, g.indoors)
     for (const { mesh } of this.map.shopLife.built.values()) this.sightline.use(mesh)
     if (cut) {
       this.map.shopfronts?.cover(this.sightline)
@@ -932,6 +939,12 @@ export class View {
       this.voidWindows.dispose()
       this.voidWindows = undefined
     }
+    if ((g as Game & { night?: boolean }).night && this.map.highway)
+      (this.jalanLamps ??= new JalanLamps(this.map.highway.root)).update(g, cam, cut ? this.sightline : undefined)
+    else if (this.jalanLamps) {
+      this.jalanLamps.dispose()
+      this.jalanLamps = undefined
+    }
     this.gleam.update(g, cam, t)
     this.map.harbour?.update(
       cam,
@@ -946,6 +959,7 @@ export class View {
     this.map.roofline.select(cam, shadows, cut)
     this.map.districtRoads.select(cam)
     this.map.cover(cam.position, this.shell.position, d, cut)
+    this.marketLights = lightMarket(this.marketLights, g, this.map.hall)
     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
     this.map.rows.select(cam, shadows)
     this.map.actors.sightline = this.sightline
