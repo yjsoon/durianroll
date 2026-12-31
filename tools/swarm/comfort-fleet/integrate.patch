@@ -1,0 +1,57 @@
+diff --git a/src/fleet.ts b/src/fleet.ts
+index 3404818..a9e85f5 100644
+--- a/src/fleet.ts
++++ b/src/fleet.ts
+@@ -1,4 +1,5 @@
+ import { hash } from './geo'
++import { blues } from './swarm/comfort-fleet/palette'
+ 
+ // Road fleet. Preserve IDs of the earlier models and simulated services.
+ // Selection is stable when a road leaves the cache and streams in again.
+@@ -75,9 +76,7 @@ export function singleDeck(route: string) {
+   if (double.has(number)) return false
+   return hash(number) % 11 < 5
+ }
+-export const sgBus = 0x89d526,
+-  comfort = 0x0064cd,
+-  nightBlue = 0x0042a6
++export const sgBus = 0x89d526
+ // These families take cues from common local silhouettes. We don't assign
+ // makes to individual vehicles. The mix is deliberately more varied than
+ // a literal registration-weighted sample. See /map/TRANSPORT.txt.
+@@ -88,10 +87,7 @@ export function roadKind(roll: number, id: string) {
+   return n < 23 ? 16 : n < 51 ? 54 : n < 67 ? 55 : n < 87 ? 56 : 57
+ }
+ export const paints: Record<number, [number, number, number][]> = {
+-  15: [
+-    [comfort, 0x248bf0, nightBlue],
+-    [0x055dcc, 0x2487ed, 0x0044a1],
+-  ],
++  15: blues,
+   16: [
+     [0xde3734, 0xff5c48, 0x9a1831],
+     [0xf2f4f6, 0xffffff, 0xbac6d1],
+diff --git a/src/vehicles.ts b/src/vehicles.ts
+index 735abca..f57da31 100644
+--- a/src/vehicles.ts
++++ b/src/vehicles.ts
+@@ -10,6 +10,7 @@ import { cream, white, ink, gold, red, teal } from './art'
+ import { Body, front, side, wheel, plate, reflection, type Face, type P } from './coachwork'
+ import { busBody, distantBus } from './bus-body'
+ import { cabModel } from './swarm/taxi-ranks/cabs'
++import { blueCab, isBlueCab } from './swarm/comfort-fleet'
+ const { cos, PI, sin } = Math
+ const directions = [-1, 1]
+ const tyre = 0x18273a,
+@@ -469,6 +470,11 @@ export function roadModel(k: number, trim = 0, far = false, single = false, elec
+   const key = k + '/' + trim + '/' + Number(far) + '/' + Number(single) + '/' + Number(electric)
+   const old = simple.get(key)
+   if (old) return old
++  if (k === 15 && isBlueCab(trim)) {
++    const mesh = blueCab(trim, far)
++    simple.set(key, mesh)
++    return mesh
++  }
+   if (k === 15 && Number.isInteger(trim) && trim >= 10 && trim <= 21) {
+     const mesh = cabModel(trim, far)
+     simple.set(key, mesh)
