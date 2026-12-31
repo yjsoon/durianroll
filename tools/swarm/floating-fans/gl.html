@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Opened by shoot.ts. ?shot=hero&time=2&far=1&steady=1 -->
+<meta charset="utf-8" />
+<title>Floating Fans in WebGL</title>
+<style>body { margin: 0; background: #000 }</style>
+<script type="module">
+  import * as T from 'three'
+  import { night } from './scene.ts'
+  const q = new URLSearchParams(location.search)
+  const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  r.setSize(innerWidth, innerHeight)
+  document.body.append(r.domElement)
+  const { scene, camera } = night(q.get('shot') || 'hero', Number(q.get('time') ?? 2), q.has('far'), q.has('steady'))
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  r.render(scene, camera)
+  const { calls, triangles } = r.info.render
+  document.title = JSON.stringify({ calls, triangles, error: r.getContext().getError() })
+</script>
