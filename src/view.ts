@@ -639,9 +639,10 @@ export class View {
           g.highwayY < 0.01)
     }
     const targetFov =
-      g.steady || !g.boosting || g.sea
+      g.steady || g.sea
         ? 0
-        : Math.min(4, (Math.hypot(g.vx, g.vz) / Math.max(1, d ** 0.77)) * 1.34)
+        : g.traction.momentum * (g.indoors ? 2.2 : 3.85) +
+          (g.boosting ? Math.min(4, (Math.hypot(g.vx, g.vz) / Math.max(1, d ** 0.77)) * 1.34) : 0)
     const kick = g.flick.running ? g.flick.strength * 5.5 : -2.15 * g.flick.fill
     this.boostFov = g.steady
       ? 0

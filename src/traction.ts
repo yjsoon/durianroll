@@ -3,6 +3,29 @@ import { clamp, smooth } from './geo'
 // Distances in the integrator are metres. Divide by diameter *at this
 // step* so a landing still feels heavy when the durian is block-sized.
 export class Traction {
+  momentum = 0
+  // The control vector is in world space. Rotate the camera with an
+  // unchanged travel direction and the rolling energy stays the same.
+  // Tiny stick movements are always available for lining up a pickup.
+  pace(inside: boolean, sea: boolean, boost: boolean, force: number) {
+    const gain = inside ? 0.245 : sea ? 0.23 : 0.49
+    return 1 + this.momentum * gain * (boost ? 0.48 : 1) * smooth(0.31, 0.96, force)
+  }
+  run(dt: number, x: number, z: number, dx: number, dz: number, speed: number) {
+    const input = Math.hypot(x, z)
+    const full = Math.max(1, input)
+    // Measure progress down the requested line, after sliding against
+    // columns, braking, climbing and being pushed back out of walls.
+    const travel = (dx * x + dz * z) / (full * speed * dt)
+    const power = smooth(0.37, 0.94, input)
+    const grip = smooth(0.19, 0.84, travel)
+    const flow = power * grip
+    const loss = (1 - flow) * (input > 0.25 ? 4.7 : 3.5)
+    this.momentum = clamp(this.momentum * Math.exp(-loss * dt) + dt * flow * 0.267, 0, 1)
+  }
+  impact(power: number) {
+    this.momentum *= 1 - smooth(0.24, 0.94, power)
+  }
   speed = 0
   skid = 0
   lean = 0
@@ -17,6 +40,7 @@ export class Traction {
   private coast = 0
   private last = 0
   reset() {
+    this.momentum = 0
     this.speed = this.skid = this.lean = this.brake = this.falling = this.power = 0
     this.vx = this.vz = this.distance = this.fastest = this.coast = this.last = 0
     this.landing = -10
@@ -35,7 +59,11 @@ export class Traction {
   ) {
     if (dt <= 0 || d <= 0) return
     if (air) {
-      if (this.last) this.reset()
+      if (this.last) {
+        const momentum = this.momentum
+        this.reset()
+        this.momentum = momentum
+      }
       return
     }
     this.last = time

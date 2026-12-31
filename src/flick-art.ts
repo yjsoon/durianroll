@@ -35,9 +35,10 @@ export class Skipping {
       f = g.flick,
       t = g.traction
     const impact = g.elapsed - t.landing
+    const rush = !g.steady && t.momentum > 0.48 && t.speed > 0.3 && !f.running && !f.drawing
     m.visible =
       !(g.won || wet || g.sea || g.slide.supported || g.showcase > 0) &&
-      (f.drawing || f.running || impact < 0.37 || t.skid > 0.33)
+      (rush || f.drawing || f.running || impact < 0.37 || t.skid > 0.33)
     if (!m.visible) return
     m.count = 0
     const mark = (
@@ -146,6 +147,31 @@ export class Skipping {
           size,
           a,
           i % 5 ? linen : glow,
+        )
+      }
+    }
+    // Fleeting strokes stay out near the flanks. They disappear on
+    // release and during deliberate aiming, leaving the path legible.
+    if (rush) {
+      const az = Math.atan2(g.vx, g.vz)
+      const energy = smooth(0.48, 1, t.momentum)
+      const x = Math.sin(az),
+        z = Math.cos(az)
+      for (let j = 0; j < 8; j++) {
+        const phase = (time * (2.47 + (j % 3) * 0.31) + j * 0.371) % 1
+        const a = 0.16 + phase * 0.81
+        const w = (0.49 + 0.12 * phase + 0.022 * (j % 3)) * (j % 2 ? 1 : -1)
+        const flash = energy * Math.sin(phase * Math.PI)
+        const width = d * (j % 3 === 0 ? 0.011 : 0.0077) * flash
+        mark(
+          g.x + d * (w * z - a * x),
+          ground + d * (0.14 + 0.053 * (j % 5)),
+          g.z - d * (w * x + a * z),
+          width,
+          width * 0.62,
+          d * 0.27 * flash,
+          az,
+          j % 3 === 0 ? glow : linen,
         )
       }
     }

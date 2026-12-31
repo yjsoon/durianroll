@@ -29,7 +29,9 @@ The view measures presented frames over two-second windows. Pauses, hidden tabs 
 
 ## Contact and terrain
 
-`src/traction.ts` measures post-collision motion in diameters per second. A short running average separates lateral load, braking and sustained descents. `src/roll-feel.ts` uses that load to squash the rotating shell in world space. It compensates height to keep contact with the floor and leaves the camera steady. A descent of more than 8.4% of a diameter can trigger one landing. The travelator, slide chute and water each have separate support rules.
+`src/traction.ts` builds momentum from the fraction of requested travel actually achieved after all contacts. A straight run fills the meter in about four seconds. The motor adds up to 49% outdoors, 24.5% in the market and 23% at sea. When boosted, the extra gain is multiplied by 0.48. Head-on impacts, reversing, winding up a Flick, Cruise control and map jumps clear momentum. Glancing slides retain a fraction. The lens and streaks follow the same energy and both turn off with Steady camera.
+
+The same module measures post-collision motion in diameters per second. A short running average separates lateral load, braking and sustained descents. `src/roll-feel.ts` uses that load to squash the rotating shell in world space. It compensates height to keep contact with the floor and leaves the camera steady. A descent of more than 8.4% of a diameter can trigger one landing. The travelator, slide chute and water each have separate support rules.
 
 `src/grounding.ts` projects a soft contact patch onto the grade. At the food-centre exit, each ring vertex follows the actual level or slope below it, even across either hinge. `src/ambience.ts` varies husk gain and playback rate with resolved speed. The loop fades at rest and in water. The short landing sound shares the simulation's landing clock and an audio cooldown with hard bumps. The Sound-generated effects are local MP3 files loaded after a gesture.
 
@@ -39,7 +41,7 @@ The face, stem, peel and souvenirs turn together with each step of resolved trav
 
 The positive x axis points east, positive z south and positive y up. Angles are radians. Ground positions use metres relative to 1.285° N, 103.856° E. The airport layers use a 23° runway frame around Jewel. Use `changi` and `airfield` for both directions of the transform. `Batch.box` takes a base elevation and a map bearing. `Art.box` takes a centre height and a Three.js yaw.
 
-An item has a stable string ID, kind `k`, nominal span `s` and search radius `r`. The radius limits collision queries. The span determines the minimum durian diameter, which is exactly four times the span. `Game.eligible` also excludes people, taken IDs and islands that are still locked. `Game.contact` resolves the actual surfaces, including multiple levels for viaducts, airliners and towers. A short obstacle can be climbed before it is small enough to take. The camera tracks that supported height.
+An item has a stable string ID, kind `k`, nominal span `s` and search radius `r`. The radius limits collision queries. The span determines the minimum durian diameter, which is exactly four times the span. `Game.eligible` verifies a walker’s outfit and height and excludes taken IDs and islands that are still locked. `Game.contact` resolves the actual surfaces, including multiple levels for viaducts, airliners and towers. A short obstacle can be climbed before it is small enough to take. The camera tracks that supported height.
 
 `Game.d` drives thresholds, growth and the HUD. `Game.visual` sets the visible shell and contact scale. They match up to 1.9 km. The late-game map stays fixed as the fruit scales down relative to the world. Island span is the maximum separation of convex hull vertices, rounded up to metres. Area determines the growth award. The gold marker must also be reached. The mainland requires all 21 offshore islands.
 

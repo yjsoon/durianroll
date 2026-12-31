@@ -312,3 +312,48 @@ for (const u of [20, 33, 35, 37, 42, 45, 46, 47, 49, 21]) {
   }
 }
 console.log('Piecewise travelator contact passed at both hinges.')
+
+for (const hz of rates) {
+  for (const quick of [true, false])
+    for (const rush of [true, false]) {
+      const a = wall(24)
+      a.quick = quick
+      a.z = 400
+      const v = () => Math.hypot(a.vx, a.vz)
+      const base = Math.pow(a.d, 0.77) * 2.1 * (rush ? 1.8 : 1) * (quick ? 1 : 0.75)
+      const run = (n: number, x: number, z: number) => {
+        for (let i = 0; i < n; i++) a.step(1 / hz, x, z, rush)
+      }
+      run(hz, 0, 1)
+      const slow = v()
+      run(2 * hz, 0, 1)
+      assert(v() > slow + base * 0.09)
+      run(2 * hz, 0, 1)
+      const full = base * (rush ? 1.2352 : 1.49)
+      assert(Math.abs(v() - full) < 0.002 * base)
+      a.yaw += Math.PI * 0.5
+      run(hz, -1, 0)
+      assert(Math.abs(v() - full) < 0.002 * base)
+      a.yaw -= Math.PI * 0.5
+      run(hz, 0.6, 0.8)
+      assert(a.traction.momentum > 0.98 && v() >= full * 0.99)
+      run(1, -0.6, -0.8)
+      assert(a.traction.momentum < 0.02)
+      run(hz, 0, 0)
+      assert(v() < 0.002 * base)
+      run(6 * hz, 0, 0.3)
+      assert(v() < 0.31 * base && a.traction.momentum < 0.01)
+      a.z = 53
+      a.x = 1410
+      run(hz * 11, 0, 1)
+      assert(a.z >= 6.37 - 1e-5 && a.z < 6.38 && !a.roof)
+      assert(a.traction.momentum < 0.01, 'wall charged momentum')
+      run(hz, 1, 0)
+      assert(v() < base * 1.18)
+      a.traction.reset()
+      assert(!a.traction.momentum)
+    }
+}
+console.log(
+  'Momentum tested at five rates in both modes, with and without boost, through bends, stops, reversals and a wall.',
+)

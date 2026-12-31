@@ -140,7 +140,10 @@ export class Driver {
         const { u, v } = hallLocal(g.x, g.z)
         if (u < 32) {
           const target = u < 26 ? 1.06 : 0
-          g.step(dt, clamp((target - v) * 0.7, -0.66, 0.66), 1)
+          // Ease off the stick at the last dining row so the fruit has
+          // time to absorb the previous row before reaching a table.
+          const throttle = !g.fast && u > 17 && g.d < 4.296 ? 0.72 : 1
+          g.step(dt, clamp((target - v) * 0.7, -0.66, 0.66), throttle)
           return
         }
         this.roundTrip = 3

@@ -328,7 +328,7 @@ export function mood(g: Game, time: number): Mood {
   if (find < 0.84) return g.findsRevision % 3 === 1 ? 'wink' : 'laugh'
   if (g.traction.falling > 0.47) return 'wow'
   if (g.traction.power > 0.34 && g.elapsed - g.traction.landing < 0.19) return 'bite'
-  if (g.boosting || g.traction.skid > 0.66) return 'rush'
+  if (g.boosting || g.traction.momentum > 0.79 || g.traction.skid > 0.66) return 'rush'
   if (ate < 0.27) return g.count % 5 === 0 ? 'wow' : 'bite'
   if (g.chain >= 4 && ate < 1) return 'laugh'
   if (!g.moving && time % 10 > 8) return 'sleep'

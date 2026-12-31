@@ -848,6 +848,7 @@ export class Game {
       this.z += nz * shift
       const dash = this.flick.running
       if (dash) this.flick.hit(this.elapsed, power)
+      this.traction.impact(power)
       const bounce = force * (1 + (power > 0.33 ? (dash ? 0.45 : 0.32) : 0.0))
       this.vx += nx * bounce
       this.vz += nz * bounce
@@ -1142,19 +1143,27 @@ export class Game {
     this.slide.begin(this.elapsed, dt)
     if (this.play.moving.size) this.play.step(this, dt)
     this.climb *= Math.exp(-dt * 5)
-    const sp =
-      ((this.sea
+    const input = Math.hypot(side, forward)
+    const speed =
+      (this.sea
         ? 3275
         : this.indoors
           ? Math.min(3.45, 1.08 + 0.94 * d)
           : Math.max(1.85, Math.pow(d, 0.77) * 2.1)) *
-        (boost && !flick.running ? 1.8 : 1) *
-        (this.fast ? 1 : this.sea ? 0.58 : 0.75) *
-        (1 - this.climb * 0.21)) /
-      Math.max(1, Math.hypot(side, forward))
-    const f = 1 - Math.exp(-dt * 8),
-      c = Math.cos(this.yaw),
+      (boost && !flick.running ? 1.8 : 1) *
+      (this.fast ? 1 : this.sea ? 0.58 : 0.75) *
+      (1 - this.climb * 0.21)
+    const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
+    const aimX = side * c + forward * s,
+      aimZ = side * s - forward * c
+    const load = this.traction
+    const reversing = aimX * this.vx + aimZ * this.vz < -0.1 * speed
+    if (flick.running || flick.drawing || this.cruise || reversing) load.momentum = 0
+    const sp = (speed * load.pace(this.indoors, this.sea, boost, input)) / Math.max(1, input)
+    // Coast on release. Reversing direction is a deliberate brake.
+    const response = reversing ? 11.5 : input > 0.08 ? 8 : 8 - 2.26 * load.momentum
+    const f = 1 - Math.exp(-dt * response)
     if (this.cruise && this.carriage) drive(this, side, boost, dt)
     else {
       if (flick.drawing) {
@@ -1162,13 +1171,13 @@ export class Game {
         this.vx *= brake
         this.vz *= brake
       } else if (flick.running) {
-        const pace = sp * (1.24 + 1.53 * flick.strength) * Math.max(1, Math.hypot(side, forward))
+        const pace = speed * (1.24 + 1.53 * flick.strength)
         const thrust = 1 - Math.exp(-dt * 32)
         this.vx += (flick.x * pace - this.vx) * thrust
         this.vz += (flick.z * pace - this.vz) * thrust
       } else {
-        this.vx += ((side * c + forward * s) * sp - this.vx) * f
-        this.vz += ((side * s - forward * c) * sp - this.vz) * f
+        this.vx += (aimX * sp - this.vx) * f
+        this.vz += (aimZ * sp - this.vz) * f
       }
       this.slide.push(this, dt, forward < -0.2)
       this.x = clamp(this.x + this.vx * dt, -29800, 27500)
@@ -1176,11 +1185,7 @@ export class Game {
       if (this.express && this.d <= 6.3) roadContact(this)
       else this.carriage = undefined
     }
-    this.scramble.aim(
-      this.elapsed,
-      flick.drawing ? 0 : side * c + forward * s,
-      flick.drawing ? 0 : side * s - forward * c,
-    )
+    this.scramble.aim(this.elapsed, flick.drawing ? 0 : aimX, flick.drawing ? 0 : aimZ)
     this.trail.stamp(this.x, this.z, d)
     this.underBlock = undefined
     this.underLink = undefined
@@ -1234,6 +1239,9 @@ export class Game {
     if (this.stepHeight > this.roof + 0.0001)
       this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
     this.roof = this.slide.supported ? this.stepHeight : Math.max(this.stepHeight, this.roof - d * dt * 1.48)
+    if (dt > 0 && !this.cruise && !flick.running && !flick.drawing) {
+      load.run(dt, aimX, aimZ, this.x - oldX, this.z - oldZ, speed)
+    }
     this.traction.sample(
       this.elapsed,
       dt,
