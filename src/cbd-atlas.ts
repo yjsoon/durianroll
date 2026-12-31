@@ -5,6 +5,7 @@
  */
 import * as T from 'three'
 import { mulberry } from './geo'
+import { towerLetters } from './swarm/tower-crowns/lettering'
 
 type Pattern = 'square' | 'ribbon' | 'fin' | 'curtain' | 'terrace' | 'mesh' | 'lobby' | 'stripes'
 type Glazing = [Pattern, string, string, string, number, number]
@@ -87,6 +88,7 @@ const signs = {
   keppel: ['Keppel', '#284972', '#fff4ef'],
   newport: ['NEWPORT', '#14373f', '#ffeece'],
   brewery: ['LeVeL33', '#263850', '#fff4df'],
+  uic: ['UIC BUILDING', '#123e45', '#fff5cf'],
 } satisfies Record<string, Sign>
 
 export type Skin = keyof typeof panels
@@ -108,7 +110,8 @@ export function entrance(variant: number): Patch {
 const frames = Object.keys(panels) as Skin[]
 const labels = Object.keys(signs) as Lettering[]
 const rows = new Map(frames.map((name, i) => [name, slot(i)]))
-const plaques = new Map(labels.map((name, i) => [name, plate(i)]))
+// The six sign rows are full. Use the spare cell after the four doors.
+const plaques = new Map(labels.map((name, i) => [name, name === 'uic' ? [1536, 1920] : plate(i)]))
 
 /** Coordinates in sheet pixels, measured from the top left. */
 export function pane(name: Skin, span: number, height: number, levels?: number): Patch {
@@ -276,7 +279,7 @@ function* paintAtlas() {
     p.textBaseline = 'middle'
     p.textAlign = 'center'
     p.fillStyle = fg
-    p.fillText(title, x + 128, y + 34, 234)
+    if (!towerLetters(p, key, title, x, y)) p.fillText(title, x + 128, y + 34, 234)
     if (++batch % 4 === 0) yield
   }
   for (const key of Object.keys(roofStarts) as Roof[]) {

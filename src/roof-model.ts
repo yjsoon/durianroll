@@ -536,6 +536,7 @@ export class BlockPainter {
     const storeys =
       home?.[4] || Math.max(1, Math.round(h / (shop ? 4.15 : office ? 3.86 : industrial ? 4.8 : 3.15)))
     const kind = hdb ? (design.era >= 2000 ? 5 : 4 + (design.scheme % 3)) : school ? 14 : k
+    if (design.roof !== undefined && roofHue < 0) roofHue = design.roof
     const tintColor = old
       ? white
       : wallHue >= 0

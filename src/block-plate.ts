@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Flat } from './housing'
+import { neighbourPlate } from './swarm/block-stories'
 
 // A compact, original address panel sits above the covered walkway. Its
 // position, lettering and finish are illustrative. The address comes from HDB.
@@ -44,6 +45,7 @@ export function addBlockPlate(group: T.Group, flat: Flat, walkUp: boolean, end?:
   p.fillStyle = walkUp ? '#b4e3c0' : '#fce19c'
   p.font = '800 27px Nunito, sans-serif'
   p.fillText(postal.split('').join(' '), mid, 147, width)
+  neighbourPlate(p, flat)
   if (end) {
     p.fillStyle = '#fff7dd'
     p.fillRect(0, 192, 512, 208)

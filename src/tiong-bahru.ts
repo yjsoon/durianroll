@@ -4,6 +4,7 @@ import { offsetLine, segDist, type Pt } from './geo'
 import { edge, type Edge } from './passage-art'
 import type { Passage } from './passages'
 import type { GableNumber } from './block-plate'
+import { chayYan } from './swarm/block-stories'
 
 // Five-storey Singapore Improvement Trust flats. The 19 m Chay Yan pair
 // exceed the usual walk-up cutoff. The arc of 78 spans a working passage.
@@ -222,6 +223,7 @@ export function streamlineTrim(
     const e = edge(a, ...from, ...to)
     const { w, s, c, yaw } = e
     if (block !== 78 && w > 35) {
+      chayYan(a, e, block, h, base, step)
       for (const f of [0.25, 0.75]) stair(e, w * f, base, step, 2.65)
       for (let j = 0; j < 4; j++) {
         for (const f of [0.11, 0.36, 0.62, 0.89]) {

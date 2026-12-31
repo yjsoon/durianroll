@@ -6,6 +6,7 @@ import { soffit, type VoidDeck } from './void-deck'
 import type { Flat } from './housing'
 import { addBlockPlate, type GableNumber } from './block-plate'
 import { bays, panel, strips, solidU, solidV, flatWindows } from './hdb-windows'
+import { landing, precinct } from './swarm/block-stories'
 
 // The footprints and storey records are mapped. Local paint schemes, wings,
 // lift cores, drying racks and roof equipment are artistic interpretations.
@@ -37,6 +38,7 @@ type Pattern = {
   point: boolean
   parking: boolean
   scheme: number
+  roof?: number
 }
 export function pattern(type: string, id: number, home?: Flat): Pattern {
   const era = home?.[5] ?? (type === 'hdb-new' ? 2014 : 1986)
@@ -47,6 +49,7 @@ export function pattern(type: string, id: number, home?: Flat): Pattern {
     base,
     accent,
     trim,
+    ...precinct(home),
     era,
     point: type === 'hdb-point',
     parking: type === 'carpark',
@@ -308,17 +311,17 @@ export function estateBlock(
   const step = n ? (h - bottom) / n : 0
   const seed = mulberry(id * 173 + 467)
   const roof = polygon(flat)
-  b.add(roof, roofTint ?? (parking ? 0x99a8ac : 0xd9d8c6), 0, h, 0)
+  b.add(roof, roofTint ?? p.roof ?? (parking ? 0x99a8ac : 0xd9d8c6), 0, h, 0)
   if (open) {
     b.add(roof, 0xe3ded2, 0, soffit, 0)
     b.add(roof, 0xc9c4b4, 0, 0.068, 0)
   }
   roof.dispose()
   const uv: number[] = []
-  let end: GableNumber | undefined
+  let end: GableNumber | undefined = open && landing(b, open, x, z, h, bottom, step)
   const modern = p.era >= 2000
   const gable =
-    !parking && home && h >= 9
+    !end && !parking && home && h >= 9
       ? (sides.find((t) => t.w >= 7 && t.w < 24 && Math.abs(t.c * main.c + t.s * main.s) < 0.35) ??
         sides.find((t) => t.w >= 6))
       : undefined
