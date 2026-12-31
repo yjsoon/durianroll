@@ -1,0 +1,39 @@
+diff --git a/src/actors.ts b/src/actors.ts
+index 3ba469f..4bdb6a4 100644
+--- a/src/actors.ts
++++ b/src/actors.ts
+@@ -8,7 +8,7 @@ import { batteryBus, bodyVariant, singleDeck, roadVehicle, vehicleDimensions } f
+ import { roadModel } from './vehicles'
+ import { BusDoors, doorFraction } from './bus-body'
+ import { Passengers } from './passengers'
+-import { distantAnimal, dress, wardrobe, walkerPose } from './crowd'
++import { dress, wardrobe, walkerPose } from './crowd'
+ import { bird } from './wildlife'
+ import { isAnimal } from './neighbours'
+ import { animal } from './animals'
+@@ -23,6 +23,7 @@ import { crossesBox } from './geo'
+ import type { Sightline } from './sightline'
+ import { Headlamps, isNight, reach } from './swarm/headlamps'
+ import { carriageway, onCarriageway } from './swarm/pavement'
++import { rangeAnimal, rangePose } from './swarm/range-pets'
+ export function floorAt(it: Item) {
+   if (it.pavingY !== undefined) return it.pavingY
+   if (it.motion?.highway) return it.motion.highway.y + 0.022
+@@ -208,7 +209,7 @@ export class Actors {
+       const gesture = order && orderFrame(order, g.steady)
+       const frame = lunch ? (m.velocity ? Math.round(m.phase / tau * 8) % 8 * 2 : 16)
+         : peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
+-      const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : 0
++      const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : pet && simple ? rangePose(it) : 0
+       const single = it.k === 19 && it.route && singleDeck(it.route)
+       const electric = single && batteryBus(it.route!)
+       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
+@@ -232,7 +233,7 @@ export class Actors {
+                 : dress(orderPose(m.walk!, gesture), m.walk!, choice)
+               : simple
+                 ? pet
+-                  ? distantAnimal(it.k)
++                  ? rangeAnimal(it.k, trim)
+                   : smallModel(it.k)
+                 : pet
+                   ? peck
