@@ -1,0 +1,25 @@
+diff --git a/src/map.ts b/src/map.ts
+index 6e3393b..a5ed584 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -4,6 +4,7 @@ import { MerlionPark } from './merlion'
+ import { schemes } from './row-palette'
+ import { rowBuilding } from './row-art'
+ import { RowHouses, type RowHouse, type Streetscape } from './rows'
++import { paintRow } from './swarm/mural-walls'
+ import { CableView } from './cable-view'
+ import { cableArea } from './ropeway'
+ import { obscuresStop } from './platform'
+@@ -176,7 +177,11 @@ function architecture(
+ ) {
+   const mall = malls.get(id)
+   if (mall) return mallFacade(mall, passage)
+-  if (house) return rowBuilding(house, height, r, x, z, passage)
++  if (house) {
++    const row = rowBuilding(house, height, r, x, z, passage)
++    if (!passage) paintRow(row, house, height, r)
++    return row
++  }
+   if (passage?.kind === 'shelter') {
+     const shade = sunShelter(passage, ring(r), x, z, height)
+     if (shade) return shade
