@@ -1332,7 +1332,7 @@ export class Hud {
           : (g.tricks?.instructions ??
             g.tekka?.instructions ??
             (g.counter
-              ? '<p>Roll over each cup, then follow the arrow on its ticket. Give the bandung and kopi peng milk and ice. Sugarcane takes lime and ice. Missed something? Double back along the aisle.</p>'
+              ? '<p>Roll over each cup, then follow the arrow on its ticket. Give the bandung and kopi peng milk and ice. Sugarcane takes lime and ice. Missed something? Double back along the aisle. After the stamp, find the pot and bring three hot coffees to the bell.</p>'
               : g.orchard!.instructions(g)))) +
         action('Resume', resume, 'primary') +
         (g.orchard?.inside
@@ -2237,7 +2237,7 @@ export class Hud {
    <p><a href="/map/BEACHES.txt" target="_blank">Beaches and shallows</a> use OpenStreetMap beach polygons from Fly Around SG. The waves and sand are illustrated. <a href="/map/beaches.bin" download>Beach data</a> · <a href="/map/build_beaches.py" download>Converter</a></p>
    <p>The <a href="/map/HARBOUR.txt" target="_blank">working port</a> uses Fly Around SG’s adapted map, including OpenStreetMap and Open Buildings. Ships follow simulated routes.</p>
    <p>Find the <a href="/swarm/river-run/SOURCES.txt" target="_blank" rel="noopener">Singapore River Run sources</a> and <a href="/swarm/river-run/river.json" download>river survey</a> in the game.</p>
-   <p>Day trips use illustrated interiors, shortened paths and simulated departures. <a href="/swarm/orchard-underground/credits.txt" target="_blank" rel="noopener">Orchard MRT sources</a> · <a href="https://www.jewelchangiairport.com/en/getting-to-jewel.html" target="_blank" rel="noopener">Jewel visitor information</a>.</p>
+   <p>Day trips use illustrated interiors, shortened paths and simulated departures. <a href="/trips/SOURCES.txt" target="_blank" rel="noopener">Day trip maps and sources</a> · <a href="/swarm/orchard-underground/credits.txt" target="_blank" rel="noopener">Orchard MRT sources</a> · <a href="https://www.jewelchangiairport.com/en/getting-to-jewel.html" target="_blank" rel="noopener">Jewel visitor information</a>.</p>
    <p>Changi gates, terminals and taxiways come from OpenStreetMap. CAAS air traffic totals and LTA vehicle data via data.gov.sg inform simulated traffic. <a href="/map/CHANGI.txt" target="_blank">Airport sources</a> · <a href="/map/TRANSPORT.txt" target="_blank">Street fleet</a>.</p>
    <p>Surface MRT data from <a href="https://github.com/satviksinha/sg-mrt" target="_blank">Singapore’s MRT in 3D</a>, LTA and OpenStreetMap contributors (ODbL 1.0). Train schedules and station details are simulated. <a href="/map/MRT.txt" target="_blank">Rail sources and licences</a>.</p>
    <p>See the <a href="/map/CBD.txt" target="_blank">downtown building notes</a>, <a href="/map/MALLS.txt" target="_blank">shopping streets</a>, <a href="/map/CIVIC.txt" target="_blank">landmark sources</a>, <a href="/map/CABLE.txt" target="_blank">cable car lines</a> and <a href="/map/build_canopy.py" download>tree map converter</a>. Tower signs are stylised. Some towers use proposed designs.</p>

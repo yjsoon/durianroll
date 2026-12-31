@@ -60,7 +60,7 @@ export const trips = [
   {
     id: 'kopi-lab',
     title: 'Kopi Lab',
-    caption: 'Make three iced drinks with milk, ice and a squeeze of lime.',
+    caption: 'Serve three iced drinks. Stay for a round of hot kopi.',
     area: 'Tiong Bahru Market',
   },
   {

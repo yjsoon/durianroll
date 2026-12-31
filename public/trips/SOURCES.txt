@@ -1,0 +1,74 @@
+DURIAN ROLL   •   Day trips
+Singapore   /   December 2026
+
+Each outing uses real place names. Table assignments, obstacle courses,
+shop interiors, vessel movements and flight schedules are made for play.
+Use official travel information for real journeys.
+
+Map © OpenStreetMap contributors, under the ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Includes data adapted from Fly Around SG by garfield-oo7 and contributors.
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+
+Island map credits, extraction dates, downloadable layers and licence terms
+/map/CREDITS.txt
+https://github.com/yjsoon/durianroll/tree/main/public/map
+
+Contains information from Singapore public agencies made available under
+the Singapore Open Data Licence. Sources and access dates for the island
+layers are detailed in /map/CREDITS.txt and the files below.
+https://data.gov.sg/open-data-licence
+https://datamall.lta.gov.sg/content/datamall/en/static-data.html
+
+Orchard Underground   /   NS22 and TE14
+/swarm/orchard-underground/credits.txt
+
+Jewel after landing   /   Changi T3
+https://www.jewelchangiairport.com/en/getting-to-jewel.html
+
+Singapore River Run   /   Quays, bridges and moving wakes
+/swarm/river-run/SOURCES.txt
+/swarm/river-run/river.json
+https://github.com/yjsoon/durianroll/tree/main/tools/swarm/river-run
+
+SkyVille at Dawson   /   Mapped streets, trees and surrounding blocks
+/swarm/skyville/SOURCES.txt
+/swarm/skyville/dawson.json
+
+Supertree Grove   /   Gardens by the Bay
+/swarm/supertrees/SOURCES.txt
+/swarm/supertrees/paths.json
+
+Container Shuffle   /   Pasir Panjang Terminal
+/swarm/container-port/SOURCES.txt
+/swarm/container-port/quay.json
+
+Seletar flypast   /   The Oval
+/swarm/seletar/SOURCES.txt
+
+Last orders at Tekka   /   Hawker centre and bus stop 07031
+NEA, Hawker Centres
+https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view
+
+Kopi Lab and Soundwalk   /   Tiong Bahru Market, Seng Poh Road
+NEA markets, OpenStreetMap relation 21297472 and LTA bus data
+https://data.gov.sg/datasets/d_68a42f09f350881996d83f9cd73ab02f/view
+https://www.openstreetmap.org/relation/21297472
+https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view
+Crossing and covered linkway layers via SingaRide by Rajiv Cheriyan
+https://singaride.com/map-data/
+Service 33 and Tekka stops via SG Bus Data by Chee Aun
+https://github.com/cheeaun/sgbusdata
+https://datamall.lta.gov.sg/content/datamall/en/term-of-use.html
+
+Trick lines   /   Saint Andrew’s Road at Padang
+LTA kerb line in the island streets layer. The banks and rings are imaginary.
+/map/streets/-1_-1.bin
+
+Junction Rally   /   ECP to KPE and PIE
+/map/expressways.bin
+https://www.lta.gov.sg/content/ltagov/en/getting_around/driving_in_singapore/expressways.html
+
+Design notes and source references for each trip
+https://github.com/yjsoon/durianroll/tree/main/tools/swarm
