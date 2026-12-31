@@ -1,0 +1,9 @@
+48 runs, 96 minutes of play
+start m | runs | km | stalls | left by reversing | runs locked for good | seconds wading
+0.6 | 8 | 1.6 | 26 | 26 | 0 | 0.0
+1 | 8 | 2.1 | 18 | 17 | 0 | 0.0
+1.6 | 8 | 3.4 | 24 | 24 | 0 | 0.0
+2.5 | 8 | 5.0 | 23 | 23 | 0 | 4.3
+4 | 8 | 8.3 | 22 | 22 | 0 | 0.0
+6.5 | 8 | 21.5 | 11 | 11 | 0 | 0.0
+Stalls by shape: {"head-on":78,"corner":39,"glancing":4}

@@ -1,0 +1,9 @@
+40 runs, 80 minutes of play
+start m | runs | km | stalls | left by reversing | runs locked for good | seconds wading
+0.6 | 8 | 1.9 | 27 | 27 | 0 | 0.0
+1 | 8 | 2.4 | 24 | 24 | 0 | 0.0
+1.6 | 8 | 2.5 | 24 | 24 | 0 | 0.0
+2.5 | 8 | 2.7 | 82 | 82 | 0 | 0.0
+4 | 8 | 30.5 | 0 | 0 | 0 | 0.0
+Stalls by shape: {"head-on":155,"corner":2,"glancing":0}
+Paths shut at the first try and the sidestep: {"vehicle":45}
