@@ -173,6 +173,8 @@
     "test-return-ticket": "node --import tsx tools/swarm/return-ticket/test.ts",
     "test-meal-labels": "node --import tsx tools/swarm/meal-labels/test.ts",
     "test-sign-audit": "node --import tsx tools/swarm/sign-audit/test.ts",
+    "test-race-snacks": "node --import tsx tools/swarm/race-snacks/test.ts",
+    "test-finish-flag": "node --import tsx tools/swarm/finish-flag/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {
