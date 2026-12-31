@@ -7,6 +7,7 @@ import { batteryBus, sgBus, singleDeck } from './fleet'
 import { white, gold, cream, mat } from './art'
 import { hash, smooth } from './geo'
 import { skirt } from './swarm/bus-bends/trim'
+import { coach, farGlass, leaf } from './swarm/green-deck/coach'
 const lime = sgBus,
   high = 0xaff03a,
   low = 0x70b426
@@ -86,12 +87,10 @@ function wheels(b: Body, f: Face, x: number, y = 0.497) {
   b.face(jet, ...arch)
   const tread = ring(y, 0.021)
   b.connect(ring(y, -0.28), tread, tyre)
-  b.face(tyre, ...tread)
   const bead = ring(0.369, 0.053),
     bright = ring(0.318, 0.066)
   b.connect(tread, bead, 0x202837)
   b.connect(bead, bright, 0x34424a)
-  b.face(white, ...bright)
   const rim = ring(0.287, 0.071)
   b.connect(bright, rim, steel)
   b.face(rear ? 0x788894 : 0xc3cbd0, ...rim)
@@ -102,68 +101,6 @@ function wheels(b: Body, f: Face, x: number, y = 0.497) {
   dot(b, f, rear ? ink : steel, x, y, 0.146, 0.087)
   dot(b, f, rear ? steel : 0xecf2ef, x, y, 0.105, 0.094)
   dot(b, f, shade, x, y, 0.046, 0.099, 6)
-}
-function passenger(b: Body, f: Face, x: number, y: number, variant: number, e: number) {
-  const hair = [0x16253a, 0x27324a, 0x122434, 0x594135][variant % 4]
-  const shirt = [0x207e8b, 0xad8169, 0xb9c8ba, 0x3d849d, 0x824967, 0x27558b][variant % 6]
-  const face = [0xbc9376, 0x966e5b, 0xc3a182, 0x856156][variant % 4]
-  b.face(
-    shirt,
-    f(x - 0.185, y, e),
-    f(x - 0.151, y + 0.124, e),
-    f(x - 0.072, y + 0.172, e),
-    f(x + 0.092, y + 0.172, e),
-    f(x + 0.162, y + 0.118, e),
-    f(x + 0.192, y, e),
-  )
-  dot(b, f, hair, x, y + 0.278, 0.128, e + 0.003, 7)
-  dot(b, f, face, x + 0.031, y + 0.256, 0.091, e + 0.006, 7)
-  b.rect(f, hair, x - 0.012, y + 0.337, 0.193, 0.051, e + 0.009)
-}
-function pane(b: Body, f: Face, lo: number, hi: number, bottom: number, top: number, key: number) {
-  const span = hi - lo,
-    x = (hi + lo) * 0.5,
-    h = top - bottom,
-    y = bottom + h * 0.5
-  b.rect(f, glass, x, y, span, h, 0.016)
-  b.rect(f, 0x3e708a, x, top - 0.14, span, 0.26, 0.019)
-  b.rect(f, marine, x, top - 0.298, span, 0.055, 0.021)
-  b.rect(f, 0x6e9ba5, x, top - 0.03, span, 0.037, 0.022)
-  if (span > 0.7) {
-    b.rect(f, 0x92ac99, lo + 0.117, y, 0.026, h * 0.95, 0.024)
-    b.rect(f, 0x608697, x, top - 0.18, span, 0.023, 0.025)
-    if (key % 3 !== 0) passenger(b, f, x - 0.12, bottom + 0.026, key, 0.026)
-    if (key % 3 !== 2) b.rect(f, ink, hi - 0.15, bottom + 0.114, 0.17, 0.224, 0.043)
-  }
-  if (key % 4 !== 1) {
-    // Faceted reflections across tinted windows, varied between bays.
-    const l = lo + span * (key % 2 ? 0.53 : 0.29),
-      r = l - Math.min(0.28, span * 0.27),
-      pw = 0.14 * span
-    b.face(
-      0x4d869e,
-      f(l, top - 0.016, 0.048),
-      f(l + pw, top - 0.016, 0.048),
-      f(r + pw, bottom + 0.008, 0.048),
-      f(r, bottom + 0.008, 0.048),
-    )
-    b.stroke(f, 0x87c5cd, l, top - 0.011, r, bottom + 0.012, 0.024, 0.05)
-  }
-}
-function windowRow(
-  b: Body,
-  f: Face,
-  from: number,
-  to: number,
-  n: number,
-  lower: number,
-  upper: number,
-  seed: number,
-) {
-  b.rect(f, mask, (from + to) * 0.5, (lower + upper) * 0.5, to - from + 0.06, upper - lower + 0.094, 0.008)
-  const bay = (to - from) / n
-  for (let i = 0; i < n; i++)
-    pane(b, f, from + i * bay + 0.023, from + (i + 1) * bay - 0.023, lower, upper, seed + i)
 }
 
 // Accessibility pictogram, placed by the door on the passenger side.
@@ -176,44 +113,14 @@ function wheelchair(b: Body, f: Face, x: number, y: number, e: number) {
   b.stroke(f, white, x - 0.017, y, x + 0.042, y, 0.021, e + 0.011)
   b.stroke(f, white, x + 0.042, y, x + 0.066, y - 0.05, 0.02, e + 0.011)
 }
-function portal(b: Body, f: Face, x: number, entry: boolean) {
-  b.rect(f, jet, x, 1.287, 1.454, 2.198, 0.059)
-  b.rect(f, 0x283951, x, 1.243, 1.268, 1.944, 0.064)
-  b.rect(f, steel, x, 0.314, 1.32, 0.128, 0.066)
-  b.rect(f, gold, x, 0.354, 1.32, 0.039, 0.068)
-  for (const s of sides) {
-    b.rect(f, mask, x + s * 0.55, 1.34, 0.21, 1.917, 0.07)
-    b.rect(f, 0xf6b732, x + s * 0.48, 1.318, 0.035, 1.721, 0.076)
-    b.stroke(f, gold, x + s * 0.48, 2.08, x + s * 0.54, 2.166, 0.033, 0.077)
-  }
-  if (!entry) b.rect(f, low, x, 0.235, 1.41, 0.027, 0.072)
-}
-const leafWidth = 0.666
-function leaf(b: Body, x: number, sgn: number, level: number) {
-  const f: Face = (u, v, e = 0) => [x + sgn * u, v, -(e + level)]
-  b.rect(f, mask, 0, 1.295, leafWidth, 2.114)
-  b.rect(f, 0x2d5367, 0, 1.292, leafWidth - 0.089, 1.908, 0.008)
-  b.rect(f, 0x182c41, 0, 0.617, 0.548, 0.44, 0.011)
-  b.stroke(f, 0x78a3b4, -0.245, 1.76, 0.178, 2.213, 0.099, 0.015)
-  b.rect(f, 0x903a44, 0, 2.12, 0.464, 0.075, 0.017)
-  b.rect(f, 0xe4c9aa, 0, 2.12, 0.366, 0.018, 0.022)
-  b.rect(f, 0xe4bf52, 0.171, 1.14, 0.031, 1.173, 0.024)
-  b.stroke(f, gold, 0.171, 1.68, 0.294, 1.748, 0.03, 0.025)
-  b.rect(f, steel, 0, 0.322, leafWidth - 0.04, 0.037, 0.026)
-}
-
-function flanks(b: Body, deck: boolean, ev: boolean, route: string, dest: string, open: boolean) {
-  const seed = hash(route + dest) % 53
+function flanks(b: Body, deck: boolean, ev: boolean, route: string, dest: string) {
   for (const s of sides) {
     const f = side(s, w),
       letter: Face = (u, h, e = 0) => f(u * s, h, e)
-    const lo = deck ? 1.156 : 1.067,
-      hi = deck ? 2.235 : 2.274
     const x = s === -1 ? 1.618 : 0.49
     if (deck) {
-      windowRow(b, f, -5.62, 5.59, 9, 2.87, 3.906, seed + 7)
-      b.rect(f, mask, 0, 3.975, 11.51, 0.115, 0.012)
-      b.rect(f, high, 0, 4.064, 11.48, 0.037, 0.012)
+      b.rect(f, mask, -0.16, 3.975, 11.19, 0.115, 0.012)
+      b.rect(f, high, -0.17, 4.064, 11.14, 0.037, 0.012)
       livery(b, letter, s * 0.05, 2.547, 1.04)
     } else {
       b.rect(f, jet, 0, 2.363, 11.52, 0.177, 0.012)
@@ -221,17 +128,8 @@ function flanks(b: Body, deck: boolean, ev: boolean, route: string, dest: string
       livery(b, letter, s * x, 0.732, 0.994)
     }
     b.rect(f, low, 0, 0.242, 11.52, 0.085, 0.012)
-    b.rect(f, high, 0, lo - 0.123, 11.42, 0.055, 0.013)
-    b.rect(f, 0xd6e7bb, 0, lo - 0.072, 11.34, 0.024, 0.014)
-    const back = ev ? -5.153 : -4.955
     if (s === -1) {
       const middle = bays(ev)[1]
-      windowRow(b, f, ev ? -3.846 : back, middle - 0.74, ev ? 2 : 3, lo, hi, seed + 2)
-      windowRow(b, f, middle + 0.744, 4.187, 3, lo, hi, seed + 5)
-      for (const u of bays(ev)) {
-        portal(b, f, u, u === cabDoor)
-        if (!open) for (const sign of sides) leaf(b, u + sign * 0.334, sign, w + 0.086)
-      }
       wheelchair(b, letter, ev ? -4.046 : -3.956, 0.806, 0.08)
       wheelchair(b, letter, -(middle + 0.94), 0.798, 0.078)
       // Keep the decal and step clear of both the swept wheel arch and
@@ -244,8 +142,6 @@ function flanks(b: Body, deck: boolean, ev: boolean, route: string, dest: string
       b.text(letter, amber, route, -3.696, 2.024, 0.521, 0.261, 0.071)
       b.text(letter, amber, dest, -2.724, 2.024, 1.266, 0.161, 0.071)
     } else {
-      windowRow(b, f, back, 4.43, 8, lo, hi, seed + 3)
-      windowRow(b, f, 4.437, 5.63, 1, 0.899, 2.215, seed)
       b.rect(f, jet, 4.97, 1.535, 1.14, 0.033, 0.064)
       b.rect(f, jet, 5.116, 1.873, 0.033, 0.666, 0.064)
       b.rect(f, low, -1.608, 0.649, 0.027, 0.642, 0.021)
@@ -375,7 +271,7 @@ function nose(b: Body, deck: boolean, ev: boolean, route: string, dest: string, 
   const y = deck ? 2.467 : ev ? 2.659 : 2.508
   // Continuous curved windscreen, with a few degrees of rake above the
   // driver. The upper window on an A95 shares the lower screen's surround.
-  const f: Face = (u, v, e = 0) => [5.997 - 0.051 * u * u - 0.06 * Math.max(0, v - 1.04) + e, v, -u]
+  const f: Face = (u, v, e = 0) => [5.997 - 0.051 * u * u - 0.06 * Math.max(0, v - 1.04) - (deck ? 0.11 * Math.max(0, v - 2.72) : 0) + e, v, -u]
   const arc = [-1.19, -0.785, -0.404, 0, 0.404, 0.785, 1.19]
   for (let i = 1; i < arc.length; i++) {
     const l = arc[i - 1],
@@ -390,32 +286,22 @@ function nose(b: Body, deck: boolean, ev: boolean, route: string, dest: string, 
         f(a, top + curve(a) * 0.09, e),
       )
     }
-    panel(l, r, ev ? 0.812 : 0.757, deck ? 4.08 : y + 0.293, 0.017, mask, ev ? 0.64 : 0.45)
-    panel(l * 0.935, r * 0.935, 1.037, y - 0.255, 0.028, glass, 0.468)
-    panel(l * 0.935, r * 0.935, y - 0.526, y - 0.27, 0.033, marine)
-    panel(l * 0.936, r * 0.936, y - 0.313, y - 0.27, 0.034, 0x5791a6)
+    // Leave both screens open. Only their surround and sun strip are solid.
+    panel(l, r, ev ? 0.812 : 0.757, 1.14, 0.017, mask, ev ? 0.64 : 0.45)
+    panel(l, r, y - 0.262, deck ? 2.8 : y + 0.293, 0.017, mask)
+    panel(l * 0.936, r * 0.936, y - 0.36, y - 0.255, 0.034, marine)
     if (deck) {
-      panel(l * 0.943, r * 0.943, 2.786, 3.96, 0.03, 0x1c405e, 0.126)
-      panel(l * 0.943, r * 0.943, 3.6, 3.941, 0.031, 0x325976, 0.21)
-      panel(l * 0.943, r * 0.943, 3.911, 3.964, 0.032, blue)
+      panel(l, r, 3.95, 4.08, 0.017, mask)
+      panel(l * 0.943, r * 0.943, 3.86, 3.964, 0.032, marine)
     }
+  }
+  for (const s of sides) {
+    b.rect(f, mask, s * 1.15, (y + 0.8) * 0.5, 0.09, y - 0.72, 0.018)
+    if (deck) b.rect(f, mask, s * 1.15, 3.38, 0.09, 1.2, 0.018)
   }
   b.rect(f, shade, 0, 1.129, 2.04, 0.185, 0.051)
   b.rect(f, jet, 0, 1.032, 1.973, 0.133, 0.053)
-  b.rect(f, gold, 0.43, 1.71, 0.032, 1.12, 0.043)
-  b.rect(f, jet, -0.531, 1.389, 0.425, 0.386, 0.04)
-  // Bus captain behind the right-hand wheel.
-  passenger(b, f, -0.584, 1.315, 9, 0.048)
-  dot(b, f, mask, -0.582, 1.354, 0.177, 0.073)
-  dot(b, f, 0x42617c, -0.582, 1.354, 0.143, 0.078)
-  dot(b, f, jet, -0.582, 1.354, 0.059, 0.082)
   for (const s of sides) {
-    if (deck) {
-      b.rect(f, ink, s * 0.797, 2.997, 0.283, 0.294, 0.051)
-      b.rect(f, ink, s * 0.38, 2.997, 0.27, 0.294, 0.051)
-      b.stroke(f, 0x82b8c7, s * 0.144, 3.004, s * 0.954, 3.004, 0.026, 0.061)
-      passenger(b, f, s * 0.557, 2.977, 4 + s, 0.063)
-    }
     b.stroke(f, ink, s * 0.027, 1.152, s * 0.707, 1.407, 0.038, 0.104)
     b.stroke(f, tyre, s * 0.375, 1.303, s * 0.974, 1.538, 0.055, 0.111)
     b.stroke(f, steel, s * 0.392, 1.281, s * 0.946, 1.506, 0.012, 0.118)
@@ -534,14 +420,20 @@ export function busBody(route: string, dest: string, open = false) {
     [[-5.934, 5.875, 2.23, w, 0.147], lime],
     [[-5.934, 5.817, 2.652, w, 0.14], ev ? mask : lime],
   ]
-  if (deck) body.push([[-5.934, 5.793, 2.809, w, 0.157], lime], [[-5.934, 5.725, 3.962, w, 0.157], mask])
+  if (deck) body.push([[-5.934, 5.793, 2.809, w, 0.157], lime], [[-5.934, 5.64, 3.962, w, 0.157], mask])
   body.push(
-    [[-5.921, deck ? 5.698 : 5.803, base - 0.114, w - 0.018, 0.149], lime],
-    [[-5.837, deck ? 5.625 : 5.741, base - 0.024, w - 0.071, 0.156], high],
-    [[-5.782, deck ? 5.568 : 5.7, base, w - 0.139, 0.17], lime],
+    [[-5.921, deck ? 5.6 : 5.803, base - 0.114, w - 0.018, 0.149], lime],
+    [[-5.837, deck ? 5.48 : 5.741, base - 0.024, w - 0.071, 0.156], high],
+    [[-5.782, deck ? 5.34 : 5.7, base, w - 0.139, 0.17], lime],
   )
-  b.shell([-5.671, 5.837, 0.16, 1.204, 0.176], body, lime)
-  flanks(b, deck, ev, route, dest, open)
+  coach(b, [-5.671, 5.837, 0.16, 1.204, 0.176], body, lime, {
+    deck,
+    ev,
+    doors: bays(ev),
+    open,
+    seed: hash(route + dest) % 53,
+  })
+  flanks(b, deck, ev, route, dest)
   roof(b, deck, ev, base)
   nose(b, deck, ev, route, dest, plate)
   tail(b, deck, ev, route, dest, plate)
@@ -607,7 +499,7 @@ export class BusDoors {
 export function distantBus(single: boolean, electric: boolean) {
   const b = new Body()
   const base = single ? 2.978 : 4.154
-  const frontEnd = single ? 5.82 : 5.72
+  const frontEnd = single ? 5.82 : 5.66
   b.shell(
     [-5.9, 5.93, 0.195, 1.252, 0.147],
     [
@@ -650,12 +542,12 @@ export function distantBus(single: boolean, electric: boolean) {
     b.rect(nose, mask, s * 0.886, 0.611, 0.531, 0.317, 0.04)
     b.rect(nose, white, s * 0.886, 0.661, 0.432, 0.13, 0.06)
     b.rect(rear, red, s * 1.041, 0.746, 0.217, 0.61, 0.03)
-    b.rect(f, jet, 0, 1.874, 11.59, electric ? 1.738 : 1.593)
+    b.rect(f, jet, 0, single ? 1.874 : 1.68, 11.59, electric ? 1.738 : single ? 1.593 : 1.17)
     if (!single) b.rect(f, jet, 0, 3.37, 11.56, 1.226)
-    for (let j = 0; j < 9; j++) {
-      const x = (j - 4) * 1.24
-      b.rect(f, glass, x, 1.664, 1.171, 1.065, 0.015)
-      if (!single) b.rect(f, glass, x, 3.383, 1.171, 1.039, 0.015)
+    farGlass(b, f, single ? 1.664 : 1.695, 1.065, single ? 7 : 6)
+    if (!single) {
+      farGlass(b, f, 3.383, 1.039, 9)
+      if (s > 0) b.rect(f, jet, 2.085, 1.68, 2.31, 1.17, 0.022)
     }
     if (s === -1)
       for (const x of bays(electric)) {
