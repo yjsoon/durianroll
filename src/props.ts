@@ -482,6 +482,16 @@ export function smallModel(k: number) {
     const c = k === 9 ? 0xe98428 : 0x88614b
     a.add(gem, c, 0, 0.26, 0, 0.81, 0.38, 0.38)
     a.add(gem, c, 0.275, 0.507, 0, 0.424, 0.422, 0.422)
+  } else if (k === 11) {
+    // The trolley must keep the same footprint when it gets closer.
+    a.box(0xb43848, 0, 0.457, 0, 0.41, 0.65, 0.452)
+    a.box(0xe9475d, 0, 0.788, 0, 0.454, 0.106, 0.492)
+    a.box(cream, 0, 0.47, 0, 0.421, 0.046, 0.465)
+    a.box(ink, -0.13, 0.98, 0, 0.072, 0.077, 0.42)
+    for (const side of [-1, 1]) {
+      a.box(ink, -0.13, 0.89, side * 0.17, 0.038, 0.22, 0.038)
+      a.add(top, ink, -0.12, 0.113, side * 0.21, 0.22, 0.054, 0.22, 0, 0, Math.PI / 2)
+    }
   } else if (k === 14) {
     a.add(cone, red, 0, 0.83, 0, 1, 0.28, 1)
     a.box(ink, 0, 0.4, 0, 0.05, 0.8, 0.05)
