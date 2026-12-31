@@ -2,13 +2,22 @@
 
 ## Paste this into a swarm coordinator
 
-> Run three independent teams to deliver Orchard Underground, Jewel After Landing and the Singapore River Run for Durian Roll. Read https://github.com/yjsoon/durianroll/blob/main/docs/expeditions.md for the full briefs, shared delivery contract and exact branches. Give each team its own checkout, its own lead, and enough scope to research, implement, play, criticise and improve a complete game feature. Divide art, geography and data, gameplay, and performance and QA within a team if you have spare workers. Reconcile the work in that team’s branch. I want three features I can actually play. Test them in the real game with all the Durian Roll controls. Record the route, prove the normal and adverse cases, measure the cost, then do a second pass to fix what you see. Push the three reviewed branches and send the base and head SHAs, test commands, integration notes and proofs. Leave main and the Site to the integrating agent.
+> Run all six Durian Roll teams in parallel. Read https://github.com/yjsoon/durianroll/blob/main/docs/expeditions.md and give each lead the shared delivery contract and one complete assignment. Start the teams from the same current main commit in separate checkouts. Have each team research, build, play, critique and revise its own trip. Split data, art, gameplay and QA among workers as capacity allows. Show the result running in the real game, measure it and fix what the playtest exposes. Push each tested branch separately. Return the base SHA, head SHA, gameplay proof, performance measurements, limits and integration steps for each team. Leave main and the live Site to the integrating agent.
 
-For more capacity, run teams 4–6 simultaneously. Send each lead the delivery contract and the section with their number. Each team can also read this entire file. The assignments have distinct locations and different branch names.
+| Team | First thing to try | What makes the trip worth repeating |
+| --- | --- | --- |
+| [Orchard Underground](#1-orchard-underground) | Follow the signs from ION to the train | Transfer between two lines, or race a departure |
+| [Jewel After Landing](#2-jewel-after-landing) | Follow a suitcase through arrivals | See the Skytrain pass the falls from two levels |
+| [Singapore River Run](#3-singapore-river-run) | Dive off the quay into a passing wake | Find a quicker route under the bridges |
+| [Katong breakfast](#4-the-east-coast-before-breakfast) | Collect breakfast in a five-foot way | Change the order of the stops and beat the delivery time |
+| [Heartland bus journey](#5-a-real-bus-ride-through-the-heartlands) | Board through the front doors | Ring the bell, alight, then race the same bus |
+| [Ubin trails](#6-pulau-ubin-by-bumboat-and-bicycle) | Ride the bumboat from Changi Point | Take the other trail and look for local wildlife |
+
+If only three teams fit, start with Orchard, Jewel and the river. Queue the others on their own branches. A smaller team can complete one entire assignment. The trip links below are acceptance targets for the new work. They become playable after integration.
 
 ## Delivery contract for every lead
 
-**Own a finished experience.** Clone `https://github.com/yjsoon/durianroll` at current `origin/main` descended from `9abec2c`. Read `README.md`, `docs/architecture.md`, `docs/playtest-checklist.md`, the relevant `public/map/*.txt` credits and their generators. Play the current route nearest your assignment first. State which interactions, geography and performance need work. Keep a short checklist of what you verified. Make the result part of the existing TypeScript, Vite and Three.js game. Use the same rolling durian.
+**Own a finished experience.** Clone `https://github.com/yjsoon/durianroll` at the coordinator’s recorded `origin/main` commit. Read `README.md`, `docs/architecture.md`, `docs/playtest-checklist.md`, the relevant `public/map/*.txt` credits and their generators. Play the current route nearest your assignment first. State which interactions, geography and performance need work. Keep a short checklist of what you verified. Make the result part of the existing TypeScript, Vite and Three.js game. Use the same rolling durian.
 
 **Branch and file ownership.** Each prompt below defines a slug. Work on `swarm/<slug>`. Your committed source, data, tests and notes belong in `src/swarm/<slug>/`, `public/swarm/<slug>/` and `tools/swarm/<slug>/`. Use relative paths within the repo. Avoid committing workspaces, node_modules, dist, third-party source dumps, large movies or sign-in details. Reserve `?trip=<slug>` for a shareable untimed outing and prefix all pickup IDs with `<slug>/`. Use symbolic kinds in modules and give the integrator one small registration table for any new numeric kinds. Preserve existing kind numbers. No dependency changes.
 
@@ -20,6 +29,40 @@ For more capacity, run teams 4–6 simultaneously. Send each lead the delivery c
 
 **Prove it.** Supply a deterministic driver that uses real input, without teleporting, forcing pickups, altering diameter or clipping through walls after entry. Demonstrate a clean run, a different route, a missed opportunity and recovery, a very large return, and leaving and re-entering. Check 30 and 60 Hz, a low frame rate, resize, portrait, pause during moving geometry and at least 20 round trips to check for stale resources and duplicate rewards. Run `npm run build`, the relevant existing checks, and your own offline test from a clean checkout. Use the existing WebGL and Lite renderers. Report actual hardware/renderer, cold and warm load, p50 and p95 update or frame times, draw calls, triangles, texture and pack bytes, and scene sizes before and after leaving. Separate simulation measurements from GPU measurements. Aim for no additional network requests or steady frame cost while away, small optional assets, instancing or batching, distance-based detail, and no scans of all Singapore per tick. Measure before making performance claims. Include a short gameplay capture or a sequence of real frames from street height with a reproducible command. Provide a small README with a route link, controls, limitations, sources, reproducible tests and a screenshot. Return branch, base SHA, final SHA and exact commands. If a browser or push is unavailable, describe the actual blocker, include local evidence and export a git bundle or format-patch.
 
+## A rehearsal before the first checkpoint
+
+Run the [offline route example](../tools/play-route/README.md) in a fresh checkout. Use Node 24. Keep the value of `BASE` through the delivery. Substitute your team slug before creating the branch.
+
+```sh
+SLUG=orchard-underground
+BASE=$(git rev-parse HEAD)
+echo "$BASE"
+git switch -c "swarm/$SLUG"
+npm ci
+node --import tsx tools/play-route/cats.ts tools/play-route/evidence
+node --import tsx tools/play-route/obstacle.ts
+```
+
+The first command after installation rolls up five different cats in about 15.7 seconds at each of three frame rates. The second hits a wall at Block 58 and backs out. Use those scripts as examples of how to drive the game and how to show the recovery. Keep your own scripts in `tools/swarm/<slug>/`. Include at least one real steering choice that changes the outcome. Keep a compact table of results for the playable branch and the same approach on the starting commit. Record the renderer, viewport and sample count. A Lite screenshot and an update-only timing measure different things.
+
+## Prepare a clean handoff
+
+Commit the files in your own folders. Then include the tested shared-file edits in the patch. If you created any new shared files, stage those individual files first so Git sees them. Review the list before saving the patch. Keep only necessary integration edits. Do this in your own checkout.
+
+```sh
+mkdir -p "tools/swarm/$SLUG"
+git diff --name-status "$BASE" -- . ":(exclude)src/swarm/$SLUG" ":(exclude)public/swarm/$SLUG" ":(exclude)tools/swarm/$SLUG"
+git diff --binary "$BASE" -- . ":(exclude)src/swarm/$SLUG" ":(exclude)public/swarm/$SLUG" ":(exclude)tools/swarm/$SLUG" > "tools/swarm/$SLUG/integrate.patch"
+git add -- "tools/swarm/$SLUG/integrate.patch"
+git commit --only -m "Supply the tested $SLUG integration" -- "tools/swarm/$SLUG/integrate.patch"
+node tools/expeditions/preflight.mjs "$SLUG" "$BASE"
+git rev-parse HEAD
+```
+
+The [branch check](../tools/expeditions/README.md) reads the committed files, checks the patch against a separate Git index and reports the affected shared paths. It ignores uncommitted edits. In a second, clean checkout at that head, inspect and apply the patch, run `npm ci`, `npm run build`, the route test and the relevant existing checks. Recheck the route after any fix and update the submitted SHA. Include a short playtest note describing one real problem you found, the fix and the replay that verified it. Push only the named branch to the shared repository.
+
+If you started before the two tools landed, keep your original base. You can use the checker from a trusted checkout of main by absolute path, and adapt the examples in your own team folder. Avoid merging unrelated changes into your submission.
+
 ## 1. Orchard Underground
 
 **Slug** `orchard-underground` · **Link** `/?trip=orchard-underground` · **Branch** `swarm/orchard-underground`
@@ -28,7 +71,7 @@ Build a continuous, playable journey through public spaces from the pavement by 
 
 - Reconcile a public entrance with the pavement. Build a believable concourse at foot height with ceiling beams, ticket machines, railings, fare readers, tactile paths, bilingual directions, shops, working lifts and escalators, and platform screen doors. Make the two lines visibly different. Render only the currently visible levels. Provide actual connected circulation in both directions.
 - Implement coordinated doors, waiting and boarding crowds, train motion, braking, departure and a short ride with real stage transitions. Support boarding at the last second, missing a train, alighting, and resuming after pause. Keep the durian stable in the car's moving reference frame. Test an occupied doorway and a late arrival without trapping the player.
-- Design a lost-and-found collection, a transfer challenge and an optional race against the next departure. Provide a step-free alternative and a visible way out for oversized durians. Respect the takeaway size rule all the way from a ticket to a carriage.
+- Design a lost-and-found collection, a transfer challenge and an optional race against the next departure. Provide a step-free alternative and a visible way out for oversized durians. Respect the pickup size rule all the way from a ticket to a carriage.
 - Prove at least two viable floor-to-floor approaches, one train trip and a return to the outdoor road with correct location, heading, cargo and save. Test high speed against pillars, glass and platform edges, and take real comparison frames at the entrance, transfer and inside the moving train.
 
 ## 2. Jewel After Landing
