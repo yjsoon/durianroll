@@ -115,7 +115,9 @@ vehicle in the correct direction. Where the source leaves a choice of
 termini at one stop, the game leaves that service in the directory.
 Displays shorten the endpoint stop names. A loop sign shows its terminus.
 The game simulates vehicle positions, types, stops and arrival times along
-nearby OSM roads. It has no live feeds and does not reproduce route shapes.
+nearby OSM roads. Mapped approaches and turns use directions on OSM bus
+route relations where available. See BUS_TURNS.txt for the match rate,
+limitations, adapted database and source converter. No live feeds are used.
 Stops, route numbers and destinations can change. The street survey's
 separate bus and shelter layers describe different source records.
 In life.bin the roads list stores directed paths with name, width in metres,

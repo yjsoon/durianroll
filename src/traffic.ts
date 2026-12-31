@@ -1,3 +1,4 @@
+import { BusCourse, type TurnAtlas } from './bus-path'
 import { roadKind, singleDeck } from './fleet'
 import { poleHeight, type Platform } from './platform'
 import { shelterCenter } from './layby'
@@ -46,21 +47,62 @@ export class Traffic {
     const option = this.directions(code).find(([number]) => number === route)
     if (!option) throw Error('Service does not call at this stop')
     this.choice = { id, code, at: stop[0], route, dest: option[1] }
+    this.extraBuses(id, code, route)
     this.cached.delete(id)
   }
   visits = outings()
   cells = new Map<number, number[]>()
+  private busCells = new Map<number, Set<number>>()
+  nextTraffic = Infinity
+  private streams: Item[] = []
+  private extraBuses(i: number, code: string, route: string) {
+    const matched = this.turns?.matches[code]?.[route]
+    if (!matched || !this.turns) return
+    const { edges, runs } = this.turns
+    const line = runs[matched[0]][1]
+    for (let j = 0; j < line.length; j++) {
+      const [x, z, dx, dz] = edges[line[j]]
+      const key = cell(Math.floor(x / (step * 10)), Math.floor(z / (step * 10)))
+      let set = this.busCells.get(key)
+      if (!set) this.busCells.set(key, (set = new Set()))
+      set.add(i)
+      if (j === line.length - 1) {
+        const last = cell(Math.floor((x + dx) / (step * 10)), Math.floor((z + dz) / (step * 10)))
+        let end = this.busCells.get(last)
+        if (!end) this.busCells.set(last, (end = new Set()))
+        end.add(i)
+      }
+    }
+  }
+  // Only tick visible vehicles plus a margin. A stationary player
+  // still sees arrivals from beyond the active part of the carriageway.
+  rescan(x: number, z: number, d: number, t: number, taken: Set<string>) {
+    this.nextTraffic = t + 1.65
+    const radius = clamp(d * 8 + 32, 148, 435) + 42
+    const added: Item[] = []
+    const player = { x, z, d, taken }
+    for (const car of this.streams) {
+      if (taken.has(car.id)) continue
+      moveTraffic(car, t, 0, player)
+      if (Math.abs(x - car.x) < radius && Math.abs(z - car.z) < radius) added.push(car)
+    }
+    return added
+  }
   verge = new Verge(this)
   stopsByCell = new Map<number, Network['stops']>()
   stopServices = new Map<string, { street: number; station: Stop }[]>()
   cached = new Map<number, { path: Path; objects: Item[] }>()
   data: Network
-  constructor(source: Network) {
+  constructor(
+    source: Network,
+    readonly turns?: TurnAtlas,
+  ) {
     const data = (this.data = stitchRoutes(source))
     data.roads.forEach(([, , , line, stations], i) => {
       if (!line.length) return
       for (const station of stations) {
         const code = station[1]
+        this.extraBuses(i, code, station[2])
         if (!this.stopServices.has(code)) this.stopServices.set(code, [])
         this.stopServices.get(code)!.push({ street: i, station })
       }
@@ -196,6 +238,9 @@ export class Traffic {
       car.stop = code
       m.stop = at
     }
+    for (const car of objects)
+      if (car.route && car.motion?.bays?.length)
+        car.motion.course = new BusCourse(car.motion, car.route, this.turns)
     // Populate the verge at separated, plausible destinations. Keep the
     // carriageway clear and leave junctions free of furniture.
     const endpoint = (f: number, lateral: number) => {
@@ -298,11 +343,15 @@ export class Traffic {
   }
   around(x: number, z: number, d: number, t: number, taken?: Set<string>) {
     const reach = clamp(d * 8 + 32, 148, 435)
+    this.streams.length = 0
+    this.nextTraffic = t + 1.65
     const ids = new Set<number>(),
+      arms = new Set<number>(),
       objects: Item[] = []
     for (let i = Math.floor((x - reach) / step); i <= Math.floor((x + reach) / step); i++)
       for (let j = Math.floor((z - reach) / step); j <= Math.floor((z + reach) / step); j++) {
         for (const id of this.cells.get(cell(i, j)) || []) ids.add(id)
+        for (const id of this.busCells.get(cell(i, j)) || []) arms.add(id)
       }
     const player = { x, z, d, taken }
     if (d < 14)
@@ -318,10 +367,25 @@ export class Traffic {
         if (it.motion) {
           if (it.k === -4 || it.k === 9) {
             if (Math.hypot(it.motion.path.line[0] - x, it.motion.path.line[1] - z) > 90) continue
-          } else limit += 42
+          } else {
+            limit += 42
+            if (it.motion.road !== undefined) this.streams.push(it)
+          }
           moveTraffic(it, t, 0, player)
         }
         if (Math.abs(it.x - x) < limit && Math.abs(it.z - z) < limit) objects.push(it)
+      }
+    }
+    // A through bus may belong to the next street's timetable. Do
+    // not load that street's furniture, walkers or other cars here.
+    for (const id of arms) {
+      if (ids.has(id)) continue
+      ids.add(id)
+      for (const it of this.street(id).objects) {
+        if (!it.motion?.course) continue
+        this.streams.push(it)
+        moveTraffic(it, t, 0, player)
+        if (Math.abs(it.x - x) < reach + 42 && Math.abs(it.z - z) < reach + 42) objects.push(it)
       }
     }
     if (this.cached.size > 620)

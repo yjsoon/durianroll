@@ -154,6 +154,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
+| `npm run test-load` | Follow the face, stem and attached models through full rolls and check their vertices against the floor and travelator |
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Check bridges, removed islands, audio, turns, ripple lifetime and pause |
@@ -177,7 +178,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |
 | `npm run test-location`, `npm run test-heritage` | Coordinate links and arrival clearance, boundaries, trees and monuments |
 | `npm run badges` | Render transparent thumbnails from every gallery mesh including the harbour. Run this after changing a model or adding a collectible, then run `npm run test-collection` to check that the icon and name still match |
-| `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of seven junction and bus stop viewpoints |
+| `npm run test-turns` | Sweep all 3,350 street bus paths for abrupt changes, test body scale, new arrivals at a stationary camera and the service 400 turn |
+| `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of eight junction and bus stop viewpoints |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
@@ -251,6 +253,8 @@ Through traffic uses the posted limits where available, with fallbacks of 80 km/
 
 The [bus stop directory](public/map/TRANSPORT.txt) lists 5,208 stops. There are 23,005 animated stop and service choices at 4,722 of them. Look out for the blue stop code, destination LEDs, sliding exit doors and a passenger alighting as another boards. The local fleet includes single-deck, double-deck and electric models. The [LTA pole data](https://data.gov.sg/datasets/d_3f172c6feb3f4f92a2f47d93eed2908a/view) supplied 3,994 B-numbers. We infer the shelter size from the space beside the road. Try `?bus=199&stop=27199` under the works at NTU or `?bus=80&stop=05241` beside the five-foot way on Kreta Ayer Road. Service times, models and passenger movement are simulated.
 
+[Bus turns](public/map/BUS_TURNS.txt) use local sections of OpenStreetMap route relations. The matcher found a candidate for 22,921 of the 23,005 stop and service combinations. Vehicles keep their real dimensions through junctions. Watch a bus leave a bay, swing around a corner and merge. The street simulator shows local trips, with a short dissolve at the ends of open routes.
+
 On 159 wide one-way sections cars use [340 paths inferred from lane markings](public/map/TRANSPORT.txt). They queue at red lights and give way to crossing traffic near the player. Yellow lines and zigzags use [kerb offsets](public/map/streets/README.txt) for 12,115 strokes with clear evidence of the road side. Verify those offsets with `python public/map/build_yellow.py --check` using the Python dependencies below.
 
 Look for the green man counting down or the striped amber beacons at a zebra crossing. Roll up a red light and the waiting cars can go. The [extra LTA layer](public/map/JUNCTIONS.txt) adds 11,531 collectible poles and 6,446 signs from four data.gov.sg datasets. Street names inferred from the road network are marked **Estimated label** in the map. Search the printed abbreviation or the full street name. The green and brown boards have curved ends, a pair of supports for the widest names and turn arrows that keep the same direction on both sides. The name stays on the sign as it rolls with you.
@@ -312,6 +316,7 @@ node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$
 npm run curbs
 python -B public/map/build_passages.py "$BASE"
 python -B public/map/build_stops.py
+python -B public/map/build_bus_turns.py "$TRANSIT/Singapore.osm.pbf"
 python -B public/map/build_platforms.py "$TRANSIT/ltastops.geojson"
 python -B public/map/build_junctions.py "$TRANSIT/traffic-sign.geojson" "$TRANSIT/signal-aspect.geojson" "$TRANSIT/taxi-stop.geojson" "$TRANSIT/school-zone.geojson"
 node --import tsx deck-approach-test.ts --apply

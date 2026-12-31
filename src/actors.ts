@@ -13,7 +13,7 @@ import { hallFloor, hallLocal, local } from './market'
 import type { Game } from './game'
 import { tileLevel } from './rows'
 import type { Item } from './items'
-import { clamp, crossesBox } from './geo'
+import { crossesBox } from './geo'
 export function floorAt(it: Item) {
   if (it.motion?.highway) return it.motion.highway.y + 0.022
   if (it.id.startsWith('kueh/')) return tileLevel + 0.001
@@ -51,6 +51,42 @@ export function vehicleBlocksView(it: Item, x: number, z: number, d: number, flo
 }
 // Geometry is baked once per pose. The simulation retains the same item
 // across map refreshes and picking, including the yaw on a bend.
+// Dissolve only at a clipped route boundary. The per-instance channel
+// controls coverage, never the model matrix or the contact dimensions.
+// A screen-space screen door keeps opaque depth and a single car draw.
+function vehicleInk() {
+  const material = mat.clone()
+  material.userData.coverage = true
+  material.customProgramCacheKey = () => 'vehicleCoverage-v1'
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying float coverage;\n' +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `
+      #include <color_vertex>
+      #ifdef USE_INSTANCING_COLOR
+        coverage=instanceColor.r;
+        vColor.xyz=color.xyz;
+      #else
+        coverage=1.0;
+      #endif
+    `,
+      )
+    shader.fragmentShader =
+      'varying float coverage;\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `
+      #include <clipping_planes_fragment>
+      if(coverage<0.999 && coverage<fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))))) discard;
+    `,
+      )
+  }
+  return material
+}
+const vehicles = vehicleInk()
+const tint = new T.Color()
 export class Actors {
   root = new T.Group()
   passengers = new Passengers()
@@ -156,7 +192,7 @@ export class Actors {
                   : it.route
                     ? bus(it.route, it.dest!, atStop)
                     : model(it.k)
-        mesh = new T.InstancedMesh(geo, mat, car && !it.route ? 256 : 32)
+        mesh = new T.InstancedMesh(geo, car ? vehicles : mat, car && !it.route ? 256 : 32)
         mesh.castShadow = !simple
         mesh.receiveShadow = true
         mesh.frustumCulled = false
@@ -172,7 +208,7 @@ export class Actors {
         this.active.add(mesh)
       }
       const y = floorAt(it),
-        s = it.s * clamp(m.fade * 1.45, 0, 1)
+        s = it.s
       ob.position.set(it.x, y, it.z)
       ob.rotation.set(0, it.yaw, m.highway?.angle ?? 0, 'YXZ')
       if (atStop) {
@@ -182,9 +218,13 @@ export class Actors {
       }
       ob.scale.setScalar(s)
       ob.updateMatrix()
+      if (car) {
+        mesh.setColorAt(mesh.count, tint.setRGB(m.fade, 1, 1))
+        if (mesh.count === 0) mesh.instanceColor!.needsUpdate = true
+      }
       mesh.setMatrixAt(mesh.count++, ob.matrix)
       if (atStop) this.doors.place(ob.matrix, it.route!, m.boarding!)
-      if (this.shades.count >= 1024) continue
+      if (this.shades.count >= 1024 || m.fade < 0.56) continue
       ob.rotation.x = 0
       ob.position.y += 0.012
       ob.position.x += 0.031 * s

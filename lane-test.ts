@@ -10,7 +10,7 @@ import { type Item } from './src/items'
 import { position } from './src/motion'
 import { carDimensions, roadVehicle } from './src/fleet'
 const network = JSON.parse(gunzipSync(readFileSync('public/map/life.bin')).toString())
-const traffic = new Traffic(network)
+const traffic = new Traffic(network, JSON.parse(gunzipSync(readFileSync('public/map/turns.bin')).toString()))
 const player = { x: 0, z: 0, d: 1.25, yaw: 0, taken: new Set<string>() }
 
 function overlaps(a: Item, b: Item) {
@@ -133,6 +133,7 @@ assert.equal(failed.size, 0)
 // occupying exactly the same spot as the front car at a red light.
 const places = [
   [-705.59, 718.73, 2],
+  [-710, 730, 2.64],
   [-2546, -113, 1],
   [-2618, -97, 1],
   [-787, 831, 1],
@@ -164,4 +165,4 @@ for (const [x, z, d] of places) {
   }
   assert(total > 4000)
 }
-console.log('150 seconds at each of seven locations, including both 33 stops and the Shenton Way link')
+console.log('150 seconds at each of eight locations, including both 33 stops and the Shenton Way link')

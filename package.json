@@ -43,6 +43,7 @@
     "test-rows": "node --import tsx row-test.ts",
     "test-shops": "node --import tsx shopfront-test.ts",
     "test-corners": "node --import tsx corner-test.ts",
+    "test-turns": "node --import tsx bus-turn-test.ts",
     "test-lanes": "node --import tsx lane-test.ts",
     "test-greenery": "node --import tsx greenery-test.ts",
     "test-ecolinks": "node --import tsx ecolink-test.ts",

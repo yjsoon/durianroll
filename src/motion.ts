@@ -1,3 +1,4 @@
+import { axlePosition } from './steering'
 import type { Pavements } from './pavements'
 import { lightLimit } from './wayfinding'
 import { clamp, smooth } from './geo'
@@ -100,8 +101,9 @@ export function advance(
   if (
     dt &&
     (courteous ||
+      m.crossGap !== undefined ||
       (it.k !== 19 && player.d < 22 && Math.abs(player.x - it.x) < 113 && Math.abs(player.z - it.z) < 113)) &&
-    (m.fade > 0.1 || m.headway !== undefined)
+    (m.fade > 0.1 || m.headway !== undefined || m.crossGap !== undefined)
   ) {
     const c = Math.cos(it.yaw),
       s = Math.sin(it.yaw),
@@ -127,12 +129,15 @@ export function advance(
     m.wait += dt * (m.speed - m.velocity)
   }
   const dwell = m.dwell || 0
-  const cycle = len + dwell * (m.halts?.length || 0)
-  let f = (m.offset + m.speed * t - m.wait) % cycle
+  const start = m.course?.start ?? 0
+  const end = m.course?.end ?? len
+  const cycle = end - start + dwell * (m.halts?.length || 0)
+  let f = (m.offset + m.speed * t - m.wait - start) % cycle
   if (f < 0) f += cycle
   // Use elapsed route phase, including dwell time. A bus stopping at
   // the start or end of a streamed segment must remain visible.
   const phase = f
+  f += start
   m.boarding = undefined
   if (m.halts)
     for (const stop of m.halts) {
@@ -144,7 +149,7 @@ export function advance(
         break
       }
       const gap = f - stop,
-        range = Math.min(11, stop * 0.48, (len - stop) * 0.48)
+        range = Math.min(11, (stop - start) * 0.48, (end - stop) * 0.48)
       if (range > 0 && Math.abs(gap) < range) {
         const u = Math.abs(gap) / range
         f = stop + gap * u * (2 - u)
@@ -152,19 +157,37 @@ export function advance(
       }
       if (f < stop) break
     }
+  if (m.course) {
+    m.course.at(f, it)
+    m.phase = (f * tau) / m.pace
+    // The service enters from beyond its local approach. Only a clipped
+    // terminus has an endpoint in sight of its own platform.
+    const a = Math.min(21, Math.max(0.25, (m.halts![0] - start) * 0.55))
+    const b = Math.min(21, Math.max(0.25, (end - m.halts!.at(-1)!) * 0.55))
+    m.fade = m.boarding !== undefined ? 1 : smooth(0, a, f - start) * smooth(0, b, end - f)
+    return
+  }
+  const { lateral, steer } = laneAt(m, it.k, f)
+  axlePosition(p, f, it, lateral, it.k === 19 ? 5.4 : 3.05)
+  if (steer) it.yaw -= Math.atan(steer)
+  m.fade = visibility(m, len, phase, cycle)
+  m.phase = (f * tau) / m.pace
+}
+export function laneAt(m: Motion, kind: number, f: number) {
+  const p = m.path
   let lateral = m.lateral ?? p.offset,
     steer = 0
   // The mapped median changes width near Tiong Bahru Market. Follow
   // the lane between the painted divider and the median past the pair
   // of stops. Lateral distances here refer to the original centreline.
   if (m.road === 5862) {
-    if (it.k !== 19)
+    if (kind !== 19)
       lateral +=
         1.24 * smooth(215, 258, f) * (1 - smooth(432, 498, f)) +
         0.58 * smooth(323, 342, f) * (1 - smooth(358, 371, f))
     else lateral += 1.2 * smooth(188, 262, f) * (1 - smooth(306, 345, f))
   } else if (m.road === 5859) {
-    if (it.k === 19) lateral += 2.15 * smooth(44, 92, f) * (1 - smooth(308, 366, f))
+    if (kind === 19) lateral += 2.15 * smooth(44, 92, f) * (1 - smooth(308, 366, f))
     else lateral += 1.89 * smooth(44, 93, f) * (1 - smooth(267, 347, f))
   }
   if (m.bays)
@@ -192,10 +215,9 @@ export function advance(
       lateral += (goal - lateral) * q * q * (3 - 2 * q)
       break
     }
-  position(p, f, it, lateral)
-  // Follow the tangent as the bus enters and leaves the lay-by.
-  // Otherwise a twelve metre vehicle can appear to slide sideways.
-  if (steer) it.yaw -= Math.atan(steer)
+  return { lateral, steer }
+}
+function visibility(m: Motion, len: number, phase: number, cycle: number) {
   // At a streamed road end, fade off on the approach to the junction.
   // Stop arrivals have a protected interval on either side of boarding.
   const edge = Math.min(12, len * 0.14)
@@ -205,6 +227,5 @@ export function advance(
   const nearEnd = m.halts?.length ? Math.max(0, len - m.halts[m.halts.length - 1]) : len
   const on = (phase - entry) / Math.max(0.1, Math.min(edge, (m.halts?.[0] ?? len) * 0.4))
   const off = (cycle - phase - exit) / Math.max(0.1, Math.min(edge, nearEnd * 0.4))
-  m.fade = m.closed || m.boarding !== undefined ? 1 : clamp(Math.min(on, off), 0, 1)
-  m.phase = (f * tau) / m.pace
+  return m.closed || m.boarding !== undefined ? 1 : clamp(Math.min(on, off), 0, 1)
 }

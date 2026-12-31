@@ -75,6 +75,12 @@ Run `npm run audit-roads -- /tmp/overlaps.json` to check the initial 60 cm spher
 - Set up the angle and story in `src/collection.ts`. Check the silhouette at street level, in the turntable, and as a sticker on the rotating durian. Check that the model disappears from the scene and the radar when taken. Include sources and licences in `public/map` and the in-game credits.
 - For a travel destination, append it to `landmarksForTrips` in `src/visits.ts`, add a landing point, and run `npm run arrivals` then `npm run test-travel`. Preserve the existing order because saved snacks refer to arrival IDs.
 
+## Surface traffic
+
+`src/steering.ts` integrates the road centreline between two virtual axles. This smooths position and yaw even when an angle passes through ±π. `src/bus-path.ts` samples the local route once per scheduled bus on an active street. Stops stay fixed, and turn time is redistributed between them. Each frame uses a cubic curve and a wheelbase chord. The actor, pickup and collision code read one position and heading. WebGL uses the instance colour channel as a screen-door coverage mask at the ends of open paths. The portable renderer switches visibility at a threshold. Neither path alters model dimensions.
+
+`Traffic` indexes service approaches independently of the street furniture. At a stationary camera it resamples vehicles every 1.65 seconds without reloading scenery. `giveWay` forecasts a merging coach from its curve before the paths become parallel. Timing, merging and local fleet counts are game approximations. See [BUS_TURNS.txt](../public/map/BUS_TURNS.txt) for data sources, units and coverage.
+
 ## Expressway simulation
 
 - `src/expressways.ts` indexes directed OSM segments in 256 m cells. One route metre corresponds to one metre along its polyline. Headings are clockwise from north. The perpendicular offset is positive to the right. A shared endpoint allows a handover between through routes. A connector references vertices on the source and receiving alignments. A missing receiver returns control at the end of the slip road. A direct turn references the destination without making a zero-length segment. Shared ramp tails get a single traffic stream.

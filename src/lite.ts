@@ -178,7 +178,11 @@ export class LiteRenderer {
           p = this.sphere.center
         if (e[3] * p.x + e[7] * p.y + e[11] * p.z + e[15] > this.sphere.radius * this.h * 0.58) continue
         this.tint.copy(material.color)
-        if (m.instanceColor) m.getColorAt(i, this.tint)
+        if (m.instanceColor) {
+          if (material.userData.coverage) {
+            if (m.instanceColor.getX(i) < 0.47) continue
+          } else m.getColorAt(i, this.tint)
+        }
         const panel = geo.attributes.panel
         if (panel) paintBox(geo, panel.getX(i), panel.getY(i), panel.getZ(i), panel.getW(i), this.pane)
         this.mesh(geo, this.model, material, panel ? this.pane : undefined)

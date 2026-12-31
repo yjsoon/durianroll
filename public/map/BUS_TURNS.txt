@@ -1,0 +1,41 @@
+Durian Roll | Surface bus approaches and turns
+
+Map © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Singapore via BBBike, replication timestamp 26 December 2026 UTC.
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+Download the adapted map at /map/turns.bin and its source converter at
+/map/build_bus_turns.py. Both are offered under ODbL 1.0.
+
+Stop codes and service numbers © Land Transport Authority of Singapore
+through Chee Aun's SG Bus Data. See /map/CREDITS.txt and /map/TRANSPORT.txt.
+https://data.busrouter.sg/v1/stops.min.json
+https://data.busrouter.sg/v1/services.min.json
+https://datamall.lta.gov.sg/content/datamall/en/term-of-use.html
+
+Rebuild with Python, osmium and Shapely 2 after generating life.bin.
+
+python public/map/build_bus_turns.py Singapore.osm.pbf
+
+For each displayed service at a simulated stop we look for an ordered
+sequence of OSM route members with the same service number, nearby
+position and direction of travel. Separate chains end at a gap, bridge,
+tunnel or motorway. Motorway traffic has its own grade-aware simulator.
+A match is a candidate for a local approach or departure. The game
+keeps a surface street if a chain is too short. It always preserves
+the exact positions of matched bus bays. Lane widths outside those
+streets are estimates based on OSM lane counts and direction.
+
+The snapshot indexes 796 OSM relations, 79,237 directed edges and
+22,921 of 23,005 stop and service choices. 4,703 of 4,722 default
+stop choices have a match. The remaining choices use local centrelines.
+The simulator shows short journeys. A mapped turn can end at a clip
+boundary. Vehicles enter or leave the simulation at constant scale.
+Service times, traffic, fleet types and destinations are illustrative.
+
+turns.bin is gzip-compressed JSON. Each edge holds local x, z, delta x,
+delta z and estimated left offset in decimetres. The axes point east
+and south relative to 1.285 N, 103.856 E. A run has a relation ID and
+a list of edge indices. matches[stop code][service number] gives the
+run index and projected distance from its start in decimetres.

@@ -269,6 +269,17 @@ export class Game {
     const exiting = inside && hallLocal(this.x, this.z).u >= 23
     // Streaming a fresh set of vehicles must also work when the ball
     // has stopped rolling and the map itself can stay unchanged.
+    if (
+      dt &&
+      (!inside || exiting) &&
+      this.d < 150 &&
+      this.traffic &&
+      this.streetTime >= this.traffic.nextTraffic
+    ) {
+      const stream = this.traffic.rescan(this.x, this.z, this.d, this.streetTime - dt, this.taken)
+      this.objects = this.objects.filter((t) => t.motion?.road === undefined).concat(stream)
+      this.actors = this.actors.filter((t) => t.motion?.road === undefined).concat(stream)
+    }
     if (dt && !inside && this.motorwayTraffic && this.streetTime >= this.motorwayTraffic.next) {
       const stream = this.motorwayTraffic.around(this)
       this.objects = this.objects.filter((t) => !t.motion?.highway).concat(stream)

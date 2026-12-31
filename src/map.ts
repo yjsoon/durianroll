@@ -672,12 +672,13 @@ export class IslandMap {
         return corners
       })
       .catch(() => undefined)
-    const [life, highways, passages, port, fronts] = await Promise.all([
+    const [life, highways, passages, port, fronts, turns] = await Promise.all([
       network ?? load<Network>('life'),
       load<ExpressData>('expressways').catch(() => undefined),
       load<PassageRow[]>('passages').catch((): PassageRow[] => []),
       load<HarbourData>('harbour').catch(() => undefined),
       load<Streetscape>('rows').catch(() => undefined),
+      load<import('./bus-path').TurnAtlas>('turns').catch(() => undefined),
       this.request('-2_0'),
       this.request('-2_-1'),
     ])
@@ -747,7 +748,7 @@ export class IslandMap {
       .catch(() => {
         /* Individual trees are still part of each street tile. */
       })
-    this.game.traffic = new Traffic(life)
+    this.game.traffic = new Traffic(life, turns)
     if (highways) {
       this.game.express = new Expressways(highways)
       this.game.motorwayTraffic = new ExpressTraffic(this.game.express)

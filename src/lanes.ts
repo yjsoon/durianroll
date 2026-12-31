@@ -102,6 +102,43 @@ export function distribute(id: number, objects: Item[], baseSpeed: number) {
 // Predict the intersection of the centre rays and compare occupancy times.
 // Only consider moving traffic close enough for a street-level player.
 const nearby: Item[] = []
+const future = { x: 0, z: 0, yaw: 0 }
+// A bus can now turn into a lane whose vehicles belong to another
+// street. Forecast the bus centre along the actual bend. Intersecting
+// the current tangents alone misses a merge halfway into the turn.
+function entering(bus: Item, other: Item) {
+  const m = bus.motion!,
+    n = other.motion!
+  if (!m.course) return
+  const c = Math.cos(other.yaw),
+    s = Math.sin(other.yaw)
+  const half = 0.5 * (bus.s + other.s)
+  const delta = bus.yaw - other.yaw
+  const lateral = Math.abs(s * (bus.x - other.x) + c * (bus.z - other.z))
+  const along = c * (bus.x - other.x) - s * (bus.z - other.z)
+  if (Math.cos(delta) > 0.86 && lateral < (other.k === 19 ? 2.73 : 2.38)) {
+    if (along >= 0) n.crossGap = Math.min(n.crossGap ?? Infinity, Math.max(0, along - half))
+    else m.crossGap = Math.min(m.crossGap ?? Infinity, Math.max(0, -along - half))
+    return
+  }
+  if (other.k === 19 || along < -3 || along > 24 || lateral > 16 || Math.cos(delta) < -0.1) return
+  const f = (m.phase * m.pace) / (2 * Math.PI)
+  for (const seconds of [0.65, 1.24, 1.9]) {
+    const ahead = Math.min(m.course.end, f + seconds * Math.max(2, m.velocity))
+    m.course.at(ahead, future)
+    const dx = future.x - other.x,
+      dz = future.z - other.z
+    const gap = c * dx - s * dz
+    const across = Math.abs(s * dx + c * dz)
+    const turn = future.yaw - other.yaw
+    if (gap < 0 || Math.cos(turn) < 0.6 || across > 2.41 + Math.abs(Math.sin(turn)) * 4.2) continue
+    if (n.velocity * seconds > gap + half + 1.5) continue
+    const clear = gap - half - 1
+    n.crossGap = Math.min(n.crossGap ?? Infinity, Math.max(0, clear))
+    break
+  }
+}
+
 export function giveWay(actors: Item[], player: Player) {
   nearby.length = 0
   for (const a of actors) {
@@ -111,7 +148,7 @@ export function giveWay(actors: Item[], player: Player) {
     if (
       Math.abs(a.x - player.x) > 109 ||
       Math.abs(a.z - player.z) > 109 ||
-      m.fade < 0.14 ||
+      m.fade < (m.course ? 0.01 : 0.14) ||
       player.taken?.has(a.id)
     )
       continue
@@ -125,7 +162,10 @@ export function giveWay(actors: Item[], player: Player) {
         mb = b.motion!
       const x = b.x - a.x,
         z = b.z - a.z
-      if (ma.road === mb.road || Math.abs(x) > 28 || Math.abs(z) > 28 || (a.k === 19 && b.k === 19)) continue
+      if (Math.abs(x) > 28 || Math.abs(z) > 28) continue
+      if (a.k === 19) entering(a, b)
+      else if (b.k === 19) entering(b, a)
+      if (ma.road === mb.road || (a.k === 19 && b.k === 19)) continue
       const ax = Math.cos(a.yaw),
         az = -Math.sin(a.yaw),
         bx = Math.cos(b.yaw),

@@ -63,7 +63,7 @@ export function stopView(traffic: Traffic, g: Game, stop: BusStop, requested = s
   if (car && car.motion?.halts?.includes(service.at)) {
     const m = car.motion,
       dwell = m.dwell || 0
-    const period = path.length + m.halts!.length * dwell
+    const period = (m.course ? m.course.end - m.course.start : path.length) + m.halts!.length * dwell
     const arrive = service.at + m.halts!.indexOf(service.at) * dwell
     const now = m.offset + m.speed * g.streetTime - m.wait
     const distance = arrive - now - 2.35 * m.speed

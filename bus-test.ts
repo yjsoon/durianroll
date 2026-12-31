@@ -14,7 +14,8 @@ import { surfaces } from './src/contact'
 import { shelterCenter } from './src/layby'
 const life: Network = JSON.parse(gunzipSync(readFileSync('public/map/life.bin')).toString())
 const g = new Game(),
-  city = (g.traffic = new Traffic(life))
+  turns = JSON.parse(gunzipSync(readFileSync('public/map/turns.bin')).toString()),
+  city = (g.traffic = new Traffic(life, turns))
 const entries = directory(city, g)
 const routes = new Set<string>(),
   all = new Set<string>(),
