@@ -1,0 +1,223 @@
+diff --git a/src/animals.ts b/src/animals.ts
+index 23670b4..1fa5672 100644
+--- a/src/animals.ts
++++ b/src/animals.ts
+@@ -163,6 +163,11 @@ function tail(path: Knot[], motion?: Gait) {
+     // Ripple along the chain by rotating each link instead of stretching it.
+     if (cat) {
+       turn.set(0.39 * sin(phase - 1.9 * f), 0.28 * cos(phase - 2.1 * f), 0.137 * sin(phase * 2 - 2.1 * f))
++      if (motion.carried) {
++        // Lift the hook on a startle; the white tip flicks after the root.
++        turn.z += f * (0.53 + 0.69 * sin(phase - 0.38 * f))
++        turn.x += 0.38 * sin(phase * 2 - f) * f
++      }
+     } else {
+       turn.set(0, 0.48 * sin(phase - 2.3 * f + 0.85), 0.039 * cos(phase * 2 - 2.5 * f))
+     }
+diff --git a/src/people.ts b/src/people.ts
+index dc8b1da..3a38847 100644
+--- a/src/people.ts
++++ b/src/people.ts
+@@ -315,9 +315,12 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+     const ax = hx - forward * (running ? 0.065 : 0.014),
+       az = (width - 0.003) * sign
+     const wave = riding && !shade && !bag && !cup
+-    const swing = Math.sin(phase * 2 + sign)
++    // Free palm above the head, then elbows down to catch balance.
++    // The other arm counterbalances unless it already holds something.
++    const raise = running || s === 5 ? forward : t
++    const swing = Math.sin(phase * 2 + sign * 0.38)
+     const upper = wave
+-      ? 1.69 + 0.42 * forward
++      ? 1.72 + 0.98 * raise
+       : shade
+         ? 0.16
+         : bag
+@@ -326,7 +329,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+             ? -0.22
+             : -forward * (running ? 0.88 : 0.54) - 0.13
+     const lower = wave
+-      ? 2.64 + 0.54 * swing
++      ? 2.18 + 0.94 * raise + 0.36 * swing
+       : shade
+         ? 1.78
+         : bag
+@@ -336,10 +339,10 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+             : upper + (running ? 1.46 : 0.33)
+     const ex = ax + 0.145 * Math.sin(upper),
+       ey = sy - 0.145 * Math.cos(upper),
+-      ez = az + (wave ? 0.094 : 0.034) * sign
++      ez = az + (wave ? 0.116 - 0.026 * raise : 0.034) * sign
+     const wx = ex + 0.136 * Math.sin(lower),
+       wy = ey - 0.136 * Math.cos(lower),
+-      wz = ez + (wave ? 0.045 + 0.048 * swing : 0.02) * sign
++      wz = ez + (wave ? 0.055 + 0.081 * swing : 0.02) * sign
+     // An upraised arm has no vertical section to loft. Turn the
+     // sleeve all the way around the shoulder and cap both ends.
+     const elbow: XYZ = [ex, ey, ez]
+@@ -364,7 +367,10 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+     const v: XYZ = [wx, wy, wz]
+     stroke(a, skirt ? shirt : skin, elbow, v, 0.072)
+     a.add(pebble, skirt ? shirt : skin, ex, ey, ez, 0.073)
+-    a.add(pebble, skin, ...v, 0.071, 0.086, 0.068)
++    if (wave) {
++      a.add(pebble, skin, ...v, 0.081, 0.123, 0.098, 0, lower)
++      a.add(dot, skin, wx + 0.041, wy, wz - sign * 0.019, 0.054, 0.064, 0.05)
++    } else a.add(pebble, skin, ...v, 0.071, 0.086, 0.068)
+     if (bag) groceries(a, ...v)
+     if (shade) parasol(a, ...v)
+     if (running && sign === 1)
+diff --git a/src/riders.ts b/src/riders.ts
+index cd83562..4c4c4b7 100644
+--- a/src/riders.ts
++++ b/src/riders.ts
+@@ -4,18 +4,24 @@ import { dress, wardrobe } from './crowd'
+ import { animal } from './animals'
+ import { walker } from './people'
+ import { isRider, isBird, firstRider, macaque, corgi } from './neighbours'
++import type { Game } from './game'
++import { gestureFrame, gesturePose } from './swarm/hitchhikers/gestures'
+ 
+ // Riders share discrete articulated poses. Moving feet, tails and wings
+ // must use the same geometry for drawing and ground support. The mesh
+ // keeps its seat and orientation, including after a save and a reload.
+ const frames = 18
+ const cache = new Map<number, T.BufferGeometry>()
+-export function riderPose(k: number, frame: number) {
+-  const key = k * frames + frame
++export function riderPose(k: number, frame: number, gesture = false) {
++  const key = (k * frames + frame) * 2 + Number(gesture)
+   let geometry = cache.get(key)
+   if (geometry) return geometry
+   const t = (frame * 2 * Math.PI) / frames
+-  geometry = isRider(k) ? walker(k - firstRider, t, false, true) : animal(k, t, true)
++  geometry = gesture
++    ? gesturePose(k, (2 * frame) / (frames - 1) - 1)
++    : isRider(k)
++      ? walker(k - firstRider, t, false, true)
++      : animal(k, t, true)
+   geometry.computeBoundingBox()
+   geometry.computeBoundingSphere()
+   cache.set(key, geometry)
+@@ -32,14 +38,18 @@ export function joinRide(piece: T.Group, id: string, k: number) {
+     frame: -1,
+   }
+ }
+-export function animateRiders(pieces: T.Object3D[], time: number) {
++export function animateRiders(pieces: T.Object3D[], time: number, game?: Game) {
+   for (const piece of pieces) {
+     const ride = piece.userData.rider
+-    if (!ride || !piece.visible) continue
+-    const frame = Math.floor((time * ride.rate + ride.phase) * frames) % frames
+-    if (frame === ride.frame) continue
+-    ride.frame = frame
++    if (!ride || !piece.visible || !piece.scale.x || piece.parent?.visible === false) continue
+     const mesh = piece.children[0] as T.Mesh
+-    mesh.geometry = dress(riderPose(ride.k, frame), ride.k - firstRider, ride.clothes)
++    if (!mesh.visible) continue
++    const sample = game && gestureFrame(piece, game, frames)
++    const gesture = sample !== undefined
++    const frame = sample ?? Math.floor(((game?.steady ? 0 : time) * ride.rate + ride.phase) * frames) % frames
++    if (frame === ride.frame && gesture === ride.gesture) continue
++    ride.frame = frame
++    ride.gesture = gesture
++    mesh.geometry = dress(riderPose(ride.k, frame, gesture), ride.k - firstRider, ride.clothes)
+   }
+ }
+diff --git a/src/view.ts b/src/view.ts
+index 64061d2..161fb86 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -471,7 +471,7 @@ export class View {
+     this.shell.scale.setScalar(d * (1 + this.pop + ride.impact * 0.035))
+     this.expression.update(g, t, dt)
+     placeFlights(this.flights, this.shell, cam, dt, t, false)
+-    animateRiders(this.stickers, t)
++    animateRiders(this.stickers, t, g)
+     positionCargo(this.stickers, d, false, g)
+     this.pile?.update()
+     this.sparks.update(dt, d)
+@@ -716,7 +716,7 @@ export class View {
+     if (this.victory) this.victory.pose(g.winTime)
+     this.expression.update(g, t, dt)
+     placeFlights(this.flights, this.shell, cam, dt, t, g.won)
+-    animateRiders(this.stickers, t)
++    animateRiders(this.stickers, t, g)
+     positionCargo(this.stickers, d, g.won, g)
+     this.kopi?.update(dt)
+     this.support.place(this.grounding, this.stickers, d, dt, wet || g.sea || g.won || g.showcase > 0)
+diff --git a/src/wildlife.ts b/src/wildlife.ts
+index b52c56f..6db7f0e 100644
+--- a/src/wildlife.ts
++++ b/src/wildlife.ts
+@@ -1,6 +1,7 @@
+ import * as T from 'three'
+ import { Art, white } from './art'
+ import { corgi, hen, mynah, rooster } from './neighbours'
++import { flightFeathers } from './swarm/hitchhikers/wing'
+ 
+ // One metre in the model is one nominal item span. Right is +X and
+ // +Z is the flank closest to the camera in the collection viewer.
+@@ -117,9 +118,15 @@ export function pet(kind: number, phase?: number, riding = false) {
+       const rootX = fore > 0 ? 0.152 : -0.249,
+         z = side * 0.103,
+         step = t + (fore * side > 0 ? Math.PI : 0)
+-      const x = phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
++      const paddle = riding && fore > 0
++      const stride = phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
++      const x = stride + (paddle ? 0.069 + 0.054 * sin(step) : 0)
+       const high =
+-        phase === undefined ? 0 : (short ? 0.052 : 0.076) * Math.max(0, cos(step)) + (riding ? 0.047 : 0)
++        phase === undefined
++          ? 0
++          : paddle
++            ? 0.044 + 0.048 * cos(step) + 0.022 * sin(step)
++            : (short ? 0.052 : 0.076) * Math.max(0, cos(step)) + (riding ? 0.047 : 0)
+       const ankle: Pt = [rootX + x, 0.054 + high, z]
+       const knee: Pt = [rootX + 0.39 * x - fore * (short ? 0.027 : 0.042), 0.51 * h + 0.49 * high, z]
+       link(a, fore < 0 ? fur : bib, [rootX, h, z], knee, fore < 0 ? 0.153 : 0.117, 0.108)
+@@ -192,7 +199,7 @@ export function pet(kind: number, phase?: number, riding = false) {
+   return a.geo()
+ }
+ 
+-export function bird(kind: number, phase?: number, riding = false, peck = 0) {
++export function bird(kind: number, phase?: number, riding = false, peck = 0, fanOut?: number) {
+   const a = new Art(),
+     t = phase ?? 0.31
+   const chicken = kind === hen || kind === rooster,
+@@ -251,8 +258,13 @@ export function bird(kind: number, phase?: number, riding = false, peck = 0) {
+   for (const s of sides) {
+     // Each wing hinges at the shoulder. The tips unfold on the ride.
+     const shoulder: Pt = [0.087, h + 0.107, s * 0.133]
+-    const flap = riding ? 0.54 + 0.46 * sin(t * 2 + s * 0.085) : 0.017 * (1 + sin(t * 2))
+     const k = a.p.length
++    if (fanOut !== undefined) {
++      flightFeathers(a, detail, s, shoulder[1], fanOut)
++      rot(a, k, shoulder, -s * (1 - fanOut) * 0.8, 0, s * (0.76 - 1.86 * fanOut))
++      continue
++    }
++    const flap = riding ? 0.54 + 0.46 * sin(t * 2 + s * 0.085) : 0.017 * (1 + sin(t * 2))
+     a.add(soft, wing, -0.032, h + 0.042, s * 0.148, 0.507, 0.241, 0.126, 0, 0.033)
+     for (let f = 0; f < 4; f++) {
+       const x = -0.222 + 0.039 * f
+@@ -366,7 +378,7 @@ export function bird(kind: number, phase?: number, riding = false, peck = 0) {
+ // The long tail starts behind the pelvis, stays clear of the leading
+ // hand and ends in a loose curl. Brows and a pale cheek ruff surround
+ // the darker skin of the face.
+-export function monkey(phase?: number) {
++export function monkey(phase?: number, riding = false) {
+   const a = new Art(),
+     t = phase ?? 0.14
+   const hair = 0x836454,
+@@ -399,8 +411,9 @@ export function monkey(phase?: number) {
+       const x = fore === 1 ? 0.142 : -0.16,
+         z = fore === 1 ? 0.083 : 0.078
+       const wave = t + (fore * s === 1 ? Math.PI : 0)
+-      const reach = phase === undefined ? fore * 0.016 : 0.086 * sin(wave)
+-      const y = 0.028 + (phase === undefined ? 0 : 0.055 * Math.max(0, cos(wave)))
++      const grip = riding && fore === 1 ? (1 + sin(wave)) * 0.5 : 0
++      const reach = phase === undefined ? fore * 0.016 : 0.086 * sin(wave) + 0.14 * grip
++      const y = 0.028 + (phase === undefined ? 0 : 0.055 * Math.max(0, cos(wave))) + 0.113 * grip
+       const foot: Pt = [x + reach, y, z * s],
+         anchor: Pt = fore === 1 ? [...shoulder] : [...hip]
+       anchor[2] = z * s
