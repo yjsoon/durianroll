@@ -2,7 +2,11 @@ import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
-import { Beaches, type BeachData } from './src/beaches'
+import { Beaches, nearBeach, type BeachData } from './src/beaches'
+import { createCanvas } from '@napi-rs/canvas'
+import { finishTiles } from './tiles-test'
+import { Game } from './src/game'
+import { start } from './src/market'
 import { Shore } from './src/water'
 import { inPoly, type Pt } from './src/geo'
 
@@ -41,6 +45,7 @@ for (const [x, z, vertices, indices] of data) {
     assert.equal(vertices[indices[i + 2] * 3 + 2] < 0, water)
     const u = (a[0] + b[0] + c[0]) / 3,
       v = (a[1] + b[1] + c[1]) / 3
+    assert(nearBeach(u, v), 'coverage index missed a shoreline triangle')
     assert.equal(shore.wet(u, v, taken), water, 'shore disagreement at ' + u + ',' + v)
     if (water) shoal += area
     else sand += area
@@ -70,6 +75,10 @@ beach.update(-5100, 3187, 56, 1)
 assert(!beach.root.visible)
 beach.update(-5100, 3187, 4.2, 2)
 assert(beach.root.visible && first === active[0].geometry)
+for (const [x, z, kind] of probes) {
+  beach.update(x, z, 2, 0)
+  assert.equal(beach.onSand(x, z), kind === 'sand', 'wrong support under ' + x + ',' + z)
+}
 beach.update(7700, -2061, 3, 3)
 assert(!active[0].visible)
 console.log(
@@ -80,3 +89,91 @@ console.log(
   Math.round(shoal),
   'm² of shallow water',
 )
+
+// Make beaches the last worker response. The first draw after a jump
+// must already have the sand without waiting for another animation tick.
+let calls = 0
+let fail = true
+let release: (() => void) | undefined
+class DiskWorker {
+  onmessage!: (event: unknown) => void
+  postMessage(name: string) {
+    if (name !== 'beaches') {
+      this.onmessage({ data: { name, data: read(name) } })
+      return
+    }
+    calls++
+    assert(!release)
+    release = () => {
+      release = undefined
+      this.onmessage({ data: fail ? { name, error: 'missing', retry: false } : { name, data } })
+    }
+  }
+}
+Object.assign(globalThis, { Worker: DiskWorker, document: { createElement: () => createCanvas(8, 8) } })
+const { IslandMap } = await import('./src/map')
+function createMap() {
+  const g = new Game()
+  return { g, map: new IslandMap(new T.Scene(), g, read('overview'), read('sky').sky) }
+}
+async function delayed(action: Promise<unknown>) {
+  let done = false
+  const result = action.then(() => {
+    done = true
+  })
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert(!done && release, 'arrival did not wait for the sand')
+  release()
+  await result
+}
+const { g, map } = createMap()
+await map.init()
+for (const [x, z] of [
+  [-130, 140],
+  [409, -194],
+  [-3303, -256],
+  [7700, -3100],
+]) {
+  assert(!nearBeach(x, z))
+  await map.jump(x, z, true)
+}
+g.d = 60
+await map.jump(-5100, 3183, true)
+assert.equal(calls, 0)
+g.d = 4.2
+await delayed(map.jump(-5100, 3183, true))
+assert(!map.beaches)
+for (let i = 0; i < 20; i++) map.update(i)
+assert.equal(calls, 1, 'optional layer failure retries on every frame')
+fail = false
+
+const { g: second, map: trip } = createMap()
+await trip.init()
+second.d = 4.2
+await delayed(trip.jump(-5100, 3183, true))
+const sandRoot = trip.beaches!.root
+assert(sandRoot.visible && sandRoot.children.some((c) => c.visible))
+const firstBuild = sandRoot.children.length
+await trip.jump(7700, -2061, true)
+assert(sandRoot.visible && sandRoot.children.length > firstBuild)
+const both = sandRoot.children.length
+await trip.jump(start.x, start.z)
+await trip.jump(-5100, 3183, true)
+assert(sandRoot.visible && sandRoot.children.length === both && trip.beaches!.root === sandRoot)
+assert.equal(calls, 2)
+// Save restores call request() at the game's actual position. Two
+// simultaneous waiters must share the same delayed worker response.
+const saved = createMap()
+Object.assign(saved.g, { x: 7700, z: -2061, d: 2.5, onDeck: false })
+await delayed(Promise.all([saved.map.request('3_-2'), saved.map.request('3_-2')]))
+assert(saved.map.beaches!.root.visible)
+assert.equal(calls, 3)
+
+// Starting at the beach can also bypass travel entirely.
+const initial = createMap()
+Object.assign(initial.g, { x: -5100, z: 3183, d: 4.2, onDeck: false })
+await delayed(initial.map.init())
+assert(initial.map.beaches!.root.visible)
+assert.equal(calls, 4)
+await finishTiles()
+console.log('Optional beach loading, save, initial arrival and Siloso–East Coast round trip passed')

@@ -57,6 +57,8 @@ export type Item = {
   points?: Pt[]
   height?: number
   pavingY?: number
+  /** Phase of a floating toy on the sea surface, in radians. */
+  afloat?: number
   idx?: number
   sign?: number
   school?: boolean

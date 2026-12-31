@@ -1,5 +1,20 @@
 import * as T from 'three'
 import { smooth } from './geo'
+import coverage from './beach-cells.json'
+
+// build_beaches.py includes a short approach to each mapped beach.
+// Each row holds inclusive column pairs in a 128 m grid.
+const rows: Record<number, number[]> = coverage
+export function nearBeach(x: number, z: number) {
+  const spans = rows[Math.floor(z / 128)]
+  if (!spans) return false
+  const col = Math.floor(x / 128)
+  for (let i = 0; i < spans.length; i += 2) {
+    if (col < spans[i]) return false
+    if (col <= spans[i + 1]) return true
+  }
+  return false
+}
 
 // 1,024 m cells. Positions relative to each cell, with signed centimetres
 // inland of the same coastline as the ball's water contact.
@@ -67,7 +82,53 @@ vec4 tidePool() {
 }
 `
 
+export const sandSurface = -0.063
+export const sandFloor = sandSurface + 0.005
+const stride = 32
+type Patch = { p: number[]; f: number[]; index: number }
+
 export class Beaches {
+  // Dry triangles are binned only when their display cell is built. Use
+  // the actual coast in the loaded survey, not the broad download gate.
+  private readonly sand = new Map<number, Patch[]>()
+  private indexSand([x, z, p, f]: BeachData[number]) {
+    for (let i = 0; i < f.length; i += 3) {
+      const a = f[i] * 3,
+        b = f[i + 1] * 3,
+        c = f[i + 2] * 3
+      if (p[a + 2] < 0) continue
+      const u = Math.floor((x + 0.01 * Math.min(p[a], p[b], p[c])) / stride)
+      const v = Math.floor((z + 0.01 * Math.min(p[a + 1], p[b + 1], p[c + 1])) / stride)
+      const r = Math.floor((x + 0.01 * Math.max(p[a], p[b], p[c])) / stride)
+      const t = Math.floor((z + 0.01 * Math.max(p[a + 1], p[b + 1], p[c + 1])) / stride)
+      const patch = { p, f, index: i }
+      for (let j = v; j <= t; j++)
+        for (let k = u; k <= r; k++) {
+          const key = j * 4096 + k
+          let row = this.sand.get(key)
+          if (!row) this.sand.set(key, (row = []))
+          row.push(patch)
+        }
+    }
+  }
+
+  onSand(x: number, z: number) {
+    if (!this.root.visible) return false
+    const row = this.sand.get(4096 * Math.floor(z / stride) + Math.floor(x / stride))
+    if (!row) return false
+    const u = (x - Math.floor(x / 1024) * 1024) * 100,
+      v = (z - Math.floor(z / 1024) * 1024) * 100
+    for (const { p, f, index } of row) {
+      const a = f[index] * 3,
+        b = f[index + 1] * 3,
+        c = f[index + 2] * 3
+      // build_beaches.py winds every surface upwards.
+      if ((v - p[a + 1]) * (p[b] - p[a]) > (u - p[a]) * (p[b + 1] - p[a + 1])) continue
+      if ((v - p[b + 1]) * (p[c] - p[b]) > (u - p[b]) * (p[c + 1] - p[b + 1])) continue
+      if ((v - p[c + 1]) * (p[a] - p[c]) <= (u - p[c]) * (p[a + 1] - p[c + 1])) return true
+    }
+    return false
+  }
   readonly root = new T.Group()
   private readonly time = { value: 0 }
   private readonly finish = new T.MeshLambertMaterial({
@@ -94,6 +155,7 @@ export class Beaches {
   }
 
   private build([x, z, p, f]: BeachData[number]) {
+    this.indexSand([x, z, p, f])
     const geo = new T.BufferGeometry()
     const position = new Float32Array(p.length)
     const normal = new Float32Array(p.length)
@@ -101,7 +163,7 @@ export class Beaches {
     const rgba = new Uint8Array(distance.length * 4)
     for (let j = 0, i = 0; j < distance.length; j++, i += 3) {
       position[i] = x + p[i] * 0.01
-      position[i + 1] = -0.063
+      position[i + 1] = sandSurface
       position[i + 2] = z + p[i + 1] * 0.01
       normal[i + 1] = 1
       const d = (distance[j] = p[i + 2] * 0.01)

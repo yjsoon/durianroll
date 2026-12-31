@@ -43,6 +43,7 @@ if (!mode) {
     'sentosa',
     'walks',
     'catWalk',
+    'beachWalk',
     'parks',
     'kueh',
     'hoops',
@@ -113,6 +114,7 @@ if (
     'sentosa',
     'walks',
     'catWalk',
+    'beachWalk',
     'parks',
     'kueh',
     'hoops',
@@ -242,19 +244,21 @@ const initialQuery =
 const afterSchool = ['kueh', 'hoops', 'football', 'slide'].includes(mode)
 const rideMode = ['faber', 'sentosa'].includes(mode)
 const query =
-  mode === 'walks'
-    ? '?walk=macritchie'
-    : mode === 'parks'
-      ? '?park=Bishan-Ang+Mo+Kio+Park'
-      : mode === 'catWalk'
-        ? '?walk=cats'
-        : mode === 'terrace'
-          ? '?row=Koon+Seng+Road'
-          : rideMode
-            ? '?cable=' + mode
-            : afterSchool
-              ? '?play=' + mode
-              : initialQuery
+  mode === 'beachWalk'
+    ? '?walk=siloso'
+    : mode === 'walks'
+      ? '?walk=macritchie'
+      : mode === 'parks'
+        ? '?park=Bishan-Ang+Mo+Kio+Park'
+        : mode === 'catWalk'
+          ? '?walk=cats'
+          : mode === 'terrace'
+            ? '?row=Koon+Seng+Road'
+            : rideMode
+              ? '?cable=' + mode
+              : afterSchool
+                ? '?play=' + mode
+                : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -1193,43 +1197,46 @@ if (mode === 'parks') {
   console.log('Park name, search, shared path, first pickups and save isolation passed')
   process.exit(0)
 }
-if (mode === 'walks' || mode === 'catWalk') {
+if (mode === 'walks' || mode === 'catWalk' || mode === 'beachWalk') {
   const g = game!,
     w = g.walk!,
+    beach = mode === 'beachWalk',
     cats = mode === 'catWalk'
   assert(g.outing && w && !g.countdown && !g.indoors)
-  assert.equal(w.name, cats ? 'cats' : 'macritchie')
+  assert.equal(w.name, beach ? 'siloso' : cats ? 'cats' : 'macritchie')
   key('keydown', 'KeyM')
   assert($('menu').open)
   action('Walks')
-  assert.equal($('placeMatches').querySelectorAll('button').length, 8)
+  assert.equal($('placeMatches').querySelectorAll('button').length, 9)
   const input = $('atlasSearch')
-  input.value = cats ? 'singapore special' : 'monkeys'
+  input.value = beach ? 'ghost crab' : cats ? 'singapore special' : 'monkeys'
   input.oninput()
   const result = $('placeMatches').querySelector('button')
-  assert(result.textContent.includes(cats ? 'Dog run' : 'MacRitchie Nature Trail'))
+  assert(
+    result.textContent.includes(beach ? 'Across the lagoon' : cats ? 'Dog run' : 'MacRitchie Nature Trail'),
+  )
   result.click()
   assert($('launchWalk'))
   $('driveLink').click()
   const link = new URL($('spotLink').value)
-  assert.equal(link.searchParams.get('walk'), cats ? 'dogs' : 'macritchie')
+  assert.equal(link.searchParams.get('walk'), beach ? 'siloso' : cats ? 'dogs' : 'macritchie')
   assert.equal(link.searchParams.size, 1)
   close()
   key('keyup', 'KeyM')
   await step(3)
-  assert.match($('firstTip').textContent, cats ? /five cats/i : /three macaques/i)
-  assert.match($('target').textContent, cats ? /cat/i : /fallen fruit/i)
-  if (cats) assert.equal($('timer').querySelectorAll('.thumb').length, 5)
+  assert.match($('firstTip').textContent, beach ? /sandcastle/i : cats ? /five cats/i : /three macaques/i)
+  assert.match($('target').textContent, beach ? /pail/i : cats ? /cat/i : /fallen fruit/i)
+  if (cats || beach) assert.equal($('timer').querySelectorAll('.thumb').length, beach ? 4 : 5)
   $('challenge').click()
   action('Neighbourhood walks')
-  assert.equal(document.querySelectorAll('button.walk-row').length, 8)
+  assert.equal(document.querySelectorAll('button.walk-row').length, 9)
   action('Back')
   assert.match($('menu').textContent, /Time trials/)
   close()
   key('keydown', 'KeyW')
   for (let i = 0; i < 490 && !w.done; i++) {
     await step(1, 1000 / 20)
-    if (cats && !w.done && !(i % 5)) {
+    if ((cats || beach) && !w.done && !(i % 5)) {
       await step(2, 1000 / 20)
       if (!w.done) assert.equal($('timer').querySelectorAll('.packed').length, w.count)
     }
@@ -1237,7 +1244,8 @@ if (mode === 'walks' || mode === 'catWalk') {
   key('keyup', 'KeyW')
   await step(4, 50)
   assert(w.done)
-  if (!cats) checkShell()
+  if (!cats && !beach) checkShell()
+  if (beach) assert(g.taken.has('siloso/fort/2'))
   assert.equal(data.get('sgWalk_' + w.name), '1')
   assert.match($('timer').textContent, /\+500/)
   assert.equal(data.get('sgMarketSave'), existing)

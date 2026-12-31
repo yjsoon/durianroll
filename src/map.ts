@@ -1,3 +1,4 @@
+import { FloatRipples } from './float-ripples'
 import { Flyer } from './flyer'
 import { MerlionPark } from './merlion'
 import { schemes } from './row-palette'
@@ -30,7 +31,7 @@ import { Lamps, Overpasses, poleModel } from './crossings'
 import { ways, beacon, signal, crossing, fitFootbridges } from './wayfinding'
 import { Aerodrome } from './aerodrome'
 import { Strait } from './strait'
-import { Beaches, type BeachData } from './beaches'
+import { Beaches, nearBeach, type BeachData } from './beaches'
 import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
 import { AerialCity, type Forest } from './aerial'
@@ -565,6 +566,7 @@ export class IslandMap {
   private shiftRevision = 0
   private leanAxis = new T.Vector3()
   private tipping = new T.Quaternion()
+  private ripples?: FloatRipples
   private movingProps: { item: Item; m: T.InstancedMesh; slot: number; shadow?: number }[] = []
   startup: Item[]
   indoor = false
@@ -651,6 +653,33 @@ export class IslandMap {
   private delay(key: string) {
     this.defer.set(key, performance.now() + 15000)
   }
+  // Direct arrivals wait for the sand alongside the street tile. Bound
+  // the optional wait even if the worker needs several network retries.
+  // A late success can still paint the beach without a second download.
+  private prepareBeach(x: number, z: number) {
+    if (this.beaches || this.game.visual >= 56 || !nearBeach(x, z)) return
+    if (this.beachLoad) return this.beachLoad
+    if ((this.defer.get('beaches') ?? 0) > performance.now()) return
+    this.beachLoad = new Promise<void>((ready) => {
+      const timer = setTimeout(ready, 3500)
+      void Promise.resolve()
+        .then(() => load<BeachData>('beaches'))
+        .then((data) => {
+          const beach = new Beaches(data)
+          const g = this.game
+          beach.update(g.x, g.z, g.visual, g.streetTime)
+          this.terrain.add(beach.root)
+          this.beaches = beach
+        })
+        .catch(() => this.delay('beaches'))
+        .finally(() => {
+          clearTimeout(timer)
+          this.beachLoad = undefined
+          ready()
+        })
+    })
+    return this.beachLoad
+  }
   private crumbs = new Regions<Crumbs>('crumbs')
   private habitats = new Regions<Habitat>('habitats')
   private async surveyTile(key: string) {
@@ -678,8 +707,14 @@ export class IslandMap {
       this.plannedStreets.delete(key)
     }
   }
-  async request(key: string, foreground = true) {
+  async request(key: string, foreground = true, x = this.game.x, z = this.game.z) {
     if (!foreground && (this.defer.get(key) ?? 0) > performance.now()) return
+    // A resumed roll requests the saved location directly, bypassing
+    // jump(). Ignore unrelated neighbouring tiles and background fetches.
+    const beach =
+      foreground && key === Math.floor(x / 2048) + '_' + Math.floor(z / 2048)
+        ? this.prepareBeach(x, z)
+        : undefined
     let detail = this.plannedStreets.get(key)
     if (
       this.game.d < 68 &&
@@ -706,6 +741,7 @@ export class IslandMap {
       }
     }
     if (foreground && detail) await detail
+    if (beach) await beach
   }
   private async loadChunk(key: string) {
     const c = await load<Chunk>(key)
@@ -787,6 +823,7 @@ export class IslandMap {
       load<import('./bus-path').TurnAtlas>('turns').catch(() => undefined),
       this.request('-2_0'),
       this.request('-2_-1'),
+      this.prepareBeach(this.game.x, this.game.z),
     ])
     if (port) {
       this.game.port = new Harbour(port)
@@ -910,7 +947,7 @@ export class IslandMap {
     let bx = landing?.x ?? x,
       bz = landing?.z ?? z
     const key = Math.floor(bx / 2048) + '_' + Math.floor(bz / 2048)
-    await this.request(key)
+    await this.request(key, true, bx, bz)
     if (exact && g.d < 10) await this.prepareAddress(bx, bz)
     let best = Infinity
     if (!exact && !home && !landing && g.d < 10)
@@ -926,6 +963,11 @@ export class IslandMap {
           }
         }
       }
+    if (best < Infinity && !nearBeach(x, z)) {
+      // A nearest-road landing can cross into a different approach cell.
+      const beach = this.prepareBeach(bx, bz)
+      if (beach) await beach
+    }
     // Travel lets the street run while leaving the player exactly as
     // they arrived. Rolling, growth and the game clock resume on input.
     g.moving = false
@@ -971,6 +1013,7 @@ export class IslandMap {
     if (this.deliveryRevision !== g.delivery.revision || this.shiftRevision !== g.shunt.revision)
       this.propsDirty = true
     else if (this.movingProps.length) {
+      this.ripples?.begin()
       for (const { item, m, slot, shadow } of this.movingProps) {
         this.placeMoving(item, floorAt(item))
         this.rows.move(m, slot, this.sample.matrix)
@@ -981,6 +1024,7 @@ export class IslandMap {
           this.rows.move(this.blobs, shadow, pose)
         }
       }
+      this.ripples?.end()
     }
     this.highway?.update(g)
     if (this.indoor !== g.indoors) {
@@ -995,17 +1039,7 @@ export class IslandMap {
       this.skyD = 0
     }
     this.strait.update(x, z, d, g.streetTime)
-    // Keep the 350 KiB shore data off the first market load. Beach cells
-    // are an optional visual layer, never a dependency of the contact map.
-    if (!this.beachLoad && d < 56 && !this.indoor && Math.hypot(x - start.x, z - start.z) > 610)
-      this.beachLoad = load<BeachData>('beaches')
-        .then((data) => {
-          this.beaches = new Beaches(data)
-          this.terrain.add(this.beaches.root)
-        })
-        .catch(() => {
-          /* Leave the surveyed coast in place. */
-        })
+    if (!this.indoor && !this.beachLoad && !this.beaches) void this.prepareBeach(x, z)
     this.beaches?.update(x, z, d, g.streetTime)
     this.relief?.setScale(d, g.sea, x, z)
     this.districtRoads.update(g)
@@ -1541,6 +1575,13 @@ export class IslandMap {
     const tip = thud < 1 ? 0.34 * Math.sin(thud * 11) * (1 - thud) : 0
     if (tip) ob.position.y += 0.255 * Math.abs(tip)
     ob.rotation.set(s.toss?.spin || 0, s.yaw, tip)
+    if (s.afloat !== undefined) {
+      const q = (this.ripples ??= new FloatRipples(this.scene)).place(s, this.game)
+      ob.position.x += q.x
+      ob.position.y += q.y
+      ob.position.z += q.z
+      ob.rotation.set(q.tiltX, s.yaw, q.tiltZ)
+    }
     if (s.skid) {
       const { x, z, angle } = s.skid
       // A tilt about the wheel on the far side raises the near wheel.
@@ -1554,6 +1595,7 @@ export class IslandMap {
     ob.updateMatrix()
   }
   updateProps() {
+    this.ripples?.begin()
     this.movingProps.length = 0
     this.deliveryRevision = this.game.delivery.revision
     this.shiftRevision = this.game.shunt.revision
@@ -1691,7 +1733,12 @@ export class IslandMap {
       if ((s.k === 63 || s.k === 76 || s.k === trailMarker) && d < 24 && near(s.x, s.z, g.x, g.z, 72))
         this.plates.show(s, floor)
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
-      if (s.skid || s.toss || (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)) {
+      if (
+        s.afloat !== undefined ||
+        s.skid ||
+        s.toss ||
+        (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)
+      ) {
         this.movingProps.push({ item: s, m, slot: m.count })
         this.placeMoving(s, floor)
       } else {
@@ -1746,6 +1793,7 @@ export class IslandMap {
     }
     this.rows.begin()
     this.woodland?.finish(this.rows)
+    this.ripples?.end()
     this.rows.record(blobs)
     if (this.roofs) {
       this.roofs.visible = !!this.roofs.count

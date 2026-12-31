@@ -501,7 +501,8 @@ export class View {
     }
     const wet = this.wake.update(g, terrain, d)
     this.waterline.update(x, terrain + surfaceHeight(d), z, d, wet ? this.wake.immersion : 0, g.streetTime)
-    const offset = this.grounding.update(g, d, terrain, wet)
+    const sand = !wet && !g.carriage && !g.indoors && this.map.beaches?.onSand(x, z)
+    const offset = this.grounding.update(g, d, terrain, wet, sand)
     this.shell.position.set(
       x,
       this.crest + offset + (wet ? surfaceHeight(d) : 0) + d * (0.511 - this.wake.immersion),

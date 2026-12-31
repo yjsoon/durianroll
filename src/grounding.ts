@@ -2,6 +2,7 @@ import * as T from 'three'
 import { clamp, smooth } from './geo'
 import type { Game } from './game'
 import { hallLocal, hallFloor, heading } from './market'
+import { sandFloor } from './beaches'
 import { tileLevel } from './rows'
 import { pitchAt } from './road-level'
 
@@ -55,7 +56,7 @@ export class Grounding {
   slopeZ = 0
   ramp = false
   hallU = 0
-  update(g: Game, d: number, terrain: number, wet: boolean) {
+  update(g: Game, d: number, terrain: number, wet: boolean, sand = false) {
     const m = this.shadow
     m.visible = !g.won
     if (!m.visible) return 0
@@ -75,7 +76,9 @@ export class Grounding {
           ? 0.022
           : g.underBlock
             ? 0.082
-            : 0.039
+            : sand
+              ? sandFloor
+              : 0.039
     this.slopeX = this.slopeZ = 0
     this.ramp = slope
     this.hallU = u
@@ -89,7 +92,11 @@ export class Grounding {
     const lift = d * 0.0021
     const shadowY = hall ? 0.077 + 0.027 * relief : g.underBlock ? 0.089 : g.carriage ? 0.052 : 0.086
     const obstruction = g.roof / d
-    m.position.set(x, terrain + arch + (wet ? 0.001 : Math.max(shadowY, lift)), z)
+    m.position.set(
+      x,
+      terrain + arch + (wet ? 0.001 : sand ? sandFloor + Math.max(0.002, lift) : Math.max(shadowY, lift)),
+      z,
+    )
     m.scale.setScalar(d * radius)
     m.material.opacity = wet
       ? 0.13

@@ -192,10 +192,37 @@ def generate(source_dir):
     return result
 
 
+def coverage(data):
+    # A tiny row index for deciding whether to fetch beaches.bin. Include
+    # 160 m of approach so a moving durian can stream ahead of the coast.
+    cell, pad = 12800, 16000  # centimetres
+    rows = {}
+    for x, z, vertices, faces in data:
+        for i in range(0, len(faces), 3):
+            tri = faces[i : i + 3]
+            xs = [x * 100 + vertices[j * 3] for j in tri]
+            zs = [z * 100 + vertices[j * 3 + 1] for j in tri]
+            left, right = (min(xs) - pad) // cell, (max(xs) + pad) // cell
+            for j in range((min(zs) - pad) // cell, (max(zs) + pad) // cell + 1):
+                rows.setdefault(j, set()).add((left, right))
+    for j, spans in rows.items():
+        limits = []
+        for left, right in sorted(spans):
+            if limits and left <= limits[-1] + 1:
+                limits[-1] = max(limits[-1], right)
+            else:
+                limits.extend([left, right])
+        rows[j] = limits
+    return rows
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    raw = json.dumps(
-        generate(parser.parse_args().source), separators=(",", ":")
-    ).encode()
+    data = generate(parser.parse_args().source)
+    index = HERE.parent.parent / "src" / "beach-cells.json"
+    index.write_text(
+        json.dumps(coverage(data), separators=(",", ":"), sort_keys=True) + "\n"
+    )
+    raw = json.dumps(data, separators=(",", ":")).encode()
     (HERE / "beaches.bin").write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))

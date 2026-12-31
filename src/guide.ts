@@ -100,6 +100,8 @@ export function place(g: Game) {
   if (g.showcase > 0) return 'Marina Bay'
   const { x, z } = g
   if (g.d < 40) {
+    if (Math.hypot(x + 5100, z - 3210) < 62) return 'Siloso Beach'
+    if (Math.hypot(x - 7700, z + 2060) < 52) return 'East Coast Park'
     if (Math.hypot(x - lion.x, z - lion.z) < 38) return 'Merlion Park'
     if (Math.hypot(x - 793, z + 488) < 85) return 'Singapore Flyer'
     const trail = g.pavements.forest.place(x, z)

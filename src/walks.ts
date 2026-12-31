@@ -1,3 +1,4 @@
+import { pail, ball, ring, castle } from './beach-finds'
 import type { Game } from './game'
 import type { Item } from './items'
 import type { GoalPoint } from './guide'
@@ -124,6 +125,17 @@ export const walks = {
     kinds: [instant, postcard, charm],
     icon: instant,
   },
+  siloso: {
+    title: 'Across the lagoon',
+    area: 'Siloso Beach',
+    intro: 'Follow the beach balls to the swim ring. Roll up the sandcastle on the far side.',
+    task: '4 beach finds',
+    cheers: 'High tide!',
+    start: street(-5100, 3183, 2.76, Math.PI),
+    pitch: 0.16,
+    kinds: [pail, ball, ring, castle],
+    icon: ball,
+  },
 } satisfies Record<string, Visit>
 
 export type WalkName = keyof typeof walks
@@ -200,11 +212,11 @@ export class Walk {
     // moving individual in view when two walkers cross.
     let best: Item | undefined,
       score = Infinity
-    const photos = this.name === 'merlion'
-    for (const t of photos ? g.items : g.actors) {
+    const souvenirs = this.name === 'merlion' || this.name === 'siloso'
+    for (const t of souvenirs ? g.items : g.actors) {
       if (
         this.slot(t.k) < 0 ||
-        (!photos && (!t.motion || t.motion.fade < 0.65)) ||
+        (!souvenirs && (!t.motion || t.motion.fade < 0.65)) ||
         t.indoor ||
         !g.eligible(t)
       )

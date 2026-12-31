@@ -214,6 +214,7 @@ function destinations(g: Game): Destination[] {
     birds: 'birds myna mynah pigeons',
     chickens: 'chickens roosters hens',
     otters: 'otters marina bay helix bridge',
+    siloso: 'sentosa beach lagoon swimming swim ring sandcastle parasol ghost crab shell spade ball pail',
     merlion: 'merlion park souvenirs cameras postcard keyring cub fountain one fullerton',
   }
   for (const walk of walkNames) {
