@@ -1,0 +1,558 @@
+{
+ "note": "tools/swarm/night-memory/browser.mjs, five runs per cell. Bytes unless a key ends in Ms.",
+ "scenes": {
+  "market": {
+   "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "maxTextureSize": 8192,
+   "base": {
+    "sheets": [
+     "Market wing menus canvas 2048x2048",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 2025x132 canvas 2025x132",
+     "unnamed 2048x2048 canvas 2048x2048"
+    ],
+    "runs": [
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 70,
+      "canvasBytes": 74010080,
+      "sheetCanvasBytes": 43012240,
+      "chromiumCanvas": 74648160,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 389410816,
+      "gpuFootprint": 211533824,
+      "copies": 1,
+      "copyMs": 8.2,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 5,
+       "image": 0
+      },
+      "uploadMs": 187.1,
+      "worstUploadFrameMs": 134,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 70,
+      "canvasBytes": 74010080,
+      "sheetCanvasBytes": 43012240,
+      "chromiumCanvas": 74288160,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 400523264,
+      "gpuFootprint": 211034112,
+      "copies": 1,
+      "copyMs": 7.5,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 5,
+       "image": 0
+      },
+      "uploadMs": 197.1,
+      "worstUploadFrameMs": 143.1,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 70,
+      "canvasBytes": 74010080,
+      "sheetCanvasBytes": 43012240,
+      "chromiumCanvas": 74648160,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 401137664,
+      "gpuFootprint": 210276352,
+      "copies": 1,
+      "copyMs": 9.5,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 5,
+       "image": 0
+      },
+      "uploadMs": 207.5,
+      "worstUploadFrameMs": 154.9,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 70,
+      "canvasBytes": 74010080,
+      "sheetCanvasBytes": 43012240,
+      "chromiumCanvas": 74648160,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 400678912,
+      "gpuFootprint": 210759680,
+      "copies": 1,
+      "copyMs": 9.3,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 5,
+       "image": 0
+      },
+      "uploadMs": 186.3,
+      "worstUploadFrameMs": 143.7,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 70,
+      "canvasBytes": 74010080,
+      "sheetCanvasBytes": 43012240,
+      "chromiumCanvas": 74648160,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 399572992,
+      "gpuFootprint": 209477632,
+      "copies": 1,
+      "copyMs": 7.6,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 5,
+       "image": 0
+      },
+      "uploadMs": 178.7,
+      "worstUploadFrameMs": 136.8,
+      "glTextures": 21
+     }
+    ],
+    "texels": {
+     "unnamed 1024x1024": "1024x1024 eee5ad8750e03775319456733eb9b5c8dc2f7d54166eb62602f78fd0c42191e2",
+     "Market wing menus": "2048x2048 d2648bf2ac3a502660422032caa7635daffb2b6746e5a50e4b5397b8975c9396",
+     "unnamed 2048x2048": "2048x2048 3cf9331eed1d8daec0d0d9399df0a679503e6d69aecd8c9b7e4ba0c3f76f6008",
+     "unnamed 2025x132": "2025x132 6e582c76b81316ae0aa66c77a6da890e1bbe71f0e863d4ed9210bab3a73dae5e"
+    },
+    "texelsSameInEveryRun": true
+   },
+   "patched": {
+    "sheets": [
+     "Market wing menus image 2048x2048",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 2025x132 canvas 2025x132",
+     "unnamed 2048x2048 canvas 2048x2048"
+    ],
+    "runs": [
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 69,
+      "canvasBytes": 57232864,
+      "sheetCanvasBytes": 26235024,
+      "chromiumCanvas": 57870944,
+      "chromiumWebCache": 601740,
+      "rendererFootprint": 376074240,
+      "gpuFootprint": 209518592,
+      "copies": 0,
+      "copyMs": 0,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 1
+      },
+      "uploadMs": 180.5,
+      "worstUploadFrameMs": 134.7,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 69,
+      "canvasBytes": 57232864,
+      "sheetCanvasBytes": 26235024,
+      "chromiumCanvas": 57870944,
+      "chromiumWebCache": 601740,
+      "rendererFootprint": 385056768,
+      "gpuFootprint": 211439616,
+      "copies": 0,
+      "copyMs": 0,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 1
+      },
+      "uploadMs": 168.9,
+      "worstUploadFrameMs": 127.8,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 69,
+      "canvasBytes": 57232864,
+      "sheetCanvasBytes": 26235024,
+      "chromiumCanvas": 56331296,
+      "chromiumWebCache": 601740,
+      "rendererFootprint": 380411904,
+      "gpuFootprint": 210616320,
+      "copies": 0,
+      "copyMs": 0,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 1
+      },
+      "uploadMs": 172,
+      "worstUploadFrameMs": 131.5,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 69,
+      "canvasBytes": 57232864,
+      "sheetCanvasBytes": 26235024,
+      "chromiumCanvas": 57870944,
+      "chromiumWebCache": 601740,
+      "rendererFootprint": 386138112,
+      "gpuFootprint": 210522112,
+      "copies": 0,
+      "copyMs": 0,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 1
+      },
+      "uploadMs": 163.6,
+      "worstUploadFrameMs": 120.9,
+      "glTextures": 21
+     },
+     {
+      "drawingBuffer": "464x1004",
+      "canvases": 69,
+      "canvasBytes": 57232864,
+      "sheetCanvasBytes": 26235024,
+      "chromiumCanvas": 56331296,
+      "chromiumWebCache": 601740,
+      "rendererFootprint": 370315264,
+      "gpuFootprint": 209727488,
+      "copies": 0,
+      "copyMs": 0,
+      "uploads": 5,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 1
+      },
+      "uploadMs": 165.3,
+      "worstUploadFrameMs": 125.6,
+      "glTextures": 21
+     }
+    ],
+    "texels": "identical to base",
+    "texelsSameInEveryRun": true
+   },
+   "texelsMatch": true
+  },
+  "town": {
+   "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+   "maxTextureSize": 8192,
+   "base": {
+    "sheets": [
+     "5_4 canvas 768x768",
+     "5_5 canvas 768x768",
+     "6_3 canvas 768x768",
+     "6_4 canvas 1536x1536",
+     "6_5 canvas 1536x1536",
+     "6_6 canvas 768x768",
+     "7_3 canvas 768x768",
+     "7_4 canvas 1536x1536",
+     "7_5 canvas 1536x1536",
+     "7_6 canvas 512x512",
+     "8_4 canvas 768x768",
+     "8_5 canvas 768x768",
+     "Afro Asia Building canvas 2048x2048",
+     "District roads data 1800x1200",
+     "Market wing menus canvas 512x512",
+     "Orchard windows and canopy canvas 512x512",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 2025x132 canvas 2025x132",
+     "unnamed 2048x2048 canvas 2048x2048",
+     "unnamed 2400x1600 canvas 2400x1600"
+    ],
+    "runs": [
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 88,
+      "canvasBytes": 145452512,
+      "sheetCanvasBytes": 122073232,
+      "chromiumCanvas": 145812512,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 505937920,
+      "gpuFootprint": 247803904,
+      "copies": 13,
+      "copyMs": 46.5,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 11,
+       "image": 0
+      },
+      "uploadMs": 666.3,
+      "worstUploadFrameMs": 607.6,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 88,
+      "canvasBytes": 145452512,
+      "sheetCanvasBytes": 122073232,
+      "chromiumCanvas": 146172512,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 507219968,
+      "gpuFootprint": 248066048,
+      "copies": 13,
+      "copyMs": 44.3,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 11,
+       "image": 0
+      },
+      "uploadMs": 657.2,
+      "worstUploadFrameMs": 607.7,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "280x607",
+      "canvases": 88,
+      "canvasBytes": 145452512,
+      "sheetCanvasBytes": 122073232,
+      "chromiumCanvas": 145812512,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 499613696,
+      "gpuFootprint": 252166144,
+      "copies": 13,
+      "copyMs": 32.6,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 11,
+       "image": 0
+      },
+      "uploadMs": 606.6,
+      "worstUploadFrameMs": 568.1,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 88,
+      "canvasBytes": 145452512,
+      "sheetCanvasBytes": 122073232,
+      "chromiumCanvas": 145812512,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 506363904,
+      "gpuFootprint": 253648896,
+      "copies": 13,
+      "copyMs": 34.4,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 11,
+       "image": 0
+      },
+      "uploadMs": 616.7,
+      "worstUploadFrameMs": 582.6,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 88,
+      "canvasBytes": 145452512,
+      "sheetCanvasBytes": 122073232,
+      "chromiumCanvas": 145812512,
+      "chromiumWebCache": 145290,
+      "rendererFootprint": 498147328,
+      "gpuFootprint": 253628416,
+      "copies": 13,
+      "copyMs": 34.2,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 11,
+       "image": 0
+      },
+      "uploadMs": 632.8,
+      "worstUploadFrameMs": 596.5,
+      "glTextures": 18
+     }
+    ],
+    "texels": {
+     "District roads": "1800x1200 23ecbfc1cd0dedf55d4dc0b0d2d0e7803d28680237751c5235e6b770800e8311",
+     "unnamed 1024x1024": "1024x1024 eee5ad8750e03775319456733eb9b5c8dc2f7d54166eb62602f78fd0c42191e2",
+     "Market wing menus": "512x512 583cd03844001080a165087fe9ec6fbd2afbf9e26f9d63369033b888f9371ec0",
+     "Afro Asia Building": "2048x2048 85daf0a150927efe4986b2b9e7a3a17e08ea9663f6a192491f41caf819c19acc",
+     "unnamed 2048x2048": "2048x2048 3cf9331eed1d8daec0d0d9399df0a679503e6d69aecd8c9b7e4ba0c3f76f6008",
+     "unnamed 2025x132": "2025x132 6e582c76b81316ae0aa66c77a6da890e1bbe71f0e863d4ed9210bab3a73dae5e",
+     "Orchard windows and canopy": "512x512 622c7e3734067571202d5e808fca7f55b0bd2804a1edef28291453b2b31a5838",
+     "unnamed 2400x1600": "2400x1600 de8cc401af1a363327eaa0886e68e18d6c6b62e1a9c9194236c946a4644c4884",
+     "6_3": "768x768 b0e9cc40a46cad3f88804db9e8c7d62693be60ae46a2130d00c99f95deb14901",
+     "7_3": "768x768 a48d31e7bdc6368d9ae102effc6f81960fbf588c76e546a5f2b9aff4623bb053",
+     "5_4": "768x768 1de478a6b32e8410fddb3b9ebe511dd56723e58be478afd211f0b9a90aff672d",
+     "6_4": "1536x1536 86b7e3a0a81dd6440e0af178adf86f8cb2e66a9fe3a7f5e515369e6551aa2cf5",
+     "7_4": "1536x1536 21f69c299aa311e184b67ee24a67ed2d85b70cfecd2330ddccc8c5cdc67175d4",
+     "8_4": "768x768 d2b903fb3cc522591836ccf5fab12a2006c1a261c341523ed43b313a1488a231",
+     "5_5": "768x768 8f25a0bca789682ef22d5da4fb0267081c4c7baf78edd92c4135c81909368b82",
+     "6_5": "1536x1536 9edb26c9204200c04319060dcedb90ace880ef8f5c9e964a848991b04076ac70",
+     "7_5": "1536x1536 b2277319ba2451d779520e3fdfa433bc8e16da3e0818f13e1b484d2ef7ea3be4",
+     "8_5": "768x768 993dee658debd730d14acd27d024809a80d05626ff304b75e8a0c5bab55af6d8",
+     "6_6": "768x768 d42a669ec5166776bcfdece52ff6e00071a4799451e44a9e801236656016cfbe",
+     "7_6": "512x512 e6287318d4f2cf20274a7cd9b0b44ac53dc8a8386fcc5a8ca229a456167c7fa8",
+     "unnamed 1024x384": "1024x384 91b8bb9ef62d04fe82e1985300398ebd4cf16454cfcd19dfb17bb30840de94d0"
+    },
+    "texelsSameInEveryRun": true
+   },
+   "patched": {
+    "sheets": [
+     "5_4 image 768x768",
+     "5_5 image 768x768",
+     "6_3 image 768x768",
+     "6_4 image 1536x1536",
+     "6_5 image 1536x1536",
+     "6_6 image 768x768",
+     "7_3 image 768x768",
+     "7_4 image 1536x1536",
+     "7_5 image 1536x1536",
+     "7_6 image 512x512",
+     "8_4 image 768x768",
+     "8_5 image 768x768",
+     "Afro Asia Building canvas 2048x2048",
+     "District roads data 1800x1200",
+     "Market wing menus canvas 512x512",
+     "Orchard windows and canopy canvas 512x512",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 1024x1024 canvas 1024x1024",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 1024x384 canvas 1024x384",
+     "unnamed 2025x132 canvas 2025x132",
+     "unnamed 2048x2048 canvas 2048x2048",
+     "unnamed 2400x1600 canvas 2400x1600"
+    ],
+    "runs": [
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 76,
+      "canvasBytes": 90140128,
+      "sheetCanvasBytes": 66760848,
+      "chromiumCanvas": 90860128,
+      "chromiumWebCache": 4708630,
+      "rendererFootprint": 435531776,
+      "gpuFootprint": 252035072,
+      "copies": 1,
+      "copyMs": 8.5,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 7
+      },
+      "uploadMs": 631.9,
+      "worstUploadFrameMs": 563.9,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 76,
+      "canvasBytes": 90140128,
+      "sheetCanvasBytes": 66760848,
+      "chromiumCanvas": 90500128,
+      "chromiumWebCache": 4708630,
+      "rendererFootprint": 447766528,
+      "gpuFootprint": 253038592,
+      "copies": 1,
+      "copyMs": 8.2,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 7
+      },
+      "uploadMs": 609.6,
+      "worstUploadFrameMs": 576,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 76,
+      "canvasBytes": 90140128,
+      "sheetCanvasBytes": 66760848,
+      "chromiumCanvas": 90500128,
+      "chromiumWebCache": 4708630,
+      "rendererFootprint": 445517824,
+      "gpuFootprint": 253075456,
+      "copies": 1,
+      "copyMs": 9.1,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 7
+      },
+      "uploadMs": 624.3,
+      "worstUploadFrameMs": 602.1,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 76,
+      "canvasBytes": 90140128,
+      "sheetCanvasBytes": 66760848,
+      "chromiumCanvas": 90500128,
+      "chromiumWebCache": 4708630,
+      "rendererFootprint": 445300736,
+      "gpuFootprint": 252342272,
+      "copies": 1,
+      "copyMs": 9.2,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 7
+      },
+      "uploadMs": 614.8,
+      "worstUploadFrameMs": 554,
+      "glTextures": 18
+     },
+     {
+      "drawingBuffer": "324x703",
+      "canvases": 76,
+      "canvasBytes": 90140128,
+      "sheetCanvasBytes": 66760848,
+      "chromiumCanvas": 90860128,
+      "chromiumWebCache": 4708630,
+      "rendererFootprint": 443047936,
+      "gpuFootprint": 252510208,
+      "copies": 1,
+      "copyMs": 7.7,
+      "uploads": 11,
+      "uploadsByKind": {
+       "canvas": 4,
+       "image": 7
+      },
+      "uploadMs": 640.7,
+      "worstUploadFrameMs": 632.4,
+      "glTextures": 18
+     }
+    ],
+    "texels": "identical to base",
+    "texelsSameInEveryRun": true
+   },
+   "texelsMatch": true
+  }
+ },
+ "parity": {
+  "files": 98,
+  "texels": 90403989,
+  "differing": 0,
+  "levels": 990
+ },
+ "restore": {
+  "sheets": 21,
+  "direct": [
+   "6_3",
+   "7_3",
+   "5_4",
+   "6_4",
+   "7_4",
+   "8_4",
+   "5_5",
+   "6_5",
+   "7_5",
+   "8_5",
+   "6_6",
+   "7_6"
+  ],
+  "texelsAfterRestore": "identical"
+ }
+}
