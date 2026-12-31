@@ -16,6 +16,16 @@ const teams = [
   'sun-shower',
   'rolling-skyline',
   'street-life',
+  'skyville',
+  'little-india',
+  'supertrees',
+  'container-port',
+  'junction-rally',
+  'seletar',
+  'kopi-lab',
+  'trick-lines',
+  'soundwalk',
+  'frame-pacing',
 ]
 const usage = 'node tools/expeditions/preflight.mjs <slug> <base-sha>\n' + teams.join(' • ')
 const report = (...fields) => writeSync(1, fields.join(' ') + '\n')
