@@ -1,0 +1,1142 @@
+{
+ "all": {
+  "runs": 32,
+  "seconds": 258.5,
+  "unoccluded": 0.9956,
+  "ahead": 0.9875,
+  "buried": 0.0027,
+  "hiddenSeconds": 1.14,
+  "longestHiddenSeconds": 0.23,
+  "peakZoomRate": 2.26,
+  "peakTiltRate": 3.23,
+  "armMs": {
+   "n": 6829,
+   "p50": 0.1062,
+   "p95": 0.2203,
+   "max": 2.2574,
+   "mean": 0.1256
+  }
+ },
+ "results": [
+  {
+   "name": "eng-watt",
+   "where": "Tiong Bahru",
+   "width": 2.55,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.1,
+   "unoccluded": 1,
+   "seen": 0.964,
+   "centre": 1,
+   "ahead": 0.994,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.95,
+   "peakTiltRate": 2.38,
+   "minBoom": 1.42,
+   "armMs": {
+    "n": 214,
+    "p50": 0.0894,
+    "p95": 0.3884,
+    "max": 2.2574,
+    "mean": 0.1308
+   },
+   "viewMs": {
+    "n": 213,
+    "p50": 1.319,
+    "p95": 2.169
+   },
+   "updateMs": {
+    "n": 213,
+    "p50": 1.056,
+    "p95": 1.85
+   }
+  },
+  {
+   "name": "eng-watt-back",
+   "where": "Tiong Bahru",
+   "width": 2.55,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.17,
+   "unoccluded": 1,
+   "seen": 0.973,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.54,
+   "peakTiltRate": 2.32,
+   "minBoom": 1.61,
+   "armMs": {
+    "n": 216,
+    "p50": 0.1204,
+    "p95": 0.2781,
+    "max": 0.8576,
+    "mean": 0.133
+   },
+   "viewMs": {
+    "n": 215,
+    "p50": 1.426,
+    "p95": 2.54
+   },
+   "updateMs": {
+    "n": 215,
+    "p50": 1.049,
+    "p95": 1.755
+   }
+  },
+  {
+   "name": "chinatown",
+   "where": "Chinatown",
+   "width": 2.29,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 7.9,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 0.96,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 2.19,
+   "peakTiltRate": 2.32,
+   "minBoom": 1.32,
+   "armMs": {
+    "n": 208,
+    "p50": 0.1074,
+    "p95": 0.3098,
+    "max": 1.6919,
+    "mean": 0.1481
+   },
+   "viewMs": {
+    "n": 207,
+    "p50": 1.767,
+    "p95": 3.085
+   },
+   "updateMs": {
+    "n": 207,
+    "p50": 1.283,
+    "p95": 2.114
+   }
+  },
+  {
+   "name": "chinatown-back",
+   "where": "Chinatown",
+   "width": 2.29,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.43,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.78,
+   "peakTiltRate": 2.39,
+   "minBoom": 1.4,
+   "armMs": {
+    "n": 224,
+    "p50": 0.0798,
+    "p95": 0.1589,
+    "max": 1.0216,
+    "mean": 0.0916
+   },
+   "viewMs": {
+    "n": 223,
+    "p50": 1.724,
+    "p95": 2.454
+   },
+   "updateMs": {
+    "n": 223,
+    "p50": 1.092,
+    "p95": 1.669
+   }
+  },
+  {
+   "name": "ann-siang",
+   "where": "Chinatown",
+   "width": 3.39,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.03,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.49,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.25,
+   "armMs": {
+    "n": 212,
+    "p50": 0.0709,
+    "p95": 0.1593,
+    "max": 1.2635,
+    "mean": 0.0874
+   },
+   "viewMs": {
+    "n": 211,
+    "p50": 1.893,
+    "p95": 3.494
+   },
+   "updateMs": {
+    "n": 211,
+    "p50": 1.017,
+    "p95": 1.94
+   }
+  },
+  {
+   "name": "ann-siang-back",
+   "where": "Chinatown",
+   "width": 3.39,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.03,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 2.26,
+   "peakTiltRate": 2.32,
+   "minBoom": 1.5,
+   "armMs": {
+    "n": 212,
+    "p50": 0.0902,
+    "p95": 0.1642,
+    "max": 0.4613,
+    "mean": 0.1008
+   },
+   "viewMs": {
+    "n": 211,
+    "p50": 2.017,
+    "p95": 3.351
+   },
+   "updateMs": {
+    "n": 211,
+    "p50": 1.121,
+    "p95": 2.101
+   }
+  },
+  {
+   "name": "little-india",
+   "where": "Veerasamy Road",
+   "width": 1.96,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.47,
+   "unoccluded": 1,
+   "seen": 0.999,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.63,
+   "peakTiltRate": 2.32,
+   "minBoom": 1.62,
+   "armMs": {
+    "n": 225,
+    "p50": 0.0996,
+    "p95": 0.1966,
+    "max": 0.2847,
+    "mean": 0.1158
+   },
+   "viewMs": {
+    "n": 224,
+    "p50": 1.636,
+    "p95": 2.495
+   },
+   "updateMs": {
+    "n": 224,
+    "p50": 0.919,
+    "p95": 1.413
+   }
+  },
+  {
+   "name": "little-india-back",
+   "where": "Little India",
+   "width": 1.96,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.3,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.71,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.21,
+   "armMs": {
+    "n": 220,
+    "p50": 0.1154,
+    "p95": 0.2501,
+    "max": 1.4097,
+    "mean": 0.1522
+   },
+   "viewMs": {
+    "n": 219,
+    "p50": 1.797,
+    "p95": 2.62
+   },
+   "updateMs": {
+    "n": 219,
+    "p50": 1.025,
+    "p95": 1.553
+   }
+  },
+  {
+   "name": "little-india-2",
+   "where": "Little India",
+   "width": 3.25,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 7.8,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.62,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.23,
+   "armMs": {
+    "n": 205,
+    "p50": 0.1043,
+    "p95": 0.2131,
+    "max": 0.7538,
+    "mean": 0.1226
+   },
+   "viewMs": {
+    "n": 204,
+    "p50": 1.668,
+    "p95": 2.428
+   },
+   "updateMs": {
+    "n": 204,
+    "p50": 1.02,
+    "p95": 1.655
+   }
+  },
+  {
+   "name": "little-india-2-back",
+   "where": "Little India",
+   "width": 3.25,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 7.83,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.44,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.25,
+   "armMs": {
+    "n": 206,
+    "p50": 0.1242,
+    "p95": 0.2434,
+    "max": 1.1452,
+    "mean": 0.1443
+   },
+   "viewMs": {
+    "n": 205,
+    "p50": 2.063,
+    "p95": 3.154
+   },
+   "updateMs": {
+    "n": 205,
+    "p50": 1.318,
+    "p95": 2.328
+   }
+  },
+  {
+   "name": "kampong-glam",
+   "where": "Kampong Glam",
+   "width": 2.12,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.4,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 0.94,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.66,
+   "peakTiltRate": 2.31,
+   "minBoom": 1.37,
+   "armMs": {
+    "n": 223,
+    "p50": 0.118,
+    "p95": 0.224,
+    "max": 0.8385,
+    "mean": 0.1379
+   },
+   "viewMs": {
+    "n": 222,
+    "p50": 1.982,
+    "p95": 2.988
+   },
+   "updateMs": {
+    "n": 222,
+    "p50": 1.317,
+    "p95": 2.188
+   }
+  },
+  {
+   "name": "kampong-glam-back",
+   "where": "Kampong Glam",
+   "width": 2.12,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.13,
+   "unoccluded": 0.988,
+   "seen": 0.995,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0.012,
+   "longestHiddenSeconds": 0.1,
+   "peakZoomRate": 1.55,
+   "peakTiltRate": 2.28,
+   "minBoom": 1.36,
+   "armMs": {
+    "n": 215,
+    "p50": 0.1165,
+    "p95": 0.2362,
+    "max": 1.2218,
+    "mean": 0.1398
+   },
+   "viewMs": {
+    "n": 214,
+    "p50": 1.671,
+    "p95": 2.39
+   },
+   "updateMs": {
+    "n": 214,
+    "p50": 1.211,
+    "p95": 1.737
+   }
+  },
+  {
+   "name": "kampong-glam-2",
+   "where": "Kampong Glam",
+   "width": 2.29,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8,
+   "unoccluded": 1,
+   "seen": 0.999,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 2.07,
+   "peakTiltRate": 2.32,
+   "minBoom": 1.34,
+   "armMs": {
+    "n": 211,
+    "p50": 0.111,
+    "p95": 0.2184,
+    "max": 1.0378,
+    "mean": 0.1267
+   },
+   "viewMs": {
+    "n": 210,
+    "p50": 1.663,
+    "p95": 2.443
+   },
+   "updateMs": {
+    "n": 210,
+    "p50": 1.235,
+    "p95": 1.646
+   }
+  },
+  {
+   "name": "kampong-glam-2-back",
+   "where": "Kampong Glam",
+   "width": 2.29,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.53,
+   "unoccluded": 1,
+   "seen": 0.999,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.53,
+   "peakTiltRate": 2.31,
+   "minBoom": 1.4,
+   "armMs": {
+    "n": 227,
+    "p50": 0.1078,
+    "p95": 0.2078,
+    "max": 0.9396,
+    "mean": 0.1241
+   },
+   "viewMs": {
+    "n": 226,
+    "p50": 1.914,
+    "p95": 2.874
+   },
+   "updateMs": {
+    "n": 226,
+    "p50": 1.302,
+    "p95": 1.967
+   }
+  },
+  {
+   "name": "kampong-glam-3",
+   "where": "Haji Lane",
+   "width": 2.43,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.63,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 0.909,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.56,
+   "peakTiltRate": 2.31,
+   "minBoom": 1.38,
+   "armMs": {
+    "n": 230,
+    "p50": 0.0992,
+    "p95": 0.1651,
+    "max": 1.2861,
+    "mean": 0.1168
+   },
+   "viewMs": {
+    "n": 229,
+    "p50": 1.894,
+    "p95": 2.604
+   },
+   "updateMs": {
+    "n": 229,
+    "p50": 1.192,
+    "p95": 1.587
+   }
+  },
+  {
+   "name": "kampong-glam-3-back",
+   "where": "Haji Lane",
+   "width": 2.43,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8,
+   "unoccluded": 0.988,
+   "seen": 0.988,
+   "centre": 0.992,
+   "ahead": 0.992,
+   "buried": 0.013,
+   "longestHiddenSeconds": 0.1,
+   "peakZoomRate": 1.59,
+   "peakTiltRate": 2.33,
+   "minBoom": 1.33,
+   "armMs": {
+    "n": 211,
+    "p50": 0.1026,
+    "p95": 0.2002,
+    "max": 0.9472,
+    "mean": 0.122
+   },
+   "viewMs": {
+    "n": 210,
+    "p50": 1.99,
+    "p95": 3.01
+   },
+   "updateMs": {
+    "n": 210,
+    "p50": 1.222,
+    "p95": 2.119
+   }
+  },
+  {
+   "name": "kampong-glam-4",
+   "where": "Kampong Glam",
+   "width": 3.25,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.4,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.32,
+   "peakTiltRate": 1.25,
+   "minBoom": 2.27,
+   "armMs": {
+    "n": 223,
+    "p50": 0.0914,
+    "p95": 0.1844,
+    "max": 0.9111,
+    "mean": 0.1112
+   },
+   "viewMs": {
+    "n": 222,
+    "p50": 1.683,
+    "p95": 2.439
+   },
+   "updateMs": {
+    "n": 222,
+    "p50": 1.093,
+    "p95": 1.766
+   }
+  },
+  {
+   "name": "kampong-glam-4-back",
+   "where": "Kampong Glam",
+   "width": 3.25,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.43,
+   "unoccluded": 0.996,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0.004,
+   "longestHiddenSeconds": 0.03,
+   "peakZoomRate": 0.42,
+   "peakTiltRate": 2.29,
+   "minBoom": 2.25,
+   "armMs": {
+    "n": 224,
+    "p50": 0.0982,
+    "p95": 0.1843,
+    "max": 1.0002,
+    "mean": 0.1192
+   },
+   "viewMs": {
+    "n": 223,
+    "p50": 1.916,
+    "p95": 2.737
+   },
+   "updateMs": {
+    "n": 223,
+    "p50": 1.151,
+    "p95": 1.594
+   }
+  },
+  {
+   "name": "emerald-hill",
+   "where": "Cairnhill",
+   "width": 2.94,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.5,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.47,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.24,
+   "armMs": {
+    "n": 226,
+    "p50": 0.0742,
+    "p95": 0.1335,
+    "max": 0.3144,
+    "mean": 0.0848
+   },
+   "viewMs": {
+    "n": 225,
+    "p50": 1.441,
+    "p95": 2.488
+   },
+   "updateMs": {
+    "n": 225,
+    "p50": 0.823,
+    "p95": 1.586
+   }
+  },
+  {
+   "name": "emerald-hill-back",
+   "where": "Cairnhill",
+   "width": 2.94,
+   "d": 0.6,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.57,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.48,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.24,
+   "armMs": {
+    "n": 228,
+    "p50": 0.0884,
+    "p95": 0.1736,
+    "max": 1.0211,
+    "mean": 0.1029
+   },
+   "viewMs": {
+    "n": 227,
+    "p50": 1.668,
+    "p95": 2.992
+   },
+   "updateMs": {
+    "n": 227,
+    "p50": 1.042,
+    "p95": 1.766
+   }
+  },
+  {
+   "name": "little-india-drag",
+   "where": "Veerasamy Road",
+   "width": 1.96,
+   "d": 0.6,
+   "drag": true,
+   "stalls": 0,
+   "seconds": 8.1,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.36,
+   "peakTiltRate": 3.23,
+   "minBoom": 2.24,
+   "armMs": {
+    "n": 214,
+    "p50": 0.124,
+    "p95": 0.2257,
+    "max": 1.0736,
+    "mean": 0.1375
+   },
+   "viewMs": {
+    "n": 213,
+    "p50": 2.076,
+    "p95": 3.446
+   },
+   "updateMs": {
+    "n": 213,
+    "p50": 1.144,
+    "p95": 1.884
+   }
+  },
+  {
+   "name": "little-india-drag-back",
+   "where": "Little India",
+   "width": 1.96,
+   "d": 0.6,
+   "drag": true,
+   "stalls": 0,
+   "seconds": 8.1,
+   "unoccluded": 0.979,
+   "seen": 0.979,
+   "centre": 0.979,
+   "ahead": 0.979,
+   "buried": 0.021,
+   "longestHiddenSeconds": 0.17,
+   "peakZoomRate": 0.46,
+   "peakTiltRate": 3.23,
+   "minBoom": 2.24,
+   "armMs": {
+    "n": 214,
+    "p50": 0.1116,
+    "p95": 0.1898,
+    "max": 1.3125,
+    "mean": 0.133
+   },
+   "viewMs": {
+    "n": 213,
+    "p50": 1.773,
+    "p95": 2.582
+   },
+   "updateMs": {
+    "n": 213,
+    "p50": 0.988,
+    "p95": 1.59
+   }
+  },
+  {
+   "name": "chinatown-drag",
+   "where": "Chinatown",
+   "width": 2.29,
+   "d": 0.6,
+   "drag": true,
+   "stalls": 0,
+   "seconds": 7.53,
+   "unoccluded": 0.978,
+   "seen": 0.978,
+   "centre": 0.978,
+   "ahead": 0.978,
+   "buried": 0.022,
+   "longestHiddenSeconds": 0.17,
+   "peakZoomRate": 1.57,
+   "peakTiltRate": 3.23,
+   "minBoom": 1.39,
+   "armMs": {
+    "n": 197,
+    "p50": 0.1046,
+    "p95": 0.23,
+    "max": 1.05,
+    "mean": 0.1222
+   },
+   "viewMs": {
+    "n": 196,
+    "p50": 1.779,
+    "p95": 2.505
+   },
+   "updateMs": {
+    "n": 196,
+    "p50": 1.022,
+    "p95": 1.57
+   }
+  },
+  {
+   "name": "chinatown-drag-back",
+   "where": "Chinatown",
+   "width": 2.29,
+   "d": 0.6,
+   "drag": true,
+   "stalls": 0,
+   "seconds": 7.57,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.99,
+   "peakTiltRate": 2.78,
+   "minBoom": 1.41,
+   "armMs": {
+    "n": 198,
+    "p50": 0.1029,
+    "p95": 0.1947,
+    "max": 1.0977,
+    "mean": 0.1211
+   },
+   "viewMs": {
+    "n": 197,
+    "p50": 1.724,
+    "p95": 2.524
+   },
+   "updateMs": {
+    "n": 197,
+    "p50": 1.004,
+    "p95": 1.387
+   }
+  },
+  {
+   "name": "kampong-glam-drag",
+   "where": "Kampong Glam",
+   "width": 2.12,
+   "d": 0.6,
+   "drag": true,
+   "stalls": 0,
+   "seconds": 7.53,
+   "unoccluded": 0.991,
+   "seen": 0.991,
+   "centre": 0.991,
+   "ahead": 0.973,
+   "buried": 0.009,
+   "longestHiddenSeconds": 0.07,
+   "peakZoomRate": 1.63,
+   "peakTiltRate": 3.23,
+   "minBoom": 1.4,
+   "armMs": {
+    "n": 197,
+    "p50": 0.1134,
+    "p95": 0.22,
+    "max": 1.1412,
+    "mean": 0.1389
+   },
+   "viewMs": {
+    "n": 196,
+    "p50": 1.873,
+    "p95": 2.962
+   },
+   "updateMs": {
+    "n": 196,
+    "p50": 1.231,
+    "p95": 1.923
+   }
+  },
+  {
+   "name": "kampong-glam-drag-back",
+   "where": "Kampong Glam",
+   "width": 2.12,
+   "d": 0.6,
+   "drag": true,
+   "stalls": 0,
+   "seconds": 7.53,
+   "unoccluded": 0.991,
+   "seen": 0.991,
+   "centre": 0.991,
+   "ahead": 0.996,
+   "buried": 0.009,
+   "longestHiddenSeconds": 0.07,
+   "peakZoomRate": 1.61,
+   "peakTiltRate": 2.65,
+   "minBoom": 1.35,
+   "armMs": {
+    "n": 197,
+    "p50": 0.1116,
+    "p95": 0.1866,
+    "max": 0.2981,
+    "mean": 0.1228
+   },
+   "viewMs": {
+    "n": 196,
+    "p50": 1.888,
+    "p95": 2.681
+   },
+   "updateMs": {
+    "n": 196,
+    "p50": 1.254,
+    "p95": 1.94
+   }
+  },
+  {
+   "name": "little-india-90cm",
+   "where": "Veerasamy Road",
+   "width": 1.96,
+   "d": 0.9,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.13,
+   "unoccluded": 1,
+   "seen": 0.999,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.41,
+   "peakTiltRate": 2.32,
+   "minBoom": 3.31,
+   "armMs": {
+    "n": 215,
+    "p50": 0.1263,
+    "p95": 0.3211,
+    "max": 1.6969,
+    "mean": 0.1615
+   },
+   "viewMs": {
+    "n": 214,
+    "p50": 1.956,
+    "p95": 4.045
+   },
+   "updateMs": {
+    "n": 214,
+    "p50": 1.071,
+    "p95": 2.244
+   }
+  },
+  {
+   "name": "little-india-90cm-back",
+   "where": "Little India",
+   "width": 1.96,
+   "d": 0.9,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 7.97,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 0.42,
+   "peakTiltRate": 2.32,
+   "minBoom": 3.28,
+   "armMs": {
+    "n": 210,
+    "p50": 0.0994,
+    "p95": 0.1789,
+    "max": 0.9607,
+    "mean": 0.1173
+   },
+   "viewMs": {
+    "n": 209,
+    "p50": 1.731,
+    "p95": 2.561
+   },
+   "updateMs": {
+    "n": 209,
+    "p50": 0.872,
+    "p95": 1.203
+   }
+  },
+  {
+   "name": "chinatown-90cm",
+   "where": "Chinatown",
+   "width": 2.29,
+   "d": 0.9,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 7.53,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 0.927,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.75,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.06,
+   "armMs": {
+    "n": 197,
+    "p50": 0.1054,
+    "p95": 0.1973,
+    "max": 1.1911,
+    "mean": 0.1269
+   },
+   "viewMs": {
+    "n": 196,
+    "p50": 1.688,
+    "p95": 2.62
+   },
+   "updateMs": {
+    "n": 196,
+    "p50": 1.017,
+    "p95": 1.444
+   }
+  },
+  {
+   "name": "chinatown-90cm-back",
+   "where": "Chinatown",
+   "width": 2.29,
+   "d": 0.9,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.07,
+   "unoccluded": 1,
+   "seen": 1,
+   "centre": 1,
+   "ahead": 1,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.86,
+   "peakTiltRate": 1.83,
+   "minBoom": 1.99,
+   "armMs": {
+    "n": 213,
+    "p50": 0.1154,
+    "p95": 0.1896,
+    "max": 1.0105,
+    "mean": 0.1302
+   },
+   "viewMs": {
+    "n": 212,
+    "p50": 1.931,
+    "p95": 2.679
+   },
+   "updateMs": {
+    "n": 212,
+    "p50": 1.114,
+    "p95": 1.596
+   }
+  },
+  {
+   "name": "eng-watt-90cm",
+   "where": "Tiong Bahru",
+   "width": 2.55,
+   "d": 0.9,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 7.8,
+   "unoccluded": 0.944,
+   "seen": 0.924,
+   "centre": 0.979,
+   "ahead": 0.972,
+   "buried": 0,
+   "longestHiddenSeconds": 0.23,
+   "peakZoomRate": 1.99,
+   "peakTiltRate": 2.32,
+   "minBoom": 1.99,
+   "armMs": {
+    "n": 205,
+    "p50": 0.1226,
+    "p95": 0.3454,
+    "max": 0.8153,
+    "mean": 0.1439
+   },
+   "viewMs": {
+    "n": 204,
+    "p50": 1.491,
+    "p95": 2.012
+   },
+   "updateMs": {
+    "n": 204,
+    "p50": 0.883,
+    "p95": 1.294
+   }
+  },
+  {
+   "name": "eng-watt-90cm-back",
+   "where": "Tiong Bahru",
+   "width": 2.55,
+   "d": 0.9,
+   "drag": false,
+   "stalls": 0,
+   "seconds": 8.03,
+   "unoccluded": 1,
+   "seen": 0.954,
+   "centre": 1,
+   "ahead": 0.979,
+   "buried": 0,
+   "longestHiddenSeconds": 0,
+   "peakZoomRate": 1.74,
+   "peakTiltRate": 2.32,
+   "minBoom": 2.06,
+   "armMs": {
+    "n": 212,
+    "p50": 0.1476,
+    "p95": 0.3634,
+    "max": 0.4886,
+    "mean": 0.1605
+   },
+   "viewMs": {
+    "n": 211,
+    "p50": 1.533,
+    "p95": 2.228
+   },
+   "updateMs": {
+    "n": 211,
+    "p50": 0.884,
+    "p95": 1.543
+   }
+  }
+ ]
+}
