@@ -65,6 +65,16 @@
   color: var(--paper);
   min-width: 210px;
 }
+#seletar .guide { overflow: hidden }
+#seletar .guide::after {
+  content:"";
+  position:absolute;
+  inset:auto 9% 0;
+  height:4px;
+  background:#59e4c9;
+  transform-origin:left;
+  transform:scaleX(var(--sighting, 0));
+}
 #seletar .guide strong {
   color: var(--gold);
 }

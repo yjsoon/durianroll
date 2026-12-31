@@ -6,6 +6,7 @@ import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
 import { saves } from '../../saves'
 import { Boardwalk } from './scene'
+import { flightPosition } from './airshow'
 import { flights, Trail } from './trail'
 import './style.css'
 
@@ -41,7 +42,7 @@ export async function launchSeletar() {
     <dialog aria-label="Seletar flypast"><h2>The Oval · Seletar</h2>
       <p class="summary"></p><div class="row"><button class="go">Resume</button><button class="exit">Back to my roll</button></div>
       <ol>${flights.map((f) => `<li>${f.gate} · ${f.name}</li>`).join('')}</ol>
-      <p>Face the runway on the matching pad as each plane passes. Spot all three for a stamp. Three in a row earns 500 extra points. Missed one? It returns every 33 seconds.</p>
+      <p>Face the runway on the matching pad as each plane passes. Keep the aircraft in view to pin a model to your durian. Spot all three for a stamp. Three in a row earns 500 extra points. Missed one? It returns every 33 seconds.</p>
       <p>${touch ? 'Drag on the left to roll, farther to boost. Drag on the right to look. Tap the flight prompt to face the runway.' : 'WASD or arrows to roll · Shift or Space to boost · Drag or Q/E to look · R to face runway · T to turn · Wheel to zoom · Esc to pause'}</p>
       <div class="row"><button class="restart">Restart</button><button class="size">${g.giant ? 'Small return' : 'Giant return'}</button></div>
       <button class="steady"></button><a href="/swarm/seletar/SOURCES.txt" target="_blank" rel="noopener">Simulated flights · Map © OpenStreetMap contributors</a>
@@ -77,6 +78,7 @@ export async function launchSeletar() {
       /* Some embeds disallow audio. */
     }
   }
+  const buzz: { pan: StereoPannerNode; end: number; aircraft: number }[] = []
   function tone(hz: number, to: number, duration: number, delay = 0, engine = false) {
     if (!ctx || !sound) return
     const osc = ctx.createOscillator(),
@@ -88,7 +90,16 @@ export async function launchSeletar() {
     amp.gain.setValueAtTime(0, start)
     amp.gain.linearRampToValueAtTime(engine ? 0.09 : 0.045, start + (engine ? 1.1 : 0.012))
     amp.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-    osc.connect(amp).connect(ctx.destination)
+    osc.connect(amp)
+    if (engine && ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner()
+      amp.connect(pan).connect(ctx.destination)
+      buzz.push({ pan, end: start + duration, aircraft: g.pass % 3 })
+      osc.onended = () => {
+        amp.disconnect()
+        pan.disconnect()
+      }
+    } else amp.connect(ctx.destination)
     osc.start(start)
     osc.stop(start + duration)
   }
@@ -114,6 +125,7 @@ export async function launchSeletar() {
     if (sound) enable()
     else {
       void ctx?.close()
+      buzz.length = 0
       ctx = undefined
     }
     settings()
@@ -180,6 +192,7 @@ export async function launchSeletar() {
       return menu.open ? resume() : pause()
     }
     if (menu.open || (e.code === 'Space' && e.target instanceof HTMLButtonElement)) return
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
     enable()
     if (e.code === 'KeyR') recenter()
     if (e.code === 'KeyT') turn.start()
@@ -187,6 +200,7 @@ export async function launchSeletar() {
   })
   addEventListener('keyup', (e) => keys.delete(e.code))
   canvas.onpointerdown = (e) => {
+    if (menu.open || lost) return
     enable()
     canvas.setPointerCapture(e.pointerId)
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth / 2) {
@@ -219,16 +233,21 @@ export async function launchSeletar() {
       ly = e.clientY
     }
   }
-  canvas.onlostpointercapture = (e) => {
-    if (e.pointerId === stick) {
-      stick = -1
-      side = forward = 0
-      boost = false
-      thumb.hidden = true
-    }
-    if (e.pointerId === look) look = -1
+  canvas.onpointercancel =
+    canvas.onpointerup =
+    canvas.onlostpointercapture =
+      (e: PointerEvent) => {
+        if (e.pointerId === stick) {
+          stick = -1
+          side = forward = 0
+          boost = false
+          thumb.hidden = true
+        }
+        if (e.pointerId === look) look = -1
+      }
+  canvas.onwheel = (e) => {
+    if (!menu.open) view.zoom = clamp(view.zoom + e.deltaY * 0.001, 0.7, 1.6)
   }
-  canvas.onwheel = (e) => (view.zoom = clamp(view.zoom + e.deltaY * 0.001, 0.7, 1.6))
   const guide = button('guide'),
     title = guide.querySelector('strong')!,
     tip = guide.querySelector('span')!
@@ -243,15 +262,18 @@ export async function launchSeletar() {
       stampTrip('seletar')
     }
     const show = stamped && g.streetTime - g.finished < 7
-    const help = !g.facing
-      ? 'Tap here to face runway'
-      : g.atGate
-        ? 'Hold this spot'
-        : Math.abs(dx) > (g.giant ? 1.6 : 2.2)
-          ? `${dx > 0 ? '→' : '←'} ${Math.round(Math.abs(dx))} m · ${touch ? 'Drag farther to boost' : 'Shift to boost'}`
-          : touch
-            ? 'Drag up on left to roll'
-            : '↑ Roll to the fence'
+    const help =
+      !g.facing || !g.inFrame
+        ? touch
+          ? 'Tap here to face runway'
+          : 'R · Face the runway'
+        : g.atGate
+          ? 'Hold this spot'
+          : Math.abs(dx) > (g.giant ? 1.6 : 2.2)
+            ? `${dx > 0 ? '→' : '←'} ${Math.round(Math.abs(dx))} m · ${touch ? 'Drag farther to boost' : 'Shift to boost'}`
+            : touch
+              ? 'Drag up on left to roll'
+              : '↑ Roll to the fence'
     const heading = show
       ? 'Seletar stamped · flypast!'
       : g.perfect
@@ -266,6 +288,9 @@ export async function launchSeletar() {
             ? 'Pause for a return trip'
             : help
     const stats = `${g.d.toFixed(2)} m · ${g.spots.size}/3 spotted`
+    const progress = String(g.sighting)
+    if (guide.style.getPropertyValue('--sighting') !== progress)
+      guide.style.setProperty('--sighting', progress)
     if (title.textContent !== heading) title.textContent = heading
     if (tip.textContent !== hint) tip.textContent = hint
     if (tally.textContent !== stats) tally.textContent = stats
@@ -298,6 +323,19 @@ export async function launchSeletar() {
         tone(hz * 1.5, hz * 0.6, 3.8, 0, true)
         tone(hz * 3, hz * 1.2, 3.45, 0.08, true)
       }
+      if (ctx)
+        for (let i = buzz.length - 1; i >= 0; i--) {
+          const { pan, end, aircraft } = buzz[i]
+          if (ctx.currentTime >= end) {
+            buzz.splice(i, 1)
+            continue
+          }
+          const p = flightPosition(aircraft, g.streetTime)
+          const x = p.x - g.x,
+            z = p.z - g.z
+          const side = (x * Math.cos(g.yaw) + z * Math.sin(g.yaw)) / Math.max(1, Math.hypot(x, z))
+          pan.pan.setTargetAtTime(clamp(1.35 * side, -1, 1), ctx.currentTime, 0.05)
+        }
       view.draw(dt)
       hud()
     }
@@ -326,7 +364,7 @@ export async function launchSeletar() {
     if (document.hidden) pause()
   })
   addEventListener('pagehide', (e) => {
-    if (e.persisted) return
+    if (e.persisted) return pause()
     cancelAnimationFrame(raf)
     void ctx?.close()
     view.dispose()

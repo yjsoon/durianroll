@@ -31,5 +31,7 @@ runway is a 370 × 13 m stage 34 m from A. Fence, viewing pads, paths,
 buildings, vegetation, tower and aircraft are original approximations.
 Speeds, 33-second schedule and formation are fictional. No airside access,
 live flight data or real operational procedures. No separate data download:
-src/swarm/seletar/field.ts and trail.ts generate the scene offline. Models,
+src/swarm/seletar/field.ts and the oval.ts, pins.ts, trail.ts and airshow.ts modules generate the
+scene offline. The illustrated cafés, their names, visitors, furnishings
+and model aircraft are fictional. Models,
 sound synthesis and the gameplay card use original and existing game assets.

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Art, mat } from '../../art'
+import { mat } from '../../art'
 import { initialSize, landing, positionCargo, trimCargo } from '../../cargo'
 import { durian, Expression } from '../../durian'
 import { makeFlight, placeFlights, type Flight } from '../../flight'
@@ -11,26 +11,26 @@ import { animateRiders, joinRide } from '../../riders'
 import { Sightline } from '../../sightline'
 import { tradeWinds } from '../../tropics'
 import { LiteRenderer } from '../../lite'
-import { aircraft, field } from './field'
-import { departure, flights, Trail } from './trail'
+import { field } from './field'
+import { Airshow, flightPosition } from './airshow'
+import { Pins } from './pins'
+import { Trail, trees } from './trail'
 
 export class Boardwalk {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(62, 1, 0.04, 430)
   private shell = durian()
+  private airshow = new Airshow(this.scene)
+  private pins = new Pins(this.shell)
+  private focal = new T.Vector3()
+  private sphere = new T.Sphere()
+  private sightRay = new T.Ray()
   private support = new LoadContact(this.shell)
   private face = new Expression(this.shell)
   private ground = new Grounding()
   private sight = new Sightline()
   private sky = tradeWinds()
   private park
-  private planes = flights.map((_, i) => aircraft(i))
-  private salute = flights.map(({ colour }, i) => {
-    const plane = this.planes[1].group.clone()
-    plane.children.at(-1)!.visible = false
-    plane.add(new Art().box(colour, -1.69, 0, 0, 2.4, 0.046, 0.046).mesh(false))
-    return plane
-  })
   private cargo: T.Object3D[] = []
   private arrivals: Flight[] = []
   private props = new Map<number, T.InstancedMesh>()
@@ -54,8 +54,6 @@ export class Boardwalk {
       new T.HemisphereLight(0xfffaff, 0xc4d8ff, 1.93),
       this.shell,
       this.ground.shadow,
-      ...this.planes.map((p) => p.group),
-      ...this.salute,
     )
     for (const { k } of g.items)
       if (!this.props.has(k)) {
@@ -71,13 +69,14 @@ export class Boardwalk {
       const piece = new T.Group()
       piece.add(new T.Mesh(model(t.k), mat))
       piece.userData = { item: t, d: g.d, at: g.elapsed, original: initialSize(t, g.d), flying: true }
-      landing(piece, this.shell, this.cargo, t, g.yaw, g.vx, g.vz, g.d, 0.32)
+      landing(piece, this.shell, this.pins.pack(this.cargo), t, g.yaw, g.vx, g.vz, g.d, 0.32)
       if (isLiving(t.k)) joinRide(piece, t.id, t.k)
       this.shell.add(piece)
       this.cargo.push(piece)
       this.arrivals.push(makeFlight(piece, t, new T.Vector3(t.x, 0.03, t.z), g.d, 0.32, false))
       g.cue('pick')
     }
+    g.visiblePass = (i) => this.canSpot(i)
     this.resize()
   }
   resize() {
@@ -96,27 +95,51 @@ export class Boardwalk {
     g.step(dt, side, forward, boost)
     this.support.turn(g.x - x, g.z - z, g.d)
   }
+  private positionCamera() {
+    const { g, camera } = this
+    const { x, z, d } = g
+    const distance = (d * 3.18 + 0.6) * this.zoom
+    // Clear the stem and cargo when the small trainer passes directly abeam.
+    const pitch = (g.giant ? 0.78 : 0.33) + this.tilt
+    const radius = distance * Math.cos(pitch)
+    camera.position.set(
+      x - Math.sin(g.yaw) * radius,
+      d * 0.55 + Math.sin(pitch) * distance,
+      z + Math.cos(g.yaw) * radius,
+    )
+    camera.rotation.set(-pitch + (camera.aspect < 0.9 ? 0.33 : 0.24), -g.yaw, 0, 'YXZ')
+  }
+  // Use the same camera as the live view, including user tilt, zoom and
+  // phone aspect ratio. Only probe on the matching pad during a flypast.
+  canSpot(index: number) {
+    const { g, camera, sightRay, sphere, focal } = this
+    this.positionCamera()
+    camera.updateMatrixWorld()
+    const p = flightPosition(index, g.streetTime)
+    focal.set(p.x, p.y, p.z)
+    sightRay.origin.copy(camera.position)
+    sightRay.direction.copy(focal).sub(camera.position)
+    const range = sightRay.direction.length()
+    sightRay.direction.normalize()
+    focal.project(camera)
+    if (Math.abs(focal.x) > 0.95 || focal.y < -0.82 || focal.y > 0.89 || Math.abs(focal.z) > 1) return false
+    // The crowns and rolling husk are the only substantial obstructions
+    // between the camera and the runway from these viewing spots.
+    const blocked = (x: number, y: number, z: number, r: number) => {
+      sphere.center.set(x, y, z)
+      sphere.radius = r
+      return sightRay.intersectSphere(sphere, focal) !== null && focal.distanceTo(sightRay.origin) < range
+    }
+    if (blocked(g.x, g.d * 0.53, g.z, g.d * 0.5)) return false
+    for (const x of trees) if (blocked(x, 6.15, 16, 4.3)) return false
+    return true
+  }
   draw(dt: number) {
     const { g, park, shell, camera, pose } = this,
       { x, z, d, streetTime: t } = g
     park.windsock.rotation.z = -0.14 + (g.steady ? 0 : Math.sin(t * 3) * 0.095)
-    for (const [i, p] of this.planes.entries()) {
-      park.gates[i].visible = g.spots.has(i)
-      const a = departure(i, t)
-      p.group.visible = a.t < 12
-      p.group.position.set(a.x, a.y + flights[i].size * 0.123, -34)
-      p.group.rotation.z = a.pitch
-      p.wheels.visible = i === 1 || a.y < 6
-      for (const blade of p.blades) blade.rotation.x = t * (g.steady ? 1 : 27)
-      const age = t - g.finished,
-        salute = this.salute[i]
-      salute.visible = age > 0 && age < 10
-      if (salute.visible) {
-        salute.position.set((age - 4.5) * 17 - Math.abs(i - 1) * 11, 14 + (i - 1) * 3.4, -54 + (i - 1) * 12)
-        salute.rotation.x = g.steady ? 0 : Math.sin(age * 1.8) * 0.32
-        salute.children[0].rotation.x = t * (g.steady ? 1 : 27)
-      }
-    }
+    this.airshow.update(g)
+    for (let i = 0; i < park.gates.length; i++) park.gates[i].visible = g.spots.has(i)
     for (const m of this.props.values()) m.count = 0
     for (const item of g.items) {
       if (g.taken.has(item.id) || Math.hypot(item.x - x, item.z - z) > 10 + d * 2) continue
@@ -135,26 +158,19 @@ export class Boardwalk {
     shell.position.set(x, g.roof + d * 0.515 + 0.034, z)
     shell.scale.setScalar(d)
     this.face.update(g, t, dt)
-    const distance = (d * 3.18 + 0.6) * this.zoom
-    // Clear the stem and cargo when the small trainer passes directly abeam.
-    const pitch = (g.giant ? 0.78 : 0.33) + this.tilt
-    const radius = distance * Math.cos(pitch)
-    camera.position.set(
-      x - Math.sin(g.yaw) * radius,
-      d * 0.55 + Math.sin(pitch) * distance,
-      z + Math.cos(g.yaw) * radius,
-    )
-    camera.rotation.set(-pitch + (camera.aspect < 0.9 ? 0.33 : 0.24), -g.yaw, 0, 'YXZ')
+    this.positionCamera()
     this.sky.position.copy(camera.position)
     this.sky.scale.setScalar(camera.far)
     placeFlights(this.arrivals, shell, camera, dt, t, false)
     animateRiders(this.cargo, t)
     positionCargo(this.cargo, d, false, g)
-    this.support.place(this.ground, this.cargo, d, dt, false)
+    this.pins.update(g, this.cargo, camera)
+    this.support.place(this.ground, this.pins.pack(this.cargo), d, dt, false)
     this.sight.update(camera, shell.position, d)
     this.renderer.render(this.scene, camera)
   }
   dispose() {
+    this.g.visiblePass = undefined
     this.g.pickup = () => {}
     const materials = new Set<T.Material>()
     this.scene.traverse((o) => {

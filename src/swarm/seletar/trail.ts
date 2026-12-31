@@ -31,6 +31,12 @@ export class Trail extends Game {
   lastPass = -1
   streakLength = 0
   perfect = false
+  visiblePass?: (i: number) => boolean
+  inFrame = true
+  private focusSeconds = 0
+  get sighting() {
+    return Math.min(1, this.focusSeconds / 0.18)
+  }
   cue = (_sound: 'ding' | 'finish' | 'miss' | 'hit' | 'pick') => {}
   notice = ''
   until = 0
@@ -107,13 +113,16 @@ export class Trail extends Game {
     if (this.lastPass === pass || this.perfect) return
     const offset = this.streetTime - pass * 11 - 5.5
     const window = this.giant ? 0.38 : 0.85
+    const aligned = Math.abs(offset) <= window && this.atGate && this.facing
+    this.inFrame = !aligned || !this.visiblePass || this.visiblePass(i)
+    this.focusSeconds = aligned && this.inFrame ? this.focusSeconds + Math.min(1 / 30, dt) : 0
     if (offset > window) {
       this.streakLength = 0
       if (!this.spots.has(i)) {
         this.message(`Missed ${flights[i].gate} · back next lap`)
         this.cue('miss')
       }
-    } else if (offset >= -window && this.atGate && this.facing) {
+    } else if (this.sighting >= 1) {
       const fresh = !this.spots.has(i)
       this.spots.add(i)
       this.streakLength++
@@ -131,6 +140,7 @@ export class Trail extends Game {
       )
       this.cue(finish || this.perfect ? 'finish' : 'ding')
     } else return
+    this.focusSeconds = 0
     this.lastPass = pass
   }
 }
