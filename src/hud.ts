@@ -185,6 +185,11 @@ export class Hud {
     }
     this.setSound()
     this.setPace()
+    if (g.tricks) {
+      el('challenge').hidden = true
+      el('location').title = 'Trick lines · How to play'
+      el('map').setAttribute('aria-label', 'Trick lines · How to play')
+    }
     if (g.cableRide) {
       el('hud').classList.add('cable')
       el('wires').hidden = false
@@ -215,6 +220,7 @@ export class Hud {
     }
     g.delivery.sound = () => this.beep(279)
     g.play.sound = (id) => this.beep({ kick: 212, rim: 355, bounce: 145, goal: 1410 }[id])
+    if (g.tricks) g.tricks.tone = (hz) => this.beep(hz)
     g.message = (s) => this.notify(s)
     g.toll = () => {
       this.beep(passTone)
@@ -223,7 +229,8 @@ export class Hud {
   }
   setPace() {
     const button = el('pace')
-    button.hidden = !!this.g.trial || this.watching || this.g.spotting || !!this.g.cableRide
+    button.hidden =
+      !!this.g.trial || this.watching || this.g.spotting || !!this.g.cableRide || !!this.g.tricks
     if (button.hidden) return
     button.innerHTML =
       icon(this.g.countdown ? 'timer' : 'pace') +
@@ -241,7 +248,7 @@ export class Hud {
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
   }
   togglePace() {
-    if (this.g.orchard) return
+    if (this.g.orchard || this.g.tricks || this.g.tekka || this.g.counter || this.g.rally) return
     if (this.watching || this.g.trial || this.g.spotting || this.g.cableRide) return
     const g = this.g
     if (g.quick) g.freePlay()
@@ -522,7 +529,10 @@ export class Hud {
     el('district').textContent = this.dist
     const area = neighbourhood(g.x, g.z)
     el('district').title = area?.title ?? this.dist
-    el('location').setAttribute('aria-label', 'Map · ' + this.dist + (area ? ' · ' + area.title : ''))
+    el('location').setAttribute(
+      'aria-label',
+      g.tricks ? 'Trick lines · How to play' : 'Map · ' + this.dist + (area ? ' · ' + area.title : ''),
+    )
     const cruise = el('cruise')
     cruise.hidden = !g.carriage || g.d > 3.9 || !!g.trial || g.spotting || this.watching
     if (!cruise.hidden) {
@@ -629,11 +639,14 @@ export class Hud {
       }
     }
     this.displayComparison()
-    if (this.course || playing || strolling || !this.showRoute || this.watching || g.cruise)
+    if (this.course || g.tricks || playing || strolling || !this.showRoute || this.watching || g.cruise)
       this.directions.reset(g.sea && !this.course)
     else this.directions.read(g)
     const objective =
-      !this.watching && !g.cruise && (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
+      !g.tricks &&
+      !this.watching &&
+      !g.cruise &&
+      (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
     if (g.portRun?.focus && (!objective || objective.id !== g.portRun.focus.id)) g.portRun.focus = undefined
     if (g.spotting && g.air) g.air.focus = objective ? objective.id : undefined
     target.hidden = !objective
@@ -692,6 +705,7 @@ export class Hud {
         target.textContent = yard.finish
       }
     }
+    g.tricks?.panel(g, el('timer'), target)
     if (!this.watching && !closeup && !g.won) this.paintRadar(el('mini') as HTMLCanvasElement)
   }
   paintRadar(canvas: HTMLCanvasElement) {
@@ -1232,7 +1246,11 @@ export class Hud {
   show(which: string, launch?: Destination, ride?: Arrival) {
     const g = this.g
     const cable = g.cableRide
-    if (g.orchard && !['book', 'haul', 'credits', 'trips'].includes(which)) which = 'pause'
+    if (
+      (g.orchard || g.tricks || g.tekka || g.counter) &&
+      !['book', 'haul', 'credits', 'trips'].includes(which)
+    )
+      which = 'pause'
     if (cable && ['map', 'challenge', 'transit', 'school', 'share', 'reset'].includes(which)) which = 'pause'
     if (which === 'challenge' && g.trial) which = 'end'
     this.museum = undefined
@@ -1289,12 +1307,22 @@ export class Hud {
       action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
       fresh = () => this.restart()
-    if (g.orchard && which === 'pause') {
-      title = 'Orchard Underground'
+    if ((g.orchard || g.tricks || g.tekka || g.counter) && which === 'pause') {
+      title = g.tricks
+        ? 'Trick lines'
+        : g.tekka
+          ? 'Last orders at Tekka'
+          : g.counter
+            ? 'Kopi Lab'
+            : 'Orchard Underground'
       body =
-        g.orchard.instructions(g) +
+        (g.tricks?.instructions ??
+          g.tekka?.instructions ??
+          (g.counter
+            ? '<p>Roll over each cup, then follow the arrow on its ticket. Give the bandung and kopi peng milk and ice. Sugarcane takes lime and ice. Missed something? Double back along the aisle.</p>'
+            : g.orchard!.instructions(g))) +
         action('Resume', resume, 'primary') +
-        (g.orchard.inside
+        (g.orchard?.inside
           ? action('Lift to street', () => {
               g.orchard!.exitRequested = true
               resume()
@@ -1364,55 +1392,58 @@ export class Hud {
         action('Back', () => this.show('challenge'), 'plain')
     } else if (which === 'pause') {
       title = 'Take five, lah'
-      const goal = g.walk
-        ? g.walk.done
-          ? g.walk.site.title + ' ✓ · Try another walk or keep exploring.'
-          : g.walk.site.intro
-        : g.afterSchool
-          ? g.afterSchool.brief
-          : g.trial
-            ? 'Reach <b>' +
-              format(g.trial.target) +
-              '</b> in ' +
-              time(g.trial.time) +
-              '. Your main roll is saved.'
-            : g.portRun && !g.sea
-              ? g.portRun.count(g) === 4
-                ? 'Manifest complete! Look for an ocean carrier or head for Marina Bay Sands.'
-                : 'Pick up the ferry, a stack, a quay crane and a feeder ship. Collect smaller loads to grow. Still to find · ' +
-                  cargoManifest.filter((name) => !g.book.has(name)).join(' · ')
-              : g.spotting
-                ? g.jetCount < 3
-                  ? 'Catch three kinds of plane. Start with the small jets. Follow the gold marker to your next one.'
-                  : 'All three jets! Try the control tower at 324 m or Jewel at 832 m.'
-                : g.sea
-                  ? 'Follow the compass to each island. Save the mainland for last.'
-                  : g.taken.has('LMarina Bay Sands')
-                    ? 'Reach 1.6 km to start island hopping.'
-                    : g.indoors
-                      ? 'Roll over food in the aisle, then go down the ramp to Seng Poh Road.'
-                      : g.d < 16
-                        ? 'Try the footpaths for trolleys, shared bikes and ice cream carts.'
-                        : g.d < 48
-                          ? 'Look for cars and street lamps. Buses fit at 48 m.'
-                          : g.d < 220
-                            ? 'Roll towards Chinatown. Start with the shophouses and trains.'
-                            : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
-      const mode = g.trial
-        ? ''
-        : g.spotting
-          ? action('Back to my roll', () => this.switchMode('play'))
-          : action(
-              g.quick
-                ? 'Switch to Free Play'
-                : g.elapsed < rollLimit
-                  ? 'Switch to Countdown'
-                  : 'Switch to Quick Roll',
-              () => {
-                this.togglePace()
-                resume()
-              },
-            )
+      const goal = g.rally
+        ? g.rally.brief
+        : g.walk
+          ? g.walk.done
+            ? g.walk.site.title + ' ✓ · Try another walk or keep exploring.'
+            : g.walk.site.intro
+          : g.afterSchool
+            ? g.afterSchool.brief
+            : g.trial
+              ? 'Reach <b>' +
+                format(g.trial.target) +
+                '</b> in ' +
+                time(g.trial.time) +
+                '. Your main roll is saved.'
+              : g.portRun && !g.sea
+                ? g.portRun.count(g) === 4
+                  ? 'Manifest complete! Look for an ocean carrier or head for Marina Bay Sands.'
+                  : 'Pick up the ferry, a stack, a quay crane and a feeder ship. Collect smaller loads to grow. Still to find · ' +
+                    cargoManifest.filter((name) => !g.book.has(name)).join(' · ')
+                : g.spotting
+                  ? g.jetCount < 3
+                    ? 'Catch three kinds of plane. Start with the small jets. Follow the gold marker to your next one.'
+                    : 'All three jets! Try the control tower at 324 m or Jewel at 832 m.'
+                  : g.sea
+                    ? 'Follow the compass to each island. Save the mainland for last.'
+                    : g.taken.has('LMarina Bay Sands')
+                      ? 'Reach 1.6 km to start island hopping.'
+                      : g.indoors
+                        ? 'Roll over food in the aisle, then go down the ramp to Seng Poh Road.'
+                        : g.d < 16
+                          ? 'Try the footpaths for trolleys, shared bikes and ice cream carts.'
+                          : g.d < 48
+                            ? 'Look for cars and street lamps. Buses fit at 48 m.'
+                            : g.d < 220
+                              ? 'Roll towards Chinatown. Start with the shophouses and trains.'
+                              : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
+      const mode =
+        g.trial || g.rally
+          ? ''
+          : g.spotting
+            ? action('Back to my roll', () => this.switchMode('play'))
+            : action(
+                g.quick
+                  ? 'Switch to Free Play'
+                  : g.elapsed < rollLimit
+                    ? 'Switch to Countdown'
+                    : 'Switch to Quick Roll',
+                () => {
+                  this.togglePace()
+                  resume()
+                },
+              )
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
    <p>${goal}</p>
    ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() : ''}${mode}

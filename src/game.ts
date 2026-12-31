@@ -242,6 +242,10 @@ export class Game {
   readonly traction = new Traction()
   readonly play = new Play()
   orchard?: import('./swarm/orchard-underground/route').Route
+  counter = false
+  rally?: import('./swarm/junction-rally/rally').Rally
+  tekka?: import('./swarm/little-india/market').Market
+  tricks?: import('./swarm/trick-lines').Tricks
   cableRide?: CableRide
   cables?: CableTraffic
   afterSchool?: AfterSchool
@@ -394,6 +398,7 @@ export class Game {
       this.corners?.around(x, z, d) ?? [],
       this.shops?.goods(this) ?? [],
       this.rows?.goods(this) ?? [],
+      this.tekka?.nearby(this) ?? [],
       traffic.filter((it) => {
         if (!it.motion || !it.id.startsWith('edge')) return true
         if (it.k === -4) return !this.pavements.has(it.x, it.z)
@@ -1295,6 +1300,10 @@ export class Game {
         }
       if (this.carriage) roadContact(this)
       if (this.showcase > 0) return
+      if (this.tricks) {
+        const lift = this.tricks.support(this, oldX, oldZ, dt, this.stepHeight)
+        this.stepHeight = Math.max(this.stepHeight, Math.min(this.maxStep, lift))
+      }
     }
     if (this.stepHeight > this.roof + 0.0001)
       this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
@@ -1316,6 +1325,8 @@ export class Game {
     this.grow(dt, hall)
     if (this.second.target) this.second.update(this)
     this.afterSchool?.update(this)
+    this.tekka?.update(this)
+    this.rally?.update(this)
     if (this.sea) {
       for (const t of this.islands)
         if (this.eligible(t) && Math.hypot(this.x - t.x, this.z - t.z) <= landingRadius(t, d)) {

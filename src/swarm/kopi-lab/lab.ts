@@ -13,11 +13,19 @@ const recipes = [
 ] as const
 type Order = (typeof recipes)[number] & { cup?: Cup; parts: Set<Part> }
 const portions: [Part, number, number][] = [
-  ['Milk', 2.34, -0.36], ['Ice', 3.92, -0.34], ['Lime', 4.98, -1.16],
-  ['Ice', 6.82, -0.19], ['Milk', 7.86, 0.31], ['Ice', 9.58, 0.41],
+  ['Milk', 2.34, -0.36],
+  ['Ice', 3.92, -0.34],
+  ['Lime', 4.98, -1.16],
+  ['Ice', 6.82, -0.19],
+  ['Milk', 7.86, 0.31],
+  ['Ice', 9.58, 0.41],
   // The reverse loop around the loose stool has a second set of supplies.
-  ['Milk', -1.55, -0.83], ['Ice', -2.56, -0.91], ['Lime', -3.52, -0.82],
-  ['Milk', 1.66, 0.79], ['Ice', 3.79, 0.86], ['Ice', 5.92, 0.68],
+  ['Milk', -1.55, -0.83],
+  ['Ice', -2.56, -0.91],
+  ['Lime', -3.52, -0.82],
+  ['Milk', 1.66, 0.79],
+  ['Ice', 3.79, 0.86],
+  ['Ice', 5.92, 0.68],
 ]
 const span = 0.15
 const key = (order: Order, part: Part) => `kopi-lab/${order.kind}/${part}`
@@ -43,7 +51,7 @@ function ingredient(part: Part) {
     a.cyl(0x289c36, 0, 0.1, 0, 0.15, 0.046, 0.15, Math.PI / 2)
     a.cyl(white, 0, 0.1, 0, 0.128, 0.049, 0.128, Math.PI / 2)
     a.cyl(0xe2ee1a, 0, 0.1, 0, 0.114, 0.052, 0.114, Math.PI / 2)
-    for (let i = 0; i < 3; i++) a.box(white, 0, 0.1, 0, 0.12, 0.008, 0.055, 0, Math.PI * i / 3)
+    for (let i = 0; i < 3; i++) a.box(white, 0, 0.1, 0, 0.12, 0.008, 0.055, 0, (Math.PI * i) / 3)
   }
   for (const s of [-1, 1]) {
     a.box(ink, s * 0.071, 0.407, 0, 0.222, 0.108, 0.052, 0, s * 0.61)
@@ -52,14 +60,26 @@ function ingredient(part: Part) {
   return a.geo()
 }
 
-export type Ticket = { title: string; hint: string; angle: number; served: number; tint: number; fill: number }
+export type Ticket = {
+  title: string
+  hint: string
+  angle: number
+  served: number
+  tint: number
+  fill: number
+}
 
 export class KopiLab {
-  private orders: Order[] = recipes.map(r => ({ ...r, parts: new Set() }))
+  private orders: Order[] = recipes.map((r) => ({ ...r, parts: new Set() }))
   private root = new T.Group()
-  private supplies = portions.map(([part, u, v], i) => ({ ...aisle(u, v), part, id: `kopi-lab/${i}`, used: false }))
-  private batches = (['Milk', 'Ice', 'Lime'] as const).map(part => {
-    const items = this.supplies.filter(s => s.part === part)
+  private supplies = portions.map(([part, u, v], i) => ({
+    ...aisle(u, v),
+    part,
+    id: `kopi-lab/${i}`,
+    used: false,
+  }))
+  private batches = (['Milk', 'Ice', 'Lime'] as const).map((part) => {
+    const items = this.supplies.filter((s) => s.part === part)
     const mesh = new T.InstancedMesh(ingredient(part), mat, items.length)
     mesh.frustumCulled = false
     this.root.add(mesh)
@@ -69,13 +89,19 @@ export class KopiLab {
   private ready = false
   private dirty = true
   private served = 0
+  get total() {
+    return this.served
+  }
   private last = -10
   private latest?: Order
   ticket?: (value?: Ticket) => void
 
-  constructor(private view: View, private pour: (order: string, part: Part, complete: boolean) => void) {
+  constructor(
+    private view: View,
+    private pour: (order: string, part: Part, complete: boolean) => void,
+  ) {
     this.root.name = 'Kopi • saucers'
-    this.targets = view.game.stock.filter(t => t.indoor && !t.table && recipes.some(r => t.k === r.kind))
+    this.targets = view.game.stock.filter((t) => t.indoor && !t.table && recipes.some((r) => t.k === r.kind))
   }
 
   // Called after the normal roll and its taken IDs have been restored.
@@ -93,19 +119,21 @@ export class KopiLab {
   // the real cargo pivot, before pile batching and floor support sampling.
   glass(t: Item) {
     if (!this.view.game.indoors) return
-    const order = this.orders.find(r => r.kind === t.k)
+    const order = this.orders.find((r) => r.kind === t.k)
     if (!order || order.cup?.glass.parent?.parent) return
     // When two cups need ice, finish the first one picked up first.
     this.orders.splice(this.orders.indexOf(order), 1)
     this.orders.push(order)
-    const cup = order.cup ??= new Cup(order.tint)
+    const cup = (order.cup ??= new Cup(order.tint))
     cup.glass.layers.enable(0)
     this.dirty = true
     return cup.glass
   }
 
   private wants(order: Order, part: Part) {
-    return order.cup?.glass.parent?.parent && !order.parts.has(part) && (part === 'Ice' || part === order.mixer)
+    return (
+      order.cup?.glass.parent?.parent && !order.parts.has(part) && (part === 'Ice' || part === order.mixer)
+    )
   }
 
   // Resolve after every physics substep. A saucer is a recipe token,
@@ -117,7 +145,7 @@ export class KopiLab {
     const reach = g.visual * 0.51 + 0.065
     for (const s of this.supplies) {
       if (s.used || Math.abs(g.x - s.x) > reach || Math.hypot(g.x - s.x, g.z - s.z) > reach) continue
-      const order = this.orders.find(r => this.wants(r, s.part))
+      const order = this.orders.find((r) => this.wants(r, s.part))
       if (!order) continue
       s.used = this.dirty = true
       g.taken.add(s.id)
@@ -139,8 +167,9 @@ export class KopiLab {
     for (const { part, mesh, items } of this.batches) {
       mesh.count = 0
       // Match the indoor prop floor in actors.floorAt, above the tile mesh.
-      if (this.orders.some(r => this.wants(r, part)))
-        for (const s of items) if (!s.used) mesh.setMatrixAt(mesh.count++, m.setPosition(s.x, deck + 0.072, s.z))
+      if (this.orders.some((r) => this.wants(r, part)))
+        for (const s of items)
+          if (!s.used) mesh.setMatrixAt(mesh.count++, m.setPosition(s.x, deck + 0.072, s.z))
       mesh.visible = !!mesh.count
       mesh.instanceMatrix.needsUpdate = true
     }
@@ -172,26 +201,40 @@ export class KopiLab {
     const g = this.view.game
     const served = this.served
     if (this.latest && (g.elapsed - this.last < 0.72 || served === 3)) {
-      return { title: served === 3 ? 'All served!' : this.latest.name, hint: served === 3 ? 'Shiok!' : 'Ready!',
-        angle: 0, served, tint: this.latest.tint, fill: 1 }
+      return {
+        title: served === 3 ? 'All served!' : this.latest.name,
+        hint: served === 3 ? 'Shiok!' : 'Ready!',
+        angle: 0,
+        served,
+        tint: this.latest.tint,
+        fill: 1,
+      }
     }
-    let best = Infinity, cue: Ticket | undefined
+    let best = Infinity,
+      cue: Ticket | undefined
     for (const r of this.orders) {
       if (r.parts.size === 2) continue
       const attached = !!r.cup?.glass.parent?.parent
       for (const t of attached ? this.supplies : this.targets) {
         if ('part' in t) {
-          if (t.used || this.orders.find(order => this.wants(order, t.part)) !== r) continue
+          if (t.used || this.orders.find((order) => this.wants(order, t.part)) !== r) continue
         } else if (t.k !== r.kind || !g.eligible(t)) continue
-        const x = t.x - g.x, z = t.z - g.z
+        const x = t.x - g.x,
+          z = t.z - g.z
         // Prefer something in the direction of travel to an unseen cup
         // behind the starting camera. Still point back for the last lime.
         const angle = Math.atan2(x, -z) - g.yaw
         const distance = Math.hypot(x, z) + (attached ? 0 : 20) + (Math.cos(angle) < 0 ? 1.5 : 0)
         if (distance >= best) continue
         best = distance
-        cue = { title: r.name, hint: 'part' in t ? 'Add ' + t.part.toLowerCase() : 'Get cup',
-          angle, served, tint: r.tint, fill: attached ? (1 + r.parts.size) / 3 : 0 }
+        cue = {
+          title: r.name,
+          hint: 'part' in t ? 'Add ' + t.part.toLowerCase() : 'Get cup',
+          angle,
+          served,
+          tint: r.tint,
+          fill: attached ? (1 + r.parts.size) / 3 : 0,
+        }
       }
     }
     return cue

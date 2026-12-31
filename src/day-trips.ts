@@ -27,6 +27,42 @@ export const trips = [
     caption: 'Race between viewing spots to catch three take-offs.',
     area: 'The Oval · Seletar Airport',
   },
+  {
+    id: 'skyville',
+    title: 'SkyVille at Dawson',
+    caption: 'Ride the lifts and bring two sky garden blooms home.',
+    area: 'Queenstown · Levels 36 & 47',
+  },
+  {
+    id: 'container-port',
+    title: 'Container Shuffle',
+    caption: 'Ride the crane, stack the ship and chase the tug.',
+    area: 'Pasir Panjang',
+  },
+  {
+    id: 'little-india',
+    title: 'Last orders at Tekka',
+    caption: 'Serve three tables, then race the shutters back.',
+    area: 'Little India · Serangoon Road',
+  },
+  {
+    id: 'junction-rally',
+    title: 'Junction Rally',
+    caption: 'Read the signs and take the KPE to the PIE.',
+    area: 'East Coast Parkway · Kallang',
+  },
+  {
+    id: 'trick-lines',
+    title: 'Trick lines',
+    caption: 'Pop the kerb, bank left or right and land in a ring.',
+    area: 'Padang · Saint Andrew’s Road',
+  },
+  {
+    id: 'kopi-lab',
+    title: 'Kopi Lab',
+    caption: 'Make three iced drinks with milk, ice and a squeeze of lime.',
+    area: 'Tiong Bahru Market',
+  },
 ] as const
 export type DayTrip = (typeof trips)[number]['id']
 export const isTrip = (value: string | null): value is DayTrip => trips.some((t) => t.id === value)

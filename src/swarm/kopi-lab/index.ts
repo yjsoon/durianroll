@@ -1,5 +1,6 @@
 import type { Hud } from '../../hud'
 import type { View } from '../../view'
+import { stampTrip } from '../../day-trips'
 import { KopiLab } from './lab'
 import './ticket.css'
 
@@ -19,13 +20,15 @@ export function openCounter(view: View, hud: Hud) {
   document.getElementById('hud')!.append(ticket)
   const arrow = ticket.querySelector('i')!
   const lab = new KopiLab(view, (_, part, complete) => {
+    if (complete && lab.total === 3) stampTrip('kopi-lab')
     if (!hud.sound || !hud.ctx) return
     const c = hud.ctx
     // A rising bubble followed by a bright two-note clink on service.
     const hz = part === 'Ice' ? 740 : part === 'Milk' ? 494 : 587
     for (const n of complete ? [0, 1, 2] : [0]) {
       const at = c.currentTime + 0.085 * n
-      const o = c.createOscillator(), gain = c.createGain()
+      const o = c.createOscillator(),
+        gain = c.createGain()
       o.frequency.setValueAtTime(n ? 988 : hz / 2, at)
       o.frequency.exponentialRampToValueAtTime(n ? 988 * n : hz, at + 0.05)
       gain.gain.setValueAtTime(0.0001, at)
@@ -37,7 +40,7 @@ export function openCounter(view: View, hud: Hud) {
     }
   })
   let last = ''
-  lab.ticket = value => {
+  lab.ticket = (value) => {
     if (!value) {
       ticket.hidden = true
       return

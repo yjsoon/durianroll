@@ -1,4 +1,4 @@
-import { isTrip, leaveTrip, withReturnSlot } from './day-trips'
+import { isTrip, leaveTrip, stampTrip, withReturnSlot } from './day-trips'
 import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
@@ -27,7 +27,10 @@ import { findArrival, stopView } from './bus-stops'
 import { Watch } from './watch'
 setup()
 async function launch() {
-  const visitor = new URLSearchParams(location.search).get('trip')
+  const options = new URLSearchParams(location.search)
+  const visitor = options.get('trip') ?? (options.get('tricks') === '1' ? 'trick-lines' : null)
+  if (visitor === 'skyville') return (await import('./swarm/skyville')).launch()
+  if (visitor === 'container-port') return (await import('./swarm/container-port')).launchPort()
   if (visitor === 'seletar') return (await import('./swarm/seletar')).launchSeletar()
   if (visitor === 'river-run') return (await import('./swarm/river-run')).launchRiver()
   const game = new Game()
@@ -42,6 +45,15 @@ async function launch() {
     history.replaceState(null, '', withReturnSlot(rollLink(location.href, game)))
   }
   const requested = new URLSearchParams(location.search)
+  // A dedicated trip owns its spawn and timer, even on a shared URL with
+  // older map, replay or trial arguments. Jewel has already handed off.
+  const outing = isTrip(visitor) && !interior
+  if (outing)
+    for (const k of [...requested.keys()]) {
+      if (!['trip', 'save', 'webgl', 'lite', 'return'].includes(k)) requested.delete(k)
+    }
+  const rally = visitor === 'junction-rally' ? await import('./swarm/junction-rally') : undefined
+  rally?.prepare(requested)
   const film = requested.get('watch')
   let tour: StreetName | undefined =
     film === 'shenton' || film === 'deck' || film === 'bugis' || film === 'ferry' ? film : undefined
@@ -63,6 +75,26 @@ async function launch() {
     here = trip.start
     game.orchard = new trip.Route()
     el('firstTip').textContent = 'Orchard Underground · Roll into Exit 7 at ION.'
+  }
+  const tricks =
+    !watching && !game.spotting && !here && visitor === 'trick-lines'
+      ? await import('./swarm/trick-lines')
+      : undefined
+  if (tricks) {
+    here = tricks.start
+    el('firstTip').textContent = tricks.intro
+  }
+  const tekka = visitor === 'little-india' ? await import('./swarm/little-india') : undefined
+  if (tekka) {
+    here = tekka.start
+    game.tekka = new tekka.Market(() => stampTrip('little-india'))
+    el('firstTip').textContent = tekka.intro
+  }
+  const counter = visitor === 'kopi-lab'
+  if (counter) {
+    // A new counter run uses the usual market spawn and never reads or writes the current roll.
+    el('firstTip').textContent = 'Pick a cup and follow the ingredient arrows.'
+    game.counter = true
   }
   const stroll = !watching && !game.spotting && !here ? walkName(params.get('walk')) : undefined
   if (stroll) {
@@ -101,9 +133,9 @@ async function launch() {
   const busRequest = !watching && !game.spotting && !here && !route && !postal && params.has('bus')
   const signRequest =
     !watching && !game.spotting && !here && !route && !postal && !busRequest ? params.get('sign') : null
-  game.outing = !!here
+  game.outing = !!here || counter
   const trial =
-    watching || game.spotting || here || route || postal || busRequest || signRequest
+    watching || game.spotting || game.outing || route || postal || busRequest || signRequest
       ? null
       : (params.get('trial') ?? session.getItem('sgTrial'))
   // The first street edition saved a position on the old ground plane.
@@ -113,7 +145,7 @@ async function launch() {
   if (trial !== null) game.trial = trials[Number(trial)]
   game.countdown =
     !watching && !game.spotting && !game.outing && !game.trial && (!preference || preference === 'countdown')
-  game.quick = game.countdown || preference === 'quick'
+  game.quick = !outing && (game.countdown || preference === 'quick')
   const steady = saves.getItem('sgSteady')
   game.steady =
     steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
@@ -187,9 +219,10 @@ async function launch() {
   // Address lookup runs entirely against the bundled directory. Ordinary
   // starts don't wait for it, and an unknown code leaves the usual save active.
   const road = route ? map.roads.find(route) : undefined
+  if (rally && !road?.landing) throw new Error('ECP approach unavailable')
   if (road?.landing) {
     const [x, z] = road.landing
-    here = { x, z, yaw: road.yaw ?? 0, d: 2, hall: false }
+    here = { x, z, yaw: road.yaw ?? 0, d: rally ? 0.6 : 2, hall: false }
     game.outing = true
   }
   if (postal) await map.housingReady
@@ -216,7 +249,7 @@ async function launch() {
     const key = Math.floor(here.x / 2048) + '_' + Math.floor(here.z / 2048)
     if (data.chunks.includes(key)) {
       game.d = view.d = here.d
-      game.quick = game.countdown = !trip && params.get('pace') === 'countdown'
+      game.quick = game.countdown = !outing && params.get('pace') === 'countdown'
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true)
       game.onDeck = here.hall
@@ -231,6 +264,7 @@ async function launch() {
       if (street) view.tilt = -0.05
       if (mall) view.tilt = -0.21
       if (game.walk) view.tilt = game.walk.site.pitch
+      if (tekka) view.tilt = tekka.start.pitch
       if (row) view.tilt = row.pitch
       if (park) view.tilt = parkPitch
       if (game.afterSchool?.name === 'kueh') view.tilt = teaPitch
@@ -322,6 +356,9 @@ async function launch() {
     if (tour) url.search = streetStarts[tour]
     if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
     if (mode !== undefined) {
+      url.searchParams.delete('tricks')
+      url.searchParams.delete('orders')
+      url.searchParams.delete('kopi')
       url.searchParams.delete('trip')
       for (const k of [
         'changi',
@@ -359,6 +396,10 @@ async function launch() {
     url.searchParams.delete('pace')
     url.searchParams.delete('trip')
     if (isTrip(mode)) return leaveTrip(mode)
+    if (outing && mode === 'play') return leaveTrip()
+    url.searchParams.delete('tricks')
+    url.searchParams.delete('orders')
+    url.searchParams.delete('kopi')
     for (const k of [
       'sign',
       'play',
@@ -415,6 +456,7 @@ async function launch() {
     if (mode === 'market') url.searchParams.delete('save')
     location.replace(url.href)
   }
+  if (tricks) tricks.enter(game, view)
   const hud = new Hud(
     game,
     map,
@@ -429,6 +471,15 @@ async function launch() {
     () => view.centreCamera(),
     view,
   )
+  if (
+    counter ||
+    ((params.get('kopi') === 'lab' || params.get('orders') === 'kopi') &&
+      !watching &&
+      !game.outing &&
+      !game.spotting &&
+      !game.trial)
+  )
+    view.kopi = (await import('./swarm/kopi-lab')).openCounter(view, hud)
   let watch: Watch | undefined
   if (watching)
     watch = new Watch(
@@ -534,6 +585,9 @@ async function launch() {
   if (game.cableRide) hud.notify(game.cableRide.intro)
   else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')
   else if (interior) hud.notify('Changi Airport · ' + game.count + ' finds aboard')
+  else if (tricks) hud.notify(tricks.intro)
+  else if (tekka) hud.notify(tekka.intro)
+  else if (counter) hud.notify('Three drinks to make. Roll over the cup, then the ingredients.')
   else if (game.walk) hud.notify(game.walk.site.intro)
   else if (game.afterSchool) hud.notify(game.afterSchool.intro)
   else if (yard) hud.notify('The play area is unavailable. Try again or keep exploring.')
@@ -566,6 +620,8 @@ async function launch() {
   )
     hud.notify('Your earlier street roll is in the pause menu.')
   if (game.trial) hud.notify(game.trial.title + ' · Roll to start!')
+  const market = tekka?.mount(view, game.tekka!, hud)
+  const rallyFrame = rally?.mount(game, view, hud)
   const orchard = trip?.mount(game, view, hud, game.orchard!, view.pile)
   const pad = hud.controller,
     turn = new Turn()
@@ -808,8 +864,9 @@ async function launch() {
       if (!changing) save()
     }
   })
-  addEventListener('pagehide', () => {
+  addEventListener('pagehide', (event) => {
     hud.ambient?.quiet()
+    if (!event.persisted) tricks?.leave(game, view)
     if (!changing) save()
   })
   const key = (...names: string[]) => Number(names.some((n) => keys.has(n)))
@@ -890,6 +947,8 @@ async function launch() {
       if (usingPad && hud.rumble) pad.feedback(game, before, count)
       if (orchard) orchard.frame(dt, t, document.hidden ? 0 : realFrame)
       else {
+        market?.()
+        rallyFrame?.()
         view.draw(dt, t, document.hidden ? 0 : realFrame)
         hud.update(t)
       }
@@ -905,6 +964,7 @@ async function launch() {
   }
   if (orchard) orchard.frame(0, 0, 0)
   else {
+    market?.()
     hud.update(0)
     view.draw(0, 0)
   }

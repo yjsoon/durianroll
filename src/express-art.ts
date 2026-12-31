@@ -243,6 +243,7 @@ function deck(
   end: number,
   data: Expressways,
   boards: Board[],
+  rally: boolean,
   mrt?: MRT,
 ) {
   // Use the same plan and headroom as the rail collision boxes. Keep
@@ -307,6 +308,8 @@ function deck(
     const mask = openEdges(r, s)
     if (mask === 3) continue
     if (r.span(s).grade < 0) {
+      // KPE 2B is within a metre of a row of hanging lane arrows.
+      if (rally && boards.some((b) => Math.abs(b.at - s) < 4)) continue
       fittings(inner, r, s, mask)
       continue
     }
@@ -509,7 +512,17 @@ export class ExpressView {
       // Scanning a long main line for exit signs is a job of its own.
       if (warm) return
     }
-    deck(p.root, p.road, p.start, p.end, this.data, boards, this.game.mrt)
+    deck(p.root, p.road, p.start, p.end, this.data, boards, !!this.game.rally, this.game.mrt)
+    // At a stacked split the parent bore disappears when the fruit turns,
+    // but the chase camera is still behind the fork for several frames.
+    if (this.game.rally && !p.start && p.road.span(0).grade < 0 && stacked(p.road)) {
+      const q = cross(p.road, 0),
+        lining = new Art()
+      const back = { ...q, x: q.x - 32 * q.s, z: q.z + 32 * q.c }
+      curve(lining, back, q, 0x46545e, -q.w - 0.59, q.w + 0.59, 0, 0)
+      tube(lining, back, q, 0, 0)
+      p.root.add(new T.Mesh(lining.geo(), cool))
+    }
     p.built = true
   }
   // A player leaving the hawker centre always passes the same ramp.
@@ -540,6 +553,18 @@ export class ExpressView {
       road.forks.some((f) => f.other === other && Math.abs(at - f.at) < f.length + 310)
     for (const patch of this.patches.values()) {
       const { root, road, start, end, tube } = patch
+      // The KPE bore crosses the surface slip well before its portal.
+      // Don't draw the receiving tunnel through the open-air approach.
+      if (
+        g.rally &&
+        tube &&
+        active?.road.merge?.road === road &&
+        !g.tunnel &&
+        active.road.length - active.at > 175
+      ) {
+        root.visible = false
+        continue
+      }
       // On tightly stacked slip roads only the bore containing
       // the camera is visible. Keep the street behind the portal.
       if (

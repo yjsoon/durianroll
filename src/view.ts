@@ -100,6 +100,7 @@ export class View {
   private seaBlend = 0
   private chute = 0
   readonly drinks = new Drinks()
+  kopi?: import('./swarm/kopi-lab/lab').KopiLab
   readonly sparks = new Sparks()
   readonly ride = new Ride()
   readonly coffee = new KopiPull()
@@ -268,6 +269,7 @@ export class View {
   }
   roll(dx: number, dz: number) {
     this.support.turn(dx, dz, this.d)
+    this.kopi?.roll()
   }
   attach(t: Item, restoring = false) {
     const g = this.game,
@@ -327,7 +329,8 @@ export class View {
       (t.k === 18 && t.crown?.[1] === 0 && t.crown[0] > 0 && t.crown[0] <= 7.4)
     )
       mesh = parkSticker(t)
-    else if (t.k >= 0) mesh = new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
+    else if (t.k >= 0)
+      mesh = this.kopi?.glass(t) ?? new T.Mesh(t.route ? bus(t.route, t.dest!) : model(t.k), mat)
     else if (t.k === -16) {
       mesh = gondolaModel(t.idx!, true)
       mesh.scale.setScalar(1 / t.s)
@@ -494,6 +497,7 @@ export class View {
     if (this.ridge) return this.drawRidge(dt, t, frameTime)
     this.map.update(t)
     this.match.update(g, dt, t)
+    g.tricks?.art.update(g)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))
     this.pop *= Math.exp(-8 * dt)
     if (g.won && !this.victory) this.victory = new Finale(this)
@@ -714,6 +718,7 @@ export class View {
     placeFlights(this.flights, this.shell, cam, dt, t, g.won)
     animateRiders(this.stickers, t)
     positionCargo(this.stickers, d, g.won, g)
+    this.kopi?.update(dt)
     this.support.place(this.grounding, this.stickers, d, dt, wet || g.sea || g.won || g.showcase > 0)
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
     this.pile?.update()
