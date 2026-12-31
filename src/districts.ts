@@ -5,6 +5,7 @@ import { isPort } from './harbour'
 import { isAir } from './aviation'
 import { terminals } from './terminals'
 import { civic } from './civic'
+import { jelutongTower } from './forest-tower'
 import { landmarks } from './landmarks'
 import type { Item } from './items'
 import { ionBase, ionRadius } from './orchard'
@@ -12,7 +13,7 @@ import { malls } from './malls'
 import { cbd } from './cbd'
 import { isMrt } from './mrt-data'
 
-const sites = [...civic, ...terminals, ...cableSites]
+const sites = [...civic, ...terminals, ...cableSites, jelutongTower]
 export const attractions = [...landmarks, ...sites]
 export const civicByName = new Map(sites.map((s) => [s.name, s]))
 // T5 is still under construction. Its two main outlines are worksites.

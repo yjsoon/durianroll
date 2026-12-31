@@ -1,5 +1,6 @@
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 import { isAnimal } from './neighbours'
+import { jelutongColumns, jelutongClearance } from './forest-tower'
 import { ionBase, ionCanopy, ionUpper, ionPosts, ionTower } from './orchard'
 import {
   bollardPositions,
@@ -242,6 +243,13 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
   }
   if (t.k === beacon) return [circle(dx, dz, reach >= 2.73 ? 0.215 : 0.086, t.s)]
   if (t.k === signal || t.k === crossing) return [circle(dx, dz, reach < t.s * 0.66 ? 0.117 : 0.34, t.s)]
+  if (t.id === 'LJelutong Tower' && reach < jelutongClearance) {
+    // Under the first platform the four column feet and spiral stairs
+    // are solid. A small durian can pass between the two.
+    const contacts = [circle(dx, dz, 1.05, h)]
+    for (const [u, v] of jelutongColumns) contacts.push(circle(x - u, z - v, 0.247, h))
+    return contacts
+  }
   if (t.points && t.id !== 'LION Orchard') return [polygon(x, z, t.points, h)]
   if (t.k === -2) {
     const pieces = architecture(t, x, z, reach)

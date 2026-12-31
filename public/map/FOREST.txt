@@ -5,6 +5,8 @@ and Bukit Timah. Start on the MacRitchie Nature Trail at the Prunus fork.
 Follow the earthen trail for fallen pods and the macaque troop, or take
 the timber branch towards the reservoir. At a small size, the timber
 keeps you out of the water. Roll off its edge to make a splash.
+Follow Sime Track to Jelutong Tower. Pass between its steel columns as
+a small durian, then come back at 86.8 m to roll up the whole lookout.
 
 The map is an illustration for a game. Check current NParks guidance
 before visiting. Keep to marked paths in the reserves, leave plants
@@ -52,6 +54,18 @@ https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 https://github.com/yjsoon/durianroll/tree/main/public/map/forest
 
+Jelutong Tower
+Central Nature Reserve Amenities feature 1108 gives the tower location.
+NParks describes the seven storeys and lookouts for birdwatchers.
+https://www.nparks.gov.sg/visit/parks/central-catchment-nature-reserve
+The open decks, stairs and columns use proportions informed by the
+Fly Around SG model. See /map/CREDITS.txt for the MIT licence and
+copyright notice. The 21.7 m height is an estimate for the game.
+https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/src/landmarks/parktowers.ts
+The generated location in src/forest-sites.json lets the landmark remain
+visible beyond the local trail tiles. The full and distant meshes use
+the same position, footprint and pickup rule.
+
 Natural history
 The models and markings are original drawings in geometry. NParks
 describes the reserve's dipterocarps and the winged fruit of keruing.
@@ -96,7 +110,9 @@ replacement is loaded.
 
 Named routes take precedence over overlapping numbered itineraries.
 Small pieces of MNT Route 4 and track 12119 join mapped endpoints.
-Two Golf Link vertices move around the game's existing shelter footprint.
+At junctions, gaps between 1.8 and 10 m can connect to an adjacent
+trail. Two Golf Link vertices move around an existing shelter. A short
+bend in Sime Track (feature 85899) gives the tower's columns clearance.
 Markers keep their facility reference and distance text where available.
 Blank direction boards use the nearest trail name. Posts move to the verge
 for clearance, including the 0/11 KM post at the start. Existing shelter
@@ -109,6 +125,6 @@ whole plants are 1.28 m high and roll up at 5.12 m.
 The canopy selection uses the source tiles' t0 boundary, the URA reserve
 polygons, distance to paths and clearance from water, buildings, traffic,
 signs and existing trees. Taller candidates take precedence. Height in
-metres is capped at 31. Crown radius is in decimetres. The 6,632 selected
+metres is capped at 31. Crown radius is in decimetres. The 6,633 selected
 samples include inferred forest cover and 143 palm silhouettes. Individual
 trunks, branches and species are estimates.

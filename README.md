@@ -240,7 +240,7 @@ The [neighbourhood map](public/map/HABITATS.txt) gives walkers and animals 131,2
 
 The [pavement pickups](public/map/CRUMBS.txt) sit on walking routes. Look for five stones and chapteh near flats, drinks and waffles at food stops, and transit cards on the way to the MRT. The game builds small groups from 1,001,167 locations on demand. They fit between the bigger targets on the radar, and stop loading when you grow past 36 metres.
 
-The [reserve trails](public/map/FOREST.txt) add 26 km of footpaths and boardwalks, 63 signs, eight huts and 6,632 tree locations across MacRitchie, Windsor and Bukit Timah. At the Prunus fork, follow the seeds to the macaques, or head out on the boardwalk and roll off into the water. These paths and the approximate shoreline can differ from the real trail.
+The [reserve trails](public/map/FOREST.txt) add 26 km of footpaths and boardwalks, 63 signs, eight huts and 6,632 tree locations across MacRitchie, Windsor and Bukit Timah. At the Prunus fork, follow the seeds to the macaques, or head out on the boardwalk and roll off into the water. At **Jelutong Tower** on Sime Track, try rolling under the spiral staircase and return when you reach 86.8 m. The tower uses the mapped NParks location and seven levels. Its dimensions, the paths and the shoreline are approximate.
 
 The [roof survey](public/map/SKYLINE.txt) matches 15,727 footprints to roof or building-use details from OpenStreetMap and the URA Master Plan 2025 Building layer. Roof colours, terrain and small fixtures are approximations.
 

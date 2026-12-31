@@ -3,6 +3,9 @@ import { readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { Art } from './src/art'
+import { Central } from './src/central'
+import { cityItems, isSite } from './src/districts'
+import { jelutongTower, jelutongColumns } from './src/forest-tower'
 import { Forest, macRitchieStart, type ForestData } from './src/forest'
 import { surfaces, yields } from './src/contact'
 import { model, smallModel, specs } from './src/props'
@@ -229,7 +232,65 @@ for (const quick of [true, false]) {
     assert(encounters[1] - encounters[0] > 4)
   }
 }
+// The surveyed lookout is a permanent site. It remains available after
+// the camera passes the street layer, and changes detail without popping
+// back into the skyline after it goes into the collection.
+const tower = cityItems().find((it) => it.id === 'LJelutong Tower')!
+assert(tower && isSite(tower) && tower.r < 3.5)
+assert.deepEqual([tower.x, tower.z, tower.s], [-5516.37, -7333.53, 21.7])
+assert.equal(trails.place(tower.x, tower.z), 'Sime Track')
+assert(!trails.onPath(tower.x, tower.z, tower.r))
+const scene = new T.Scene()
+const central = new Central(scene)
+assert(central.replaceCivic(tower.name, true, false, 1.7))
+const distant = scene.getObjectByName(tower.name)!
+assert(distant.visible && distant.position.equals(new T.Vector3(tower.x, 1.7, tower.z)))
+assert(!central.replaceCivic(tower.name, true, true, 1.7) && !distant.visible)
+const triangles = [jelutongTower.make(), distant].map((group) => {
+  assert.equal(group.children.length, 1)
+  const geometry = (group.children[0] as T.Mesh).geometry
+  const { position, normal } = geometry.attributes
+  assert.equal(position.count, normal.count)
+  geometry.computeBoundingBox()
+  const { min, max } = geometry.boundingBox!
+  assert(Math.abs(min.y) < 0.02 && Math.abs(max.y - tower.s) < 0.04)
+  for (let i = 0; i < normal.count; i++)
+    assert(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) > 0.99)
+  return position.count / 3
+})
+assert(triangles[0] < 6000 && triangles[1] < triangles[0] * 0.26)
+// A durian under the first platform fits beside the spiral stairs.
+// The four steel columns and the stairs themselves are always solid.
+const tiny = new Game()
+Object.assign(tiny, { d: 0.7, x: tower.x - 1.36, z: tower.z + 1.02 })
+const open = [tiny.x, tiny.z]
+tiny.contact(tower)
+assert.deepEqual([tiny.x, tiny.z], open)
+for (const [x, z] of [[tower.x, tower.z], ...jelutongColumns]) {
+  Object.assign(tiny, { x, z })
+  tiny.contact(tower)
+  assert(Math.hypot(tiny.x - x, tiny.z - z) > 0.56)
+}
+// Roll into it at street scale, then grow past the tile cut-off and
+// catch it exactly once at the four-times gate. The roll continues.
+const roller = new Game()
+Object.assign(roller, { d: start.d, x: tower.x, z: tower.z + 12, yaw: 0, onDeck: false, cinematic: false })
+roller.special = [tower]
+let bumps = 0
+roller.bump = () => bumps++
+for (let i = 0; i < 180; i++) roller.step(1 / 60, 0, 1, false)
+assert(bumps > 0 && roller.count === 0)
+roller.d = tower.s * 4 - 0.01
+roller.contact(tower)
+assert(!roller.taken.has(tower.id))
+roller.d = tower.s * 4
+roller.step(1 / 60, 0, 1, false)
+roller.contact(tower)
+assert(roller.taken.has(tower.id) && !roller.showcase && !roller.won)
+assert.deepEqual([roller.count, roller.landmarks, roller.finds[0].id], [1, 1, tower.id])
+assert(!central.replaceCivic(tower.name, !roller.taken.has(tower.id), false, 1.7) && !distant.visible)
 console.log({
+  tower: triangles,
   metres: Math.round(m),
   paths: names.size,
   crowns,

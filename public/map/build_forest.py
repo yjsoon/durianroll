@@ -81,7 +81,7 @@ def lines(source):
                 yield line, prop
 
 
-def alignments(args):
+def trails(args):
     trails = list(lines(args.trails))
     end = next(
         l.coords[-1]
@@ -103,6 +103,21 @@ def alignments(args):
                 coords = list(line.coords)
                 coords[4:6] = [(-4974.2, -6922), (-4965.6, -6917.1)]
                 line = sh.LineString(coords)
+            if prop["OBJECTID"] == 85899:
+                # The open steel tower sits about a metre from the last
+                # segment. Keep its surveyed centre and bend Sime Track
+                # out by up to five metres to pass the corner columns.
+                points = list(line.coords)
+                points[-2:-1] = [
+                    (-5521.4, -7343.5),
+                    (-5518.5, -7341.9),
+                    (-5515.3, -7341.2),
+                    (-5512.8, -7338.7),
+                    (-5510.3, -7335.6),
+                    (-5509.0, -7332.8),
+                    (-5509.7, -7329.8),
+                ]
+                line = sh.LineString(points)
             yield titles.get(title, title), paths[title], line
         if title == "MNT Route 4" and line.length > 3600:
             # A short walkway runs between the two surveyed endpoints.
@@ -113,6 +128,34 @@ def alignments(args):
     for line, prop in lines(args.tracks):
         if prop["OBJECTID"] == 12119:
             yield "MacRitchie Reservoir", 2, line
+
+
+def alignments(args):
+    # A few mapped endpoints stop just short of a junction. Make the
+    # last few metres continuous so a player can follow the whole trail.
+    # Larger gaps remain separate. Never create a route across a reserve.
+    network = list(trails(args))
+    for index, (title, style, line) in enumerate(network):
+        coords = list(line.coords)
+        if not line.is_closed:
+            for end in (0, -1):
+                p = sh.Point(coords[end])
+                distance, i = min(
+                    (p.distance(l), j)
+                    for j, (_, _, l) in enumerate(network)
+                    if j != index
+                )
+                if 1.8 < distance < 10:
+                    other = network[i][2]
+                    q = other.interpolate(other.project(p)).coords[0]
+                    if end == 0:
+                        coords.insert(0, q)
+                    else:
+                        coords.append(q)
+        # Use this extension in later nearest-neighbour queries so an
+        # endpoint pair gets only one connecting segment.
+        network[index] = title, style, sh.LineString(coords)
+        yield network[index]
 
 
 def point(line, at):
@@ -451,6 +494,17 @@ def build(args):
         block(sh.Point(x, z), 8)
     for part in sh.get_parts(water):
         block(part, 1.4)
+    tower = next(
+        project(point)
+        for kind, point, details in raw(args.facilities)
+        if kind == "Point"
+        and details["OBJECTID"] == 1108
+        and details["BUILD_NAME"].strip() == "Jelutong Tower"
+    )
+    spot = sh.Point(tower)
+    assert len(sh.STRtree(buildings).query(spot, predicate="dwithin", distance=4)) == 0
+    assert network.query_nearest(spot, return_distance=True)[1].min() > 5
+    block(spot.buffer(3.9), 5)
     posts = hardware(args, routes, tiles, water, sh.STRtree(buildings))
     for p in posts:
         block(p, 2.5)
@@ -463,6 +517,13 @@ def build(args):
         else:
             file.write_bytes(content)
 
+    save(
+        src / "forest-sites.json",
+        (
+            json.dumps({"jelutong": np.round(tower, 2).tolist()}, separators=(",", ":"))
+            + "\n"
+        ).encode(),
+    )
     folder = root / "forest"
     folder.mkdir(exist_ok=True)
     save(
