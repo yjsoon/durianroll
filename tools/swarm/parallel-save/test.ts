@@ -411,9 +411,8 @@ function session(seed: number, legacy: boolean) {
 if (process.argv.includes('--model')) process.exit(0)
 
 // The reviewed cases again, with the real entry point in one process per tab.
-// On the base commit this part reproduces the three overwrites. Once
-// integrate.patch is applied it requires them gone.
-const patched = readFileSync('src/main.ts', 'utf8').includes('swarm/parallel-save')
+// The model above covers unguarded writes. The integrated game must always
+// protect a more recent roll, even if someone removes the import altogether.
 const dir = mkdtempSync(tmpdir() + '/parallel-save-')
 const file = (key: string) => dir + '/' + encodeURIComponent(key)
 const stored = (key: string) => {
@@ -487,103 +486,80 @@ try {
   assert.equal(JSON.parse(ninety).version, 4)
   const finds = Object.keys(JSON.parse(stored('sgGuide')!))
   assert(finds.length > 1 && finds.includes('Seeded find'), 'tab A should add to the guide')
-  const put = () => {
-    writeFileSync(file('sgMarketSave'), ninety)
-    writeFileSync(file('sgGuide'), JSON.stringify(Object.fromEntries(finds.map((f) => [f, true]))))
+  const assertCurrent = (when: string) => {
+    // Keep failures legible even if the stored game is tens of kilobytes.
+    assert(stored('sgMarketSave') === ninety, when + ' changed the newer market roll')
+    assert.deepEqual(Object.keys(JSON.parse(stored('sgGuide')!)).sort(), [...finds].sort(), when + ' changed the guide')
+    assert.equal(stored('sgSave'), earlier, when + ' changed the earlier street roll')
   }
-  const guide = () => Object.keys(JSON.parse(stored('sgGuide')!)).sort()
 
   // A shared location is an outing with its own clock. The roll moving on
   // is no reason to reload it, and it never writes the roll.
   assert.equal((await outing.tell('arrive')).navigated, '')
   await outing.tell('roll', 2)
   await outing.tell('leave')
-  assert.equal(stored('sgMarketSave'), ninety)
+  assertCurrent('Leaving the shared location')
 
-  // 1. The idle tab is hidden.
   await hider.tell('leave')
-  if (patched) {
-    assert.equal(stored('sgMarketSave'), ninety)
-    assert.deepEqual(guide(), [...finds].sort())
-  } else {
-    assert.equal(JSON.parse(stored('sgMarketSave')!).elapsed, 40)
-    assert.deepEqual(guide(), ['Seeded find'])
-    put()
-  }
-  // 2. An idle tab leaves for a day trip. No focus event reaches it first.
+  assertCurrent('Hiding an idle tab')
+  // No focus event reaches this tab before the day trip.
   assert.match((await tripper.tell('trip')).navigated, /trip=jewel-interior/)
-  if (patched) assert.equal(stored('sgMarketSave'), ninety)
-  else {
-    assert.equal(JSON.parse(stored('sgMarketSave')!).elapsed, 40)
-    put()
-  }
-  // 3. An idle tab starts over.
+  assertCurrent('Starting a day trip from an idle tab')
   assert((await resetter.tell('reset')).navigated)
-  if (patched) assert.equal(stored('sgMarketSave'), ninety)
-  else assert.equal(stored('sgMarketSave'), null)
-  // The base commit rewrites a restored roll on its first frame, so only
-  // the guarded street tab leaves its old-format save exactly as stored.
-  if (patched) assert.equal(stored('sgSave'), earlier, 'the earlier street roll is untouched')
-  else assert.equal(JSON.parse(stored('sgSave')!).elapsed, 55)
+  assertCurrent('Resetting an idle tab')
   console.log(
-    patched
-      ? 'ok real entry point: hide, departure and reset in a stale tab leave the ' +
-          rolled.elapsed.toFixed(1) +
-          (' s roll (' + ninety.length + ' chars) and ' + finds.length + ' finds')
-      : 'reproduced on the unpatched entry point: a stale hide and a departure wrote 40 s back and dropped ' +
-          (finds.length - 1) +
-          ' finds, and a reset deleted the roll',
+    'ok real entry point: stale hide, departure and reset preserve the',
+    rolled.elapsed.toFixed(1) + ' s roll (' + ninety.length + ' chars) and ' + finds.length + ' finds',
   )
-  if (patched) {
-    // The player returns to the idle tab: it reloads to pick the roll up.
-    const back = await hider.tell('arrive')
-    assert.equal(back.navigated, 'reload')
-    await hider.tell('close')
-    assert.equal(stored('sgMarketSave'), ninety)
-    // The street tab is on another slot. It stays, and saves its own roll.
-    assert.equal((await old.tell('arrive')).navigated, '')
-    const street = await old.tell('roll', 7)
-    await old.tell('leave')
-    assert.equal(JSON.parse(stored('sgSave')!).elapsed, street.elapsed)
-    assert.equal(stored('sgMarketSave'), ninety)
-    // Tab A still owns its roll: no reload, and its next save lands.
-    assert.equal((await a.tell('arrive')).navigated, '')
-    const more = await a.tell('roll', 7)
-    assert(more.elapsed > rolled.elapsed + 6)
-    await a.tell('leave')
-    assert.equal(JSON.parse(stored('sgMarketSave')!).elapsed, more.elapsed)
-    // Two visible windows: a second tab takes the roll over, and the first
-    // tab's unattended clock can't take it back.
-    const b = open()
-    assert.equal((await b.ready).elapsed, more.elapsed)
-    await a.tell('arrive')
-    await a.tell('roll', 2)
-    await a.tell('leave')
-    const tail = JSON.parse(stored('sgMarketSave')!).elapsed
-    assert.equal((await b.tell('arrive')).navigated, 'reload', 'the second tab must pick up the hide save')
-    await b.tell('close')
-    const c = open()
-    assert.equal((await c.ready).elapsed, tail)
-    await a.tell('arrive')
-    await a.tell('blur')
-    await c.tell('arrive')
-    const parked = await a.tell('drift', 12)
-    const unattended = stored('sgMarketSave')!
-    assert(
-      JSON.parse(unattended).elapsed > tail + 6,
-      'nothing has replaced the first tab’s roll yet, so its clock still saves',
-    )
-    const used = await c.tell('roll', 7)
-    assert(used.elapsed < parked.elapsed - 4)
-    const taken = stored('sgMarketSave')!
-    assert(JSON.parse(taken).elapsed <= used.elapsed, 'the tab in use is not locked out')
-    const drifted = await a.tell('drift', 14)
-    assert(drifted.elapsed > parked.elapsed + 13)
-    assert.equal(stored('sgMarketSave'), taken, 'the unattended tab gives way')
-    await a.tell('close')
-    assert.equal(stored('sgMarketSave'), taken)
-    console.log('ok real entry point: return reloads, the street slot is separate, the tab in use saves')
-  }
+
+  // The player returns to the idle tab: it reloads to pick the roll up.
+  const back = await hider.tell('arrive')
+  assert.equal(back.navigated, 'reload')
+  await hider.tell('close')
+  assert.equal(stored('sgMarketSave'), ninety)
+  // The street tab is on another slot. It stays, and saves its own roll.
+  assert.equal((await old.tell('arrive')).navigated, '')
+  const street = await old.tell('roll', 7)
+  await old.tell('leave')
+  assert.equal(JSON.parse(stored('sgSave')!).elapsed, street.elapsed)
+  assert.equal(stored('sgMarketSave'), ninety)
+  // Tab A still owns its roll: no reload, and its next save lands.
+  assert.equal((await a.tell('arrive')).navigated, '')
+  const more = await a.tell('roll', 7)
+  assert(more.elapsed > rolled.elapsed + 6)
+  await a.tell('leave')
+  assert.equal(JSON.parse(stored('sgMarketSave')!).elapsed, more.elapsed)
+  // Two visible windows: a second tab takes the roll over, and the first
+  // tab's unattended clock can't take it back.
+  const b = open()
+  assert.equal((await b.ready).elapsed, more.elapsed)
+  await a.tell('arrive')
+  await a.tell('roll', 2)
+  await a.tell('leave')
+  const tail = JSON.parse(stored('sgMarketSave')!).elapsed
+  assert.equal((await b.tell('arrive')).navigated, 'reload', 'the second tab must pick up the hide save')
+  await b.tell('close')
+  const c = open()
+  assert.equal((await c.ready).elapsed, tail)
+  await a.tell('arrive')
+  await a.tell('blur')
+  await c.tell('arrive')
+  const parked = await a.tell('drift', 12)
+  const unattended = stored('sgMarketSave')!
+  assert(
+    JSON.parse(unattended).elapsed > tail + 6,
+    'nothing has replaced the first tab’s roll yet, so its clock still saves',
+  )
+  const used = await c.tell('roll', 7)
+  assert(used.elapsed < parked.elapsed - 4)
+  const taken = stored('sgMarketSave')!
+  assert(JSON.parse(taken).elapsed <= used.elapsed, 'the tab in use is not locked out')
+  const drifted = await a.tell('drift', 14)
+  assert(drifted.elapsed > parked.elapsed + 13)
+  assert.equal(stored('sgMarketSave'), taken, 'the unattended tab gives way')
+  await a.tell('close')
+  assert.equal(stored('sgMarketSave'), taken)
+  console.log('ok real entry point: return reloads, the street slot is separate, the tab in use saves')
 } finally {
   for (const tab of tabs) tab.kill()
   rmSync(dir, { recursive: true, force: true })

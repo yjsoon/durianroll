@@ -2,7 +2,7 @@
 
 Branch `swarm/save-decay`, base `9ebfe4cbace370018b53bbab89088683469afe3c`, Node 26.
 
-**A Countdown that ran out now stays over when the page reloads under a `?pace=countdown` link.** On the base, that reload opened the roll in Free Play with no result screen, and the next save wrote Free Play over the expired Countdown. The fix is one condition in `src/main.ts`, delivered as [integrate.patch](integrate.patch). Nothing under `src/` or `public/` changes on this branch.
+**A Countdown that ran out now stays over when the page reloads under a `?pace=countdown` link.** On the base, that reload opened the roll in Free Play with no result screen, and the next save wrote Free Play over the expired Countdown. The game includes the fix in `src/main.ts`. [integrate.patch](integrate.patch) preserves the original diff.
 
 ## The bug
 
@@ -39,21 +39,16 @@ The same save reloaded without `pace` in the URL was always correct, because the
 
 No HUD, storage, quota, save-format or menu change. No new panel.
 
-## Integrate and test
+## Run the tests
 
 ```sh
 npm ci
-node --import tsx tools/swarm/save-decay/test.ts
-git apply --check tools/swarm/save-decay/integrate.patch
-git apply tools/swarm/save-decay/integrate.patch
-npm run build
+npm run test-save-decay
 ```
 
-The test applies the patch to `src/main.ts` in memory when the checkout does not have it yet, and runs the checkout as it is once it does. It uses the repository's existing dev dependencies (`tsx`, `linkedom`, `@napi-rs/canvas`, `typescript`) and needs no browser or server. It prints:
+All 22 tabs run the checkout’s entry point through the existing Node harness. The suite uses no browser or server. `integrate.patch` records the original fix for reference. A separate negative control changes one field in a copy of the expired save to demonstrate how losing the Countdown flag changes what players see.
 
-```
-Save decay: 22 tabs on the in-memory patched entry point · market and street slots end at 240 s, reload as ended, cancel twice, confirm, keep chosen Free Play and older rolls · unpatched control decays to Free Play
-```
+For an intentional failure, run `npm run test-save-decay -- --baseline`. This sends the damaged save to the normal expiry check. The missing **Try another 4 minutes** button should fail that check.
 
 ## What the test runs
 
@@ -70,7 +65,7 @@ Each tab is a separate Node process that boots the real `src/main.ts` under Link
 | choose, free | near save | **Continue in Free Play** saves `countdown: false` at 240 s. Its reload under the link is Free Play at exactly 240 s and rolls past it with no result. |
 | old | pre-pace save (`x z d yaw count taken elapsed` only) at 240 s, preference `countdown` | Free Play, no result, rolls on. |
 | old-near | the same at 239.99 s | The link starts its Countdown, as on the base. |
-| unpatched | near save, patch removed in memory | Free Play with no result, and leaving writes `countdown: false`. |
+| lost | Copy of the expired save with only `countdown` set to false | Free Play with no result, and leaving writes `countdown: false`. |
 
 The other slot's roll is compared byte for byte after every tab that could touch it.
 
@@ -78,15 +73,14 @@ The other slot's roll is compared byte for byte after every tab that could touch
 
 | Entry point | Result |
 | --- | --- |
-| Base, `--baseline` | Fails at the expired tab: no **Try another 4 minutes** to click, Free Play, no menu open. |
-| Patched in memory | Passes, 22 tabs. |
-| Patch applied to the tree | Passes, 22 tabs. `tsc --noEmit` and the safe-retry, quota-rescue and sticky-save tests pass on that tree too. |
+| Lost flag, `--baseline` | Fails on the expired tab because the retry button is absent. |
+| Integrated entry point | Passes all 22 tabs, including both lost-flag controls. |
 | Wrong fix `elapsed <= rollLimit` | Fails: an older roll at 240 s gets “Time’s up!”. |
 | Wrong fix without the limit | Fails the same check. |
 
 ## Not changed
 
-- `?pace=free` and `?pace=quick` still turn any restored roll into that pace, including an ended Countdown, with no result screen. The link asks for that pace by name, so this branch leaves it alone. Say so if an ended Countdown should always show its result first.
+- `?pace=free` and `?pace=quick` still turn any restored roll into that pace, including an ended Countdown, with no result screen.
 - Under `?pace=countdown`, a Free Play roll below 240 s still becomes a Countdown and a Quick Roll past 240 s still becomes Free Play. Both are the base's launch-link rules.
 - At the live timeout the pace clock behind the result reads 0:01. A reload shows 0:00.
 

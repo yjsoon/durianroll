@@ -1,6 +1,6 @@
 # Heap check: one leak in the find rail, the rest holds
 
-**One thing grows without bound: every find card the HUD has ever shown stays in memory.** `integrate.patch` fixes it with one line in `src/hud.ts`. Saves, the tile cache and rendering stayed bounded through 88 and 130 jumps, a 380 s roll to the win, a 600 s roll offshore, 248 menu openings and 200 s in each of the 15 day trips.
+**The HUD must release removed find cards.** In the original profile the four-card rail retained every card it had ever displayed. The game now includes the fix in `src/hud.ts`. The measurements below document the original investigation.
 
 This was a measurement job. The harness boots the real entry point headless, drives the HUD's own travel, the replay driver and the autosave, and counts what is still alive after a forced collection. A second script counts WebGL objects in Chromium. Both are here to rerun; `evidence/` holds every run quoted below.
 
@@ -18,7 +18,7 @@ This was a measurement job. The harness boots the real entry point headless, dri
 
 In Chromium each leaked card is 7 nodes and 1 listener (954 extra nodes for 135 extra listeners by 2:37). The replay leaks about one card a second; a player who collects more slowly leaks more slowly, but a long Free Play never gives any of it back. Geometry and GL buffer counts are identical in the two replays at the same clock (1,609 and 6,731 at 2:35), so the patch changes nothing that is drawn. V8's own heap moved between 128 and 171 MB with the street detail in both replays, which is why a JavaScript heap figure alone does not show this: the nodes live in the DOM.
 
-The patch empties the map after the removal. It applies to the stated base and to `origin/main` at `846542f`, where the same four lines are unchanged.
+The fix empties the map after the removal. The original diff is archived in `integrate.patch`.
 
 ## Travel, tiles and rendering hold steady
 
@@ -100,13 +100,13 @@ No phone, no real GPU and no GPU byte counts: Chromium ran on SwiftShader, and t
 
 ## Replay
 
-Node 24 or later, `npm ci`. No flags beyond `--import tsx`; the harness turns on `gc` itself.
+Use Node 24 or later and install dependencies with `npm ci`. The harness enables `gc` itself.
+
+`npm run test-heap-check` passes `--expect-fix`. The plain test also requires four visible cards and fewer than 20 extra live elements after 400 finds. It measures retained elements directly, so a rewrite of the HUD can pass without preserving a particular line of code. For a deliberately leaky fixture only, `node --import tsx tools/swarm/heap-check/test.ts --report-leak` requires at least 1,800 retained elements. The strict flag takes precedence.
 
 ```sh
 D=tools/swarm/heap-check
-node --import tsx $D/test.ts                 # about half a minute; reproduces the leak on an unpatched tree
-git apply $D/integrate.patch
-node --import tsx $D/test.ts --expect-fix    # fails unless the rail releases its cards
+npm run test-heap-check
 
 node --import tsx $D/soak.ts /tmp/travel.json travel 10 8 60
 node --import tsx $D/soak.ts /tmp/wide.json travel 4 26 45

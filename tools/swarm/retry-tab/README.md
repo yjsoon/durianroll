@@ -16,7 +16,7 @@ Review #75 "slot-review", item 5, against `src/swarm/quota-rescue/index.ts:45–
 * **Reads:** `saves.getItem` answers with this tab's waiting value while the store is unchanged, and with the store's value once another tab has written.
 * A retry that can't read the store, or whose joined guide still doesn't fit, keeps waiting, and leaving still asks.
 
-`integrate.patch` (`git apply tools/swarm/retry-tab/integrate.patch`) touches two shared files, 11 lines added and 13 removed: `quota-rescue/index.ts` swaps its `Map` and retry loop for `Backlog` and exports `newest`; `saves.ts` calls it in `getItem`. No new storage key, field, listener or timer. Messages and the leave prompt are unchanged.
+The game includes the connections recorded in `integrate.patch`. `quota-rescue/index.ts` uses `Backlog` for pending saves and exports `newest`. The storage adapter calls it in `getItem`. The change adds no storage key, field, listener or timer. Messages and the leave prompt are unchanged.
 
 ## Performance
 
@@ -32,9 +32,9 @@ The join runs only on a conflict. Otherwise the cost is one extra `getItem` per 
 
 ## Verification
 
-`node --import tsx tools/swarm/retry-tab/test.ts` (about 11 s, existing packages only, no browser, network or server). Each tab is its own copy of the real `saves.ts`, `quota-rescue` and `parallel-save` modules over one store that enforces a character limit and can be switched off. Every scenario runs on the base code, where it must show the fault, and with the patch, applied in memory, so the result is the same whether or not the tree is patched.
+`npm run test-retry-tab` uses the repository’s Node dependencies. Each tab has its own instances of the current `saves.ts`, `quota-rescue` and `parallel-save` modules over one store that enforces a character limit and can be switched off. For the negative control only, `legacy.ts` supplies a queue that blindly replays rejected writes and reads the older stored value. The integrated run uses the real queue. The suite checks both outcomes, so a disconnected queue or missing read guard fails the run.
 
-| After tab A's retry | Base | Patched |
+| After tab A's retry | Blind retry control | Integrated game |
 | --- | --- | --- |
 | Guide (A waited with Kopi, B stored Teh and Durian) | Kopi, Seed | Durian, Kopi, Seed, Teh |
 | Roll that B reset | A's 90 s roll is back | still reset |

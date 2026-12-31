@@ -1,5 +1,5 @@
 // Rewrites step.webp: one instant on Lim Liak Street through the game's
-// portable renderer, with the unpatched source above the patched one.
+// portable renderer, with the historical floor above the integrated one.
 // The slab is a stand-in for the road at its paint height. The vehicles
 // and lamps are what Actors draws. Needs no browser.
 import { readFileSync } from 'node:fs'

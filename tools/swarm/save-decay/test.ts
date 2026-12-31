@@ -2,8 +2,8 @@
  * slots, also under a ?pace=countdown launch link.
  * node --import tsx tools/swarm/save-decay/test.ts [--baseline]
  * Every tab is its own process on the real src/main.ts (session.ts), so a
- * reload starts from storage alone. --baseline runs the unpatched entry
- * point and fails at the first reload of an expired roll. */
+ * reload starts from storage alone. --baseline simulates the old loss of
+ * the Countdown flag and must fail on the first expired roll. */
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,12 +11,12 @@ import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { rollLimit } from '../../../src/game'
-import { integrated } from './patch'
 import type { Result, Seen, Step, Tab } from './session'
 
 const baseline = process.argv.includes('--baseline')
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const scratch = mkdtempSync(join(tmpdir(), 'save-decay-'))
+process.on('exit', () => rmSync(scratch, { recursive: true, force: true }))
 let tabs = 0,
   running = 0
 const waiting: (() => void)[] = []
@@ -26,13 +26,12 @@ async function open(
   url: string,
   local: Record<string, string>,
   steps: Step[],
-  unpatched = baseline,
 ) {
   if (running >= seats) await new Promise<void>((go) => waiting.push(go))
   else running++
   try {
     const file = join(scratch, name)
-    writeFileSync(file + '.in.json', JSON.stringify({ url, local, steps, baseline: unpatched } satisfies Tab))
+    writeFileSync(file + '.in.json', JSON.stringify({ url, local, steps } satisfies Tab))
     await new Promise<void>((done, fail) =>
       execFile(
         process.execPath,
@@ -155,7 +154,13 @@ async function slot(s: Place) {
   expect(mine + ' ran out', last.seen.ended, ended)
   assert.deepEqual(last.seen.left[mine], { countdown: true, quick: true, elapsed: rollLimit, version: 4 })
   kept('expiry', last)
+  // A negative control loses only the expired Countdown flag. Feed a copy
+  // into the same unmodified entry point, leaving the real expiry intact.
   const expired = last.local
+  const lost = {
+    ...expired,
+    [s.key]: JSON.stringify({ ...JSON.parse(expired[s.key]), countdown: false }),
+  }
 
   // An older client's roll has no pace of its own: it was never a Countdown.
   const { x, z, d, yaw, count, taken } = JSON.parse(expired[s.key])
@@ -167,7 +172,7 @@ async function slot(s: Place) {
 
   const reloads = [
     // 240 s, reload: still over. Then back out of a new countdown twice.
-    open(mine + '-expired', url, expired, [
+    open(mine + '-expired', url, baseline ? lost : expired, [
       ['see', 'loaded'],
       ['click', 'Try another 4 minutes'],
       ['see', 'asked'],
@@ -299,11 +304,11 @@ async function slot(s: Place) {
       expect(mine + ' older roll ran out', tab.seen.ended, ended)
     }),
 
-    // Control: without the patch this reload is Free Play with no result, and
-    // leaving the page writes that over the expired Countdown.
-    open(mine + '-unpatched', url, expired, [['see', 'loaded'], ['leave'], ['see', 'left']], true).then(
+    // Control: the same expired save, missing its Countdown flag, resumes
+    // as Free Play. No result is available when the player leaves.
+    open(mine + '-lost', url, lost, [['see', 'loaded'], ['leave'], ['see', 'left']]).then(
       (tab) => {
-        expect(mine + ' unpatched reload', tab.seen.loaded, { ...free, elapsed: rollLimit })
+        expect(mine + ' lost flag reload', tab.seen.loaded, { ...free, elapsed: rollLimit })
         assert.deepEqual(tab.seen.left[mine], {
           countdown: false,
           quick: false,
@@ -317,12 +322,9 @@ async function slot(s: Place) {
   assert.deepEqual(withPace, without, mine + ' reload differs with and without the launch pace')
 }
 await Promise.all(slots.map(slot))
-rmSync(scratch, { recursive: true })
 console.log(
   'Save decay: ' +
     tabs +
-    ' tabs on ' +
-    (integrated ? 'the integrated' : 'the in-memory patched') +
-    ' entry point · market and street slots end at 240 s, reload as ended, cancel twice, confirm, ' +
-    'keep chosen Free Play and older rolls · unpatched control decays to Free Play',
+    ' tabs on the integrated entry point · market and street slots end at 240 s, reload as ended, cancel twice, confirm, ' +
+    'keep chosen Free Play and older rolls · lost flag control decays to Free Play',
 )

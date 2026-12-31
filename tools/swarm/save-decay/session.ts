@@ -10,8 +10,6 @@ import { gunzipSync } from 'node:zlib'
 import { registerHooks } from 'node:module'
 import { parseHTML, HTMLCanvasElement, HTMLInputElement, HTMLButtonElement } from 'linkedom'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
-import ts from 'typescript'
-import { entry, mainUrl } from './patch'
 import { tileReader } from '../../../src/relief'
 import { LiteRenderer } from '../../../src/lite'
 import type { Hud } from '../../../src/hud'
@@ -47,28 +45,16 @@ export type Tab = {
   url: string
   local: Record<string, string>
   steps: Step[]
-  baseline?: boolean
 }
 export type Result = { local: Record<string, string>; replaced: string[]; seen: Record<string, Seen> }
 
 const [input, output] = process.argv.slice(2)
 const tab = JSON.parse(readFileSync(input, 'utf8')) as Tab
 
-// Run the entry point with or without integrate.patch, whichever the
-// checkout holds. The patch is applied in memory and never written to src/.
-const source = entry(!!tab.baseline)
 registerHooks({
   resolve(spec, context, next) {
     if (spec.endsWith('.css')) return { url: 'data:text/javascript,export default {}', shortCircuit: true }
     return next(spec, context)
-  },
-  load(url, context, next) {
-    if (url !== mainUrl.href || source === undefined) return next(url, context)
-    return {
-      format: 'module',
-      shortCircuit: true,
-      source: ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext }),
-    }
   },
 })
 tileReader.read = async (id) =>

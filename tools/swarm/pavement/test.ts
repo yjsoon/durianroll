@@ -1,12 +1,12 @@
-// Before and after are both the real game source: one copy without
-// integrate.patch and one with it. No browser, network or server.
+// Compare a historical floor model with the integrated game. Both passes
+// use the current traffic and rendering code. No browser, network or server.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import type { Item } from '../../../src/items'
-import { patch, root, source, type Source } from './source'
+import { root, source, type Source } from './source'
 
 const before = await source(false),
   after = await source(true)
@@ -26,11 +26,20 @@ const player = { x: -2643, z: 74, d: 0.5, taken: new Set<string>() }
 const limLiak = 7002,
   sengPohLane = 7012
 
-// 1. The patch is the whole shared change.
+// 1. The live actor floor follows the width of the actual market paving.
+// A parked body follows paving, while a moving car stays on the asphalt.
 {
-  const text = readFileSync(patch, 'utf8')
-  assert.deepEqual(text.match(/^diff --git .*$/gm), ['diff --git a/src/actors.ts b/src/actors.ts'])
-  assert.equal(text.match(/^[+-](?![+-])/gm)!.length, 5, 'three lines in, two out')
+  assert.equal(after.actors, await import('../../../src/actors'))
+  assert.equal(carriageway, 0.039)
+  const path = pathFor([world(0, 0), world(100, 0)])
+  for (const [r, parked] of [[-7.64, 0.094], [-7.66, carriageway], [-140, carriageway], [2, 0.221]]) {
+    const { x, z } = world(24, r)
+    const car = makeProp('test', 54, x, z)
+    assert.equal(after.actors.floorAt(car), parked, 'parked car at ' + r)
+    car.motion = motor(path, 5, 0)
+    assert.equal(after.actors.floorAt(car), carriageway, 'moving car at ' + r)
+    assert.equal(car.pavingY, undefined, 'drawing changed the vehicle')
+  }
 }
 
 // 2. Every road in the market's strip, driven for a minute by the real
@@ -82,7 +91,7 @@ const limLiak = 7002,
     if (popped) roads++
   }
   const total = [...steps.values()].reduce((a, b) => a + b, 0)
-  assert(steps.get(55)! > 100, 'the unpatched source must reproduce the step')
+  assert(steps.get(55)! > 100, 'the historical floor must reproduce the step')
   assert(roads > 100 && furthest > 20000)
   console.log(
     `strip: ${strip.length} roads, ${vehicles} vehicles (${buses} buses), ${moved} positions in 60 s`,
@@ -215,7 +224,9 @@ console.log('draw loop, 2,400 frames each (before → after):\n' + rows.join('\n
   console.log(`tyres: 3 mm over the paint on all 8 detailed bodies; distant bodies ${out.join('/')} mm (unchanged, drawn past 10 lengths)`)
 }
 
-// 5. Nothing else moves. Sample the market bands and the strip beyond.
+// 5. The separate market-edge fix ends the strip at r = -7.65. Check
+// every old raised sample beyond the edge drops to street level, and
+// everything else keeps its original height, including explicit overrides.
 {
   const path = pathFor([world(-40, -160), world(120, 20)])
   const kinds: [string, (x: number, z: number) => Item][] = [
@@ -237,6 +248,7 @@ console.log('draw loop, 2,400 frames each (before → after):\n' + rows.join('\n
     ],
   ]
   let samples = 0,
+    corrected = 0,
     raised = 0
   for (let f = -30; f <= 115; f += 2.5)
     for (let r = -200; r <= 30; r += 0.5) {
@@ -244,7 +256,11 @@ console.log('draw loop, 2,400 frames each (before → after):\n' + rows.join('\n
       for (const [name, make] of kinds) {
         const it = make(x, z)
         assert(!onCarriageway(it) || name === 'paved van', name)
-        assert.equal(after.actors.floorAt(it), before.actors.floorAt(it), `${name} at ${f}, ${r}`)
+        const legacy = before.actors.floorAt(it)
+        const clipped = r < -7.65 && legacy === 0.094
+        const street = it.k === -4 ? 0.086 : carriageway
+        assert.equal(after.actors.floorAt(it), clipped ? street : legacy, `${name} at ${f}, ${r}`)
+        if (clipped) corrected++
         samples++
       }
       for (const k of [15, 16, 19, 21, 54, 55, 56, 57]) {
@@ -253,8 +269,8 @@ console.log('draw loop, 2,400 frames each (before → after):\n' + rows.join('\n
         assert.equal(after.actors.floorAt(it), carriageway)
       }
     }
-  assert(raised > 1000)
-  console.log(`other items: ${samples} heights identical across ${kinds.length} kinds, including parked vehicles, walkers, animals, paved and express traffic`)
+  assert(raised > 1000 && corrected > 1000)
+  console.log(`other items: ${samples} heights checked (${corrected} beyond the paving edge) across ${kinds.length} kinds, including parked vehicles, walkers, animals, paved and express traffic`)
 }
 
 // 6. Cost of the height rule for one moving car inside the strip.

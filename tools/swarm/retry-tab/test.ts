@@ -5,10 +5,8 @@
 // Every tab here is its own copy of the real src/saves.ts, quota-rescue and
 // parallel-save modules, all over one storage object that enforces a size
 // limit and can be switched off, the way one browser profile serves several
-// tabs. Each scenario runs twice: on the code as it is at the base commit,
-// where it must show the fault, and with integrate.patch, where it must not.
-// The patch is applied or undone in memory, so the result does not depend on
-// whether the working tree has it applied.
+// tabs. The negative control swaps only the pending queue for a plain
+// blind retry. The guarded run uses every connection in the checkout.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
@@ -19,36 +17,16 @@ type Mode = 'before' | 'after'
 const root = new URL('../../../', import.meta.url)
 const perTab = ['src/saves.ts', 'src/swarm/quota-rescue/index.ts', 'src/swarm/parallel-save/index.ts']
 const hrefs = perTab.map((file) => new URL(file, root).href)
-const patch = readFileSync(new URL('integrate.patch', import.meta.url), 'utf8')
-const applied = readFileSync(new URL(perTab[0], root), 'utf8').includes('newest(')
-
-function withPatch(file: string, text: string, undo: boolean) {
-  const part = patch.split(/^diff --git /m).find((p) => p.startsWith(`a/${file} `))
-  if (!part) return text
-  for (const hunk of part.split(/^@@.*\n/m).slice(1)) {
-    const lines = hunk.replace(/\n$/, '').split('\n')
-    const side = (drop: string) =>
-      lines
-        .filter((line) => line[0] !== drop)
-        .map((line) => line.slice(1))
-        .join('\n')
-    const [from, to] = undo ? [side('-'), side('+')] : [side('+'), side('-')]
-    assert.equal(text.split(from).length, 2, `${file}: each hunk matches once`)
-    text = text.replace(from, () => to)
-  }
-  return text
-}
+const queue = new URL('src/swarm/retry-tab/index.ts', root).href
+const legacy = new URL('./legacy.ts', import.meta.url).href
 const compiled = new Map<string, string>()
-function source(href: string, mode: Mode) {
-  const id = mode + href
-  if (!compiled.has(id)) {
-    const file = perTab[hrefs.indexOf(href)]
-    let text = readFileSync(new URL(href), 'utf8')
-    if ((mode === 'after') !== applied) text = withPatch(file, text, applied)
+function source(href: string) {
+  if (!compiled.has(href)) {
+    const text = readFileSync(new URL(href), 'utf8')
     const options = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
-    compiled.set(id, ts.transpileModule(text, { compilerOptions: options }).outputText)
+    compiled.set(href, ts.transpileModule(text, { compilerOptions: options }).outputText)
   }
-  return compiled.get(id)!
+  return compiled.get(href)!
 }
 // `?before-3` on an import gives tab 3 its own module state, in that mode.
 registerHooks({
@@ -57,12 +35,13 @@ registerHooks({
     const [parent, inherited] = (context.parentURL ?? '').split('?')
     const tab = own ?? inherited
     const found = next(bare, parent ? { ...context, parentURL: parent } : context)
+    if (tab?.startsWith('before-') && found.url === queue) return { url: legacy, shortCircuit: true }
     return tab && hrefs.includes(found.url) ? { ...found, url: found.url + '?' + tab } : found
   },
   load(url, context, next) {
     const [href, tab] = url.split('?')
     if (!tab || !hrefs.includes(href)) return next(url, context)
-    return { format: 'module', shortCircuit: true, source: source(href, tab.split('-')[0] as Mode) }
+    return { format: 'module', shortCircuit: true, source: source(href) }
   },
 })
 
@@ -493,7 +472,7 @@ function retryCost(entries: number, conflict: boolean) {
 const costs = [retryCost(400, false), retryCost(400, true), retryCost(2000, true)]
 assert(costs[2].guarded < 20_000, 'a 2,000-find join stays under 20 ms')
 
-console.log(`tree: integrate.patch ${applied ? 'applied' : 'not applied'}; both versions run in memory`)
+console.log('before = blind retry control, after = integrated save modules')
 console.table({
   'guide after A’s retry': { before: String(before.guide), after: String(after.guide) },
   'reset roll after A’s retry': { before: String((before.reset as unknown[])[0]), after: 'still reset' },

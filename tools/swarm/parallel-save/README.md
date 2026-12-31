@@ -4,7 +4,7 @@ Branch `swarm/parallel-save`, base `a58632fa6e58153f1d39d2b016a7c37ffe1a2e40`. T
 
 ## The fault
 
-Every tab wrote its whole state on its first frame after a restore and on every hide, departure and six-second autosave, and a reset removed the slot without looking at it. Restore a 40 s roll in tabs A and B, roll A to 90 s, then hide B or enter a trip there: idle B writes 40 s back and replaces `sgGuide` with its own copy. A reset in B deletes the 90 s roll unseen. `test.ts` reproduces all three on the base commit, in a model and with the real entry point.
+Every tab wrote its whole state on its first frame after a restore and on every hide, departure and six-second autosave, and a reset removed the slot without looking at it. Restore a 40 s roll in tabs A and B, roll A to 90 s, then hide B or enter a trip there: idle B writes 40 s back and replaces `sgGuide` with its own copy. A reset in B deletes the 90 s roll unseen. The negative control in `test.ts` reproduces all three losses. The real entry point must prevent them.
 
 ## Rules
 
@@ -30,7 +30,7 @@ A tab still running the previous code (open across a deploy) keeps writing ungua
 
 ## Integration
 
-`git apply tools/swarm/parallel-save/integrate.patch`, then `npm ci`. The patch touches four existing files:
+The game already includes this fix. The original `integrate.patch` records how the guard connects to four files.
 
 * `src/main.ts`: `save()` calls `keepGuide(guide)` and `roll.save(progress(game), …)` in place of the two `saves.setItem` calls, a win and a reset call `roll.clear()`, the restore reports what it read with `roll.loaded(…)`, and `focus`, `pageshow` and `visibilitychange` call `catchUp()`.
 * `src/hud.ts`: the cable result saves the guide through `keepGuide`.
@@ -43,12 +43,12 @@ Behaviour that changes for a single tab: an idle tab no longer rewrites its save
 
 ## Tests
 
-`node --import tsx tools/swarm/parallel-save/test.ts` runs in about 15 s on the branch and 25 s with the patch applied. Add `--model` for the first part alone (2 s).
+Run `npm run test-parallel-save` for the full regression check. Use `npm run test-parallel-save -- --model` for a faster check that skips the app entry point.
 
 * Model, one shared store (`model.ts`): stale hide, stale departure, stale reset, reset elsewhere then a stale hide, and an unattended clock beside the tab in use. Each runs first with the base commit's logic, where it must show the overwrite, then with the guard.
 * Both slots, saves from before version 4, damaged text, fresh games, a one-off `?pace=`, a finished roll, a full store, blocked storage, the guide union, and the browser glue over the real `src/saves.ts`.
 * 400 random sessions of 400 steps with two to four tabs. The base logic loses stored play or finds in all 400; the guard in none.
-* Real entry point (`tab.ts`): one process per tab, eight in all, each running `src/main.ts` under LinkeDOM over one directory of storage files. On the base commit this part passes by reproducing the three overwrites. With the patch applied it requires the slot byte for byte unchanged, then checks the reload on return, the street slot, a shared-location outing and a two-window handover. Removing any one rule from `guard.ts` fails this part.
+* Eight Node processes run the real `src/main.ts` under LinkeDOM with one directory of shared storage files. Each stale hide, departure and reset must preserve the latest market roll byte for byte, keep its guide finds and leave the earlier street roll intact. The suite also covers reloading on return, a shared-location outing, the separate street slot and a two-window handover. A missing guard in the application fails the full check even if the model still passes.
 
 Results on this branch, Node 26.15, Linux orb:
 

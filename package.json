@@ -185,7 +185,7 @@
     "test-scale-bridge": "node --import tsx tools/swarm/scale-bridge/test.ts --quick",
     "test-fresh-momentum": "node --import tsx tools/swarm/fresh-momentum/test.ts",
     "test-street-stalls": "node --import tsx tools/swarm/street-stalls/test.ts",
-    "test-heap-check": "node --import tsx tools/swarm/heap-check/test.ts",
+    "test-heap-check": "node --import tsx tools/swarm/heap-check/test.ts --expect-fix",
     "test-headlamps": "node --import tsx tools/swarm/headlamps/test.ts",
     "test-void-windows": "node --import tsx tools/swarm/void-windows/test.ts",
     "test-save-decay": "node --import tsx tools/swarm/save-decay/test.ts",

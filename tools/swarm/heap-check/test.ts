@@ -1,10 +1,9 @@
 /** node --import tsx tools/swarm/heap-check/test.ts [--expect-fix]
  * About a minute. Checks the counters against planted leaks, then runs the
  * real entry point under LinkeDOM: the find rail, a short travel circuit,
- * the save and the storage keys. On a tree without integrate.patch the rail
- * check reproduces the leak and says so; with --expect-fix that is a failure. */
+ * the save and the storage keys. Default and --expect-fix require a clean
+ * rail. Use --report-leak only to confirm a deliberately leaky fixture. */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { collect, Containers, instances, Ledger } from './census'
 import { boot, quota } from './rig'
@@ -61,7 +60,7 @@ const rig = await boot('?pace=free')
 const { game, map, hud, step, key, data, store, document, window } = rig
 const ledger = new Ledger()
 rig.live.drawn = ledger.draw
-const patched = /child\.remove\(\)\s*(\/\/[^\n]*\s*)*existing\.clear\(\)/.test(readFileSync('src/hud.ts', 'utf8'))
+const expectFix = process.argv.includes('--expect-fix') || !process.argv.includes('--report-leak')
 
 // 3a. Four hundred finds pass through the four-card rail.
 {
@@ -94,12 +93,10 @@ const patched = /child\.remove\(\)\s*(\/\/[^\n]*\s*)*existing\.clear\(\)/.test(r
     `Find rail: ${cards} cards shown, ${rail} attached, ${kept} more live elements,`,
     `${Math.round((after.heap - before.heap) / cards)} heap bytes per card`,
   )
-  if (patched) assert(kept < 20, 'removed find cards are still reachable: ' + kept)
+  if (expectFix) assert(kept < 20, 'removed find cards are still reachable: ' + kept)
   else {
     // Each card is a button with four descendants.
-    assert(kept >= 4.5 * cards, 'expected the unpatched rail to keep its removed cards, kept ' + kept)
-    console.log('  integrate.patch is NOT applied: every removed card stayed reachable (the leak, reproduced)')
-    assert(!process.argv.includes('--expect-fix'), 'integrate.patch is not applied')
+    assert(kept >= 4.5 * cards, 'expected the leaky rail to keep its removed cards, kept ' + kept)
   }
   game.finds.splice(0, cards + 8)
   game.findsRevision++
@@ -158,5 +155,4 @@ const patched = /child\.remove\(\)\s*(\/\/[^\n]*\s*)*existing\.clear\(\)/.test(r
     `${store.writes} writes, peak ${store.peak} of ${quota}`,
   )
 }
-console.log(patched ? 'heap-check passed with integrate.patch applied' : 'heap-check passed on the unpatched tree')
-process.exit(0)
+console.log(expectFix ? 'heap-check passed' : 'heap-check reproduced the rail leak in diagnostic mode')
