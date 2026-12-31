@@ -1,0 +1,92 @@
+diff --git a/src/cargo.ts b/src/cargo.ts
+--- a/src/cargo.ts
++++ b/src/cargo.ts
+@@ -1,7 +1,8 @@
+ import { parkFlat } from './park-art'
+ import { representative, skylinePin, trophy } from './swarm/cargo-tumble/trophies'
++import { animalCarrySize } from './swarm/rider-size/scale'
+ import { keruing, petai, rhododendron, taro } from './forest-art'
+-import { isLiving, isRider } from './neighbours'
++import { isAnimal, isLiving, isRider } from './neighbours'
+ import { dabao, firstKueh } from './kueh'
+ import * as T from 'three'
+ import { gold, cream, white, ink, Art } from './art'
+@@ -300,7 +301,12 @@
+     // A wrapper, kopi or kueh must stay nestled among spikes during
+     // the little loads and rebounds, even with a sparse first layer.
+     const small = it.k >= 0 && it.s < 0.4
+     o.position.copy(a.seat).multiplyScalar(1 + (small ? Math.min(0.055, spring) : spring))
++    // Keep the saved scale as the seat reservation, separate from the drawn scale.
++    if (isAnimal(it.k)) {
++      o.scale.setScalar(animalCarrySize(it.s, d))
++      continue
++    }
+     const base =
+       it.k === -3
+         ? 0.271
+@@ -320,7 +326,7 @@
+                       ? isSite(it)
+                         ? 0.211
+                         : 0.191
+-                      : isLiving(it.k)
++                      : isRider(it.k)
+                         ? 0.214
+                         : favorite.has(it.k)
+                           ? 0.211
+diff --git a/src/flight.ts b/src/flight.ts
+--- a/src/flight.ts
++++ b/src/flight.ts
+@@ -4,4 +4,6 @@
+ import { bridgeSite } from './bridge-sites'
+ import { malls } from './malls'
+ import { cbd } from './cbd'
++import { isAnimal } from './neighbours'
++import { animalCarrySize } from './swarm/rider-size/scale'
+ import type { Item } from './items'
+@@ -26,6 +28,7 @@
+   orient: T.Quaternion
+   duration: number
+   initial: number
++  target?: number
+   highlight: boolean
+   hero: boolean
+   island: boolean
+@@ -64,6 +67,7 @@
+     orient: obj.quaternion.clone(),
+     duration: triage ? (island ? 1.48 : hero ? 2.15 : carriage ? 1.81 : 1.54) : duration,
+     initial: Math.min(island ? 1.85 : 0.5, t.s / d),
++    target: isAnimal(t.k) ? animalCarrySize(t.s, d) : undefined,
+     hero,
+     island,
+     carriage,
+@@ -97,7 +101,7 @@
+     }
+     const p = clamp((m.time += dt) / m.duration, 0, 1)
+     start.copy(from).sub(shell.position).divideScalar(shell.scale.x).applyQuaternion(inv)
+-    const size = obj.userData.original
++    const size = m.target ?? obj.userData.original
+     if (!m.highlight) {
+       // A short outward flick keeps the object outside the peel as it comes
+       // around the silhouette. It lands on the physical rolling shell.
+diff --git a/load-test.ts b/load-test.ts
+--- a/load-test.ts
++++ b/load-test.ts
+@@ -12,5 +12,5 @@
+ import { Grounding } from './src/grounding'
+ import { joinRide, animateRiders, riderPose } from './src/riders'
+ import { sandCrab } from './src/sand-crab'
+-import { isLiving, firstRider, macaque } from './src/neighbours'
++import { isAnimal, isLiving, firstRider, macaque } from './src/neighbours'
+ import { LoadContact } from './src/load-contact'
+@@ -123,7 +123,10 @@
+     })
+     if (nearest < 1e-4) touched++
+     min = Math.min(min, nearest)
+-    for (const piece of list) assert(piece.visible && piece.scale.x >= piece.userData.original - 1e-7)
++    for (const piece of list) {
++      const minimum = isAnimal(piece.userData.item.k) ? 0.08 : piece.userData.original - 1e-7
++      assert(piece.visible && piece.scale.x >= minimum)
++    }
+   }
+   assert(high > 0.08 && high < 0.66, 'lift ' + high)
+   contact.place(ground, list, d, 1 / 60, true)
