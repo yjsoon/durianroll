@@ -32,4 +32,5 @@ Follow these checks in the playable build after changing the map, movement or mo
 
 - [x] Keep the title **Durian Roll**, earlier location links, prior saves, the countdown default and Free Play.
 - [x] Keep map credits available in the game and document generated data and rebuild steps.
-- [ ] On the next integrated build, run the production entry, worker, movement, collision, route and touch tests. Recheck the two full playthroughs, the island finish, the collection, save isolation and the live version.
+- [x] Site 25, `831e357`. Verify manual play, MacRitchie and replay draw calls turn both face and stem, plus the worker, bundled game entry, walks, touch controls, two full playthroughs and all 22 islands. Check the deployed version and access list. The signed-in Site itself still needs a browser check.
+- [ ] Recheck park arrivals and park-specific finds, plus the traffic and wildlife encounters after adding scenery.

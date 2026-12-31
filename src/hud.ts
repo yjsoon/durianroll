@@ -105,7 +105,7 @@ const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
- <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
+ <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
@@ -1058,7 +1058,7 @@ export class Hud {
           : 6.3
       const large = (kind === 'terrace' || highway) && g.d > limit
       const link =
-        (place.roadKey || kind === 'terrace' || place.walk) && !g.trial
+        (place.roadKey || kind === 'terrace' || kind === 'park' || place.walk) && !g.trial
           ? roadLink(location.href, place)
           : undefined
       const go = !large && !g.sea && !g.trial && g.showcase === 0
@@ -1081,11 +1081,13 @@ export class Hud {
                 ? place.source.includes('data.gov.sg')
                   ? 'LTA sign data'
                   : 'SingaRide map'
-                : kind === 'monument'
-                  ? 'NHB history'
-                  : kind === 'tree'
-                    ? 'NParks profile'
-                    : 'OSM listing') +
+                : kind === 'park'
+                  ? 'NParks paths'
+                  : kind === 'monument'
+                    ? 'NHB history'
+                    : kind === 'tree'
+                      ? 'NParks profile'
+                      : 'OSM listing') +
             ' ↗</a>'
           : '') +
         (link ? '<button id="driveLink" type="button">Route link</button>' : '') +
@@ -1144,11 +1146,13 @@ export class Hud {
             ? 'PIE, CTE Exit 2 or Orchard Rd'
             : kind === 'walk'
               ? 'MacRitchie, dogs or otters'
-              : kind === 'terrace'
-                ? 'Joo Chiat Road or Pagoda Street'
-                : kind === 'mall'
-                  ? 'Tangs, Bugis+ or Jurong Point'
-                  : 'Place, road or postal code'
+              : kind === 'park'
+                ? 'Bishan, Pasir Ris or East Coast'
+                : kind === 'terrace'
+                  ? 'Joo Chiat Road or Pagoda Street'
+                  : kind === 'mall'
+                    ? 'Tangs, Bugis+ or Jurong Point'
+                    : 'Place, road or postal code'
         if (output.hidden) return
         if ((kind === 'block' || kind === 'deck') && !this.map.housing) {
           output.textContent = 'Loading block addresses…'
@@ -1860,7 +1864,7 @@ export class Hud {
           ? ''
           : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span><span>Heritage tree</span><span>Monument</span><span>Expressway</span><span>Tunnel</span></div>' +
             '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Place, road or postal code">' +
-            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="walk">Walks</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="mall">Malls</button><button data-places="shop">Shops</button><button data-places="terrace">Shophouses</button><button data-places="sign">Signs</button></div>' +
+            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="walk">Walks</button><button data-places="park">Parks</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="mall">Malls</button><button data-places="shop">Shops</button><button data-places="terrace">Shophouses</button><button data-places="sign">Signs</button></div>' +
             '<div id="placeMatches" hidden></div>') +
         '<p class="mapHint">' +
         (disabled
@@ -2073,6 +2077,7 @@ export class Hud {
    <p>Search residential blocks by address or postal code using HDB Property Information, HDB Existing Building and OpenStreetMap. <a href="/map/HDB.txt" target="_blank">Block records, sources &amp; estimates</a></p>
    <p>Estate paths and courts use Fly Around SG and OpenStreetMap. Contains HDB Car Parks Outlines and Carpark Information, URA Parking Lot, NParks Park Facilities and NEA Recycling Bins via data.gov.sg. <a href="/map/GROUNDS.txt" target="_blank">Sources, estimates and licences</a>.</p>
    <p>Walkers and animals are simulated. Paths and neighbourhood types use NParks, URA and LTA data via data.gov.sg, Fly Around SG, SingaRide and OpenStreetMap. <a href="/map/HABITATS.txt" target="_blank">Paths, estimates and sources</a>.</p>
+   <p>Park names and visit points use NParks paths, parks and nature reserves and URA Master Plan 2025 parks via data.gov.sg. <a href="/map/PARKS.txt" target="_blank">Park names and sources</a>.</p>
    <p><a href="/map/CRUMBS.txt" target="_blank">Small street finds</a> follow mapped public footpaths, parks and estate approaches. The items are invented.</p>
    <p>The <a href="/map/FOREST.txt" target="_blank">rainforest trails</a> use NParks paths and amenities, URA reserve boundaries and trees from Fly Around SG. The forest and wildlife are illustrated.</p>
    <p>Roof styles and building uses draw on OpenStreetMap and URA’s Master Plan 2025 Building layer. <a href="/map/SKYLINE.txt" target="_blank">Roof and building data</a>.</p>

@@ -43,6 +43,7 @@ if (!mode) {
     'sentosa',
     'walks',
     'catWalk',
+    'parks',
     'kueh',
     'hoops',
     'football',
@@ -112,6 +113,7 @@ if (
     'sentosa',
     'walks',
     'catWalk',
+    'parks',
     'kueh',
     'hoops',
     'football',
@@ -242,15 +244,17 @@ const rideMode = ['faber', 'sentosa'].includes(mode)
 const query =
   mode === 'walks'
     ? '?walk=macritchie'
-    : mode === 'catWalk'
-      ? '?walk=cats'
-      : mode === 'terrace'
-        ? '?row=Koon+Seng+Road'
-        : rideMode
-          ? '?cable=' + mode
-          : afterSchool
-            ? '?play=' + mode
-            : initialQuery
+    : mode === 'parks'
+      ? '?park=Bishan-Ang+Mo+Kio+Park'
+      : mode === 'catWalk'
+        ? '?walk=cats'
+        : mode === 'terrace'
+          ? '?row=Koon+Seng+Road'
+          : rideMode
+            ? '?cable=' + mode
+            : afterSchool
+              ? '?play=' + mode
+              : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -1155,6 +1159,38 @@ if (rideMode) {
     ride.line.title,
     'touch, pause, arrows, ' + g.count + ' bells, personal best, haul and save isolation passed',
   )
+  process.exit(0)
+}
+if (mode === 'parks') {
+  const g = game!
+  assert(g.outing && !g.countdown && !g.indoors)
+  await step(3)
+  assert.equal($('district').textContent, 'Bishan–Ang Mo Kio Park')
+  key('keydown', 'KeyM')
+  action('Parks')
+  const input = $('atlasSearch')
+  input.value = 'Jurong Lake'
+  input.oninput()
+  assert.equal($('placeMatches').querySelectorAll('button').length, 3)
+  input.value = 'East Coast Park'
+  input.oninput()
+  const result = [...$('placeMatches').querySelectorAll('button')].find((b) =>
+    b.textContent.includes('East Coast Park'),
+  )
+  assert(result)
+  result.click()
+  $('driveLink').click()
+  const link = new URL($('spotLink').value)
+  assert.equal(link.searchParams.get('park'), 'East Coast Park')
+  assert.equal(link.searchParams.size, 1)
+  close()
+  key('keyup', 'KeyM')
+  key('keydown', 'KeyW')
+  await step(50, 40)
+  key('keyup', 'KeyW')
+  assert(g.count >= 2)
+  assert.equal(data.get('sgMarketSave'), existing)
+  console.log('Park name, search, shared path, first pickups and save isolation passed')
   process.exit(0)
 }
 if (mode === 'walks' || mode === 'catWalk') {

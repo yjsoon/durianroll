@@ -6,6 +6,7 @@ import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
+import { findPark } from './parks'
 import { findMall } from './malls'
 import { CableRide, chosenLine } from './cable-ride'
 import { clearViewpoint, readLocation } from './location'
@@ -71,6 +72,9 @@ async function launch() {
   const row =
     !watching && !game.spotting && !here && !route && !postal ? rowVisit(params.get('row')) : undefined
   if (row) here = row
+  const park =
+    !watching && !game.spotting && !here && !route && !postal ? findPark(params.get('park')) : undefined
+  if (park) here = park
   const busRequest = !watching && !game.spotting && !here && !route && !postal && params.has('bus')
   const signRequest =
     !watching && !game.spotting && !here && !route && !postal && !busRequest ? params.get('sign') : null
@@ -98,6 +102,9 @@ async function launch() {
   else if (game.cableRide) {
     el('loadtext').textContent = game.cableRide.session
     el('firstTip').textContent = game.cableRide.intro
+  } else if (park) {
+    el('loadtext').textContent = park.name
+    el('firstTip').textContent = 'Follow the path and pick up the little things on the ground.'
   } else if (game.walk) {
     el('loadtext').textContent = game.walk.site.area + ' · ' + game.walk.site.title
     el('firstTip').textContent = game.walk.site.intro
@@ -200,6 +207,7 @@ async function launch() {
       if (mall) view.tilt = -0.21
       if (game.walk) view.tilt = game.walk.site.pitch
       if (row) view.tilt = row.pitch
+      if (park) view.tilt = 0.165
       if (game.afterSchool?.name === 'kueh') view.tilt = teaPitch
       if (road?.pitch !== undefined) view.tilt = road.pitch
       if (road && game.carriage && !game.countdown && params.get('cruise') === '1') {
@@ -305,6 +313,7 @@ async function launch() {
         'mall',
         'row',
         'walk',
+        'park',
         'road',
         'carriage',
         'cruise',
@@ -334,6 +343,7 @@ async function launch() {
       'mall',
       'row',
       'walk',
+      'park',
       'road',
       'carriage',
       'cruise',
@@ -509,7 +519,7 @@ async function launch() {
         ? road.name
         : home
           ? flatName(home) + ' · ' + home[5]
-          : (row?.name ?? mall?.name ?? 'Shared location · Your saved roll is safe.'),
+          : (row?.name ?? mall?.name ?? park?.name ?? 'Shared location · Your saved roll is safe.'),
     )
   else if (route) hud.notify('Road unavailable. Open the map and choose Roads to search.')
   else if (postal)

@@ -3,6 +3,7 @@ import { holdDelay } from './scramble'
 import { returnBonus } from './second-helping'
 import { neighbourhood, treeName } from './heritage'
 import { spots, canTake, requirement, type Game, type Item } from './game'
+import { parkName } from './parks'
 import { marketLimit, aisle, hallLocal } from './market'
 import { isSite, shortName } from './districts'
 import { inPoly } from './geo'
@@ -73,10 +74,6 @@ export function place(g: Game) {
     if (home?.street) return home.street
   }
   if (!g.sea && g.underBlock) return 'Blk ' + g.underBlock.home[1] + ' · Void deck'
-  // A radius around Jewel spills into residential Tampines and Pasir Ris.
-  // Use the URA subzone for the airport before choosing a street label.
-  if (!g.sea && g.x > 10500 && g.z < -3000 && neighbourhood(g.x, g.z)?.name === 'Changi Airport')
-    return 'Changi Airport'
   if (g.sea) {
     const nearest = g.islands.find(
       (i) =>
@@ -89,7 +86,7 @@ export function place(g: Game) {
     if (!main || !inPoly(g.x, g.z, main.points)) return g.z < -8200 ? 'Straits of Johor' : 'Singapore Strait'
   }
   if (!g.sea && g.port && g.x > -8550 && g.x < -6490 && g.z > 1630 && g.z < 3490) return 'Pasir Panjang'
-  if (g.indoors) return 'Tiong Bahru'
+  if (g.indoors) return 'Tiong Bahru Market'
   if (g.carriage && g.d <= 6.3) {
     const { road, at } = g.carriage
     if (road.link)
@@ -104,7 +101,13 @@ export function place(g: Game) {
   if (g.d < 40) {
     const trail = g.pavements.forest.place(x, z)
     if (trail) return trail
+    const park = parkName(x, z)
+    if (park) return park
   }
+  // A radius around Jewel spills into residential Tampines and Pasir Ris.
+  // Use the URA subzone for the airport before choosing a street label.
+  if (!g.sea && g.x > 10500 && g.z < -3000 && neighbourhood(g.x, g.z)?.name === 'Changi Airport')
+    return 'Changi Airport'
   if (g.traffic && g.d < 55) {
     const point = g.express?.nearest(x, z, 14, (r, at) => r.span(at).grade === 0)
     if (point && Math.abs(point.lateral) < point.road.width(point.at)) return point.road.code
@@ -115,7 +118,10 @@ export function place(g: Game) {
   }
   for (const [s, x1, z1, r] of localNames) if (Math.hypot(x - x1, z - z1) < r) return s
   const zone = neighbourhood(x, z)
-  if (zone) return g.sea || g.d >= 430 || zone.name.length > 24 ? zone.area : zone.name
+  if (zone) {
+    const name = zone.name.replace(/ Subzone$/, '')
+    return g.sea || g.d >= 430 || name.length > 24 ? zone.area : name
+  }
   let dist = Infinity,
     name = 'Singapore'
   for (const [s, u, v] of spots) {

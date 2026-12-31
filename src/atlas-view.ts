@@ -1,3 +1,4 @@
+import { parkVisits } from './parks'
 import { walkNames, walks, type WalkName } from './walks'
 import { teaWays, rowViews, teaPitch } from './row-visits'
 import { blockId, flatName, type Flat } from './housing'
@@ -34,6 +35,7 @@ type Kind =
   | 'monument'
   | 'sign'
   | 'terrace'
+  | 'park'
   | 'walk'
   | 'shop'
   | 'block'
@@ -103,6 +105,7 @@ const colors: Record<Kind, string> = {
   tree: '#3f842b',
   monument: '#954027',
   terrace: '#0e7972',
+  park: '#21804a',
   walk: '#8a4724',
   shop: '#8754ae',
   block: '#c34935',
@@ -224,6 +227,20 @@ function destinations(g: Game): Destination[] {
       pitch,
       words: (title + ' ' + area + ' ' + aliases[walk]).toLowerCase(),
       note: area + ' · ' + task,
+      landing: [x, z],
+    })
+  }
+  for (const { name, x, z, yaw, words } of parkVisits) {
+    pins.push({
+      name,
+      x,
+      z,
+      yaw,
+      words,
+      kind: 'park',
+      pitch: 0.165,
+      note: 'Park path · ' + (neighbourhood(x, z)?.area ?? 'Singapore'),
+      source: govt + 'd_306cc1018cb733346681883ee6d73054/view',
       landing: [x, z],
     })
   }
@@ -773,6 +790,7 @@ export class AtlasView {
         ((t.kind === 'rail' && this.zoom < 4.2) ||
           (t.kind === 'tower' && this.zoom < 11) ||
           (t.kind === 'walk' && this.zoom < 5) ||
+          (t.kind === 'park' && this.zoom < 8) ||
           (t.kind === 'mall' && this.zoom < 19) ||
           (t.kind === 'tree' && this.zoom < 18) ||
           (t.kind === 'monument' && this.zoom < 13))

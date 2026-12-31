@@ -1,0 +1,46 @@
+Durian Roll | Named park paths
+
+Contains information from the following National Parks Board (NParks)
+and Urban Redevelopment Authority (URA) datasets accessed on 31 December
+2026 at data.gov.sg and made available under the terms of the Singapore
+Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+NParks Tracks_New
+https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view
+Save as public_tracks.geojson
+
+NParks Parks and Nature Reserves
+https://data.gov.sg/datasets/d_77d7ec97be83d44f61b85454f844382f/view
+Save as nparks_reserves.geojson
+
+URA Master Plan 2025 SDCP Park layer NEW
+https://data.gov.sg/datasets/d_3fad8acbb848e6a3aad053cc438815da/view
+Save as mp25_parks.geojson
+
+How to rebuild from the project root
+
+Use Python 3.11+ with Shapely 2.1+, NumPy, pyproj and osmium. The checked
+in street pickup files under public/map/crumbs supply the clearance samples.
+See CRUMBS.txt and HABITATS.txt for their inputs and other attributions.
+Run the following with the three source files in one folder.
+
+python -B public/map/build_parks.py INPUT_FOLDER
+python -B public/map/build_parks.py INPUT_FOLDER --check
+npm run test-parks
+
+The script assigns a name only if one NParks name accounts for at least
+69% of the total length of named walking paths in a park parcel and meets
+a minimum length for the area. It uses permanent URA park polygons and
+NParks polygons with matching names. It expands abbreviations, unifies
+zones of the same park, removes service routes, excludes unnamed paths
+and simplifies parcel edges to about two metres. More specific mapped
+forest trails take priority on the location display.
+
+The game has labels for 77 parks and reserves. At 73 of them a fresh
+durian can begin next to a clear group of small items on a mapped path.
+Each start is checked at 60 cm. No surveyed positions of dropped items,
+animals or people are implied. These are game placements. Some parks
+extend beyond the included parcels, and some walking paths have no mapped
+pavement in the game. The links are for play and do not give directions
+or indicate public access, accessibility or opening hours.
