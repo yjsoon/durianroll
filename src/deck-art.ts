@@ -1,20 +1,24 @@
 import { Art, cream, gold, ink, red, white } from './art'
 import { soffit, type VoidDeck, type Pier } from './void-deck'
-import { Color, type BufferGeometry } from 'three'
+import { Color, type BufferGeometry, type Group } from 'three'
 import { crossesBox } from './geo'
+import { liftLobby } from './swarm/lift-lobby'
 
 type Section = { pier: Pier; first: number; last: number; saved?: Uint16Array | Uint32Array }
 export class DeckView {
   private sections: Section[] = []
   private hidden = 0
-  constructor(private offset: number) {}
+  constructor(private offset: number, private lobby?: ReturnType<typeof liftLobby>) {}
   record(pier: Pier, first: number, last: number) {
     this.sections.push({ pier, first: this.offset + first, last: this.offset + last })
   }
   // Keep one draw call per facade on both renderers. Collapse only the
   // affected triangles and restore them as soon as the camera clears.
   reveal(geo: BufferGeometry, x: number, z: number, cx: number, cz: number, d: number) {
-    if (!d && !this.hidden) return
+    if (!d && !this.hidden) {
+      this.lobby?.(x, z, false)
+      return
+    }
     const index = geo.index!
     const array = index.array as Uint16Array | Uint32Array
     const margin = Math.min(d * 0.21, 0.32)
@@ -22,6 +26,7 @@ export class DeckView {
     for (const part of this.sections) {
       const { pier, first, last, saved } = part
       const cut = d > 0 && crossesBox(x, z, cx, cz, pier.x, pier.z, pier.a, pier.w, pier.d, margin)
+      if (pier.lift) this.lobby?.(x, z, !!d && !cut)
       if (cut && !saved) {
         part.saved = array.slice(first, last)
         array.fill(array[first], first, last)
@@ -40,8 +45,8 @@ export class DeckView {
 
 // Decoration shares the building's single buffered geometry and material.
 // Dimensions and positions of the physical columns come from the floor plan.
-export function deckArt(art: Art, plan: VoidDeck, x: number, z: number, accent: number, offset: number) {
-  const view = new DeckView(offset)
+export function deckArt(group: Group, art: Art, plan: VoidDeck, x: number, z: number, accent: number, offset: number) {
+  const view = new DeckView(offset, liftLobby(group, plan, x, z))
   const { home, point, bays, piers } = plan
   const a = home[10]
   const ground = (col: number, u: number, y: number, v: number, w: number, d: number) => {

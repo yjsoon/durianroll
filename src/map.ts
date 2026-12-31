@@ -290,7 +290,7 @@ function architecture(
     if (hdb) details.cyl(0x8fa9b4, 0, h + 2.401, 0, 2.385, 1.974)
   }
   const piers = passage && lowerFloor(g, details, passage, x, z, tint, a.i.length, ring(r))
-  const cover = open && deckArt(details, open, x, z, accent, a.i.length)
+  const cover = open && deckArt(g, details, open, x, z, accent, a.i.length)
   const geo = a.geo(details)
   if (piers) g.userData.revealPiers = piers.reveal.bind(piers, geo)
   if (cover) g.userData.revealDeck = cover.reveal.bind(cover, geo)

@@ -436,7 +436,7 @@ export function estateBlock(
     }
   }
   rooftop(b, p, path, sides, h, id)
-  const cover = open && deckArt(b, open, x, z, accent, walls.i.length)
+  const cover = open && deckArt(g, b, open, x, z, accent, walls.i.length)
   const geo = walls.geo(b)
   const coords = new Float32Array(geo.attributes.position.count * 2)
   coords.set(uv)
