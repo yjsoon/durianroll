@@ -1,0 +1,35 @@
+Durian Roll | Orchard Underground
+
+Rail data © OpenStreetMap contributors, under the Open Database License 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+From Singapore’s MRT in 3D by Satvik Sinha and contributors, network of
+26 December 2026, including the Geofabrik extract of 23 December 2026.
+https://github.com/satviksinha/sg-mrt/blob/535f047ad5ace4607837bb9715a427bff5b31b8d/data/LICENSE.md
+https://raw.githubusercontent.com/satviksinha/sg-mrt/535f047ad5ace4607837bb9715a427bff5b31b8d/data/network.json
+
+Contains information from LTA MRT Station Exit and HDB Property Information
+accessed on 24 December 2026 from data.gov.sg, made available under the
+terms of the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view
+https://data.gov.sg/open-data-licence
+Upstream notice: modified ground heights © DLR e.V. 2010–2014 and
+© Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by
+the European Union and ESA. All rights reserved.
+
+The derived rail database and modifications are available under ODbL 1.0:
+https://github.com/yjsoon/durianroll/blob/swarm/orchard-underground/src/swarm/orchard-underground/rail.ts
+https://github.com/yjsoon/durianroll/blob/swarm/orchard-underground/tools/swarm/orchard-underground/pack.ts
+See /map/MRT.txt, /map/MALLS.txt and /map/CREDITS.txt for the existing street,
+mall and entrance databases, recipes, sources and additional credits.
+
+Visitor references for station levels, destinations and service patterns:
+https://landtransportguru.net/orchard-station/
+https://www.lta.gov.sg/map/mrt/TEL/TE13.html
+https://www.lta.gov.sg/content/ltagov/en/newsroom/2024/9/media-replies/public-transport---keeping-it-convenient--affordable.html
+
+Only Exit 7 and one stop in each direction are playable. Interiors, platform
+lengths, cargo, crowds, timed gates, turnbacks and shuttles are original game
+interpretations. This is not a floor plan, an official timetable or a guide
+for travelling on the MRT.
