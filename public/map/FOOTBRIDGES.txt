@@ -64,3 +64,32 @@ https://en.wikipedia.org/wiki/Jurong_East
 https://www.openstreetmap.org/way/315739150
 https://www.openstreetmap.org/way/41524384
 All meshes and textures are original interpretations.
+
+Bayfront and Olympic Walk
+
+The elevated Helix remains a collectible bridge. Its twelve duplicate
+lines at water level are excluded from the street surface and wake mask.
+The timber edge follows the Marina Reservoir outline and the floating
+pontoon. The three shelter footprints use the existing passage plans.
+Rail segments, palms, benches and the ice cream cart are illustrations.
+
+The reflecting pools beside ArtScience Museum use three adapted outlines,
+trimmed against the model's base and path. Gameplay uses the same rings
+for spray and foam at street level. The raised petals overhang the path.
+The podium has its own contact surface. The glass, trim and sign lettering
+are original interpretations.
+
+Map © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/relation/9542146
+https://www.openstreetmap.org/way/1169523072
+https://www.openstreetmap.org/way/172471575
+https://www.openstreetmap.org/way/172471576
+https://www.openstreetmap.org/way/620580651
+https://www.openstreetmap.org/way/687668442
+https://www.openstreetmap.org/way/827855909
+https://www.openstreetmap.org/way/620580643
+https://github.com/yjsoon/durianroll/blob/main/src/lotus-pools.ts
+https://github.com/yjsoon/durianroll/blob/main/src/promenade.ts
+
+Additional visual reference for the shelter fins and railings
+https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/src/areas/marinabay/east/promenade.ts

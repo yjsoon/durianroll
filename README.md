@@ -37,8 +37,9 @@ Choose **Neighbourhood walks** from Pause or Time trials for seven short, untime
 | `/?walk=orchard` | Grow past 6.24 m in the crowd near Paragon and roll up eight shoppers |
 | `/?walk=dogs` | Meet a corgi and a Singapore Special in Bishan–Ang Mo Kio Park |
 | `/?walk=birds` | Find a rock pigeon and a Javan myna at Bukit Ho Swee |
-| `/?walk=chickens` | Look for the junglefowl hen and rooster in Outram |
-| `/?walk=otters` | Gather four otters by the water at Bayfront |
+| `/?walk=chickens` | Look for the junglefowl hen and rooster in Pearl’s Hill City Park |
+| `/?walk=otters` | Gather four otters along the wooden promenade at Bayfront |
+| `/?at=1.2865917,103.8594863&heading=211.776&d=3.9` | Roll through the lilies towards ArtScience Museum. Try it at 60 cm to bounce off the podium |
 | `/?park=Bishan-Ang+Mo+Kio+Park` | Start small on a park path. The map’s **Parks** filter lists 73 visits. Each has a shareable route link. |
 | `/?park=East+Coast+Park` | Begin at 60 cm on the coast and follow the line of little pickups |
 | `/?park=Singapore+Botanic+Gardens` | Visit the Botanic Gardens in Free Play without touching the market save |
@@ -112,6 +113,17 @@ Choose **Neighbourhood walks** from Pause or Time trials for seven short, untime
 - Open `/?watch=mbs` to watch the same game steered by an input driver. Continue with **Island finale** or use `/?watch=full` for both stages. The replay starts muted, has speed and pause controls and leaves player saves untouched.
 
 ## Places to try
+
+| MacRitchie Nature Trail | Sime Track |
+| --- | --- |
+| ![Long-tailed macaques among the trees on the trail](docs/images/macritchie.webp) | ![A durian facing the steps at Jelutong Tower](docs/images/sime-track.webp) |
+| `?walk=macritchie` | Open the map and jump to Jelutong Tower. The first three winged fruits fit at 60 cm. |
+| **Orchard Road** | **Bishan–Ang Mo Kio Park** |
+| ![The shopping crowd outside Paragon](docs/images/paragon.webp) | ![Two dogs and a small durian among flowering trees](docs/images/dogs.webp) |
+| `?walk=orchard` | `?walk=dogs` |
+| **Olympic Walk** | **ArtScience Museum** |
+| ![Looking along the timber boardwalk towards the Helix Bridge](docs/images/bayfront-otters.webp) | ![A wake trails the durian through the reflecting pool](docs/images/pond.webp) |
+| `?walk=otters` | Turn right from the boardwalk towards the ponds. Keep going to see the glazing under the petals. |
 
 | Shenton Way | Changi Airport |
 | --- | --- |
@@ -195,7 +207,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run paint-rows` | Regenerate the painted shophouse panels and signs. See [font requirements](public/map/ROWS.txt) |
 | `npm run test-courts` | Check 951 hoops, 269 goals, rebound directions, scores, saves and all three outing starts at five update rates |
 | `npm run test-grounds -- --all` | Check estate tiles, geometry, labels, court directions, pickup sizes, slides and nets |
-| `npm run test-visibility` | Test prop and ground rendering during turns, resizing and off-screen motion |
+| `npm run test-visibility` | Test prop and ground rendering during turns, resizing, off-screen motion and repeated instance buffer growth |
 | `npm run test-estates`, `npm run test-estates -- --all` | Window atlas, address panels, camera cutouts and triangle counts on a sample or the full set of block and car park outlines |
 | `npm run test-housing` | All 10,239 block lookups, arrivals, wall bearings, pickup sizes and exceptional height estimates |
 | `npm run audit-decks`, `npm run test-decks` | Entrance clearance, columns, fixtures, lifts, size limits and sample rolls. Use `npm run test-decks -- --all` to steer through every open block. |

@@ -33,4 +33,6 @@ Follow these checks in the playable build after changing the map, movement or mo
 - [x] Keep the title **Durian Roll**, earlier location links, prior saves, the countdown default and Free Play.
 - [x] Keep map credits available in the game and document generated data and rebuild steps.
 - [x] Site 25, `831e357`. Verify manual play, MacRitchie and replay draw calls turn both face and stem, plus the worker, bundled game entry, walks, touch controls, two full playthroughs and all 22 islands. Check the deployed version and access list. The signed-in Site itself still needs a browser check.
-- [ ] Recheck park arrivals and park-specific finds, plus the traffic and wildlife encounters after adding scenery.
+- [x] Site 26, `342ace2`. Roll forward from the 73 park starts, pick up the new finds and compare the five park tree silhouettes after a reload. Check wildlife starts and both bus directions. Run `npm run test-parks`, `npm run test-park-canopy`, `npm run test-walks` and `npm run test-turns`.
+- [x] Revisit all 486 starts and 532 map jumps. Keep earlier IDs stable. At Jelutong Tower, face the tower from Sime Track and collect three windfalls. `d8a9b56`.
+- [x] At Bayfront, check all four otters before reaching the jetty. Roll through each pond in both directions. Cross the water underneath the Helix and check that the wake continues. Confirm the low podium can stop a small fruit and support a large one. `bb867ed`, `660ccc8`, `5eee877`.
