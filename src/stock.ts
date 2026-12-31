@@ -211,15 +211,19 @@ export function opening() {
     [34, 54.2, 16.4, Math.PI / 2],
   ])
     put(k, f, r, y)
-  for (const [j, side] of [-5, 24, 59, 80].entries()) {
-    const cat = put(communityCats[j], side, -4.84)
-    cat.motion = motor(
-      pathFor([world(side, -4.84), world(side + 6.85, -5.28)]),
-      0.45,
-      j * 0.91,
-      0.44 * cat.s,
-      true,
-    )
+  // Patrol the clear strips between bays and the stall displays. Keep
+  // the existing four stock IDs intact for returning players.
+  function patrolCat(cat: Item, start: number, end: number, r: number, phase: number) {
+    cat.motion = motor(pathFor([world(start, r), world(end, r)]), 0.45, phase, 0.44 * cat.s, true)
+    cat.motion.foraging = phase + 0.35
+  }
+  for (const [j, [start, end, r]] of [
+    [-6.8, -1.5, -4.84],
+    [24.25, 31.84, -5.73],
+    [55.1, 60.04, -4.74],
+    [78.1, 85.29, -5.72],
+  ].entries()) {
+    patrolCat(put(communityCats[j], start, r), start, end, r, j * 0.91)
   }
   for (let i = 0; i < 4; i++) {
     // Mynas and pigeons forage opposite the market. Otter families
@@ -387,5 +391,9 @@ export function opening() {
     const q = world(f, r)
     p.push(makeProp('produce/' + i, k, q.x, q.z, theta + angle))
   }
+  const seal = world(13.11, -5.68)
+  const cat = makeProp('marketcat/seal', communityCats[4], seal.x, seal.z)
+  patrolCat(cat, 13.11, 19.87, -5.68, 2.16)
+  p.push(cat)
   return p
 }
