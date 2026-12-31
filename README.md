@@ -10,7 +10,7 @@ The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km.
 
 [Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md) · [Playtest checklist](docs/playtest-checklist.md)
 
-The [twenty team projects](docs/twenty-teams.md) are integrated into the game. See the [integration checkpoint](https://github.com/yjsoon/durianroll/commit/72a340aee4ffc42cc30f81b549a27c3d0de8803b), [results of the earlier ten projects](docs/swarm-results.md) and [first expeditions](docs/expeditions.md). Each project's folder in [tools/swarm](tools/swarm) includes its original brief or notes and test instructions. The integration patches in those folders are historical. Main already includes the changes.
+The [team index](docs/team-index.md) points to the code and focused tests for all 135 integrated branches. The [first three](docs/expeditions.md), [next ten](docs/swarm-results.md) and [next twenty](docs/twenty-teams.md) also have their original expedition notes. Treat old patch files as historical references.
 
 Open [durianroll.tk.sg](https://durianroll.tk.sg/) on your phone and choose **Add to Home Screen** in the browser’s menu. On iPhone, use the Share menu. Some launchers let you press and hold the icon for the Night Lap, Free Play or the full replay. An internet connection is required to load the game and stream new places. Progress is local to the browser or installed app.
 
@@ -313,7 +313,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-lap-city`, `npm run test-lap-road`, `npm run test-lap-paddock` | Check the race geometry, visibility, lamps and starting grid |
 | `npm run test-bay-lights`, `npm run test-night-memory`, `npm run test-lap-weekend` | Check the everyday night scene, its memory budget and the pit straight |
 | `npm run test-trip-rescue`, `npm run test-trip-quota` | Check all the loading screens, network recovery and trips under storage pressure |
-| `npm run test-links` | Check the shared preview, PDF, home screen icons and launch shortcuts. Use `node tools/check-links.mjs dist` after a build |
+| `npm run check-release` | Build and check the market, all 16 trips, the map worker and the public links locally. See [Cloudflare releases](docs/cloudflare.md) for publication and live verification |
+| `npm run test-links` | Check the share preview, PDF, home screen icons and launch shortcuts. Use `node tools/check-links.mjs dist` after a build |
 | `npm run test-bundle` | After `npm run build`, boot the actual game and all sixteen day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
 | `npm run test-trips` | Check the stamp book filters, all sixteen source launches, room or road inputs, pause, exit and save isolation |
 | `npm run test-skyville`, `npm run test-tekka`, `npm run test-supertrees` | Door contacts across floors, deliveries and shutter timing, paths above and below the deck |

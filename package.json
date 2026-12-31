@@ -23,6 +23,7 @@
     "test-passages": "node --import tsx passage-test.ts",
     "test-malls": "node --import tsx mall-test.ts",
     "test-links": "node tools/check-links.mjs",
+    "check-release": "npm run build && node tools/check-links.mjs dist && npm run test-worker && npm test && npm run test-bundle",
     "test-worker": "node --import tsx worker-test.ts",
     "test-fleet": "node --import tsx fleet-test.ts",
     "test-buses": "node --import tsx bus-test.ts",
