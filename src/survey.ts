@@ -11,6 +11,7 @@ import { Art, mat, white } from './art'
 import { forecourts } from './layby'
 import { lanes, arrows } from './markings'
 import adjustments from './kerb-shifts.json'
+import paintMask from './paint-mask.json'
 import { offsetLine, type Pt } from './geo'
 import type { Game } from './game'
 
@@ -69,6 +70,7 @@ function strip(a: Art, c: number, x: number, z: number, u: number, v: number, y:
   a.i.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
 }
 const corrections: Record<string, number[][]> = adjustments
+const clipped: Record<string, { lane: Record<number, number[][]>; arrow: number[] }> = paintMask
 
 export function kerbStroke(line: number[], cm: number) {
   if (!cm) return line
@@ -391,11 +393,20 @@ class SurveyTile {
     for (const p of data.link) span(p, (a) => fill(a, [p], 0xe6dbc8, 0.042))
     const shifts = new Map<number, number>()
     for (const [i, cm] of corrections[key] ?? []) shifts.set(i, cm)
+    // Some surveys have paint but no visible roadway, e.g. a yellow
+    // turning loop in Outram. Keep the source indices and traffic intact.
+    const mask = clipped[key]
     for (const [i, [c, ...p]] of data.lane.entries()) {
-      const cm = shifts.get(i) ?? 0
-      span(p, (a) => paint(a, kerbStroke(p, cm), c))
+      const parts = mask?.lane[i]
+      if (parts) {
+        for (const line of parts) span(line, (a) => paint(a, line, c))
+      } else {
+        const cm = shifts.get(i) ?? 0
+        span(p, (a) => paint(a, kerbStroke(p, cm), c))
+      }
     }
-    for (const [x, z, heading, c] of data.arrow) group(x, z, (a) => arrow(a, x, z, heading, c))
+    for (const [i, [x, z, heading, c]] of data.arrow.entries())
+      if (!mask?.arrow.includes(i)) group(x, z, (a) => arrow(a, x, z, heading, c))
     for (const p of data.foot)
       span(p, (a) => {
         for (let j = 2; j < p.length; j += 2)

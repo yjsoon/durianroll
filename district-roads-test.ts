@@ -8,6 +8,10 @@ import { DistrictRoads } from './src/district-roads'
 import { Game, type Chunk } from './src/game'
 import { LiteRenderer } from './src/lite'
 import { Relief } from './src/relief'
+import { lineLength, segDist, type Pt } from './src/geo'
+import { Survey, type SurveyData } from './src/survey'
+import paintMask from './src/paint-mask.json'
+import shifts from './src/kerb-shifts.json'
 const read = (id: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + id + '.bin')).toString())
 Object.assign(globalThis, {
   document: { createElement: () => Object.assign(createCanvas(8, 8), { style: {} }) },
@@ -98,3 +102,60 @@ roads.update(g)
 roads.select(cam)
 assert(!roads.mesh.visible)
 console.log(pieces, 'road segments verified across all scale transitions,', marked, 'marked pixels')
+
+// Rebuilt lane fragments follow the original axes, preserve the indices
+// and never compete with independently verified kerb corrections.
+const path = (line: number[]) => {
+  const p: Pt[] = []
+  for (let i = 0; i < line.length; i += 2) p.push([line[i], line[i + 1]])
+  return p
+}
+let clipped = 0,
+  removed = 0,
+  arrows = 0
+for (const [key, tile] of Object.entries(paintMask)) {
+  const data: SurveyData = read('streets/' + key)
+  const corrected = new Set((shifts[key as keyof typeof shifts] ?? []).map(([i]) => i))
+  for (const i of tile.arrow) {
+    assert(data.arrow[i])
+    arrows++
+  }
+  for (const [i, paths] of Object.entries<number[][]>(tile.lane)) {
+    assert(!corrected.has(+i))
+    const [, ...axis] = data.lane[+i]
+    const source = path(axis)
+    let kept = 0
+    for (const p of paths) {
+      assert(p.length >= 4 && p.length % 2 === 0)
+      const points = path(p)
+      for (const [x, z] of points)
+        assert(source.some((pt, j) => j && segDist(x, z, source[j - 1], pt) < 0.01))
+      kept += lineLength(points)
+    }
+    assert(kept < lineLength(source))
+    if (kept) clipped++
+    else removed++
+  }
+}
+assert.deepEqual([clipped, removed, arrows], [32, 144, 44])
+// Outram, 52 s into the recorded roll. The loop and two arrows
+// should disappear while the kerbs and yellow lines on the road remain.
+g.x = -2085
+g.z = 135
+g.d = 50
+g.sea = false
+const survey = new Survey(g)
+survey.add('-2_0', read('streets/-2_0'))
+survey.update()
+let outside = 0
+survey.root.traverseVisible((m) => {
+  if (!(m instanceof T.Mesh)) return
+  const p = m.geometry.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    if (Math.min(Math.abs(p.getY(i) - 0.031), Math.abs(p.getY(i) - 0.035)) > 0.0001) continue
+    assert(Math.abs(p.getX(i) + 2085) > 18 || Math.abs(p.getZ(i) - 135) > 9)
+    outside++
+  }
+})
+assert(outside > 100)
+console.log(clipped, 'trimmed paths,', removed, 'stray markings and', arrows, 'arrows omitted')

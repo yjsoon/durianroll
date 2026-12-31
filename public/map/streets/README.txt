@@ -80,3 +80,29 @@ samples still in conflict. The data has 12,115 accepted corrections on
 and 2,219 after the correction. The tests cover this adjusted subset.
 Ambiguous paint geometry remains unchanged. Use --check to repeat
 the probe comparison and validate the generated table.
+
+Stray road paint
+Run python public/map/build_paint_mask.py after generating the base,
+street, grounds, expressway and wildlife bridge layers. Requires Python
+3.10+, NumPy and Shapely 2.1+. Append --check to verify the table.
+
+src/paint-mask.json is a rendering filter. Its arrow indices and empty
+lane lists suppress features with no nearby roadway in the game. Other
+lane entries contain short portions of the original lines to keep. All
+indices are zero-based within the current street tile. The tile records,
+signals, kerb corrections, traffic and pickup placement remain unchanged.
+
+The test includes neighbouring tiles, checks road widths, asphalt, kerbs,
+railings, crossings, parking, cycle paths and separately drawn flyovers.
+It looks for gaps over 10 m, including intermediate probes on long lines.
+On lines with both supported and unsupported spans, it samples every
+0.25 m or less and trims the whole excursion back to a 2 m margin.
+Seven long A4 dotted lines forming a rectangle across several Tampines
+blocks are also omitted. This is a conservative visual adjustment based
+on the map layers available in the game. It cannot determine road works,
+opening dates or the presence of paint on the actual road.
+
+This version checks 417,196 lane lines and 107,783 arrows on 193 tiles,
+omits 144 lines and 44 arrows and trims 32 further lines. To check the
+fragment positions and the rendered park at Outram, run
+node --import tsx district-roads-test.ts from the project root.

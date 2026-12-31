@@ -5,6 +5,14 @@ https://github.com/yjsoon/durianroll/raw/main/src/kerb-shifts.json
 The converter and verification mode are in /map/build_yellow.py.
 See streets/README.txt for the checks and limitations.
 
+The adapted paint table is available under ODbL 1.0 at
+https://github.com/yjsoon/durianroll/raw/main/src/paint-mask.json
+The converter and verification mode are in /map/build_paint_mask.py.
+In addition to these street surveys, it checks the base road widths,
+cycle paths, parking areas and separate through roads. See ../CREDITS.txt,
+../GROUNDS.txt, ../ECOLINKS.txt and ../EXPRESSWAYS.txt for the source
+snapshots, modifications, links and additional terms.
+
 Contains information from the Land Transport Authority (LTA) DataMall
 geospatial datasets, September 2026, made available under the Singapore
 Open Data Licence. No government agency endorses this project.
