@@ -19,6 +19,7 @@ import { markDemoReturn } from './swarm/return-ticket'
 import { announce } from './swarm/quota-rescue'
 import { depart, holdDeparture, routeQuota } from './swarm/trip-quota'
 import { guardRoll, keepGuide, progress } from './swarm/parallel-save'
+import { direct } from './swarm/landing'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
@@ -237,7 +238,7 @@ async function launch() {
       game.outing = true
       view.arrive()
     }
-  } else await map.init(network)
+  } else await map.init(network, interior ? undefined : direct(here, data.chunks))
   if (!game.port) game.portRun = undefined
   if (game.spotting) {
     game.d = view.d = planeHunt.diameter

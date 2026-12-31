@@ -1,6 +1,6 @@
 # Landing
 
-A start that is known before the map loads now waits for its own street tile. Little India no longer downloads the two Tiong Bahru market tiles first. Apply [`integrate.patch`](integrate.patch) from the repository root; this branch leaves `src/map.ts` and `src/main.ts` untouched.
+A start that is known before the map loads now waits for its own street tile. Little India no longer downloads the two Tiong Bahru market tiles first. The direct start is wired into the map and entry point on main.
 
 ## Provenance
 
@@ -33,11 +33,10 @@ Offline load time on a two-vCPU orb fell from 1.2–1.5 s to 0.9–1.2 s for Tek
 ## Verification
 
 ```sh
-node --import tsx tools/swarm/landing/test.ts
-git apply --check tools/swarm/landing/integrate.patch
+npm run test-landing
 ```
 
-The test needs no browser, network or server and takes about 30 s. It checks which starts go direct, then runs the real `IslandMap`, `Game` and `View` from disk in fresh processes for Tekka, trick lines and a Katong link, once with the home load and once direct. For each pair it asserts that the direct run adds no file, reads no home tile, and produces the same arrival pose, item list, visible meshes, ten-second roll and pickups (12 at the Tekka stalls). On this branch it wires the direct start onto the map instance; after the patch it calls `init(network, away)` itself. Both modes pass with identical numbers.
+The test needs no browser, network or server and takes about 30 s. It checks which starts go direct, then runs the real `IslandMap`, `Game` and `View` from disk in fresh processes for Tekka, trick lines and a Katong link, once with the home load and once direct. For each pair it asserts that the direct run adds no file, reads no home tile, and produces the same arrival pose, item list, visible meshes, ten-second roll and pickups (12 at the Tekka stalls). The test calls `init(network, away)` on the checkout in both cases. Child processes send their results back over IPC to avoid truncating large JSON messages.
 
 With the patch applied: `npm run build`, `npm test`, and the Tekka, trips, load, travel, location, walks, trick-lines, soundwalk, orchard and market suites pass.
 

@@ -40,6 +40,7 @@ import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
 import { AerialCity, type Forest } from './aerial'
 import { scaleBridge } from './swarm/scale-bridge'
+import { home, type Landing } from './swarm/landing'
 import * as T from 'three'
 import { signGeometry, streetPlates, warmSignAtlas } from './signs'
 import { lettering } from './road-paint'
@@ -822,7 +823,7 @@ export class IslandMap {
     this.ready = true
     return scene
   }
-  async init(network?: Network) {
+  async init(network?: Network, away?: Landing) {
     void load<{ h: number[][] }>('relief')
       .then((data) => {
         this.relief = new Relief(data.h, this.game.trail)
@@ -845,9 +846,12 @@ export class IslandMap {
       load<HarbourData>('harbour').catch(() => undefined),
       load<Streetscape>('rows').catch(() => undefined),
       load<import('./bus-path').TurnAtlas>('turns').catch(() => undefined),
-      this.request('-2_0'),
-      this.request('-2_-1'),
-      this.prepareBeach(this.game.x, this.game.z),
+      // A direct arrival waits for its own tile, not the market's two.
+      Promise.all(
+        away
+          ? [this.request(away.key, true, away.x, away.z)]
+          : [...home.map((key) => this.request(key)), this.prepareBeach(this.game.x, this.game.z)],
+      ),
     ])
     if (port) {
       this.game.port = new Harbour(port)
@@ -943,7 +947,9 @@ export class IslandMap {
       this.game.footbridges = fitFootbridges(this.game.express, this.game.traffic)
     }
     this.game.gantries = placeGantries(this.game.traffic, this.game.express)
-    this.update(0)
+    // jump() paints a direct arrival. Painting the market first would
+    // stream its tiles in the background.
+    if (!away) this.update(0)
     this.ready = true
   }
   // A postcode's landing point can lie over the chunk boundary from
