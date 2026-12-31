@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Vite page: /tools/swarm/race-snacks/gl.html?view=close|track&t=0.9&turn=0&w=1200&h=720, or &play to spin. Sets window.result. -->
+<meta charset="utf-8" />
+<title>Race snacks in WebGL</title>
+<style>
+  body { margin: 0; background: #101d3d; }
+</style>
+<script type="module">
+  import * as T from 'three'
+  import { glint } from '/src/swarm/race-snacks/index.ts'
+  import { stage } from './scene.ts'
+  const q = new URLSearchParams(location.search)
+  const w = +(q.get('w') ?? 1200),
+    h = +(q.get('h') ?? 720)
+  const { scene, camera, snacks, aim } = stage(q.get('view') ?? 'close', +(q.get('turn') ?? 0))
+  const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  r.setPixelRatio(devicePixelRatio)
+  r.setSize(w, h)
+  document.body.append(r.domElement)
+  aim(w / h)
+  const count = () => {
+    r.render(scene, camera)
+    return [r.info.render.calls, r.info.render.triangles]
+  }
+  for (const m of snacks) m.visible = false
+  const empty = count()
+  for (const m of snacks) m.visible = true
+  glint(+(q.get('t') ?? 0.9), q.has('steady'))
+  const all = count()
+  window.result = { snacks: snacks.length, calls: all[0] - empty[0], triangles: all[1] - empty[1], geometries: r.info.memory.geometries, glError: r.getContext().getError() }
+  if (q.has('play'))
+    r.setAnimationLoop((ms) => {
+      glint(ms / 1000)
+      for (const m of snacks) m.rotation.y = ms / 1100
+      r.render(scene, camera)
+    })
+</script>
