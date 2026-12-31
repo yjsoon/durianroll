@@ -1,0 +1,38 @@
+diff --git a/src/hall.ts b/src/hall.ts
+index 111fbe3..05030e0 100644
+--- a/src/hall.ts
++++ b/src/hall.ts
+@@ -1,5 +1,6 @@
+ import { MarketBoards } from './market-boards'
+ import { bayU } from './swarm/wok-hei/service'
++import { counterware } from './swarm/hawker-glass'
+ import { counter, Servings, work } from './swarm/wok-hei/stalls'
+ import { Markers } from './swarm/chope-chain/markers'
+ import { menus } from './menus'
+@@ -158,6 +159,8 @@ function stall(i: number, servers: T.BufferGeometry[]) {
+   }
+   a.box(0x226853, -1.386, 1.568, 0.045, 0.383, 0.451, 0.045)
+   label(g, 'A', -1.386, 1.568, 0.071, 0.341, 0.411, '#2a8961', '#ffffff')
++  const ware = counterware(i)
++  if (ware) a.add(ware, 0xffffff, 0, 0, 0)
+   const fine = a.mesh(false)
+   fine.name = 'fine'
+   const b = new Art()
+diff --git a/src/swarm/wok-hei/stalls.ts b/src/swarm/wok-hei/stalls.ts
+index 03e6d15..0f94bdc 100644
+--- a/src/swarm/wok-hei/stalls.ts
++++ b/src/swarm/wok-hei/stalls.ts
+@@ -18,12 +18,7 @@ export function counter(a: Art) {
+     a.add(gem, 0x76a51a, 1.38 + 0.113 * s, 0.18, 0.31, 0.111)
+     a.add(gem, 0xaabd21, 1.38 + 0.063 * s, 0.20, 0.199, 0.095)
+   }
+-  // Rice moulds in the display case, and the dark pot of chai poh by the ladle.
+-  for (let n = 0; n < 8; n++) {
+-    const x = 0.59 + 0.15 * n
+-    a.cyl(steel, x, 1.066, -0.14, 0.135, 0.069)
+-    a.cyl(white, x, 1.108, -0.14, 0.115, 0.026)
+-  }
++  // The dark pot of chai poh by the ladle. hawker-glass fills the case.
+   a.cyl(ink, 0.087, 1.035, -0.29, 0.35, 0.157)
+   a.cyl(steel, 0.087, 1.112, -0.29, 0.372, 0.025)
+   a.cyl(0x89380f, 0.087, 1.128, -0.29, 0.323, 0.013)
