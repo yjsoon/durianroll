@@ -95,6 +95,10 @@ if (!mode || mode === '--trips') {
     'streetBoard',
     'electric',
     'replay',
+    'train',
+    'lunch',
+    'rank',
+    'troop',
     'shenton',
     'bugis',
     'deck',
@@ -149,6 +153,10 @@ const existing = JSON.stringify({
 if (
   [
     'replay',
+    'train',
+    'lunch',
+    'rank',
+    'troop',
     'shenton',
     'bugis',
     'deck',
@@ -287,6 +295,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
   }
   return ctx
 } as any
+const shortRide = ['train', 'lunch', 'rank', 'troop'].includes(mode)
 const initialQuery =
   mode === 'streetBoard'
     ? '?sign=Sennett+Ave'
@@ -300,8 +309,8 @@ const initialQuery =
             ? '?road=PIE+Exit+12+Tuas&cruise=1&exit=1'
             : mode === 'roads'
               ? '?road=PIE'
-              : mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis'
-                ? '?watch=' + mode
+              : shortRide || mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis'
+                ? '?watch=' + mode + (mode === 'lunch' ? '&save=street' : '')
                 : mode === 'postal'
                   ? '?postal=521619'
                   : mode === 'wrongPostal'
@@ -347,7 +356,7 @@ const location = {
     changed = 'replay'
   },
 }
-if (tripMode)
+if (tripMode || shortRide)
   Object.assign(globalThis, {
     history: {
       replaceState(_: unknown, __: unknown, s: string) {
@@ -356,6 +365,10 @@ if (tripMode)
       },
     },
   })
+if (shortRide) {
+  Object.assign(window, { history })
+  data.set('sgSave', existing)
+}
 const touchTrip = ['mandai-wings', 'southern-ferry', 'kallang-wave'].includes(mode)
 const matchMedia = (query = '') => ({
   matches: touchTrip && /pointer:\s*coarse/.test(query),
@@ -2207,6 +2220,54 @@ if (mode === 'freeRoll' || mode === 'onCourse') {
   for (const name of ['Marina Bay Sands', 'Kopi peng', 'Pulau Ubin', 'Singapore']) assert(guide[name], name)
   assert(!data.has('sgMarketSave'), 'winning should close the finished save')
 }
+if (shortRide) {
+  assert(!$('replay').hidden && $('location').hasAttribute('disabled'))
+  await step(14)
+  const g = game!
+  assert(g.outing && !g.countdown && !g.quick)
+  const start = [g.streetTime, g.count]
+  $('pause').click()
+  await step(11)
+  assert.deepEqual([g.streetTime, g.count], start)
+  $('speed').click()
+  $('pause').click()
+  await step(mode === 'lunch' ? 45 : 162)
+  if (mode === 'lunch') {
+    assert.match($('stamp').textContent, /Tiong Bahru/)
+    const thumb = { clientX: 74, clientY: 185, pointerId: 42, pointerType: 'touch' }
+    $('view').onpointerdown(thumb)
+    $('view').onpointermove({ ...thumb, clientY: 101 })
+    assert(!$('stick').hidden)
+    await step(14)
+    $('view').onlostpointercapture(thumb)
+  } else {
+    assert.equal($('stamp').textContent, 'Your turn!')
+    if (mode === 'train') assert.equal([...g.taken].filter((s) => s.startsWith('mC:EW12:12:')).length, 6)
+    if (mode === 'troop') {
+      assert(g.taken.has('wild-encounters/windfall'))
+      assert([...g.taken].filter((s) => s.startsWith('troop/')).length >= 3)
+    }
+    assert(!data.has('sgGuide'))
+    if (mode === 'rank') key('keydown', 'ArrowUp')
+    else $('playNow').click()
+  }
+  assert($('replay').hidden && !$('pace').hidden)
+  assert(!location.search.includes('watch') && location.search.includes('at='))
+  assert.equal(location.search.includes('save=street'), mode === 'lunch')
+  const before = g.elapsed
+  key('keydown', 'KeyW')
+  await step(22)
+  key('keyup', 'KeyW')
+  key('keyup', 'ArrowUp')
+  assert(g.elapsed > before, 'manual input after ' + mode)
+  $('pause').click()
+  action('Back to my roll')
+  assert(!changed.includes('watch') && !changed.includes('at='))
+  assert.equal(changed.includes('save=street'), mode === 'lunch')
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert.equal(data.get('sgSave'), existing)
+  console.log(mode, 'manual takeover and both save slots checked', g.count)
+}
 if (mode === 'ferry' || mode === 'shenton' || mode === 'deck' || mode === 'bugis') {
   const g = game!
   assert(g.outing && !g.quick && !g.countdown && !g.indoors)
@@ -2311,6 +2372,18 @@ if (mode === 'restore') {
   key('keyup', 'KeyW')
   assert(game!.elapsed > 3 && game!.count > 15)
   $('pause').click()
+  action('Watch & play')
+  assert.equal($('menu').querySelectorAll('.ride-card').length, 8)
+  const images = Array.from($('menu').querySelectorAll('.ride-card img')) as HTMLImageElement[]
+  assert.equal(images.length, 8)
+  for (const img of images) {
+    const path = img.getAttribute('src')!
+    assert.match(path, /^\/rides\/[a-z]+\.webp$/)
+    assert(readFileSync('public' + path).length > 512)
+  }
+  action('Back')
+  assert.match($('menu').textContent, /Take five/)
+  action('Watch & play')
   action('Watch the MBS run')
   assert(changed.includes('watch=mbs'))
 }

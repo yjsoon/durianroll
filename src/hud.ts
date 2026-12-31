@@ -2,6 +2,7 @@ import { cableLines } from './ropeway'
 import { trainCaption } from './swarm/mrt-snake/rail'
 import { pastries, giftBox } from './kueh'
 import { trips, visited } from './day-trips'
+import { streetTours, stops as tourStops } from './street-tour'
 import { walkKey, walks, walkNames } from './walks'
 import { specs } from './props'
 import { walkingLimit } from './rows'
@@ -1285,7 +1286,7 @@ export class Hud {
     this.museum = undefined
     let mount = () => {}
     this.dialog.classList.toggle('map-open', which === 'map')
-    this.dialog.classList.toggle('trips-open', which === 'trips')
+    this.dialog.classList.toggle('trips-open', which === 'trips' || which === 'tours')
     if (which === 'trips') this.tripsFrom = this.panel || 'pause'
     if (which === 'walks') this.walksFrom = this.panel || 'pause'
     this.panel = which
@@ -1322,6 +1323,13 @@ export class Hud {
           ' stamps</span>',
         () => this.show('trips'),
         'split day-trips',
+      )
+    const tours = streetTours.filter((id) => id !== 'ferry' || g.port)
+    const shortcuts = () =>
+      action(
+        '<b>Watch &amp; play</b><span>' + tours.length + ' short rides</span>',
+        () => this.show('tours'),
+        'split',
       )
     const stroll = () =>
       action(
@@ -1481,7 +1489,7 @@ export class Hud {
               )
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
    <p>${goal}</p>
-   ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() : ''}${mode}
+   ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() + shortcuts() : ''}${mode}
    ${
      !g.trial && !g.spotting && !g.outing && !g.sea
        ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {
@@ -1503,7 +1511,9 @@ export class Hud {
    <p>Try Map → Roads. Search ERP to roll under a gantry for free or collect it later. On an expressway, viaduct or tunnel, tap Cruise to follow the road at up to 3.9 m diameter. Steer to either side. Tap an exit to follow the ramp, or tap it again to stay on the main road.</p>
    <p>Roll over things up to a quarter of your diameter. On the radar, gold dots show pickups. The dashed line suggests a Countdown route. A map pin takes priority. Boost against a low roof to climb it.</p>
    ${g.trial || g.spotting ? '' : '<p>Countdown gives you four minutes from the first move. Free Play counts up and grows more slowly. Tap the clock or press F to switch and keep your haul. Take Marina Bay Sands at 1.36 km and grow to 1.6 km to head out to sea.</p>'}
+   <p>Chope a seat with tissues. Pair a curry puff with kopi or bandung, or kaya toast with sugarcane. Pass the tray return rack for bonus points.</p>
    <p>Clip a seat or table while small and a drink can fly off. Steer toward the ring to catch it for 180 points before it hits the floor.</p>
+   <p>Pin up to three things in Collection to make a postcard. Tap Track beside a landmark you can collect to put it on the compass.</p>
    <p>Double back when the thing you bumped turns gold. You get 250 extra points for coming back in time. Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
    </details>
    ${
@@ -1540,13 +1550,7 @@ export class Hud {
        : school() +
          cableMenu() +
          planeHunt() +
-         portHunt() +
-         (g.port ? action('Follow a ferry · 24s', () => this.switchMode('ferry')) : '') +
-         action('Watch the whole roll', () => this.switchMode('full')) +
-         action('Watch the MBS run', () => this.switchMode('watch')) +
-         action('Shenton Way · 24s', () => this.switchMode('shenton')) +
-         action('Bugis · 22s', () => this.switchMode('bugis')) +
-         action('Void deck · 18s', () => this.switchMode('deck'))
+         portHunt()
    }
    ${g.outing && !g.afterSchool && !g.walk ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
    ${!g.outing && !g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
@@ -1565,6 +1569,36 @@ export class Hud {
         '</p>' +
         action('Keep rolling', resume, 'primary') +
         action(which === 'end' ? 'Back to free roll' : 'Restart roll', fresh)
+    } else if (which === 'tours') {
+      title = 'Watch &amp; play'
+      body =
+        '<p class="trip-tally">Start steering to take over a short ride. Your own roll stays saved.</p>' +
+        '<div class="ride-grid">' +
+        tours
+          .map((id) => {
+            const [place, name, tip, seconds] = tourStops[id]
+            return action(
+              '<img loading="lazy" width="432" height="288" alt="" src="/rides/' +
+                id +
+                '.webp"><span class="day-name"><span>' +
+                place +
+                ' · ' +
+                seconds +
+                ' s</span><b>' +
+                name +
+                '</b><small>' +
+                tip +
+                '</small></span>',
+              () => this.switchMode(id),
+              'ride-card',
+            )
+          })
+          .join('') +
+        '</div><div class="long-rides">' +
+        action('Watch the whole roll', () => this.switchMode('full'), 'primary') +
+        action('Watch the MBS run', () => this.switchMode('watch')) +
+        '</div>' +
+        action('Back', () => this.show('pause'), 'plain')
     } else if (which === 'trips') {
       const from = this.tripsFrom
       title = 'Day trips'

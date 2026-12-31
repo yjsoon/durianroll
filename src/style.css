@@ -2315,3 +2315,63 @@ button.trip-card {
   .day-name b { font-size: 18px }
   .day-name small { font-size: 13px }
 }
+
+/* Small playable street scenes. Load only when the replay picker opens. */
+.ride-grid,
+.long-rides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+}
+.ride-grid {
+  margin-top: 16px;
+}
+.long-rides {
+  margin: 20px 0 0;
+}
+.long-rides button,
+button.ride-card {
+  margin: 0;
+}
+button.ride-card {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #fffdf8;
+  border-radius: 17px;
+  text-align: left;
+}
+.ride-card img {
+  width: 100%;
+  height: 100%;
+  min-height: 102px;
+  border-right: 2px solid var(--navy);
+  object-fit: cover;
+  background: #cff2e6;
+}
+.ride-card .day-name {
+  align-self: center;
+  padding: 9px 12px;
+}
+.ride-card .day-name b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+.ride-card .day-name b::before {
+  content: '';
+  border: 6px solid transparent;
+  border-left: 9px solid #147366;
+  border-right-width: 0;
+}
+@media (max-width: 440px) {
+  .ride-card .day-name { padding: 8px 10px }
+  .ride-card .day-name b { font-size: 18px }
+  .ride-card .day-name small { font-size: 13px }
+  button.ride-card { grid-template-columns: 31% 1fr }
+  .long-rides { gap: 10px }
+}

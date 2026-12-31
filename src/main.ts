@@ -23,7 +23,7 @@ import { load, IslandMap } from './map'
 import { clamp } from './geo'
 import type { Network } from './traffic'
 import { isSite } from './districts'
-import { streetStarts, type StreetName } from './street-tour'
+import { streetStarts, isStreetTour, stops } from './street-tour'
 import { findArrival, stopView } from './bus-stops'
 import { Watch } from './watch'
 setup()
@@ -60,8 +60,7 @@ async function launch() {
   const rally = visitor === 'junction-rally' ? await import('./swarm/junction-rally') : undefined
   rally?.prepare(requested)
   const film = requested.get('watch')
-  let tour: StreetName | undefined =
-    film === 'shenton' || film === 'deck' || film === 'bugis' || film === 'ferry' ? film : undefined
+  let tour = isStreetTour(film) ? film : undefined
   const params = tour ? new URLSearchParams(streetStarts[tour]) : requested
   const preference = params.get('pace') ?? saves.getItem('sgPace')
   const full = params.get('watch') === 'full'
@@ -151,7 +150,7 @@ async function launch() {
       : (params.get('trial') ?? session.getItem('sgTrial'))
   // The first street edition saved a position on the old ground plane.
   // Keep it available as its own slot while new games start upstairs.
-  const streetSlot = params.get('save') === 'street'
+  const streetSlot = requested.get('save') === 'street'
   const slot = streetSlot ? 'sgSave' : 'sgMarketSave'
   if (trial !== null) game.trial = trials[Number(trial)]
   game.countdown =
@@ -162,7 +161,7 @@ async function launch() {
     steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
   if (game.trial) game.ghost = new TrialGhost(game.trial)
   const guide: Record<string, boolean> = readCollection()
-  if (tour) el('firstTip').textContent = 'Watch the short route, then take over any time.'
+  if (tour) el('firstTip').textContent = stops[tour][2] + ' Take over any time.'
   else if (watching)
     el('firstTip').textContent = 'Watch the durian roll from Tiong Bahru to Marina Bay Sands.'
   else if (game.cableRide) {
@@ -372,7 +371,10 @@ async function launch() {
     }
     const url = new URL(location.href)
     url.searchParams.delete('pace')
-    if (tour) url.search = streetStarts[tour]
+    if (tour && mode === undefined) {
+      url.search = streetStarts[tour]
+      if (streetSlot) url.searchParams.set('save', 'street')
+    }
     if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
     if (mode !== undefined) {
       url.searchParams.delete('tricks')
@@ -467,8 +469,7 @@ async function launch() {
       url.searchParams.delete('trial')
       url.searchParams.set('changi', '1')
     } else url.searchParams.delete('changi')
-    if (mode === 'full' || mode === 'ferry' || mode === 'deck' || mode === 'shenton' || mode === 'bugis')
-      url.searchParams.set('watch', mode)
+    if (mode === 'full' || isStreetTour(mode)) url.searchParams.set('watch', mode)
     else if (mode === 'watch') url.searchParams.set('watch', 'mbs')
     else url.searchParams.delete('watch')
     if (mode === 'street') url.searchParams.set('save', 'street')
@@ -509,6 +510,7 @@ async function launch() {
         clear()
         t = watch.driver.duration
         watch.release()
+        view.ferryTour = false
         watch = undefined
         watching = false
         game.moving = game.boosting = false
@@ -519,6 +521,7 @@ async function launch() {
         // A reloaded tab should start the same outing under manual control.
         const start = new URL(location.href)
         start.search = streetStarts[tour]
+        if (streetSlot) start.searchParams.set('save', 'street')
         window.history?.replaceState(null, '', start.href)
       },
       full,
@@ -593,7 +596,8 @@ async function launch() {
         }
         o.userData.d = saved.d
         o.userData.original = saved.s
-        if (typeof saved.at === 'number' && saved.at >= 0 && saved.at <= game.elapsed) o.userData.at = saved.at
+        if (typeof saved.at === 'number' && saved.at >= 0 && saved.at <= game.elapsed)
+          o.userData.at = saved.at
         o.userData.reclaimed = saved.reclaimed === true
       }
       view.sparks.clear()
@@ -734,7 +738,17 @@ async function launch() {
     }
   }
   addEventListener('keydown', (e) => {
-    if (watch || lost || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return
+    if (lost || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return
+    if (watch) {
+      if (
+        !tour ||
+        document.hidden ||
+        e.repeat ||
+        !['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)
+      )
+        return
+      el('playNow').click()
+    }
     controllerMode(false)
     if (e.code === 'Escape') {
       if (!hud.paused) {
@@ -787,7 +801,11 @@ async function launch() {
   })
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
-    if (watch || lost || hud.paused || game.showcase > 0) return
+    if (lost || hud.paused || game.showcase > 0) return
+    if (watch) {
+      if (!tour || e.pointerType === 'mouse' || e.clientX >= innerWidth * 0.55) return
+      el('playNow').click()
+    }
     if (game.cableRide) {
       game.cableRide.press(e.clientX < innerWidth * 0.5 ? -1 : 1)
       return
@@ -908,8 +926,14 @@ async function launch() {
       requestAnimationFrame(frame)
       return
     }
+    if (!document.hidden && inFocus) {
+      if (!watch || tour) pad.poll()
+      if (watch && tour) {
+        if (pad.edge(9)) watch.toggle()
+        else if (pad.edge(0) || pad.side || pad.forward) el('playNow').click()
+      }
+    }
     if (!watch && !document.hidden && inFocus) {
-      pad.poll()
       if (pad.dropped && usingPad) {
         controllerMode(false)
         game.flick.cancel()

@@ -11,6 +11,7 @@ export class Watch {
   paused = false
   debt = 0
   dirty = true
+  private readonly soundBefore: boolean
   constructor(
     public hud: Hud,
     public view: View,
@@ -19,6 +20,7 @@ export class Watch {
     tour?: StreetName,
   ) {
     hud.watching = true
+    this.soundBefore = hud.sound
     // Auto-playing replays have no audio permission. The first tap on
     // the sound icon must turn audio on and leave the free roll alone.
     hud.sound = false
@@ -65,6 +67,8 @@ export class Watch {
   }
   release() {
     this.hud.watching = false
+    this.hud.sound = this.soundBefore
+    this.hud.setSound()
     el('hud').classList.remove('watching')
     el('replay').hidden = true
     el('location').removeAttribute('disabled')

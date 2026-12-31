@@ -3,12 +3,30 @@ import { chaseFerry } from './port-run'
 import { smooth } from './geo'
 
 export const streetStarts = {
+  lunch: 'at=1.28537124,103.83352337&heading=111.15381&d=1.4',
+  rank: 'at=1.30106065,103.83983750&heading=299.26647&d=1.3',
+  train: 'at=1.2982038,103.8031658&heading=133&d=96',
+  troop: 'at=1.34572597,103.83655828&heading=309.57971&d=3.45',
   shenton: 'at=1.27850,103.84966&heading=30&d=2',
   ferry: 'at=1.2616293,103.7944375&heading=163&d=9',
   deck: 'postal=521619',
   bugis: 'at=1.29913299,103.85448147&heading=40.83987&d=2',
 }
 export type StreetName = keyof typeof streetStarts
+export const isStreetTour = (name: string | null): name is StreetName =>
+  !!name && Object.hasOwn(streetStarts, name)
+
+export const stops = {
+  train: ['Queenstown', 'Last carriage', 'Catch the train from the back, one car at a time.', 7],
+  lunch: ['Tiong Bahru', 'Lunch rush', 'Cross with the crowd as the 33 pulls in.', 9],
+  troop: ['MacRitchie', 'Monkey business', 'Watch the tree on the right. Who dropped that durian?', 10],
+  rank: ['Orchard', 'Taxi, please!', 'Spot the HIRED sign. Who gets the next fare?', 9],
+  bugis: ['Bugis', 'Under the link', 'Look for the blue signs pointing to the MRT.', 22],
+  deck: ['Blk 619A', 'Through the void deck', 'Duck under the flats in Tampines.', 18],
+  shenton: ['Shenton Way', 'Kopi break', 'Squeeze past the railings on the way to the bus stop.', 24],
+  ferry: ['Pasir Panjang', 'Catch the ferry', 'Follow the wake between the container cranes.', 24],
+} as const satisfies Record<StreetName, readonly [string, string, string, number]>
+export const streetTours = Object.keys(stops) as StreetName[]
 
 // Steering is sampled at 30 Hz and played at the same 60 Hz physics step
 // as the long replay. Keep the whole game live so the viewer can take over
@@ -26,20 +44,32 @@ export class StreetTour {
     public route: StreetName,
   ) {
     this.heading = g.yaw
-    this.label =
-      route === 'ferry'
-        ? 'Pasir Panjang'
-        : route === 'deck'
-          ? 'Blk 619A'
-          : route === 'bugis'
-            ? 'Bugis'
-            : 'Shenton Way'
+    this.label = stops[route][0]
     g.quick = g.cinematic = g.countdown = false
     this.controls(0)
   }
 
   private controls(t: number) {
     const { g, heading } = this
+    // Use the same stick axes as a player. Street time keeps running even
+    // when we pause for the cab, the crossing light or the falling fruit.
+    if (this.route === 'lunch') {
+      this.tilt = 0.13
+      g.yaw = heading - Math.max(0, Math.min(t - 2.15, 3.1)) * 0.12
+      return [0, t >= 2.15 && t < 5.25 ? 0.45 : 0, false] as const
+    }
+    if (this.route === 'rank') {
+      this.tilt = 0.04
+      return [0, t < 2 ? 0.63 : 0, false] as const
+    }
+    if (this.route === 'train') {
+      this.tilt = 0
+      return [0, 1, false] as const
+    }
+    if (this.route === 'troop') {
+      this.tilt = 0.162
+      return [0, Number(t >= 4), false] as const
+    }
     if (this.route === 'ferry') {
       const { tilt, side, forward } = chaseFerry(g, t)
       this.tilt = tilt
@@ -81,6 +111,6 @@ export class StreetTour {
     const [side, forward, boost] = this.controls(Math.floor(this.frame / 2) / 30)
     this.g.step(dt, side, forward, boost)
     this.duration = ++this.frame / 60
-    this.done = this.duration >= (this.route === 'deck' ? 18 : this.route === 'bugis' ? 22 : 24)
+    this.done = this.duration >= stops[this.route][3]
   }
 }
