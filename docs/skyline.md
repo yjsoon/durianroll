@@ -6,6 +6,8 @@ The nearest facades, openings, shops, street furniture and void decks keep their
 
 `src/roof-model.ts` triangulates the outlines. It samples the longest visible walls for trim, tests that roof equipment fits, orients pitched roofs along suitable terraces and uses HDB storeys where recorded. Buildings at a distance share the facade and roof atlas in `src/skyline.ts` and `src/roof-paint.ts`. When a camera turn changes visibility, `src/horizon-cells.ts` swaps complete 256 m cells into and out of the visible range. Its reverse slot table allows a building to be picked up even while the player looks away.
 
+The WebGL horizon uses six triangles per distant box. The vertex shader picks the two walls facing the camera and keeps the roof unchanged. The software path uses ten triangles before backface culling. Both use the same UVs. The distant buildings share a 32-byte-per-building cache of plan dimensions, bearing, height, raw terrain elevation, palette and panel layout. It warms during play in batches of 288 records and invalidates when optional layers arrive. A direct jump populates missing entries on demand.
+
 The optional 46 KiB compressed `roofline.bin` supplies matched OpenStreetMap roof shapes, colours, finishes, equipment and URA building categories. The [source notes and rebuild command](../public/map/SKYLINE.txt) document matching thresholds and licences. Colours, plants, water tanks, solar panels and window patterns are stylised. A panel on a roof in the game is not evidence that one exists on the building.
 
 ## Roads

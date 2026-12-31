@@ -94,8 +94,7 @@ export class DistrictRoads {
   // Subdivide only as hills appear. Keep heights in unscaled DEM units
   // so the same mesh can follow the atlas as its relief grows every frame.
   private point(x: number, z: number, u: number, v: number) {
-    const e = this.loaded
-    const h = e ? e.at(x, z) / e.mesh.scale.y : 0
+    const h = this.loaded?.height(x, z) ?? 0
     this.p.setXYZ(this.points, x, h, z)
     this.uv.setXY(this.points++, u, v)
   }

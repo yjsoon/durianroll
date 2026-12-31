@@ -8,10 +8,13 @@ import { Game, ring, type Sky, type Chunk } from './src/game'
 import { Roof, RoofData, type RoofRecord } from './src/roof-data'
 import { area } from './src/geo'
 import { Housing } from './src/housing'
+import { RowHouses } from './src/rows'
+import { Relief } from './src/relief'
+import { HorizonData } from './src/horizon-data'
 import { HorizonCells } from './src/horizon-cells'
 import { cbd } from './src/cbd'
 import { malls } from './src/malls'
-import { paintedStyle, paintBox, standingBox } from './src/skyline'
+import { dimensions, paintedStyle, paintBox, standingBox } from './src/skyline'
 import { Sightline } from './src/sightline'
 import { BlockPainter } from './src/roof-model'
 import { Roofline } from './src/roofline'
@@ -234,3 +237,33 @@ console.log(
   hidden,
   'off-camera blocks culled across 64 turns with stable instance IDs, panel UVs and colours',
 )
+
+// The compact cache is rebuilt as optional layers arrive. Verify every
+// map field and bit allocation, including storey overrides and row colours.
+const cache = new HorizonData(g)
+cache.sync()
+cache.warm()
+assert(cache.finish[0] && !cache.finish.at(-2))
+const relief = new Relief(read('relief').h)
+g.rows = new RowHouses(read('rows'), g)
+cache.sync(relief, survey)
+assert(!cache.finish[0])
+for (let i = 0; i < sky.length; i += 288) cache.warm()
+const { plan, y, finish } = cache
+for (let i = 0; i < sky.length; i++) {
+  const k = i * 6,
+    j = i * 2
+  const [x, z, w, d, h, width, depth, yaw] = sky[i]
+  assert(plan[k] === x && plan[k + 1] === z && plan[k + 2] === width && plan[k + 3] === depth)
+  assert(plan[k + 4] === Math.max(w, d) && plan[k + 5] === yaw && yaw >= 0 && yaw < 180)
+  assert(y[j] === h && y[j + 1] === relief.height(x, z))
+  const tint = g.rows.tint[i]
+  const [style, rows, cols, side] = dimensions(sky[i], tint ? 15 : undefined)
+  const floors = style >= 4 && style <= 7 ? g.housing.byIndex.get(i)?.[4] : undefined
+  assert.equal(finish[j] & 1023, paintedStyle(style, i, survey.flags[i]))
+  assert.equal(finish[j] >> 10, tint ? 13 + tint : (style === 7 ? 7 : 0) + (i % 7))
+  assert.equal(finish[j + 1] & 31, floors ? Math.min(21, floors) : rows)
+  assert.equal((finish[j + 1] >> 5) & 31, cols)
+  assert.equal(finish[j + 1] >> 10, side)
+}
+console.log(sky.length, 'cached dimensions, heights, bearings, facade and roof coordinates verified')

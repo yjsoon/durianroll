@@ -132,7 +132,10 @@ export class Relief {
     }
   }
   at(x: number, z: number) {
-    if (!this.mesh.visible) return 0
+    return this.mesh.visible ? this.height(x, z) * this.mesh.scale.y : 0
+  }
+  // Raw survey height stays fixed as the game brings the hills into view.
+  height(x: number, z: number) {
     const a = (x - ox) / 120,
       b = (z - oz) / 120,
       i = Math.floor(a),
@@ -146,10 +149,7 @@ export class Relief {
       y01 = Math.max(0, h[j + 1][i]),
       y10 = Math.max(0, h[j][i + 1]),
       y11 = Math.max(0, h[j + 1][i + 1])
-    return (
-      this.mesh.scale.y *
-      (y00 * (1 - Math.max(u, v)) + y11 * Math.min(u, v) + (u > v ? y10 * (u - v) : y01 * (v - u)))
-    )
+    return y00 * (1 - Math.max(u, v)) + y11 * Math.min(u, v) + (u > v ? y10 * (u - v) : y01 * (v - u))
   }
   setScale(d: number, sea: boolean, x: number, z: number) {
     // A reload can start offshore before an overview has been requested.

@@ -33,10 +33,11 @@ import * as T from 'three'
 import { signGeometry, signMaterial } from './signs'
 import { lettering } from './road-paint'
 import { DistrictRoads, endsSurvey, roadBand } from './district-roads'
+import { HorizonData } from './horizon-data'
 import { HorizonCells } from './horizon-cells'
 import { Roofline } from './roofline'
 import { RoofData, type RoofRecord } from './roof-data'
-import { skylineBatch, dimensions, paintedStyle } from './skyline'
+import { skylineBatch } from './skyline'
 import { addBlockPlate } from './block-plate'
 import { frontage, walkUp, windows, expo } from './frontage'
 import { Survey, type SurveyData, type Walkway } from './survey'
@@ -104,6 +105,7 @@ const whiteTone = new T.Color(0xffffff)
 const distantWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.57))
 const pastel = schemes.map(([tone]) => new T.Color(tone).lerp(whiteTone, 0.38))
 const whiteWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.94))
+const shades = [...distantWall, ...whiteWall, ...pastel]
 // Source bearings are integer degrees. Reuse the quaternion's Y rotation.
 const rotationC = new Float64Array(180),
   rotationS = new Float64Array(180)
@@ -497,6 +499,7 @@ export class IslandMap {
   private slots: Int32Array
   readonly horizonCells: HorizonCells
   private readonly custom: Uint8Array
+  private readonly horizonData: HorizonData
   next = 0
   dirty = false
   lastX = Infinity
@@ -555,6 +558,7 @@ export class IslandMap {
       this.specials.set(id, g)
     }
     game.configure(data, sky, things)
+    this.horizonData = new HorizonData(game)
     this.central = new Central(scene)
     this.airport = new Aerodrome(scene)
     this.railway = new MRTView(scene, game.mrt!)
@@ -889,6 +893,10 @@ export class IslandMap {
       { x, z } = g,
       d = g.visual
     this.prepare()
+    if (!g.sea && d > 14) {
+      this.horizonData.sync(this.relief, this.roofsByBlock)
+      this.horizonData.warm()
+    }
     if (!g.sea && !this.inAisle) this.roofline.paint(this.hideBox)
     this.hall.update(g)
     this.survey.butterflies?.update(g)
@@ -1170,24 +1178,25 @@ export class IslandMap {
     const taken = g.taken.buildings
     const tiny = d > 350 ? d * 0.026 : 0
     const far = 9 * d * d
-    const floorsByBlock = this.housing?.byIndex
-    const roofs = this.roofsByBlock?.flags
-    const tints = g.rows?.tint
-    const data = g.sky
+    const cache = this.horizonData
+    cache.sync(this.relief, this.roofsByBlock)
+    const { plan, y, finish } = cache
+    const scale = this.relief?.mesh.visible ? this.relief.mesh.scale.y : 0
     g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
       if (taken[i] || occupied[i] || (local && this.details.has(i)) || (exact && this.roofline.owns(i)))
         return
-      const row = data[i],
-        u = row[0],
-        v = row[1],
-        h = row[4]
+      const k = i * 6,
+        l = i * 2
+      if (!finish[l]) cache.add(i)
+      const u = plan[k],
+        v = plan[k + 1],
+        h = y[l]
       if (d < 175 && h < 34 && Math.max(Math.abs(x - u), Math.abs(z - v)) > lowRiseReach) return
-      if (tiny && h < tiny && row[2] < tiny && row[3] < tiny && (x - u) * (x - u) + (z - v) * (z - v) > far)
-        return
-      const ground = this.relief?.at(u, v) || 0
-      const width = row[5],
-        depth = row[6],
-        angle = row[7]
+      if (tiny && h < tiny && plan[k + 4] < tiny && (x - u) * (x - u) + (z - v) * (z - v) > far) return
+      const ground = y[l + 1] * scale
+      const width = plan[k + 2],
+        depth = plan[k + 3],
+        angle = plan[k + 5]
       const c = rotationC[angle],
         s = rotationS[angle],
         j = count * 16
@@ -1215,17 +1224,10 @@ export class IslandMap {
         0.5 * (Math.abs(matrices[j]) + Math.abs(matrices[j + 8])) + 1,
         0.5 * (Math.abs(matrices[j + 2]) + Math.abs(matrices[j + 10])) + 1,
       )
-      const tint = tints?.[i] || 0
-      const [style, rows, cols, side] = dimensions(row, tint ? 15 : undefined)
-      const floors = style >= 4 && style <= 7 ? floorsByBlock?.get(i)?.[4] : undefined
-      panel.setXYZW(
-        count,
-        paintedStyle(style, i, roofs?.[i] ?? 0),
-        floors ? Math.min(21, floors) : rows,
-        cols,
-        side,
-      )
-      m.setColorAt(count++, tint ? pastel[tint - 1] : (style === 7 ? whiteWall : distantWall)[i % 7])
+      const tone = finish[l],
+        bays = finish[l + 1]
+      panel.setXYZW(count, tone & 1023, bays & 31, (bays >> 5) & 31, bays >> 10)
+      m.setColorAt(count++, shades[tone >> 10])
     })
     m.count = count
     panel.clearUpdateRanges()
