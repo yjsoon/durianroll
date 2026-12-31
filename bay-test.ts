@@ -143,6 +143,8 @@ g.d = 34.399
 assert(!g.eligible(statue))
 g.d = 34.4
 assert(g.eligible(statue))
+park.update(g, 32)
+assert(park.detail!.visible && !root.getObjectByName('Merlion miniature')!.visible)
 g.contact(statue)
 map.update(tick++)
 assert(g.taken.has(statue.id) && !root.visible)

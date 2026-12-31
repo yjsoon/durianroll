@@ -66,7 +66,9 @@ export class MerlionPark {
       this.base = this.root.getObjectByName('Merlion mosaic') as T.Mesh
     }
     if (!this.ready && range < 470 && g.visual < 50) this.load()
-    const near = !!this.detail && range < 186 && g.visual < 34.4
+    // Keep the sculpture visible as the player crosses its 34.4 m pickup
+    // gate. Swap to the miniature on the shell after actual contact.
+    const near = !!this.detail && range < 186 && g.visual < 50
     if (this.detail) this.detail.visible = near
     this.coarse.visible = !near
     this.base!.visible = near
