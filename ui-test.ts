@@ -29,6 +29,7 @@ if (!mode) {
     'trial',
     'shared',
     'postal',
+    'terrace',
     'roads',
     'cruise',
     'erp',
@@ -113,6 +114,7 @@ if (
     'streetBoard',
     'electric',
     'postal',
+    'terrace',
     'wrongPostal',
   ].includes(mode)
 )
@@ -232,7 +234,14 @@ const initialQuery =
                               : ''
 const afterSchool = ['kueh', 'hoops', 'football', 'slide'].includes(mode)
 const rideMode = ['faber', 'sentosa'].includes(mode)
-const query = rideMode ? '?cable=' + mode : afterSchool ? '?play=' + mode : initialQuery
+const query =
+  mode === 'terrace'
+    ? '?row=Koon+Seng+Road'
+    : rideMode
+      ? '?cable=' + mode
+      : afterSchool
+        ? '?play=' + mode
+        : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -807,6 +816,11 @@ if (mode === 'roads') {
   assert(row?.textContent.includes('Kueh trail'))
   row.click()
   assert.match($('selection').textContent, /Five-foot way/)
+  $('driveLink').click()
+  const url = new URL($('spotLink').value)
+  assert.equal(url.searchParams.get('row'), 'Joo Chiat Road')
+  assert.equal(url.searchParams.size, 1)
+  action('Back to map')
   action('Malls')
   const mallSearch = $('atlasSearch')
   for (const [q, first] of [
@@ -833,6 +847,17 @@ if (mode === 'roads') {
   $('pause').click()
   action('Back to my roll')
   assert(changed && !changed.includes('road='))
+}
+if (mode === 'terrace') {
+  const g = game!
+  assert(g.outing && !g.countdown && !g.indoors && !g.trial)
+  assert(Math.hypot(g.x - 5171.5, g.z + 2786.3) < 0.25)
+  assert.equal(g.d, 2.3)
+  assert.equal(g.yaw, 2.971)
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('pause').click()
+  action('Back to my roll')
+  assert(changed && !changed.includes('row='))
 }
 if (mode === 'postal') {
   const g = game!

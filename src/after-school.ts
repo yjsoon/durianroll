@@ -1,9 +1,8 @@
 import { dabao, firstKueh, pastries } from './kueh'
-import ways from './tea-ways.json'
+import { teaWays } from './row-visits'
 import { makeProp, type Item } from './items'
 import type { Game } from './game'
 
-export const teaWays = ways as [street: string, x: number, z: number, yaw: number, id: number][]
 const [street, teaX, teaZ, bearing, first] = teaWays.find(([name]) => name === 'Joo Chiat Road')!
 const sweets = [first, 108550, 108581, 108644]
 export const parcelId = 'kueh/' + first + '/0/2'

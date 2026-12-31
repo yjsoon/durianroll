@@ -1,4 +1,4 @@
-import { teaWays } from './after-school'
+import { teaWays, rowViews, teaPitch } from './row-visits'
 import { blockId, flatName, type Flat } from './housing'
 import { ionVisit } from './orchard'
 import { malls } from './malls'
@@ -46,6 +46,7 @@ export type Destination = {
   ramp?: number
   metres?: number
   pitch?: number
+  arcade?: boolean
   id?: string
   note?: string
   source?: string
@@ -404,6 +405,10 @@ export class AtlasView {
         matches(t.words ?? t.name.toLowerCase()),
     )
     if (!g.sea && g.rows && (kind === 'terrace' || (kind === 'all' && query.trim().length >= 2))) {
+      for (const v of rowViews) {
+        if (matches((v.name + ' shophouses painted terraces').toLowerCase()))
+          found.push({ ...v, kind: 'terrace', landing: [v.x, v.z], note: 'Painted terraces · Street view' })
+      }
       for (const [name, x, z, yaw, id] of teaWays) {
         const h = g.rows.byIndex.get(id)
         if (!h || !matches((name + ' ' + h.district + ' shophouses five-foot way kueh').toLowerCase()))
@@ -415,6 +420,8 @@ export class AtlasView {
           z,
           yaw,
           landing: [x, z],
+          arcade: true,
+          pitch: teaPitch,
           note: 'Five-foot way · ' + (g.taken.buildings[id] ? 'Already rolled up' : 'Kueh trail'),
         })
       }

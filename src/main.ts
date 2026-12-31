@@ -1,3 +1,4 @@
+import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
 import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
@@ -60,6 +61,9 @@ async function launch() {
     const [x, z] = mall.landing
     here = { x, z, yaw: mall.yaw, d: 2, hall: false }
   }
+  const row =
+    !watching && !game.spotting && !here && !route && !postal ? rowVisit(params.get('row')) : undefined
+  if (row) here = row
   const busRequest = !watching && !game.spotting && !here && !route && !postal && params.has('bus')
   const signRequest =
     !watching && !game.spotting && !here && !route && !postal && !busRequest ? params.get('sign') : null
@@ -184,6 +188,8 @@ async function launch() {
       view.arrive()
       if (street) view.tilt = -0.05
       if (mall) view.tilt = -0.21
+      if (row) view.tilt = row.pitch
+      if (game.afterSchool?.name === 'kueh') view.tilt = teaPitch
       if (road?.pitch !== undefined) view.tilt = road.pitch
       if (road && game.carriage && !game.countdown && params.get('cruise') === '1') {
         cruiseControl(game)
@@ -285,6 +291,7 @@ async function launch() {
         'postal',
         'sign',
         'mall',
+        'row',
         'road',
         'carriage',
         'cruise',
@@ -312,6 +319,7 @@ async function launch() {
       'd',
       'postal',
       'mall',
+      'row',
       'road',
       'carriage',
       'cruise',
@@ -476,7 +484,7 @@ async function launch() {
         ? road.name
         : home
           ? flatName(home) + ' · ' + home[5]
-          : (mall?.name ?? 'Shared location · Your saved roll is safe.'),
+          : (row?.name ?? mall?.name ?? 'Shared location · Your saved roll is safe.'),
     )
   else if (route) hud.notify('Road unavailable. Open the map and choose Roads to search.')
   else if (postal)

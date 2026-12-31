@@ -2,7 +2,8 @@
  * traffic, street objects, active walls and timer all run in metres. */
 import './tiles-test'
 import { Game } from './src/game'
-import { teaWays, AfterSchool, parcelId } from './src/after-school'
+import { teaWays, rowVisit, rowViews } from './src/row-visits'
+import { AfterSchool, parcelId } from './src/after-school'
 import { pastries } from './src/kueh'
 import { Turn } from './src/controller'
 import { clearViewpoint } from './src/location'
@@ -47,8 +48,14 @@ const start = async (x: number, z: number, yaw: number, clock: number) => {
 }
 assert.equal(teaWays.length, new Set(teaWays.map(([s]) => s)).size)
 assert(teaWays.length >= 75)
+for (const key of [null, '', '   ', 'Random Street', 'constructor']) assert.equal(rowVisit(key), undefined)
+for (const v of rowViews) {
+  assert.deepEqual(rowVisit(' ' + v.name.toUpperCase() + ' '), { ...v, hall: false })
+  assert(!teaWays.some(([s]) => s === v.name))
+}
 let tries = 0
 for (const [street, x, z, yaw, id] of teaWays) {
+  assert.deepEqual(rowVisit(street), { name: street, x, z, yaw, d: 0.6, hall: false, pitch: -0.16 })
   assert.equal(g.rows?.byIndex.get(id)?.street, street)
   for (const boost of [false, true]) {
     await start(x, z, yaw, boost ? 3 : 0)

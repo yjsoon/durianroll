@@ -51,11 +51,13 @@ export const roadWords = (t: string) =>
 // Only registered directory entries have an unambiguous launch key.
 // A tap farther along that same road must still use a location link.
 export function roadLink(base: string, place: Destination) {
-  if (!place.roadKey) return
+  const row = place.kind === 'terrace'
+  if (!place.roadKey && !row) return
   const url = new URL(base)
   url.search = ''
   url.hash = ''
-  url.searchParams.set('road', place.roadKey)
+  if (row) url.searchParams.set('row', place.name)
+  else url.searchParams.set('road', place.roadKey!)
   if (place.route !== undefined) url.searchParams.set('cruise', '1')
   if (place.ramp !== undefined) url.searchParams.set('exit', '1')
   return url.href

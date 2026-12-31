@@ -1000,10 +1000,14 @@ export class Hud {
       const distance = format(Math.hypot(g.x - x, g.z - z))
       const cancel = this.course?.name === name && this.course.x === x
       const highway = place.route !== undefined ? g.express?.all[place.route] : undefined
-      const limit =
-        kind === 'terrace' ? walkingLimit : highway && highway.span(place.metres ?? 0).grade < 0 ? 4.5 : 6.3
+      const limit = place.arcade
+        ? walkingLimit
+        : highway && highway.span(place.metres ?? 0).grade < 0
+          ? 4.5
+          : 6.3
       const large = (kind === 'terrace' || highway) && g.d > limit
-      const link = place.roadKey && !g.trial ? roadLink(location.href, place) : undefined
+      const link =
+        (place.roadKey || kind === 'terrace') && !g.trial ? roadLink(location.href, place) : undefined
       const go = !large && !g.sea && !g.trial && g.showcase === 0
       card.innerHTML =
         '<div><strong>' +
