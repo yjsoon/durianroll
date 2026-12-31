@@ -161,6 +161,14 @@ Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed
 
 ## Places to try
 
+| [After dark](https://durianroll.tk.sg/?night=1) | [Race under the lights](https://durianroll.tk.sg/?trip=night-lap) | Anderson Bridge |
+| --- | --- | --- |
+| ![A durian leaving a wake in front of the lit SkyPark and ArtScience Museum](docs/images/after-dark.webp) | ![The durian slipstreams a blue car under floodlights opposite the grandstand](docs/images/night-grid.webp) | ![Two racers turning past the Fullerton Hotel](docs/images/night-hairpin.webp) |
+| Roll into the bay and look back at the reflections. | Tuck in behind one of the five cars to charge a boost. | Brake before the hairpin. Save your boost for the straight. |
+
+These stills are from the game with location, timing and position captions from the short film. The race runs at night even if your main roll is in daylight.
+
+
 | [Orchard Underground](tools/swarm/orchard-underground/README.md) | Take a train | Change lines |
 | --- | --- | --- |
 | ![A busy Orchard MRT platform with the train due for Somerset](docs/images/orchard-platform.webp) | ![A durian inside a carriage with red and black window frames](docs/images/orchard-ride.webp) | ![B4 link to the brown line, with a lift and escalator](docs/images/orchard-transfer.webp) |
