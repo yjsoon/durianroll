@@ -1,0 +1,58 @@
+diff --git a/src/swarm/mandai-wings/index.ts b/src/swarm/mandai-wings/index.ts
+--- a/src/swarm/mandai-wings/index.ts
++++ b/src/swarm/mandai-wings/index.ts
+@@ -4,6 +4,7 @@ import { clamp } from '../../geo'
+ import { icon } from '../../hud'
+ import { LiteRenderer } from '../../lite'
+ import { saves } from '../../saves'
++import { releaseBuffers } from '../phone-mile'
+ import { birds, Trail } from './trail'
+ import { Aviary } from './view'
+ import './style.css'
+@@ -297,6 +298,7 @@ export function launch() {
+     e.preventDefault()
+     lost = true
+     pause()
++    if (renderer instanceof WebGLRenderer) releaseBuffers(renderer, view.scene)
+   })
+   canvas.addEventListener('webglcontextrestored', () => {
+     lost = false
+diff --git a/src/swarm/phone-mile/index.ts b/src/swarm/phone-mile/index.ts
+--- a/src/swarm/phone-mile/index.ts
++++ b/src/swarm/phone-mile/index.ts
+@@ -3,7 +3,7 @@ import * as T from 'three'
+ // Three r180 replaces its GL caches on restore. Release the old cache
+ // listeners while the lost context still owns them. Disposal does not
+ // discard the CPU arrays, image sources or the objects on the fruit.
+-export function releaseBuffers(renderer: T.WebGLRenderer, scene: T.Scene, shell: T.Object3D) {
++export function releaseBuffers(renderer: T.WebGLRenderer, scene: T.Scene, shell?: T.Object3D) {
+   const buffers = new Set<T.BufferGeometry | T.Texture | T.Material | T.WebGLRenderTarget>()
+   function visit(obj: T.Object3D) {
+     if (obj instanceof T.DirectionalLight && obj.shadow.map) buffers.add(obj.shadow.map)
+@@ -21,6 +21,6 @@ export function releaseBuffers(renderer: T.WebGLRenderer, scene: T.Scene, shell:
+   }
+   scene.traverse(visit)
+   // Jewel and Orchard borrow the shell in their own scenes.
+-  if (shell.parent instanceof T.Scene && shell.parent !== scene) shell.parent.traverse(visit)
++  if (shell?.parent instanceof T.Scene && shell.parent !== scene) shell.parent.traverse(visit)
+   for (const buffer of buffers) buffer.dispose()
+ }
+diff --git a/src/swarm/southern-ferry/index.ts b/src/swarm/southern-ferry/index.ts
+--- a/src/swarm/southern-ferry/index.ts
++++ b/src/swarm/southern-ferry/index.ts
+@@ -5,6 +5,7 @@ import { clamp } from '../../geo'
+ import { icon } from '../../hud'
+ import { LiteRenderer } from '../../lite'
+ import { saves } from '../../saves'
++import { releaseBuffers } from '../phone-mile'
+ import { Ferry, period } from './trip'
+ import { Crossing } from './view'
+ import './southern-ferry.css'
+@@ -321,6 +322,7 @@ export async function launchFerry() {
+     e.preventDefault()
+     lost = true
+     pause()
++    if (renderer instanceof WebGLRenderer) releaseBuffers(renderer, view.scene)
+   })
+   canvas.addEventListener('webglcontextrestored', () => {
+     lost = false
