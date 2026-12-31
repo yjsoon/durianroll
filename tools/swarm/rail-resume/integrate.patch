@@ -1,0 +1,99 @@
+diff --git a/package.json b/package.json
+index 1a09348..aba2fc8 100644
+--- a/package.json
++++ b/package.json
+@@ -144,6 +144,7 @@
+     "test-mural-walls": "node --import tsx tools/swarm/mural-walls/test.ts",
+     "test-orchard-lights": "node --import tsx tools/swarm/orchard-lights/test.ts",
+     "test-kampong-flock": "node --import tsx tools/swarm/kampong-flock/test.ts",
++    "test-rail-resume": "node --import tsx tools/swarm/rail-resume/test.ts",
+     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
+   },
+   "dependencies": {
+diff --git a/src/main.ts b/src/main.ts
+index 6b68b84..6077cb8 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -14,6 +14,7 @@ import { CableRide, chosenLine } from './cable-ride'
+ import { clearViewpoint, readLocation, rollLink } from './location'
+ import { TrialGhost } from './ghost'
+ import { saves, session, readCollection, readRoll, inventory } from './saves'
++import { restoreResume, saveResume } from './swarm/rail-resume'
+ import { PortRun, portStart } from './port-run'
+ import { planeHunt } from './changi'
+ import { Game, trials, rollLimit, type Overview, type Sky } from './game'
+@@ -337,6 +338,7 @@ async function launch() {
+         count,
+         elapsed,
+         streetTime: game.streetTime,
++        resume: saveResume(game),
+         water: game.buoyancy?.save(),
+         onDeck: game.onDeck,
+         carriage: game.carriage?.road.id,
+@@ -549,6 +551,7 @@ async function launch() {
+       deliveries,
+       shifted,
+       drinks,
++      resume,
+       ...state
+     } = restored
+     // Keep the restored diameter and inventory stable until the player
+@@ -565,6 +568,7 @@ async function launch() {
+     game.service.advance(game.elapsed, game.taken)
+     game.delivery.restore(game, deliveries)
+     game.shunt.restore(game, shifted)
++    restoreResume(game, resume)
+     game.delivery.restoreDrinks(game, drinks)
+     for (const id of matchWins) game.play.wins.add(id)
+     for (const stroke of trail) game.trail.write(stroke)
+diff --git a/src/saves.ts b/src/saves.ts
+index c918b01..806edf5 100644
+--- a/src/saves.ts
++++ b/src/saves.ts
+@@ -213,6 +213,7 @@ export function readRoll(slot: string, g: Game) {
+     drinks: Array.isArray(s.drinks) ? s.drinks.slice(0, 24) : [],
+     shifted: Array.isArray(s.shifted) ? s.shifted.slice(0, 128) : [],
+     deliveries: Array.isArray(s.deliveries) ? s.deliveries.slice(0, 64) : [],
++    resume: s.resume as unknown,
+     x: s.x as number,
+     z: s.z as number,
+     d: diameter,
+diff --git a/src/swarm/lunch-rush/index.ts b/src/swarm/lunch-rush/index.ts
+index 5fb416c..3c5fe36 100644
+--- a/src/swarm/lunch-rush/index.ts
++++ b/src/swarm/lunch-rush/index.ts
+@@ -2,13 +2,11 @@ import { clamp, hash, mulberry, smooth } from '../../geo'
+ import { makeProp, type Item } from '../../items'
+ import { patrol, tau } from '../../motion'
+ import { poles, signalPhase } from '../../wayfinding'
++import { crossing } from '../rail-resume'
+ 
+ export type Lunch = {
+   site: 'mall' | 'cross' | 'exit'
+   slot: number
+-  cycle?: number
+-  held?: boolean
+-  reverse?: boolean
+ }
+ 
+ // East/south metres. The mall line runs parallel to the frontage, the
+@@ -55,7 +53,7 @@ export function lunchRush(add: (x: number, z: number, make: () => Item[]) => voi
+ type Player = { x: number; z: number; d: number; taken?: Set<string> }
+ 
+ export function moveLunch(it: Item, t: number, player: Player) {
+-  const m = it.motion!, trip = m.lunch!, { site, slot } = trip
++  const m = it.motion!, { site, slot } = m.lunch!
+   const p = m.path, len = p.length, pair = Math.floor(slot / 2), side = slot % 2 ? 1 : -1
+   const u = (p.line[2] - p.line[0]) / len, v = (p.line[3] - p.line[1]) / len
+   const dx = player.x - p.line[0], dz = player.z - p.line[1]
+@@ -65,7 +63,10 @@ export function moveLunch(it: Item, t: number, player: Player) {
+   if (site === 'cross') {
+     // Wait for turning vehicles to clear. Commit the whole file once,
+     // never strand the last row in the road if a durian arrives mid-green.
++    // The trip belongs to the roll, so walkers streamed back in or rebuilt
++    // by a reload rejoin it instead of reconstructing the timetable.
+     const phase = signalPhase(poles('-2_-1')[219].yaw, t), cycle = Math.floor(t / 28)
++    const trip = crossing(player)
+     if (trip.cycle !== cycle) {
+       if (trip.cycle !== cycle - 1) trip.reverse = !!(cycle % 2)
+       else if (!trip.held) trip.reverse = !trip.reverse
