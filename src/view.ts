@@ -1,5 +1,6 @@
 import { lionCopy } from './merlion'
 import { boat } from './swarm/wok-hei/food'
+import { FlockArt } from './swarm/kampong-flock/art'
 import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
 import { trackJet } from './swarm/apron-life/crew'
 import { pocketLandmark } from './landmarks'
@@ -80,6 +81,7 @@ export class View {
   private mouth = false
   private boom = new Boom()
   private sightline = new Sightline()
+  private flockArt?: FlockArt
   camera = new T.PerspectiveCamera(62, 1, 0.04, 1250)
   scene = new T.Scene()
   sky = tradeWinds()
@@ -920,6 +922,8 @@ export class View {
     this.map.rows.select(cam, shadows)
     this.map.actors.sightline = this.sightline
     this.map.actors.update(g, cam.position, this.crest, cam)
+    if (g.kampong.active.length) this.flockArt ??= new FlockArt()
+    this.flockArt?.draw(g.kampong, this.scene, (x, z) => this.map.relief?.at(x, z) ?? 0)
     // Setting the drawing buffer size clears its contents. Commit any change
     // immediately before the next render so a slow tablet never shows a blank frame.
     if (this.pendingRatio) {

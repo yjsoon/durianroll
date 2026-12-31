@@ -1,5 +1,6 @@
 import { walkingLimit, type RowHouses } from './rows'
 import { Encounters } from './swarm/wild-encounters/encounters'
+import { KampongFlock } from './swarm/kampong-flock/flock'
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
@@ -259,6 +260,7 @@ export class Game {
   walk?: Walk
   readonly queues = new Queues()
   actors: Item[] = []
+  readonly kampong = new KampongFlock()
   readonly wild = new Encounters()
   stock: Item[] = opening()
   readonly service = new Service(this.stock)
@@ -1191,6 +1193,7 @@ export class Game {
       this.port?.update(this.streetTime)
     }
     if (this.d < 150 && !this.orchard?.inside) this.moveActors(dt)
+    this.kampong.step(this, dt)
     if (this.cruise && (!this.carriage || this.d > 3.9 || forward < -0.3)) {
       this.cruise = false
       this.turnOff = undefined
