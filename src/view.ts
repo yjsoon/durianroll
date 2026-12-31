@@ -64,6 +64,7 @@ import { WetFootprints } from './swarm/wet-footprints'
 import { VoidWindows } from './swarm/void-windows'
 import { lightMarket, type MarketLights } from './swarm/market-lights'
 import { JalanLamps } from './swarm/jalan-lamps'
+import { RiverLanterns } from './swarm/river-lanterns'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
@@ -156,6 +157,7 @@ export class View {
   private voidWindows?: VoidWindows
   private marketLights?: MarketLights
   private jalanLamps?: JalanLamps
+  private riverLanterns?: RiverLanterns
   ferryTour = false
   private coast = new Coast()
   archipelago(t: number) {
@@ -960,6 +962,13 @@ export class View {
     this.map.districtRoads.select(cam)
     this.map.cover(cam.position, this.shell.position, d, cut)
     this.marketLights = lightMarket(this.marketLights, g, this.map.hall)
+    // Shopfronts have now settled which awnings are folded away.
+    if ((g as Game & { night?: boolean }).night)
+      (this.riverLanterns ??= new RiverLanterns(this.scene)).update(g, this.map, cut ? this.sightline : undefined)
+    else if (this.riverLanterns) {
+      this.riverLanterns.dispose()
+      this.riverLanterns = undefined
+    }
     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
     this.map.rows.select(cam, shadows)
     this.map.actors.sightline = this.sightline

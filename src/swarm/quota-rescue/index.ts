@@ -3,9 +3,10 @@
 // this tab and the next page reads the older stored copy, or none. This
 // module remembers those values, tells the player when saving stops and
 // resumes, and asks before a page change that would drop them.
+import { Backlog } from '../retry-tab'
 type Area = 'localStorage' | 'sessionStorage'
 const rolls = ['sgMarketSave', 'sgSave']
-const pending = new Map<string, string>()
+const pending = new Backlog(() => window.localStorage)
 let tell: ((text: string) => void) | undefined
 
 // The roll outranks everything else that might be waiting.
@@ -42,16 +43,12 @@ function full(error: unknown) {
 
 // One-off writes such as a trial record or the collection are never
 // repeated by the game, so offer them again whenever space may have opened.
-function retry() {
-  for (const [key, value] of pending) {
-    try {
-      window.localStorage.setItem(key, value)
-      pending.delete(key)
-    } catch {
-      /* Still full. The value stays pending. */
-    }
-  }
-}
+// A key another tab has written or removed since is not replayed over it.
+const retry = () => pending.retry()
+
+/** This tab's unsaved value for a key, unless another tab's later one stands. */
+export const newest = (area: Area, key: string, stored: string | null) =>
+  area === 'localStorage' ? pending.newest(key, stored) : undefined
 
 /** A write or removal reached the browser's store. */
 export function kept(area: Area, key: string) {

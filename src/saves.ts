@@ -11,7 +11,7 @@ import { isAir } from './aviation'
 import { isMrt } from './mrt-data'
 import type { Stroke } from './trail'
 import { signCount } from './signs'
-import { kept, refused } from './swarm/quota-rescue'
+import { kept, newest, refused } from './swarm/quota-rescue'
 
 // A locked-down browser can still play in memory. A normal tab retains its
 // free roll across reloads and keeps the trial separate from the free save.
@@ -20,7 +20,8 @@ function storage(key: 'localStorage' | 'sessionStorage') {
   return {
     getItem(k: string) {
       try {
-        return window[key].getItem(k) ?? memory.get(k) ?? null
+        const stored = window[key].getItem(k)
+        return newest(key, k, stored) ?? stored ?? memory.get(k) ?? null
       } catch {
         return memory.get(k) ?? null
       }

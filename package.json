@@ -201,6 +201,9 @@
     "test-canopy-light": "node --import tsx tools/swarm/canopy-light/test.ts",
     "test-jalan-lamps": "node --import tsx tools/swarm/jalan-lamps/test.ts",
     "test-heartland-signs": "node --import tsx tools/swarm/heartland-signs/test.ts",
+    "test-pavement": "node --import tsx tools/swarm/pavement/test.ts",
+    "test-retry-tab": "node --import tsx tools/swarm/retry-tab/test.ts",
+    "test-river-lanterns": "node --import tsx tools/swarm/river-lanterns/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

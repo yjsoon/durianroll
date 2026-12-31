@@ -27,7 +27,7 @@ export async function source(patched: boolean): Promise<Source> {
     for (const name of ['src', 'package.json', 'tsconfig.json']) cpSync(join(root, name), join(dir, name), { recursive: true })
     symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'))
     execFileSync('git', ['apply', ...(patched ? [] : ['-R']), patch], {
-      cwd: dir,
+      cwd: dir, stdio:'inherit',
       env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() },
     })
   }

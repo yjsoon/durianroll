@@ -22,11 +22,12 @@ import type { Item } from './items'
 import { crossesBox } from './geo'
 import type { Sightline } from './sightline'
 import { Headlamps, isNight, reach } from './swarm/headlamps'
+import { carriageway, onCarriageway } from './swarm/pavement'
 export function floorAt(it: Item) {
   if (it.pavingY !== undefined) return it.pavingY
   if (it.motion?.highway) return it.motion.highway.y + 0.022
-  // Surface buses stay on asphalt even inside the market's local floor bands.
-  if (it.motion?.course) return 0.039
+  // Street traffic stays on asphalt, even inside the market's local floor bands.
+  if (onCarriageway(it)) return carriageway
   if (it.id.startsWith('kueh/')) return tileLevel + 0.001
   if (it.id.startsWith('vd')) return 0.082
   if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
