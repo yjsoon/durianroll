@@ -7,7 +7,7 @@ import { bus, model } from './src/props'
 import { makeProp } from './src/items'
 import { aisle, hallFloor, hallLocal } from './src/market'
 import { durian, Expression } from './src/durian'
-import { initialSize, landing, positionCargo } from './src/cargo'
+import { initialSize, landing, positionCargo, trimCargo } from './src/cargo'
 import { Ride } from './src/roll-feel'
 import { Grounding } from './src/grounding'
 import { joinRide, animateRiders, riderPose } from './src/riders'
@@ -151,6 +151,30 @@ for (const k of riders) {
   assert.deepEqual(a.attributes.color.array, b.attributes.color.array, 'markings shift at ' + k)
 }
 roll(7.24, riders, false)
+// Everybody who fills a place in Shopping spree or Otter family should
+// still be aboard when the last one joins.
+const party: T.Group[] = []
+for (const [base, limit] of [
+  [firstRider, 8],
+  [10, 4],
+]) {
+  const start = party.length
+  for (let i = 0; i < limit; i++) {
+    const item = makeProp('guest' + party.length, base === 10 ? base : base + (i % 6), 0, 0)
+    assert.equal(trimCargo(party, item, 2, true), -1)
+    const o = new T.Group()
+    o.userData = { item, at: 2 }
+    party.push(o)
+  }
+  const extra = makeProp('late' + base, base, 0, 0)
+  assert.equal(trimCargo(party, extra, 3), -2)
+  assert.equal(trimCargo(party, extra, 14), start)
+}
+roll(
+  7.24,
+  party.map((o) => o.userData.item.k),
+  false,
+)
 assert(touched > 100)
 console.log('Checked moving limbs, coat colours and ground support on', riders.length, 'animated riders.')
 console.log(

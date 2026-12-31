@@ -1,3 +1,4 @@
+import { keruing, petai, rhododendron, taro } from './forest-art'
 import { isLiving, isRider } from './neighbours'
 import { dabao, firstKueh } from './kueh'
 import * as T from 'three'
@@ -28,7 +29,7 @@ export function rarity(t: Item) {
 }
 export function initialSize(t: Item, d: number) {
   if (t.id === 'LMarina Bay Sands') return 0.365
-  if (isLiving(t.k)) return clamp((t.s / d) * 1.48, isRider(t.k) ? 0.236 : 0.212, 0.326)
+  if (isLiving(t.k)) return clamp((t.s / d) * 1.48, isRider(t.k) ? 0.257 : 0.246, 0.331)
   if (t.k === -16) return 0.356
   if (t.k === -3) return 0.318
   if (t.k === -12) return 0.431
@@ -44,7 +45,31 @@ export function initialSize(t: Item, d: number) {
     return clamp((t.s / d) * 1.68, 0.208, 0.361)
   return clamp((t.s / d) * 1.57, 0.177, 0.337)
 }
-const flat = new Set([93, 94, 95, 96, 97, 0, 1, 3, 12, 22, 25, 26, 28, 37, 42, 43])
+const flat = new Set([
+  93,
+  94,
+  95,
+  96,
+  97,
+  0,
+  1,
+  3,
+  12,
+  22,
+  25,
+  26,
+  28,
+  37,
+  42,
+  43,
+  keruing,
+  rhododendron,
+  taro,
+  120,
+  123,
+  127,
+])
+const narrow = new Set([petai, 124])
 const favorite = new Set([1, 2, 6, 9, 10, 13, 15, 17, 19, 24, 45, 48, -6, -7, -8, -9, -10, -11])
 // Limit repetition of signs, trees and railings, without continually
 // evicting the small pickups players watched land a second ago.
@@ -61,20 +86,22 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
   const incoming = family(t)
   const cap =
     incoming === 'riders'
-      ? 6
-      : t.k === -15
-        ? 9
-        : incoming === 'block'
-          ? 17
-          : incoming === 'CBD'
-            ? 12
-            : t.k === -5
-              ? 4
-              : t.k === 17 || t.k === 18
-                ? 5
-                : t.k === -7
-                  ? 4
-                  : 3
+      ? 8
+      : t.k === 10
+        ? 4
+        : t.k === -15
+          ? 9
+          : incoming === 'block'
+            ? 17
+            : incoming === 'CBD'
+              ? 12
+              : t.k === -5
+                ? 4
+                : t.k === 17 || t.k === 18
+                  ? 5
+                  : t.k === -7
+                    ? 4
+                    : 3
   let doubles = 0,
     first = -1
   for (let i = 0; i < list.length; i++) {
@@ -110,7 +137,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
     const same = (copies.get(souvenirKey(a)) ?? 1) > 1
     const value =
       rarity(a) +
-      (favorite.has(a.k) && !same ? 4 : 0) +
+      ((favorite.has(a.k) || isLiving(a.k)) && !same ? 4 : 0) +
       (age < 4 ? 4 : 0) +
       (data.reclaimed && age < 12 ? 6 : 0) +
       i * 0.035 +
@@ -159,10 +186,15 @@ export function landing(
   const n = stickers.length
   const side = n % 2 ? -1 : 1
   const big = rarity(t) >= 5
+  // A full peel has very little space left. An additive preference for
+  // the visible rim used to bury the newest catch in another rider.
+  const alive = isLiving(t.k)
+  const shoulder = (n < 9 ? 0.98 : big ? 0.52 : 0.24) / (1 + n * 0.051)
+  const samples = alive ? 88 : 40
   let best = -Infinity
   const size = obj.userData.original
   const phi = rand() * Math.PI * 2
-  for (let j = 0; j < 52; j++) {
+  for (let j = 0; j < 12 + samples; j++) {
     const near = j < 12
     if (near) {
       const b = (0.65 + rand() * 0.49) * (j < 7 ? side : -side),
@@ -172,7 +204,7 @@ export function landing(
       if (speed > 0.001) candidate.applyAxisAngle(ax, (-speed * 2 * duration) / d)
       candidate.applyQuaternion(inv)
     } else {
-      const y = 1 - (2 * (j - 11.5)) / 40
+      const y = 1 - (2 * (j - 11.5)) / samples
       const r = Math.sqrt(1 - y * y)
       const a = phi + 2.39996323 * j
       candidate.set(Math.cos(a) * r, y, Math.sin(a) * r)
@@ -181,11 +213,11 @@ export function landing(
     let separation = 2.2
     for (const o of stickers) {
       const dir = o.userData.direction as T.Vector3
-      const width = size + o.userData.original
+      const width = (size + o.userData.original) * (o.userData.rider ? (alive ? 1.28 : 1.13) : 1)
       const score = (1 - candidate.dot(dir)) / (width * width)
       if (score < separation) separation = score
     }
-    const mark = separation + (near ? (n < 9 ? 0.98 : big ? 0.52 : 0.24) : 0) + rand() * 0.012
+    const mark = separation * (1 + (near ? shoulder : 0) + rand() * 0.007)
     if (mark > best) {
       best = mark
       obj.position.copy(candidate)
@@ -194,21 +226,25 @@ export function landing(
   obj.userData.direction = obj.position.clone()
   const long = t.k === -12 || t.k === -8 || t.k === -7 || t.k === 19
   obj.position.multiplyScalar(
-    t.k >= 0 && t.s < 0.4
-      ? t.k >= firstKueh && t.k <= dabao
-        ? 0.47
-        : 0.503
-      : t.k === -3
-        ? 0.627
-        : t.k === -9
-          ? 0.597
-          : long
-            ? 0.563
-            : t.k === -15
-              ? 0.55
-              : t.k === -1
-                ? 0.515
-                : 0.531,
+    alive
+      ? 0.536
+      : narrow.has(t.k) || (t.k >= keruing && t.k <= taro) || t.k === 123
+        ? 0.523
+        : t.k >= 0 && t.s < 0.4
+          ? t.k >= firstKueh && t.k <= dabao
+            ? 0.47
+            : 0.503
+          : t.k === -3
+            ? 0.627
+            : t.k === -9
+              ? 0.597
+              : long
+                ? 0.563
+                : t.k === -15
+                  ? 0.55
+                  : t.k === -1
+                    ? 0.515
+                    : 0.531,
   )
   obj.quaternion.setFromUnitVectors(up, obj.userData.direction)
   obj.rotateY(t.yaw + rand() * 0.7)
@@ -222,6 +258,7 @@ export function landing(
           : t.k === 19 || t.k === 15
             ? 0.2
             : 0.081
+  if (narrow.has(t.k)) obj.rotateZ((rand() < 0.5 ? -1 : 1) * (0.42 + rand() * 0.35))
   if (flat.has(t.k)) obj.rotateX((rand() < 0.5 ? -1 : 1) * (0.33 + rand() * 0.39))
   obj.rotateX((rand() - 0.5) * lift * 2)
   obj.rotateZ((rand() > 0.5 ? 1 : -1) * lift * (0.35 + rand() * 0.65))
@@ -275,9 +312,11 @@ export function positionCargo(list: T.Object3D[], d: number, winning: boolean, g
                       ? isSite(it)
                         ? 0.211
                         : 0.191
-                      : favorite.has(it.k)
-                        ? 0.211
-                        : 0.165
+                      : isLiving(it.k)
+                        ? 0.214
+                        : favorite.has(it.k)
+                          ? 0.211
+                          : 0.165
     const shrink = Math.min(1, a.d / d) ** 0.114
     const size = Math.max(base, a.original * shrink)
     o.scale.setScalar(size)

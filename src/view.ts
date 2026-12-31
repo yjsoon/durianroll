@@ -262,6 +262,7 @@ export class View {
       reclaim = !restoring && g.second.scored(g, t),
       hero =
         reclaim ||
+        g.walk?.latest === t.id ||
         (isPort(t) && g.lastFind === g.elapsed && g.finds[0]?.id === t.id) ||
         t.k === goldenKopi ||
         isSite(t) ||

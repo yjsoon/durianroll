@@ -102,5 +102,48 @@ assert(
     (obj, i) => !obj.visible && obj.position.toArray().every((v, k) => v === original[i][k]),
   ),
 )
+// The museum rotates a private copy of each passenger. Animated arms
+// must not change the frame or geometry of a paused world object.
+const { haul } = await import('./src/haul')
+const { joinRide, animateRiders } = await import('./src/riders')
+const { mat } = await import('./src/art')
+const { durian, Expression } = await import('./src/durian')
+const { model } = await import('./src/props')
+const shell = durian(),
+  expression = new Expression(shell)
+const item = makeProp('Orchard test', 98, 0, 0)
+const obj = new T.Group()
+obj.add(new T.Mesh(model(item.k), mat))
+obj.userData = { item, d: 7, original: 0.3, seat: new T.Vector3(0, 0, 0.5) }
+joinRide(obj, item.id, item.k)
+animateRiders([obj], 1.2)
+const baseGeometry = (obj.children[0] as T.Mesh).geometry
+const startFrame = obj.userData.rider.frame
+for (const card of haul({
+  shell,
+  expression,
+  stickers: [obj],
+  game,
+} as unknown as import('./src/view').View)) {
+  const exhibit = card.object()
+  let clone!: T.Object3D
+  exhibit.traverse((o) => {
+    if (o.userData.rider) clone = o
+  })
+  assert(clone)
+  assert.notEqual(clone.userData.rider, obj.userData.rider)
+  viewer.select({ ...card, object: () => exhibit })
+  viewer.frame(0)
+  viewer.frame(100)
+  const frameA = clone.userData.rider.frame
+  viewer.frame(340)
+  const frameB = clone.userData.rider.frame
+  assert.notEqual(frameA, frameB)
+  viewer.turn(0.1, 0.1)
+  viewer.frame(500)
+  assert.equal(frameB, clone.userData.rider.frame)
+  assert.equal(obj.userData.rider.frame, startFrame)
+  assert.equal((obj.children[0] as T.Mesh).geometry, baseGeometry)
+}
 assert.equal(game.count, 0)
 console.log('Gallery, rotation, framing and map state passed for', entries.length, 'models')

@@ -9,6 +9,7 @@ import { cbd, cbdModel, cbdStory } from './cbd'
 import { civicByName } from './districts'
 import { mrtModel, railCode, mrtNames } from './mrt'
 import * as T from 'three'
+import { animateRiders } from './riders'
 import { LiteRenderer } from './lite'
 import { poleHeight } from './platform'
 import { shelter } from './shelter'
@@ -395,6 +396,7 @@ export class Turntable {
   private started = -1
   private last = 0
   private slow = false
+  private passengers: T.Object3D[] = []
   constructor() {
     const r = this.renderer
     r.backdrop = 0xffe4f1ca
@@ -443,7 +445,9 @@ export class Turntable {
     // pieces on the far side must not change the framing.
     item.updateMatrixWorld(true)
     const bounds = new T.Box3()
+    this.passengers.length = 0
     item.traverseVisible((o) => {
+      if (o.userData.rider) this.passengers.push(o)
       if (!(o instanceof T.Mesh)) return
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
       bounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))
@@ -491,6 +495,7 @@ export class Turntable {
       this.last = now
     }
     if (this.slow && now - this.started < 5200 && now - this.last > 55) {
+      if (this.passengers.length) animateRiders(this.passengers, (now - this.started) * 0.001)
       this.yaw += (now - this.last) * 0.000133
       this.dirty = true
     }

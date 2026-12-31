@@ -11,6 +11,9 @@ import { positionCargo } from './cargo'
 // Do not clone the pose texture batches or a piece's road graph.
 function piece(original: T.Object3D) {
   const root = new T.Group()
+  // The viewer uses the same pose library. Its clock and current frame
+  // belong to this copy so browsing never advances a passenger in play.
+  if (original.userData.rider) root.userData.rider = { ...original.userData.rider }
   for (const part of original.children) {
     const model = part.clone()
     model.traverse((o) => o.layers.set(0))
@@ -37,7 +40,13 @@ function group(view: View) {
       a = o.userData
     obj.position.copy(a.finalPos ?? a.seat ?? o.position)
     obj.quaternion.copy(a.finalRot ?? o.quaternion)
-    obj.userData = { item: a.item, original: a.original, d: a.d, direction: obj.position.clone().normalize() }
+    obj.userData = {
+      ...obj.userData,
+      item: a.item,
+      original: a.original,
+      d: a.d,
+      direction: obj.position.clone().normalize(),
+    }
     fruit.add(obj)
     return obj
   })

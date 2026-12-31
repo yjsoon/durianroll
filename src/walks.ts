@@ -129,6 +129,7 @@ export class Walk {
   mask = 0
   count = 0
   completed = -Infinity
+  latest?: string
   lastId?: string
   private tracking?: string
   constructor(readonly name: WalkName) {
@@ -161,6 +162,7 @@ export class Walk {
     if (i < 0) return
     this.mask |= 1 << i
     this.count++
+    this.latest = t.id
     if (this.done) {
       this.lastId = t.id
       this.completed = g.elapsed

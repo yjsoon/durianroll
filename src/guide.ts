@@ -10,6 +10,7 @@ import { bridgeSite } from './bridge-sites'
 import { malls } from './malls'
 import { isMrt } from './mrt-data'
 import { specs } from './props'
+import { isLiving } from './neighbours'
 import { upcoming } from './road-level'
 
 export function cruiseCue(g: Game) {
@@ -295,9 +296,9 @@ export class Ticker {
         ? 8
         : t.k === -9 || t.k === -8
           ? 7
-          : t.k === -2
+          : t.k === -2 || (isLiving(t.k) && g.walk?.lastId === t.id)
             ? 6
-            : landmark
+            : landmark || isLiving(t.k)
               ? 5
               : t.k === 19 || isMrt(t) || t.k >= 45
                 ? 4
