@@ -1,0 +1,114 @@
+Durian Roll | Marina Bay Night Lap
+
+Map © OpenStreetMap contributors. The circuit database is adapted from
+OpenStreetMap and shared under the Open Database License (ODbL) 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Circuit relation 421263 v107
+https://www.openstreetmap.org/relation/421263/history/107
+Singapore extract from BBBike, replication time 2026-12-26T00:00:00Z
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+SHA-256 4ee466c2581ff8fb9680593ac2353250ca2c53a45f3daad371699e79ec68fe69
+
+The download changes. Both the minimal source extract and the resulting
+game database are available under ODbL 1.0 at these paths in the game repo.
+For a particular build select the corresponding Git revision.
+https://github.com/yjsoon/durianroll/blob/main/tools/night-lap/lap_source.osm.pbf
+https://github.com/yjsoon/durianroll/blob/main/src/night-lap/centreline.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_lap.py
+
+The archive holds the relation members and roles, 100 ways and 249 nodes.
+It retains coordinates, IDs and topology, omitting user metadata and
+unneeded tags. Its SHA-256 is
+31e68b99e98f10e48e01a7b26ddc99b2d2118a493830936d3849520c1f31acf2
+
+Rebuild from the project root with Python 3.11+ and osmium 4.4.0.
+The browser loads the generated JSON and needs no OSM client or map key.
+
+  python3 public/map/build_lap.py
+  python3 public/map/build_lap.py --check
+  node --import tsx tools/night-lap/check-route.ts
+
+To rebuild the archive itself, supply the original BBBike file named above.
+The importer checks the snapshot before using its member IDs.
+
+  python3 public/map/build_lap.py Singapore.osm.pbf --archive
+
+Geometry and timing
+
+The 2026 event guide describes a 4.927 km lap, 19 corners since the 2023
+layout change, and 305.337 km for 62 laps.
+https://www.formula1.com/en/racing/2026/singapore
+
+The game follows the mapped streets anticlockwise. It uses the direct run
+on Raffles Avenue from T15 towards T16, past the NS Square site. Earlier
+layouts detoured towards the waterfront here. Corner marks are estimates
+for the game. No official timing data, official artwork or driver telemetry
+is included.
+
+Metres east  x = (longitude - 103.856) * 111291.6
+Metres south z = (1.285 - latitude) * 110574.6
+
+The route joins 99 ways by endpoint ID from the one-way straight 686335807.
+Some relation members are out of order or have conflicting direction roles.
+The raw closed line measures 4,954.74 m. The separate 822.22 m pit lane
+(way 100484287) branches at s=4451.66 and merges at s=381.27. The JSON pit
+array follows the mapped way, so its last point falls 1.22 m from the
+smoothed driving line. The pit building (way 49890775) is on the left.
+
+The builder rounds street junctions at T7, T8 and T14 and fits the T13
+hairpin between Fullerton Road and Esplanade Drive. It removes a short
+kerb wiggle approaching T11, smooths with a periodic 6 m Gaussian and
+resamples by distance. The 4,927.882 m result is a flat map estimate,
+without rescaling the city or modelling elevation, banking or race-day
+lane widths. The stored precision supports smooth motion. It does not
+imply millimetre survey accuracy.
+
+The path array holds 1,971 periodic cubic B-spline control pairs for
+samples about 2.5 m apart. There is no repeated final pair. Use at(s)
+from src/night-lap/course.ts to get the interpolated point and tangent.
+Yaw is in radians clockwise from north. Wrap heading differences with
+atan2(sin(delta), cos(delta)) when crossing the southward bearing.
+
+Distance s starts at the grid line, node 4281759834 (913.893, -740.065).
+startFinish=0 is the lap seam. The mapped finish line is a distinct
+node 13826310653 (929.763, -604.069), at finish=4790.96, about 136.92 m
+before this seam. Pass the grid line for a complete grid-to-grid lap.
+
+Street and landmark guide
+
+Approximate metres from the grid, rounded to the nearest metre.
+
+     0–486   Pit straight, Sheares turns and pit exit
+   486–895   Republic Boulevard
+   895–1651  Raffles Boulevard past Millenia Walk and Marina Square
+  1651–1669  Bras Basah Road at the junction by Suntec
+  1669–1884  Nicoll Highway
+  1884–2070  Stamford Road
+  2070–2499  Saint Andrew's Road, Padang and National Gallery
+  2499–2666  Connaught Drive past Singapore Cricket Club
+  2666–2931  Fullerton Road via Anderson Bridge to the hairpin
+  2931–3470  Esplanade Drive and raceway past Merlion Park
+  3470–4204  Raffles Avenue past the Esplanade theatres and NS Square
+  4204–4928  Circuit by the Singapore Flyer and back to the pits
+
+Placement notes for this map revision
+
+* Anderson Bridge spans s=2773–2844, Esplanade Bridge s=2942–3230.
+  The route crosses the mapped water only on these two spans. Anderson
+  Bridge is currently tagged as a footway in the normal street network.
+* Elevated East Coast Parkway carriageways cross above the line at about
+  231, 243, 635, 649, 961, 972, 4302 and 4319 m. Keep the flyovers, ramps
+  and pedestrian links above the deck. T8 and T14 use separate approaches
+  to the same junction, with about 29 m between the nearest centrelines.
+* The game's tile 0_-1 contains two overhead connections across Raffles
+  Boulevard. Its building rows 554 and 552 intersect the line at 1227–1250
+  and 1358–1405 m. Leave headroom rather than extruding these to ground.
+* The closest NS Square footprint is only 5.1 m away at 3966 m. Singapore
+  Cricket Club comes within 7.7 m at 2599 m and the Fullerton Waterboat
+  House within 10.8 m at 2870 m. Check scenery and collision margins.
+* The guide map uses the same circuit, street and building geometry from
+  OpenStreetMap, and the mapped water outlines of Marina Reservoir
+  (relation 9542146) and Singapore River (9569901). Landmark illustrations
+  and label positions are schematic. Type is drawn with Fredoka and Nunito.
