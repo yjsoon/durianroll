@@ -1,0 +1,63 @@
+diff --git a/src/game.ts b/src/game.ts
+index 7ce99f1..ee11da8 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -23,6 +23,7 @@ import { cargoManifest, type PortRun } from './port-run'
+ import type { Groves } from './groves'
+ import { flyerHeadroom, flyerLift, flyerPool } from './flyer-plan'
+ import { aboveWater, walkways, type Street } from './bay-paths'
++import { linkBay } from './swarm/city-gaps'
+ import { underWildlife } from './footbridges'
+ import { erp, frames, crossedERP, type Gantry } from './erp'
+ import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
+@@ -332,7 +333,8 @@ export class Game {
+       return
+     }
+     if (this.d >= 150) {
+-      this.items = []
++      // Surveyed linkway roofs outlast the street list until they are too small to see.
++      this.items = this.pavements.gaps.around(this.x, this.z, this.d)
+       return
+     }
+     const { x, z, d } = this
+@@ -1320,9 +1322,10 @@ export class Game {
+     const highway = this.carriage && (this.cruise || separated(this.carriage))
+     if (!hall && !highway && this.d >= 6.23 && this.d <= 22) this.queues.touch(this)
+     const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
+-    if (d < 150)
++    if (d < 150 || this.items.length)
+       for (const t of this.items) {
+         if (
++          (d >= 150 && !linkBay(t)) ||
+           !!t.indoor !== hall ||
+           (t.k === -4 && !canTake(this.d, t.s)) ||
+           Math.abs(t.x - this.x) > t.r * 1.6 + extent ||
+diff --git a/src/pavements.ts b/src/pavements.ts
+index a9a1c53..29bda45 100644
+--- a/src/pavements.ts
++++ b/src/pavements.ts
+@@ -2,6 +2,7 @@ import { addNeighbours } from './habitats'
+ import { lunchRush } from './swarm/lunch-rush'
+ import { walkingSigns } from './swarm/sign-trail'
+ import { snackTrails } from './swarm/snack-trails'
++import { CityGaps } from './swarm/city-gaps'
+ import { Forest } from './forest'
+ import { FootpathFinds } from './crumbs'
+ import { flyerItems } from './flyer-plan'
+@@ -29,6 +30,7 @@ export class Pavements {
+   readonly forest = new Forest()
+   readonly crumbs = new FootpathFinds()
+   readonly junctions = new Junctions()
++  readonly gaps = new CityGaps()
+   tiles = new Map<string, Map<number, Bucket>>()
+   private mapped = new Set<string>()
+   private exit?: Generator<void>
+@@ -195,7 +197,7 @@ export class Pavements {
+     return !(this.exit ??= this.prepareExit()).next().done
+   }
+   around(x: number, z: number, d: number) {
+-    const items = this.crumbs.around(x, z, d)
++    const items = this.gaps.around(x, z, d, this.crumbs.around(x, z, d))
+     if (d >= 63) return items
+     const r = Math.max(114, Math.min(d * 5 + 40, 210))
+     for (let i = Math.floor((x - r - 17) / cellSize); i <= Math.floor((x + r + 17) / cellSize); i++)
