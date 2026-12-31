@@ -1,0 +1,61 @@
+import type { Hud } from '../../hud'
+import type { View } from '../../view'
+import { KopiLab } from './lab'
+import './ticket.css'
+
+export function openCounter(view: View, hud: Hud) {
+  const ticket = document.createElement('div')
+  ticket.id = 'kopiOrder'
+  ticket.hidden = true
+  ticket.setAttribute('role', 'status')
+  ticket.innerHTML = `<svg viewBox="0 0 40 49" aria-hidden="true">
+    <path d="M22 24 27 4h8" stroke="#f7484b" stroke-width="5" fill="none"/>
+    <path d="M6 16h28l-4 29H10Z" fill="#dff6fa"/>
+    <path class="pour" fill="var(--juice)"/>
+    <path d="M6 16h28l-4 29H10Z" fill="none" stroke="currentColor" stroke-width="3"/>
+    <path d="M4 12h32v6H4z" fill="var(--juice)" stroke="currentColor" stroke-width="3"/>
+    <path d="M12 22l1 9" stroke="white" stroke-width="3"/></svg>
+    <small></small><strong></strong><span><i aria-hidden="true"></i><b></b></span>`
+  document.getElementById('hud')!.append(ticket)
+  const arrow = ticket.querySelector('i')!
+  const lab = new KopiLab(view, (_, part, complete) => {
+    if (!hud.sound || !hud.ctx) return
+    const c = hud.ctx
+    // A rising bubble followed by a bright two-note clink on service.
+    const hz = part === 'Ice' ? 740 : part === 'Milk' ? 494 : 587
+    for (const n of complete ? [0, 1, 2] : [0]) {
+      const at = c.currentTime + 0.085 * n
+      const o = c.createOscillator(), gain = c.createGain()
+      o.frequency.setValueAtTime(n ? 988 : hz / 2, at)
+      o.frequency.exponentialRampToValueAtTime(n ? 988 * n : hz, at + 0.05)
+      gain.gain.setValueAtTime(0.0001, at)
+      gain.gain.exponentialRampToValueAtTime(0.08, at + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.15)
+      o.connect(gain).connect(c.destination)
+      o.start(at)
+      o.stop(at + 0.16)
+    }
+  })
+  let last = ''
+  lab.ticket = value => {
+    if (!value) {
+      ticket.hidden = true
+      return
+    }
+    const { title, hint, angle, fill, tint, served } = value
+    ticket.hidden = false
+    arrow.style.transform = `rotate(${angle}rad)`
+    const key = title + hint + fill + served
+    if (last === key) return
+    last = key
+    ticket.style.setProperty('--juice', '#' + tint.toString(16).padStart(6, '0'))
+    ticket.classList.toggle('served', fill === 1)
+    ticket.querySelector('small')!.textContent = `Orders  ${served}/3`
+    ticket.querySelector('strong')!.textContent = title
+    ticket.querySelector('b')!.textContent = hint
+    arrow.textContent = fill === 1 ? '✓' : '➤'
+    const y = 44 - 23 * fill
+    ticket.querySelector('.pour')!.setAttribute('d', `M${10 - 3 * fill} ${y}H${30 + 3 * fill}L30 44H10Z`)
+  }
+  return lab
+}
