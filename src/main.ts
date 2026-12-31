@@ -1061,7 +1061,7 @@ async function launch() {
         inMenu = false
       }
     }
-    if (watch) watch.frame(dt, document.hidden ? 0 : realFrame)
+    if (watch) watch.frame(document.hidden ? 0 : realFrame)
     else if (!hud.paused) {
       t += dt
       const cablePace = hud.cableTouch?.pace

@@ -11,6 +11,7 @@ export class Watch {
   paused = false
   debt = 0
   dirty = true
+  private resuming = true
   private readonly soundBefore: boolean
   private soundChanged = false
   constructor(
@@ -41,6 +42,7 @@ export class Watch {
       this.debt = 0
       this.dirty = true
       this.paused = false
+      this.resuming = true
       this.update()
     }
     el('hud').classList.add('watching')
@@ -95,6 +97,7 @@ export class Watch {
       return
     }
     this.paused = !this.paused
+    this.resuming = true
     this.update()
   }
   update() {
@@ -120,12 +123,19 @@ export class Watch {
         String(Math.floor(duration % 60)).padStart(2, '0')
     el('speed').hidden = done
   }
-  frame(dt: number, frameTime = dt) {
+  frame(frameTime: number) {
     const { view, driver, hud } = this,
       g = hud.g
     if (!this.dirty && (this.paused || driver.done)) return
     this.dirty = false
-    if (!this.paused && !driver.done) this.debt += dt * this.speed
+    // Watching replays inputs in fixed ticks. The live steering cap would play
+    // 2× at half speed on a display presenting one frame every 480 ms.
+    // Bound catch-up to 90 ticks at 2×, with no debt from a tab or menu pause.
+    if (!this.paused && !driver.done) {
+      const seconds = this.resuming ? Math.min(frameTime, 1 / 30) : Math.min(frameTime, 0.75)
+      this.resuming = false
+      this.debt += seconds * this.speed
+    }
     const start = driver.duration
     while (this.debt >= 1 / 60 && !driver.done) {
       const { x, z } = g

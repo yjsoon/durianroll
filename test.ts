@@ -20,7 +20,7 @@ import {
   type Chunk,
   type Item,
 } from './src/game.ts'
-import { local, start, world, heading } from './src/market.ts'
+import { aisle, local, start, world, heading } from './src/market.ts'
 import { landmarks } from './src/landmarks.ts'
 import { model, specs } from './src/props.ts'
 import { inPoly } from './src/geo.ts'
@@ -279,7 +279,8 @@ assert(!network.roads.some(([name, , , , stops]) => name === 'Seng Poh Road' && 
 const guide = setup()
 guide.elapsed = 9
 guide.d = 3.18
-assert.equal(objective(guide, 0)?.name, 'Seng Poh Road')
+// From the food centre, guide the player down the travelator before naming a street.
+assert.deepEqual(objective(guide, 0), { name: 'Market exit', ...aisle(49.48, 0) })
 guide.items = []
 guide.onDeck = false
 guide.d = 190

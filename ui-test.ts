@@ -2578,12 +2578,30 @@ if (mode === 'replay') {
   $('pause').click()
   await step(80, 72)
   checkShell()
-  await step(1000, 72)
+  // Slow draw calls must not slow down the driver. Keep camera/quality
+  // measurements on the display clock, and keep input on the 60 Hz clock.
+  for (const pace of [2, 0.5, 1]) {
+    const before = game!.streetTime
+    for (const ms of [220, 450, 650, 180]) await step(1, ms)
+    assert(Math.abs(game!.streetTime - before - 1.5 * pace) < 0.018, 'drift at ' + pace + '×')
+    $('speed').click()
+  }
+  const beforePause = game!.streetTime
+  $('pause').click()
+  await step(1, 60000)
+  assert.equal(game!.streetTime, beforePause)
+  $('pause').click()
+  await step(1, 60000)
+  assert(game!.streetTime - beforePause < 0.075, 'caught up time from a suspended tab')
+  const beforeGap = game!.streetTime
+  await step(1, 3000)
+  assert(game!.streetTime - beforeGap <= 1.501, 'ran too many catch-up ticks in one frame')
+  await step(144, 450)
   assert(game!.taken.has('LMarina Bay Sands'))
   assert.equal($('stamp').textContent, 'Got MBS!')
   assert(!$('islandRun').hidden)
   $('islandRun').click()
-  await step(930, 72)
+  await step(149, 450)
   assert.equal($('stamp').textContent, 'Win liao lor!')
   assert.equal(game!.collectedIslands, 22)
   gp.buttons[1].pressed = true
