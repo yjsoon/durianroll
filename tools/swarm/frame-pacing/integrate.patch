@@ -1,0 +1,151 @@
+diff --git a/src/aerial.ts b/src/aerial.ts
+index e2bdf27..e27ad7d 100644
+--- a/src/aerial.ts
++++ b/src/aerial.ts
+@@ -102,6 +102,7 @@ function flush(mesh: T.InstancedMesh) {
+ }
+
+ const fullView = 5500
++const entryScale = smooth(800, fullView, 1600)
+ function instance(
+   mesh: T.InstancedMesh,
+   x: number,
+@@ -272,11 +273,31 @@ export class AerialCity {
+     for (const island of this.game.islands) if (this.game.taken.has(island.id)) this.visited[island.idx!] = 1
+     return this.visited
+   }
++  private primed = 0
++  private roof(i: number, scale: number) {
++    const [u, v, , , height, length, depth, angle, style] = this.game.sky[i]
++    // Far away, use a minimum legible footprint and lift the relief
++    // like a tabletop map. Collision dimensions always remain in metres.
++    const w = length * (1 + 0.65 * scale) + 22 + 27 * scale
++    const b = depth * (1 + 0.68 * scale) + 16 + 27 * scale
++    const h = height * (1.5 + 2.1 * scale) + scale * 36 + 14
++    const a = (angle * Math.PI) / 180
++    instance(this.blocks, u, h * 0.5, v, a, w, h, b, roofs[style ?? 6])
++    instance(this.shade, u + h * 0.39, 1, v + h * 0.236, a, w * 1.31, 1, b * 1.29)
++  }
+   update(floor: (x: number, z: number) => number) {
+     const g = this.game,
+       { x, z, visual: d } = g
+     this.root.visible = d > 46 && !g.won
+     if (!this.root.visible) return
++    // These two buffers are idle until sea entry. Stage a small slice
++    // at the entry scale without drawing or uploading any of it yet.
++    if (!g.sea && d > 1100 && !this.lastSea) {
++      const end = Math.min(this.primed + 256, this.skyline.length, this.blocks.instanceMatrix.count)
++      this.blocks.count = this.shade.count = this.primed
++      while (this.primed < end) this.roof(this.skyline[this.primed++], entryScale)
++      this.blocks.count = this.shade.count = 0
++    }
+     const scale = smooth(800, fullView, d)
+     const change = Math.hypot(x - this.lastX, z - this.lastZ)
+     const reach = Math.max(1010, d * 10.5)
+@@ -313,19 +334,26 @@ export class AerialCity {
+     const alive = (i: number) => !(this.coast[i] && gone[this.coast[i]]) && !g.taken.buildings[i]
+     this.blocks.count = this.shade.count = 0
+     if (g.sea) {
+-      for (const i of this.skyline) {
++      // Apply the current removal mask and window, not the ones on the
++      // approach. Compaction only moves left, preserving the unread suffix.
++      const prepared = scale === entryScale ? this.primed : 0
++      this.primed = 0
++      for (let k = 0; k < this.skyline.length; k++) {
++        const i = this.skyline[k]
+         if (!alive(i)) continue
+-        const [u, v, , , height, length, depth, angle, style] = g.sky[i]
++        const [u, v] = g.sky[i]
+         if (Math.abs(u - x) > window || Math.abs(v - z) > window) continue
+-        // Far away, use a minimum legible footprint and lift the relief
+-        // like a tabletop map. Collision dimensions always remain in metres.
+-        const w = length * (1 + 0.65 * scale) + 22 + 27 * scale
+-        const b = depth * (1 + 0.68 * scale) + 16 + 27 * scale
+-        const h = height * (1.5 + 2.1 * scale) + scale * 36 + 14
+-        const a = (angle * Math.PI) / 180
+-        if (this.blocks.count < this.blocks.instanceMatrix.count) this.buildings.push(i)
+-        instance(this.blocks, u, h * 0.5, v, a, w, h, b, roofs[style ?? 6])
+-        instance(this.shade, u + h * 0.39, 1, v + h * 0.236, a, w * 1.31, 1, b * 1.29)
++        const dest = this.blocks.count
++        if (dest >= this.blocks.instanceMatrix.count) break
++        this.buildings.push(i)
++        if (k >= prepared) this.roof(i, scale)
++        else {
++          this.blocks.instanceMatrix.array.copyWithin(dest * 16, k * 16, k * 16 + 16)
++          this.shade.instanceMatrix.array.copyWithin(dest * 16, k * 16, k * 16 + 16)
++          this.blocks.instanceColor!.array.copyWithin(dest * 3, k * 3, k * 3 + 3)
++          this.blocks.count++
++          this.shade.count++
++        }
+       }
+     }
+     finish(this.blocks)
+diff --git a/src/central.ts b/src/central.ts
+index b667b9d..d569806 100644
+--- a/src/central.ts
++++ b/src/central.ts
+@@ -33,6 +33,17 @@ export class Central {
+   }
+   warm(g: Game) {
+     if (g.sea || g.won) return false
++    // The ramp reveals distant civic silhouettes together. Prime one in
++    // the existing cache; replaceCivic still owns visibility and elevation.
++    if (g.indoors) {
++      for (const [name, site] of civicByName) {
++        if (this.civic.has(name)) continue
++        const range = Math.max(Math.abs(site.x - g.x), Math.abs(site.z - g.z))
++        if (range < 620 || range > 1690) continue
++        this.civicShell(name).visible = false
++        return true
++      }
++    }
+     for (const b of cbd.values()) {
+       if (!g.sky[b.index] || g.taken.buildings[b.index]) continue
+       const x = b.x - g.x,
+@@ -98,16 +109,18 @@ export class Central {
+       this.visible.set(b.index, mesh)
+     }
+   }
++  private civicShell(name: string) {
++    const mesh = civicByName.get(name)!.makeFar()
++    this.root.add(mesh)
++    this.civic.set(name, mesh)
++    return mesh
++  }
+   replaceCivic(name: string, visible: boolean, close: boolean, y: number) {
+     const site = civicByName.get(name)
+     if (!site) return false
+     let m = this.civic.get(name)
+     const draw = visible && !close
+-    if (!m && draw) {
+-      m = site.makeFar()
+-      this.root.add(m)
+-      this.civic.set(name, m)
+-    }
++    if (!m && draw) m = this.civicShell(name)
+     if (m) {
+       m.visible = draw
+       m.position.set(site.x, y, site.z)
+diff --git a/src/map.ts b/src/map.ts
+index cc15c77..3b3e2ad 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -438,6 +438,9 @@ export class IslandMap {
+   // them. Only the usual distance check can actually put one in the scene.
+   prepare() {
+     if (!this.ready || this.dirty || this.game.sea) return
++    // While the aisle hides every street, the other queues below can
++    // consume the entire approach. Reserve one cell per frame for the ramp.
++    if (this.inAisle) this.survey.warmOne()
+     // Split the downtown models over the approach. Leave alternate
+     // frames for road cells, market props and nearby frontage.
+     this.warmFrame++
+@@ -497,7 +500,7 @@ export class IslandMap {
+         return
+       }
+     }
+-    this.survey.warmOne()
++    if (!this.inAisle) this.survey.warmOne()
+   }
+   sample = new T.Object3D()
+   horizon = skylineBatch()
