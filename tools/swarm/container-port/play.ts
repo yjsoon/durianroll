@@ -9,15 +9,22 @@ export function drive(g: Yard, x: number, z: number, boost = false): [number, nu
 }
 
 export function pilot(g: Yard, route: string): [number, number, boolean] {
+  if (g.atHome && (route === 'home' || g.giant)) return [0, 0, false]
   if (g.giant) return [0, +(g.streetTime > 4), false]
   if (g.sailing || g.voyages) {
     if (g.z > 15 && g.x < 7) return drive(g, 8, 21, true)
     if (route === 'miss' && !g.voyages) return drive(g, 8, 1)
     if (!g.sailing && !g.caught) g.depart()
-    if (g.caught) return drive(g, 14, 2, true)
+    if (g.caught) {
+      if (route === 'home') {
+        if (g.z > -18 || g.x > 1) return drive(g, 0, -18, true)
+        return drive(g, 0, -24, true)
+      }
+      return drive(g, 14, 2, true)
+    }
     if (g.z > -1 && g.x < 7) return drive(g, 8, g.z, true)
     if (g.z > -10) return drive(g, Math.max(8, g.shipX), -12, true)
-    return drive(g, g.tugX - 4, -12, true)
+    return drive(g, g.ringX, g.ringZ, true)
   }
   if (g.job) return [0, 0, false]
   if (g.support !== 'lift' || Math.abs(g.z - 17) > 0.15) return drive(g, 0, 17)

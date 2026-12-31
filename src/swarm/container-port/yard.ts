@@ -14,6 +14,9 @@ export const short = 6.058,
   height = 2.591
 export const columns = [-4.7, 4.7],
   rails = [2, 17]
+export const giantGate = -119
+// Nearest mapped berths from quay.json have collectible miniature gantries on giant return.
+export const neighbours = [-54.49, 45.84]
 const home = 17,
   deck = 0.22,
   high = 11,
@@ -41,6 +44,11 @@ export class Yard extends Game {
   readonly manifest = this.boxes.map((t) => t.id)
   readonly bays = [[this.manifest[1], this.manifest[2], this.manifest[0]], [], [], []] as string[][]
   readonly crane = cargo('Yard crane', crane, 0, 5.5, 27)
+  readonly neighbours: Item[]
+  private docked = -Infinity
+  private catchEnd = -Infinity
+  private catchArmed = true
+
   readonly ferry = cargo('Feeder', ship, 0, -5, 18)
   readonly tug = cargo('Tug', ship, 6, -12, 5)
   readonly lift = { x: 0, y: deck, z: home, rail: home }
@@ -74,6 +82,7 @@ export class Yard extends Game {
     this.x = this.yaw = 0
     this.z = giant ? 148 : 22
     this.items = []
+    this.neighbours = giant ? neighbours.map((x, i) => cargo('Pier crane ' + (i + 1), crane, x, 5.5, 27)) : []
     if (!giant) {
       for (const [i, k] of [1, 2, 3, 4].entries()) this.items.push(makeProp(prefix + i, k, 0, 21 - i))
       for (const side of [-1, 1])
@@ -98,7 +107,33 @@ export class Yard extends Game {
     return this.tug.x
   }
   get shipY() {
-    return 0.31 + 0.045 * Math.sin(this.streetTime * 2.2)
+    return this.feederDeckAt(this.streetTime)
+  }
+  private feederDeckAt(t: number) {
+    return 0.31 + 0.042 * Math.sin(t * 2.2) + 0.017 * Math.sin(t * 3.3 + 1)
+  }
+  get tugYaw() {
+    // Keep turning smoothly even if the player casts off on the very tick
+    // the ship returns. Always turn away from the side of the feeder.
+    const leaving = -Math.PI * (1 - smooth(0, 1.6, this.streetTime - this.docked))
+    return this.sailing ? leaving - Math.PI * smooth(14, 16, this.streetTime - this.launch) : leaving
+  }
+  get ringX() {
+    return this.tugX - 4 * Math.cos(this.tugYaw)
+  }
+  get ringZ() {
+    return -12 + 4 * Math.sin(this.tugYaw)
+  }
+  get thrust() {
+    if (!this.sailing) return 0
+    const t = this.streetTime - this.launch,
+      u = t < 16 ? t / 14 : (t - 16) / 12
+    return u > 1 ? 0 : 4 * u * (1 - u) * (t < 16 ? 1 : -1)
+  }
+  get atHome() {
+    return this.giant
+      ? this.taken.has(this.crane.id) && Math.abs(this.x) < 56 && this.z < giantGate + 12
+      : this.z < -21 && Math.abs(this.x) < 4
   }
   get phase() {
     if (!this.job) return ''
@@ -152,7 +187,7 @@ export class Yard extends Game {
       t = now - start
     const a = lanes[from],
       b = lanes[to]
-    const rise = (bay: number) => (bay === 3 ? this.shipY : 0)
+    const rise = (bay: number) => (bay === 3 ? this.feederDeckAt(now) : 0)
     const u = smooth(2, 3.5, t),
       v = smooth(7, 9.5, t),
       w = smooth(13, 15, t)
@@ -237,16 +272,26 @@ export class Yard extends Game {
     item?: Item,
   ) {
     const r = this.d / 2
-    if (Math.abs(x - this.x) > length / 2 + r || Math.abs(z - this.z) > depth / 2 + r) return
+    const yaw = item === this.tug ? this.tugYaw : 0
+    const radiusHint = yaw ? Math.hypot(length, depth) : 0
+    if (
+      Math.abs(x - this.x) > (radiusHint || length) / 2 + r ||
+      Math.abs(z - this.z) > (radiusHint || depth) / 2 + r
+    )
+      return
     if (bottom >= this.roof + this.d || (item && this.taken.has(item.id))) return
-    const hit = box(this.x, this.z, x, z, 0, length, depth, top)
+    const hit = box(this.x, this.z, x, z, yaw, length, depth, top)
     if (hit.distance >= r) return
     if (item && this.eligible(item)) {
       const gap = Math.max(0, bottom - this.roof - r, this.roof + r - top)
       if (Math.hypot(gap, Math.max(0, hit.distance)) <= r) this.take(item)
       return
     }
-    if (this.roof >= top - 0.065 || top <= 0.4 || this.giant) {
+    // A giant still short of 108 m contacts the top of the crane
+    // below the equator. Stop there while fresh boxes settle.
+    const radius = this.giant && item?.k === crane && r > top ? Math.sqrt(top * (2 * r - top)) : r
+    if (hit.distance >= radius) return
+    if (this.roof >= top - 0.065 || top <= 0.4) {
       if (hit.distance <= 0 && top > this.floor) {
         this.floor = top
         this.support = id
@@ -254,8 +299,8 @@ export class Yard extends Game {
       return
     }
     const { nx, nz, distance } = hit
-    this.x += (r - distance) * nx
-    this.z += (r - distance) * nz
+    this.x += (radius - distance) * nx
+    this.z += (radius - distance) * nz
     const approach = Math.min(0, nx * this.vx + nz * this.vz)
     this.vx -= nx * approach
     this.vz -= nz * approach
@@ -283,6 +328,7 @@ export class Yard extends Game {
       this.tug.x = this.shipX + 6
       if (t >= 28) {
         this.sailing = false
+        this.docked = now
         this.voyages++
         this.cue('horn')
       }
@@ -296,21 +342,36 @@ export class Yard extends Game {
     super.step(dt, side, forward, boost)
     this.roof = y + (prior === 'ship' ? this.shipY - oldSea : 0)
     this.placeBoxes()
-    this.x = clamp(this.x, this.giant ? -170 : -35, this.giant ? 170 : 40)
+    this.x = clamp(this.x, this.giant ? -60 : -31, this.giant ? 60 : 40)
     this.z = clamp(this.z, this.giant ? -145 : -28, this.giant ? 190 : 35)
     this.floor = 0
     this.support = ''
     if (!this.taken.has(this.crane.id)) {
-      if (this.giant) this.solid(0, 5.5, 10, 27, 0, 18, '', this.crane)
+      if (this.giant) this.solid(0, 5.5, 10, 27, 0, 20.3, '', this.crane)
       else {
-        for (const x of columns) for (const z of rails) this.solid(x, z, 1.4, 3, 0, 15)
+        for (const x of columns)
+          for (const z of rails) {
+            this.solid(x, z, 1.4, 3, 0, 1.88)
+            this.solid(x, z, 1.02, 1.02, 1.88, 15)
+          }
+        for (const s of [-1, 1])
+          for (const v of [-1, 1])
+            this.solid(2.81 * s, this.lift.z + v * 0.96, 0.17, 0.17, this.lift.y, 15.85)
         this.solid(0, this.lift.z, short, width, this.lift.y - deck, this.lift.y, 'lift')
       }
     }
+    for (const other of this.neighbours) this.solid(other.x, other.z, 10, 27, 0, 20.3, '', other)
     this.solid(this.shipX, -5, 18, 6, 0, this.shipY, 'ship', this.ferry)
-    if (!this.taken.has(this.ferry.id))
+    if (!this.giant && !this.taken.has(this.ferry.id))
       this.solid(this.shipX - 6, -5, 3, 4, this.shipY, this.shipY + 3, 'ship')
     this.solid(this.tugX, -12, 5, 2, 0, 2, '', this.tug)
+    if (!this.giant) {
+      // One pair of legs of the full-size quay crane at the next berth
+      // sits just inside the playable edge (see the model in ships.ts).
+      for (const z of [4, 34]) this.solid(neighbours[1] - 26 * 0.415, z, 3, 3, 0, 56)
+      // The HOME buoys are obstacles too. Leave the central passage clear.
+      for (const sign of [-1, 1]) this.solid(sign * 3, -24, 0.85, 0.85, 0, 2.35)
+    }
     for (const b of this.boxes) {
       if (this.loose === b.id) {
         const below = this.boxes.filter(
@@ -337,12 +398,32 @@ export class Yard extends Game {
       this.vz += (this.carriedZ - dz) / dt
       if (prior === 'lift') this.selected = -1
     }
+    // Brake briefly when rolling onto RIDE from the start, even at
+    // boost. Releasing the stick allows an immediate deliberate roll-off.
+    if (!this.giant) {
+      if (this.support !== 'lift') {
+        this.catchArmed = !this.job && this.z > home + width / 2
+        this.catchEnd = -Infinity
+      } else if (this.catchArmed && !this.job && !this.sailing && this.z < home + 0.38 && this.vz < -0.3) {
+        this.catchArmed = false
+        this.catchEnd = now + 0.62
+      }
+      if (this.job || this.sailing || this.vz > 0 || Math.hypot(side, forward) < 0.12)
+        this.catchEnd = -Infinity
+      if (now < this.catchEnd) this.vz *= Math.exp(-21 * dt)
+    }
     this.wash = 0
     if (this.waterContact && this.sailing) {
-      const behind = this.tugX - this.x,
-        offset = this.z + 12
+      const dx = this.tugX - this.x,
+        dz = this.z + 12,
+        behind = dx * Math.cos(this.tugYaw) + dz * Math.sin(this.tugYaw),
+        offset = dz * Math.cos(this.tugYaw) - dx * Math.sin(this.tugYaw)
       if (behind > 2 && behind < 13) {
-        this.wash = Math.cos(behind * 3) * Math.max(0, 1 - Math.abs(offset) / 4) * (1 - behind / 13)
+        this.wash =
+          Math.cos(behind * 3 - now * 3.4) *
+          Math.max(0, 1 - Math.abs(offset) / 4) *
+          (1 - behind / 13) *
+          Math.abs(this.thrust)
         this.vz += this.wash * 6 * dt
       }
       if (!this.caught && Math.hypot(behind - 4, offset) < 1.35) {

@@ -18,7 +18,8 @@ const cuts = {
   ],
   unload: [[20, 37]],
   miss: [[96, 113]],
-  giant: [[4, 7]],
+  giant: [[4, 8]],
+  home: [[84, 94]],
 }
 let image = 0
 Object.assign(globalThis, {
@@ -28,6 +29,10 @@ Object.assign(globalThis, {
   document: { createElement: () => Object.assign(createCanvas(1, 1), { style: {}, remove() {} }) },
 })
 class Recorder extends LiteRenderer {
+  capture = false
+  override render(scene: T.Scene, camera: T.PerspectiveCamera) {
+    if (this.capture) super.render(scene, camera)
+  }
   calls = 0
   triangles = 0
   override mesh(...args: Parameters<LiteRenderer['mesh']>) {
@@ -46,7 +51,8 @@ const scenes = {
   load: [0, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14, 16, 19, 64, 68, 73, 76, 79, 81, 84, 87, 90],
   unload: [20, 24, 27, 29, 31, 34, 37],
   miss: [83, 97, 100, 102, 106, 109, 113],
-  giant: [0, 5, 5.4, 5.6, 6, 7],
+  giant: [0, 5, 5.4, 5.6, 6, 7, 7.5, 8],
+  home: [83, 84, 87, 90, 92, 93],
 }
 const loads: number[] = [],
   updates: number[] = [],
@@ -94,6 +100,8 @@ for (let i = 0; i < 20; i++) {
         loose: g.loose,
         support: g.support,
         ship: g.shipX,
+        wetGate: g.atHome,
+        ring: [g.ringX, g.ringZ],
         bays: g.bays.map((b) => b.slice()),
         taken: [...g.taken],
         wet: g.waterContact,
@@ -101,7 +109,13 @@ for (let i = 0; i < 20; i++) {
       })
     const record =
       film && route && frame % 3 === 0 && cuts[route].some(([a, b]) => frame >= a * 30 && frame < b * 30)
-    if (!frames.has(frame) && !record) continue
+    // Advance the same camera, wake, pickup flight and support clocks even
+    // on frames that are not written to disk. Only skip rasterisation.
+    renderer.capture = !!record || frames.has(frame)
+    if (!renderer.capture) {
+      view.draw(1 / 30)
+      continue
+    }
     renderer.calls = renderer.triangles = 0
     const before = performance.now()
     view.draw(1 / 30)

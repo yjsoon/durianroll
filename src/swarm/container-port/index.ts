@@ -6,7 +6,7 @@ import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
 import { saves } from '../../saves'
-import { Yard, labels } from './yard'
+import { Yard, labels, giantGate } from './yard'
 import { PortView } from './view'
 import './port.css'
 
@@ -237,6 +237,15 @@ export async function launchPort() {
   canvas.onlostpointercapture = () => (look = -1)
   canvas.onwheel = (e) => (view.zoom = clamp(view.zoom + e.deltaY * 0.001, 0.7, 1.8))
   const key = (...codes: string[]) => +codes.some((code) => keys.has(code))
+  function bearing(x: number, z: number) {
+    const phi = Math.atan2(x - g.x, g.z - z) - g.yaw
+    return (
+      ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][((Math.round((phi * 4) / Math.PI) % 8) + 8) % 8] +
+      ' ' +
+      Math.round(Math.hypot(x - g.x, z - g.z)) +
+      ' m'
+    )
+  }
   function hud() {
     if (!stamped && g.matched && !g.giant) {
       stampTrip('container-port')
@@ -245,34 +254,42 @@ export async function launchPort() {
     const aboard = g.support === 'lift',
       dest = g.selected >= 0,
       ready = g.bays[3][0] === g.manifest[0]
-    const home = !g.giant && g.z < -21 && Math.abs(g.x) < 4
+    const home = g.atHome
     el('home').hidden = !home
-    el('panel').hidden = !aboard || !!g.job || g.sailing
+    el('panel').hidden = g.giant || !aboard || !!g.job || g.sailing
     el('sail').hidden = home || g.giant || !ready || !!g.job || g.sailing || dest
     let tip: string
-    if (g.giant)
+    if (home) tip = g.giant ? 'Crane aboard! · HOME reached' : 'Home channel · return or keep exploring'
+    else if (g.giant)
       tip = g.taken.has(g.crane.id)
-        ? 'Crane aboard! Keep rolling'
-        : 'Roll through the rows · 108 m takes the crane'
-    else if (home) tip = 'Home channel · return or keep exploring'
+        ? 'Crane aboard! · HOME ' + bearing(0, giantGate)
+        : g.d >= 108
+          ? 'Catch the yard crane · ' + bearing(0, 5.5)
+          : 'Roll through the rows · 108 m takes the crane'
     else if (g.job) {
       const box = g.hook ? ' ' + g.hook.split('/')[1] : ''
       tip = `${g.phase}${box} · ${labels[g.job.from]} → ${labels[g.job.to]} · ${g.lift.y.toFixed(1)} m`
-    } else if (g.sailing) {
-      if (g.caught) tip = 'Wake caught! +500 · HOME is out at sea'
-      else if (g.z > 15) tip = 'Back up, then follow the yellow arrows'
-      else tip = `Boost to the tug’s gold ring · ${Math.round(Math.hypot(g.tugX - 4 - g.x, g.z + 12))} m`
+    } else if (g.caught) tip = 'Wake caught! +500 · HOME ' + bearing(0, -24)
+    else if (g.sailing) {
+      if (g.z > 15 && Math.abs(g.x) < 6)
+        tip = g.z < 19 ? 'Back up, then follow the yellow arrows' : 'Take the right lane · ' + bearing(8, 21)
+      else if (g.z > 1) tip = 'Boost down the lane · ' + bearing(g.x > 0 ? 8 : -8, 0)
+      else tip = 'Catch the gold ring · ' + bearing(g.ringX, g.ringZ)
     } else if (!aboard) {
       if (g.voyages && !g.caught) tip = 'The tug is back · cast off to retry'
-      else if (g.z < 0) tip = 'HOME at sea · RIDE on shore'
-      else tip = `${touch ? 'Push up' : 'Hold ↑'} · stop on RIDE · ${Math.round(Math.hypot(g.x, 17 - g.z))} m`
+      else if (g.z < 0) tip = 'HOME ' + bearing(0, -24) + ' · RIDE ' + bearing(0, 17)
+      else tip = `Stop on RIDE · ${bearing(0, 17)}`
     } else if (dest) tip = `Move ${g.bays[g.selected].at(-1)!.split('/')[1]} to…`
     else if (!g.moves) tip = 'Pick A, then Ship to load 1 Gold'
     else if (g.sorted) tip = 'Sorted! Cast off and chase the tug'
     else if (!ready) tip = 'Load 1 Gold first · unload with Ship'
     else if (g.bays[3][1] === g.manifest[2]) tip = 'Lift 3 Blue off Ship to make room for 2 Red'
     else if (g.bays[3].length === 2) tip = 'Finish with 3 Blue on top'
-    else tip = 'Gold aboard! Stack 2 Red, then 3 Blue'
+    else
+      tip =
+        g.bays[0].at(-1) === g.manifest[2]
+          ? 'Park 3 Blue in B or C · ship 2 Red next'
+          : 'Gold aboard! Stack 2 Red, then 3 Blue'
     const score = `${g.d.toFixed(2)} m · ${g.points} pts${g.matched && !g.giant ? ' ✓' : ''}`
     if (el('tip').textContent !== tip) el('tip').textContent = tip
     if (el('score').textContent !== score) el('score').textContent = score
