@@ -96,6 +96,8 @@ try {
     load<JunctionData>('junctions'),
     load<import('./src/housing').Flat[]>('housing'),
   ])
+  const roofline = await load<import('./src/roof-data').RoofRecord[]>('roofline')
+  assert(roofline.length > 15000 && roofline.every(([i]) => sky.sky[i]))
   const port = await load<import('./src/harbour').HarbourData>('harbour')
   assert.equal(port.movers.length, 30)
   assert.equal(port.ships.length, 886)

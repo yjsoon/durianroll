@@ -32,7 +32,10 @@ import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
 import { signGeometry, signMaterial } from './signs'
 import { lettering } from './road-paint'
-import { skylineBatch, dimensions } from './skyline'
+import { HorizonCells } from './horizon-cells'
+import { Roofline } from './roofline'
+import { RoofData, type RoofRecord } from './roof-data'
+import { skylineBatch, dimensions, paintedStyle } from './skyline'
 import { addBlockPlate } from './block-plate'
 import { frontage, walkUp, windows, expo } from './frontage'
 import { Survey, type SurveyData, type Walkway } from './survey'
@@ -413,6 +416,8 @@ export class IslandMap {
   }
   sample = new T.Object3D()
   horizon = skylineBatch()
+  readonly roofline = new Roofline()
+  private roofsByBlock?: RoofData
   rows = new VisibleRows()
   props = new Map<number, T.InstancedMesh>()
   // Stairs, open goal frames and shelters remain underneath the player.
@@ -467,6 +472,7 @@ export class IslandMap {
   // Dense building IDs index the instance buffer directly. The empty
   // slot is -1 so building 0 and the first visible mesh are both valid.
   private slots: Int32Array
+  readonly horizonCells: HorizonCells
   private rotations = new Map<number, [number, number]>()
   next = 0
   dirty = false
@@ -501,6 +507,7 @@ export class IslandMap {
     sky: Sky[],
   ) {
     this.slots = new Int32Array(sky.length).fill(-1)
+    this.horizonCells = new HorizonCells(this.slots)
     this.startup = game.stock
     this.survey = new Survey(game)
     this.woodland = new Woodland(this.scene)
@@ -531,6 +538,8 @@ export class IslandMap {
       ...this.neighbourhood.values(),
       this.terrain,
       this.horizon,
+      this.roofline.mesh,
+      this.roofline.shade,
       ...this.specials.values(),
     )
     this.horizon.count = 0
@@ -720,6 +729,15 @@ export class IslandMap {
       .catch(() => {
         /* Street tiles still have their windows and doors. */
       })
+    void load<RoofRecord[]>('roofline')
+      .then((rows) => {
+        this.roofsByBlock = new RoofData(this.game.sky.length, rows)
+        this.skyD = 0
+        this.dirty = true
+      })
+      .catch(() => {
+        /* Retain the original building classification and palette. */
+      })
     this.housingReady = load<Flat[]>('housing')
       .then((rows) => {
         this.housing = this.game.housing = new Housing(rows)
@@ -838,6 +856,7 @@ export class IslandMap {
       { x, z } = g,
       d = g.visual
     this.prepare()
+    if (!g.sea && !this.inAisle) this.roofline.paint(this.hideBox)
     this.hall.update(g)
     if (this.deliveryRevision !== g.delivery.revision || this.shiftRevision !== g.shunt.revision)
       this.propsDirty = true
@@ -941,6 +960,7 @@ export class IslandMap {
       }
     if (g.sea) {
       this.horizon.visible = false
+      this.roofline.mesh.visible = false
       this.terrain.visible = !g.won
       this.groundPaint.mesh.visible = false
     }
@@ -1102,15 +1122,18 @@ export class IslandMap {
     const proximity = (i: number) => Math.abs(g.sky[i][0] - x) + Math.abs(g.sky[i][1] - z)
     this.central.updateMalls(g, this.floor, this.details)
     this.shopfronts?.update(g, this.details)
+    this.roofline.prepare(g, this.details, this.roofsByBlock, this.floor, this.inAisle)
     this.nearbyFacades.sort((a, b) => proximity(a[4]) - proximity(b[4]))
     const m = this.horizon
     const matrices = m.instanceMatrix.array
     let count = 0
     const panel = m.geometry.attributes.panel as T.InstancedBufferAttribute
     this.slots.fill(-1)
+    this.horizonCells.begin()
     this.cut.clear()
     g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
-      if (this.details.has(i) || g.taken.buildings[i] || cbd.has(i) || malls.has(i)) return
+      if (this.details.has(i) || this.roofline.owns(i) || g.taken.buildings[i] || cbd.has(i) || malls.has(i))
+        return
       const [u, v, w, b, h, width, depth, angle] = g.sky[i]
       if (d < 175 && h < 34 && Math.max(Math.abs(x - u), Math.abs(z - v)) > Math.max(780, d * 8)) return
       if (d > 350 && Math.max(w, b, h) < 0.026 * d && Math.hypot(x - u, z - v) > d * 3) return
@@ -1143,10 +1166,24 @@ export class IslandMap {
       matrices[j + 13] = (h + ground) * 0.5
       matrices[j + 14] = v
       matrices[j + 15] = 1
-      this.slots[i] = count
+      this.horizonCells.record(
+        i,
+        u,
+        v,
+        h + ground,
+        0.5 * (Math.abs(matrices[j]) + Math.abs(matrices[j + 8])) + 1,
+        0.5 * (Math.abs(matrices[j + 2]) + Math.abs(matrices[j + 10])) + 1,
+      )
       const tint = g.rows?.tint[i] || 0
       const [style, rows, cols, side] = dimensions(g.sky[i], tint ? 15 : undefined)
-      panel.setXYZW(count, style, rows, cols, side)
+      const floors = style >= 4 && style <= 7 ? this.housing?.byIndex.get(i)?.[4] : undefined
+      panel.setXYZW(
+        count,
+        paintedStyle(style, i, this.roofsByBlock?.flags[i] ?? 0),
+        floors ? Math.min(21, floors) : rows,
+        cols,
+        side,
+      )
       m.setColorAt(count++, tint ? pastel[tint - 1] : (style === 7 ? whiteWall : distantWall)[i % 7])
     })
     m.count = count
@@ -1307,7 +1344,7 @@ export class IslandMap {
     const next = new Map<number, number>()
     const set = (id: number, h: number) => {
       const i = this.slots[id]
-      if (i < 0 || g.taken.buildings[id]) return
+      if (i < 0 || g.taken.buildings[id] || this.roofline.owns(id)) return
       const arr = m.instanceMatrix.array
       arr[i * 16 + 5] = h
       arr[i * 16 + 13] = h * 0.5
@@ -1316,7 +1353,7 @@ export class IslandMap {
     }
     if (d >= 24 && d <= 780 && !g.sea) {
       g.nearby(target.x + 0.5 * dx, target.z + 0.5 * dz, dist * 0.5 + 190, (i) => {
-        if (this.slots[i] < 0) return
+        if (this.slots[i] < 0 || this.roofline.owns(i)) return
         const [x, z, w, b, h] = g.sky[i]
         const roof = h + (this.relief?.at(x, z) || 0)
         if (roof < target.y - 0.44 * d) return
@@ -1343,6 +1380,10 @@ export class IslandMap {
   removeBuilding(i: number) {
     if (malls.has(i)) this.central.hideMall(i)
     if (this.game.sea) return
+    this.roofline.remove(i)
+    this.hideBox(i)
+  }
+  private hideBox = (i: number) => {
     const index = this.slots[i]
     if (index === undefined || index < 0) return
     this.horizon.setMatrixAt(index, this.hidden)

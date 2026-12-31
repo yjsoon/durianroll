@@ -690,6 +690,7 @@ export class View {
     const cut = !(this.renderer instanceof LiteRenderer)
     this.map.highway?.prepareLens(g)
     this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
+    this.sightline.use(this.map.roofline.mesh)
     for (const frame of this.map.openFrames) this.sightline.use(frame)
     if (cut) {
       this.map.shopfronts?.cover(this.sightline)
@@ -831,6 +832,8 @@ export class View {
       (x, z) => this.map.relief?.at(x, z) ?? 0,
       cut ? this.sightline : undefined,
     )
+    if (cut) this.map.horizonCells.select(this.map.horizon, cam, this.fog.far)
+    this.map.roofline.select(cam, shadows, cut)
     this.map.cover(cam.position, this.shell.position, d, cut)
     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
     this.map.rows.select(cam, shadows)

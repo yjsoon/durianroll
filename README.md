@@ -155,6 +155,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
+| `npm run test-skyline` | Match roofs and building uses, exchange buildings at different distances and check removal, frustum culling and re-entry |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |
 | `npm run test-load` | Follow the face, stem and attached models through full rolls and check their vertices against the floor and travelator |
