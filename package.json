@@ -179,6 +179,8 @@
     "test-jet-lamps": "node --import tsx tools/swarm/jet-lamps/test.ts",
     "test-rail-glow": "node --import tsx tools/swarm/rail-glow/test.ts",
     "test-quay-lights": "node --import tsx tools/swarm/quay-lights/test.ts",
+    "test-scale-bridge": "node --import tsx tools/swarm/scale-bridge/test.ts --quick",
+    "test-fresh-momentum": "node --import tsx tools/swarm/fresh-momentum/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

@@ -63,6 +63,8 @@ async function launch() {
     }
   const rally = visitor === 'junction-rally' ? await import('./swarm/junction-rally') : undefined
   rally?.prepare(requested)
+  if (requested.get('momentum') === 'fresh')
+    game.fresh = new (await import('./swarm/fresh-momentum/surge')).Fresh()
   const film = requested.get('watch')
   let tour = isStreetTour(film) ? film : undefined
   const params = tour ? new URLSearchParams(streetStarts[tour]) : requested

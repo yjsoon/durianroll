@@ -247,6 +247,7 @@ export class Game {
   readonly shunt = new Shunt()
   readonly flick = new Flick()
   readonly traction = new Traction()
+  fresh?: import('./swarm/fresh-momentum/surge').Fresh
   readonly play = new Play()
   orchard?: import('./swarm/orchard-underground/route').Route
   grove?: import('./swarm/supertrees/grove').Grove
@@ -788,7 +789,11 @@ export class Game {
           this.bank += add - used
           this.d += used
         } else this.d += add
-      } else this.bank = Math.min(this.bank + add, this.d * (this.d < 22 ? 0.63 : 0.26))
+      } else {
+        const cap = this.d * (this.d < 22 ? 0.63 : 0.26)
+        this.fresh?.spill(this, t, add, this.bank + add - cap)
+        this.bank = Math.min(this.bank + add, cap)
+      }
     }
     if (t.id === 'LMarina Bay Sands') {
       this.lastSands = this.elapsed
@@ -911,6 +916,7 @@ export class Game {
       const dash = this.flick.running
       if (dash) this.flick.hit(this.elapsed, power)
       this.traction.impact(power)
+      this.fresh?.impact(power)
       const bounce = force * (1 + (power > 0.33 ? (dash ? 0.45 : 0.32) : 0.0))
       this.vx += nx * bounce
       this.vz += nz * bounce
@@ -1256,7 +1262,8 @@ export class Game {
     if (flick.running || flick.drawing || this.cruise || reversing) load.momentum = 0
     const immersed = this.buoyancy?.resistance ?? 0
     const drag = 1 - immersed * (boost ? 0.053 : 0.102)
-    const sp = (speed * drag * load.pace(this.indoors, this.sea, boost, input)) / Math.max(1, input)
+    const pace = this.fresh?.pace(this, dt, boost, input) ?? load.pace(this.indoors, this.sea, boost, input)
+    const sp = (speed * drag * pace) / Math.max(1, input)
     // Carry through a turn on water. Reversing remains a deliberate brake.
     const response = reversing
       ? 11.5
