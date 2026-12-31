@@ -13,6 +13,7 @@ import { cruiseControl, joinRoad, takeExit, continuation } from './road-level'
 import { roadLink } from './road-directory'
 import { clearViewpoint, rollLink } from './location'
 import { meter } from './combo'
+import { orderStrip } from './swarm/chope-chain/strip'
 import { singleDeck } from './fleet'
 import { cargoManifest } from './port-run'
 import { harbourTypes } from './harbour'
@@ -29,6 +30,8 @@ import { saves } from './saves'
 import { Controller } from './controller'
 import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item } from './game'
 import { collection, ticket, Turntable } from './collection'
+import { Keepsakes } from './swarm/keepsakes/history'
+import { directions, shelf } from './swarm/keepsakes/shelf'
 import { haul } from './haul'
 import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
@@ -52,6 +55,7 @@ import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import '@fontsource/nunito/latin-700.css'
 import './style.css'
+import './swarm/keepsakes/style.css'
 const paths: Record<string, string> = {
   pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
   sound: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
@@ -114,6 +118,7 @@ export function setup() {
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span><span class="pad">Left stick to roll · A to boost · Hold X to flick</span></div>
  <div id="toasts" role="status"></div>
+ <div id="chope" hidden role="status"></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
  <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
@@ -147,6 +152,7 @@ export class Hud {
   directions = new Directions()
   showRoute = saves.getItem('sgDirections') !== 'off'
   museum?: Turntable
+  keepsakes?: Keepsakes
   lastModel = 'hero'
   lastGrowth = 0
   lastMessage = 0
@@ -451,6 +457,8 @@ export class Hud {
     if (!this.watching && (t.k !== -1 || isSite(t))) {
       const code = ticket(t)
       if (code) this.guide[code] = true
+      this.keepsakes ??= new Keepsakes(this.guide)
+      this.keepsakes.record(g, t, code)
       this.lastModel = code ?? t.name
     }
     if (this.course?.kind === 'block' && t.id === this.course.id) this.notify('Got ' + this.course.name + '!')
@@ -576,6 +584,7 @@ export class Hud {
     el('hud').classList.toggle('closeup', closeup || g.won)
     el('tips').hidden = g.elapsed > 0.25 || g.sea || g.count > 0
     el('pickup').hidden = this.ticker.until <= g.elapsed
+    if (g.meal.rack) orderStrip(g, el('chope'), this.showRoute)
     el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
     if (g.trial) {
       el('timer').textContent =
@@ -1360,6 +1369,7 @@ export class Hud {
       if (result) {
         if (cable.newBest) saves.setItem(cable.key, String(cable.best))
         saves.setItem('sgGuide', JSON.stringify(this.guide))
+        this.keepsakes?.flush()
       }
       title = result ? g.result : cable.line.title
       body =
@@ -1876,7 +1886,8 @@ export class Hud {
           '</b><span>View</span></button>'
         )
       }
-      body = `<section class="displayCase">
+      body = `<section id="keepsakes" aria-label="My keepsakes"></section>
+        <section class="displayCase">
         <div id="exhibit"></div>
         <div class="turnBtns">
           <button id="previous" aria-label="Previous model">‹</button>
@@ -1924,6 +1935,11 @@ export class Hud {
         const islandNames = new Set(g.islands.map((t) => t.name))
         let section = 'all'
         const entries = [...open, ...all.filter((a) => !a.known).map((a) => a.exhibit)]
+        directions(g, entries, list, (target) => {
+          this.course = target
+          this.lastMap = -1
+          this.close()
+        })
         const filter = () => {
           let count = 0
           const words = (search.value || '').trim().toLowerCase().split(/\s+/)
@@ -1958,11 +1974,14 @@ export class Hud {
           next = el('following')
         const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('[data-exhibit]')
         el('exhibit').appendChild(table.canvas)
+        this.keepsakes ??= new Keepsakes(this.guide)
+        const updateShelf = shelf(el('keepsakes'), this.keepsakes, open, (i) => select(i))
         let index = 0
         const select = (i: number) => {
           index = (i + open.length) % open.length
           const model = open[index]
           this.lastModel = model.key
+          updateShelf(model)
           table.select(model)
           el('displayName').textContent = model.name
           el('displaySize').textContent = model.measure

@@ -1634,6 +1634,7 @@ export class IslandMap {
       }
       if (
         s.motion ||
+        s === g.service.dish || s === g.service.lime ||
         isMatchBall(s.k) ||
         (!!s.indoor !== this.indoor && (!exiting || (s.s < 0.4 && !(d < 3.8 && s.id.startsWith('produce/')))))
       )

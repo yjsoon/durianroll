@@ -2,6 +2,8 @@ import { walkingLimit, type RowHouses } from './rows'
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
+import { Service } from './swarm/wok-hei/service'
+import { Meal } from './swarm/chope-chain/order'
 import { Delivery } from './spill'
 import { Flick } from './flick'
 import { Shore } from './water'
@@ -238,6 +240,7 @@ export class Game {
     return !this.carriage || !separated(this.carriage)
   }
   readonly delivery = new Delivery()
+  readonly meal = new Meal()
   readonly shunt = new Shunt()
   readonly flick = new Flick()
   readonly traction = new Traction()
@@ -255,6 +258,7 @@ export class Game {
   readonly queues = new Queues()
   actors: Item[] = []
   stock: Item[] = opening()
+  readonly service = new Service(this.stock)
   private objects: Item[] = []
   set items(items: Item[]) {
     this.objects = items
@@ -711,7 +715,9 @@ export class Game {
     if (t.k === -3) t = this.islands.find((i) => i.id === t.id)!
     if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
     if (t.toss?.drink) this.delivery.catchDrink(this, t)
+    if (t === this.service.lime || t === this.service.dish) t.toss = undefined
     this.taken.add(t.id)
+    if (t.indoor) this.meal.pick(t.id)
     this.walk?.pick(this, t)
     this.count++
     if (this.flick.running) this.flick.collect(this, t)
@@ -1186,6 +1192,7 @@ export class Game {
     const oldX = this.x,
       oldZ = this.z
     this.tick = dt
+    if (this.service.lime.toss) this.service.advance(this.elapsed)
     if (this.delivery.moving) this.delivery.advance(this)
     if (this.shunt.moving) this.shunt.advance(this)
     this.slide.begin(this.elapsed, dt)
@@ -1274,8 +1281,10 @@ export class Game {
           continue
         if ((!highway || t.motion?.highway) && this.reachable(t)) this.contact(t)
       }
-    if (hall) this.constrainHall()
-    else {
+    if (hall) {
+      this.constrainHall()
+      this.meal.pass(this)
+    } else {
       this.onDeck = false
       if (!highway) {
         this.streets()

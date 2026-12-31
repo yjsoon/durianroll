@@ -26,7 +26,7 @@ const palette = [
   [0x874128, 0x281f28, 0xfcf7e5, 0x283650, 0xf06c24],
 ]
 
-function bar(a: Art, c: number, p: Point, q: Point, d: number, cap = false) {
+export function bar(a: Art, c: number, p: Point, q: Point, d: number, cap = false) {
   const v = new T.Vector3(...q).sub(new T.Vector3(...p))
   const length = v.length()
   const turn = new T.Euler().setFromQuaternion(
@@ -131,7 +131,7 @@ function face(k: number) {
   return a.geo()
 }
 
-function body(a: Art, k: number, motion = 0) {
+export function body(a: Art, k: number, motion = 0) {
   const [skin, , shirt, pants, trim] = palette[k],
     up = k >= 4
   const shoulders = up ? 1.136 : 1.004
@@ -220,7 +220,7 @@ function body(a: Art, k: number, motion = 0) {
   a.add(face(k), 0xffffff, lean + 0.041, shoulders + 0.261, 0, 1, 1, 1, yaw, tilt)
 }
 
-function arm(a: Art, k: number, j: number, elbow: Point, hand: Point) {
+export function arm(a: Art, k: number, j: number, elbow: Point, hand: Point) {
   const [skin, , shirt] = palette[k],
     up = k >= 4,
     armColour = k === 6 ? shirt : skin

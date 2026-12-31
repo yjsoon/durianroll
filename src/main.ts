@@ -7,6 +7,7 @@ import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
+import { precinct } from './swarm/block-stories'
 import { findPark, parkPitch } from './parks'
 import { findMall } from './malls'
 import { CableRide, chosenLine } from './cable-ride'
@@ -269,6 +270,7 @@ async function launch() {
       view.arrive()
       if (roll) view.shell.quaternion.copy(roll)
       if (street) view.tilt = -0.05
+      if (precinct(home)) view.tilt = -0.14
       if (mall) view.tilt = -0.21
       if (game.walk) view.tilt = game.walk.site.pitch
       if (tekka) view.tilt = tekka.start.pitch
@@ -298,6 +300,7 @@ async function launch() {
   const save = () => {
     if (watching) return
     saves.setItem('sgGuide', JSON.stringify(guide))
+    hud.keepsakes?.flush()
     if (game.spotting || game.outing) return
     if (game.won) {
       saves.removeItem(slot)
@@ -318,6 +321,7 @@ async function launch() {
         trail: game.trail.strokes,
         bestChain: game.bestChain,
         points: game.points,
+        trayReturned: game.meal.returned || undefined,
         kopiLeft: game.kopiLeft,
         roof: game.roof,
         x,
@@ -352,6 +356,7 @@ async function launch() {
     if (mode === undefined) {
       // A reset can follow a discovery before the six-second autosave.
       saves.setItem('sgGuide', JSON.stringify(guide))
+      hud.keepsakes?.flush()
       if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
       session.removeItem('sgTrial')
     } else {
@@ -544,6 +549,7 @@ async function launch() {
     if (game.countdown && !game.remaining) game.result = 'Time’s up!'
     hud.setPace()
     for (const id of taken) game.taken.add(id)
+    game.service.advance(game.elapsed, game.taken)
     game.delivery.restore(game, deliveries)
     game.shunt.restore(game, shifted)
     game.delivery.restoreDrinks(game, drinks)
@@ -588,6 +594,7 @@ async function launch() {
       }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
+  if (!watching && !game.spotting && !game.outing && !game.trial && !view.kopi) game.meal.open(game)
   if (game.indoors && !game.cableRide) map.hall.boards.prepare()
   if (game.cableRide) hud.notify(game.cableRide.intro)
   else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')

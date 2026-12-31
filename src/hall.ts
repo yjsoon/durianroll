@@ -1,4 +1,7 @@
 import { MarketBoards } from './market-boards'
+import { bayU } from './swarm/wok-hei/service'
+import { counter, Servings, work } from './swarm/wok-hei/stalls'
+import { Markers } from './swarm/chope-chain/markers'
 import { menus } from './menus'
 import { marketWings, sengPoh } from './market-wings'
 import * as T from 'three'
@@ -83,13 +86,13 @@ function stall(i: number, servers: T.BufferGeometry[]) {
   const cook = new T.Mesh(servers[i % 4], mat)
   cook.name = 'cook'
   cook.rotation.y = -Math.PI * 0.5
-  cook.position.set(-0.426, 0, -1.118)
+  cook.position.set(i === 0 ? -0.62 : i === 1 ? -0.49 : -0.426, 0, i < 2 ? -0.84 : -1.118)
   g.add(cook)
   for (let j = 0; j < 3; j++) {
     const x = -1.584 + j * 0.215
     for (let k = 0; k < 5; k++) a.cyl(j % 2 ? red : white, x, 0.963 + k * 0.052, -0.16, 0.187, 0.041)
   }
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < (i < 2 ? 2 : 4); n++) {
     const x = -0.968 + n * 0.147
     a.cyl([0xd03526, 0x59261c, 0x148b73, cream][n], x, 1.041, -0.042, 0.096, 0.167)
     a.cyl(gold, x, 1.142, -0.042, 0.068, 0.051)
@@ -122,7 +125,8 @@ function stall(i: number, servers: T.BufferGeometry[]) {
     }
     a.cyl(0xbd7e40, 1.16, 1.104, -0.223, 0.46, 0.145)
   } else if (i === 0 || i === 5 || i === 9) {
-    for (let j = 0; j < 3; j++) displayFood(a, k, 0.683 + 0.42 * j, 1.034, -0.218, 1.22)
+    if (i === 0) counter(a)
+    else for (let j = 0; j < 3; j++) displayFood(a, k, 0.683 + 0.42 * j, 1.034, -0.218, 1.22)
     for (let j = 0; j < 2; j++) {
       a.cyl(i === 0 ? 0xb88658 : steel, 0.829 + 0.58 * j, 1.424, -0.276, 0.489, 0.224)
       a.cyl(i === 0 ? 0xe2ad78 : cream, 0.829 + 0.58 * j, 1.552, -0.276, 0.505, 0.052)
@@ -145,7 +149,7 @@ function stall(i: number, servers: T.BufferGeometry[]) {
           )
       }
   }
-  displayFood(a, k, 0.183, 0.963, -0.053, 1.12)
+  if (i !== 0) displayFood(a, k, 0.183, 0.963, -0.053, 1.12)
   for (let j = 0; j < 4; j++) {
     a.cyl(0x92a7a7, 0.296 + j * 0.4, 1.047, -2, 0.343, 0.277)
     a.cyl(0xdce0d0, 0.296 + j * 0.4, 1.197, -2, 0.362, 0.049)
@@ -165,6 +169,12 @@ function stall(i: number, servers: T.BufferGeometry[]) {
   b.box(0x859398, 0, 3.106, -0.341, 3.88, 0.53, 0.631)
   for (let z = 0; z < 5; z++)
     b.box([cream, red, yellow, white, cream][z], z * 0.511 - 0.127, 1.164, -0.06, 0.347, 0.302, 0.249)
+  if (i < 2) {
+    b.box(i ? gold : red, -0.52, 1.135, -0.061, 0.396, 0.284, 0.18)
+    b.box(0xc78049, -0.52, 1.412, -0.061, 0.25, 0.281, 0.19)
+    b.box(i ? white : ink, -0.52, 1.557, -0.061, 0.302, 0.103, 0.212)
+    b.cyl(steel, -0.771, i ? 1.539 : 1.104, 0.05, 0.144, 0.187)
+  }
   const far = b.mesh(false)
   far.name = 'far'
   g.add(fine, far)
@@ -406,6 +416,7 @@ export class Hall {
     60,
   )
   puff = new T.Object3D()
+  servings = new Servings()
   bays: T.Group[] = []
   interior = floor()
   wall = ramp()
@@ -419,11 +430,11 @@ export class Hall {
     this.root.add(this.roof, this.interior, this.wall, this.wings, this.approach)
     this.vapour.frustumCulled = false
     this.wings.add(this.boards.outer)
-    this.root.add(this.vapour, this.boards.inner)
+    this.root.add(this.vapour, this.boards.inner, this.servings)
     const servers = Array.from({ length: 4 }, (_, i) => eating(4 + i, 0))
     for (let i = 0; i < 10; i++) {
       const bay = stall(i, servers)
-      bay.position.set(i * 4.05 - 3.62, 0, -3.26)
+      bay.position.set(bayU(i), 0, -3.26)
       this.bays.push(bay)
       this.root.add(bay)
     }
@@ -474,11 +485,13 @@ export class Hall {
       }
     }
   }
+  private order?: Markers
   cover(g: Game, cam: T.Vector3) {
     if (!this.root.visible) return
     if (g.indoors) this.boards.prepare()
     const eye = hallLocal(cam.x, cam.z),
       p = hallLocal(g.x, g.z)
+    if (g.meal.rack && !this.cutaway) (this.order ??= new Markers(this.root)).show(g, eye)
     const h = cam.y - deck,
       y = hallFloor(p.u) - deck + g.d * 0.52
     const du = eye.u - p.u,
@@ -533,6 +546,7 @@ export class Hall {
     this.root.visible = g.indoors
     if (!this.root.visible) return
     const { u } = hallLocal(g.x, g.z)
+    this.servings.update(g, u)
     this.approach.visible = u < 19
     this.roof.visible = g.d < 1.89
     this.roof.getObjectByName('hawker-sign')!.visible = u < 7.35
@@ -551,13 +565,13 @@ export class Hall {
       const person = b.getObjectByName('cook') as T.Mesh
       person.visible = close
       if (!close) continue
-      person.geometry = eating(4 + (i % 4), t * (1.73 + (i % 3) * 0.73) + i * 2.18)
-      if ([1, 3, 8].includes(i)) continue
+      person.geometry = i < 2 ? work(i, g) : eating(4 + (i % 4), t * (1.73 + (i % 3) * 0.73) + i * 2.18)
+      if (i === 3 || i === 8) continue
       for (let j = 0; j < 5; j++) {
         const f = (t * 0.75 + j * 0.2 + i * 0.1847) % 1
         const m = Math.sin(f * Math.PI) * 0.149
         ob.position.set(
-          b.position.x + 0.167 + 0.063 * Math.sin(7 * f + i),
+          b.position.x + (i === 1 ? -0.29 : 0.167) + 0.063 * Math.sin(7 * f + i),
           1.08 + f * 0.65,
           -3.32 + 0.074 * Math.cos(f * 6.1),
         )

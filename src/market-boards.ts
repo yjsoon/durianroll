@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bayU } from './swarm/wok-hei/service'
 import { menus, outerStalls } from './menus'
 import { menu } from './swarm/hawker-signs'
 import { tileReader } from './relief'
@@ -38,7 +39,7 @@ function strip(aisle: boolean, material: T.MeshBasicMaterial) {
   const positions: number[] = [],
     uv: number[] = [],
     ix: number[] = []
-  const rows = aisle ? menus.map((_, i) => [i * 4.05 - 3.62, -3.12, 1]) : wings.food
+  const rows = aisle ? menus.map((_, i) => [bayU(i), -3.12, 1]) : wings.food
   for (const [i, [x, z, side]] of rows.entries()) {
     const t = rectangle(aisle ? i : wingCell(i))
     const base = positions.length / 3

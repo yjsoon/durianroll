@@ -1,4 +1,5 @@
 import { Body, type P } from './coachwork'
+import { limeModel, limeSpec } from './swarm/wok-hei/food'
 import { beachItem, beachItems, beachModel } from './beach-finds'
 import { crabModel, sandCrab, sandCrabSpec } from './sand-crab'
 import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
@@ -99,6 +100,7 @@ export const specs = [
   ...bayItems,
   ...beachItems,
   sandCrabSpec,
+  limeSpec,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -108,6 +110,11 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (specs[k] === limeSpec) {
+    const shape = limeModel()
+    cache.set(k, shape)
+    return shape
+  }
   if ((k >= keruing && k <= trailMarker) || k === giantTaro) {
     const shape = forestModel(k)
     cache.set(k, shape)

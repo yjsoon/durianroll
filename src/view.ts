@@ -1,4 +1,5 @@
 import { lionCopy } from './merlion'
+import { boat } from './swarm/wok-hei/food'
 import { pocketLandmark } from './landmarks'
 import { LoadContact } from './load-contact'
 import { Pile } from './cargo-draw'
@@ -313,6 +314,7 @@ export class View {
     let estate = false
     const panel = railStyle(t)
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
+    else if (t.id === g.service.dish.id) mesh = new T.Mesh(boat(), mat)
     else if (panel) mesh = new T.Mesh(marinaRail(panel), mat)
     else if (t.k === 76) mesh = new T.Mesh(parkingSouvenir(t.stop ?? 'P'), mat)
     else if (t.k === 63) mesh = new T.Mesh(signKeepsake(t), mat)
