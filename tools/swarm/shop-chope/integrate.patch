@@ -1,0 +1,166 @@
+diff --git a/src/actors.ts b/src/actors.ts
+index b68c13e..84fbd32 100644
+--- a/src/actors.ts
++++ b/src/actors.ts
+@@ -1,5 +1,6 @@
+ import { sandCrab, scuttleFrames } from './sand-crab'
+ import { WildlifeArt } from './swarm/wild-encounters/art'
++import { counterOrder, counterYaw, orderFrame, orderPose } from './swarm/shop-chope'
+ import * as T from 'three'
+ import { growInstances, uploadInstances } from './instance-storage'
+ import { stacked } from './road-level'
+@@ -190,6 +191,8 @@ export class Actors {
+       const flap = pet && !!it.lift && m.flight !== undefined
+       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
+       const lunch = !!m.lunch && !simple
++      const order = person && it.indoor && !simple && r < 14 ? counterOrder(m) : undefined
++      const gesture = order && orderFrame(order, g.steady)
+       const frame = lunch ? (m.velocity ? Math.round(m.phase / tau * 8) % 8 * 2 : 16)
+         : peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
+       const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : 0
+@@ -197,7 +200,7 @@ export class Actors {
+       const electric = single && batteryBus(it.route!)
+       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
+       const key = person
+-        ? (simple ? 'farP' : lunch ? 'lunch' : 'p') + m.walk + '/' + choice + '/' + frame
++        ? (order ? 'order' : simple ? 'farP' : lunch ? 'lunch' : 'p') + m.walk + '/' + choice + '/' + (gesture ?? frame)
+         : simple
+           ? 'far' + it.k + '/' + (electric ? 'electric' : single ? 'single' : trim)
+           : pet
+@@ -211,7 +214,9 @@ export class Actors {
+           roadVehicle(it.k) && (!it.route || simple)
+             ? roadModel(it.k, trim, simple, !!single, !!electric)
+             : person
+-              ? walkerPose(m.walk!, frame, simple, choice, lunch)
++              ? gesture === undefined
++                ? walkerPose(m.walk!, frame, simple, choice, lunch)
++                : orderPose(m.walk!, gesture)
+               : simple
+                 ? pet
+                   ? distantAnimal(it.k)
+@@ -240,7 +245,7 @@ export class Actors {
+       const y = floorAt(it),
+         s = it.s
+       ob.position.set(it.x, y + (pet ? (it.lift ?? 0) : 0), it.z)
+-      ob.rotation.set(0, it.yaw, m.highway?.angle ?? 0, 'YXZ')
++      ob.rotation.set(0, order ? counterYaw(it.yaw, order) : it.yaw, m.highway?.angle ?? 0, 'YXZ')
+       if (atStop) {
+         // Let the air suspension dip slightly towards the kerb.
+         ob.rotation.x = -0.019 * doorFraction(m.boarding!)
+diff --git a/src/motion.ts b/src/motion.ts
+index 1f9c3c2..ba839d3 100644
+--- a/src/motion.ts
++++ b/src/motion.ts
+@@ -1,5 +1,6 @@
+ import { sandCrab } from './sand-crab'
+ import { moveLunch } from './swarm/lunch-rush'
++import { counterClock } from './swarm/shop-chope'
+ import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
+ import { axlePosition } from './steering'
+ import type { Pavements } from './pavements'
+@@ -93,6 +94,7 @@ export function advance(
+     // Each animal alternates short bursts with looking around. Small
+     // birds flush along the same clear corridor if approached by a
+     // tiny durian. The time-based clock catches up during the landing.
++    if (it.indoor && it.k === -4) t = counterClock(m, t)
+     const forage = m.foraging ?? (it.k === macaque ? m.offset % 5 : undefined)
+     const bird = isBird(it.k)
+     let distance = m.speed * t,
+diff --git a/src/people.ts b/src/people.ts
+index fb12354..4b426c1 100644
+--- a/src/people.ts
++++ b/src/people.ts
+@@ -1,6 +1,7 @@
+ import * as T from 'three'
+ import { Art, white, gold, cream, ink } from './art'
+ import { lunchBag } from './swarm/lunch-rush/bag'
++import type { Gesture } from './swarm/shop-chope'
+ 
+ const dye = 0x28202e,
+   rose = 0xed4269,
+@@ -253,7 +254,7 @@ function parasol(a: Art, x: number, y: number, z: number, fabric: number) {
+   a.add(g, 0xffffff, 0, 0, 0)
+ }
+ 
+-export function walker(style: number, phase: number, waiting = false, riding = false, lunch = false): T.BufferGeometry {
++export function walker(style: number, phase: number, waiting = false, riding = false, lunch = false, order?: Gesture): T.BufferGeometry {
+   const s = style,
+     a = new Art(),
+     [skin, , shirt, pants, shoe] = outfits[s]
+@@ -320,6 +321,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+     // The other arm counterbalances unless it already holds something.
+     const raise = running || s === 5 ? forward : t
+     const swing = Math.sin(phase * 2 + sign * 0.38)
++    const hand = order && sign === (s === 3 ? 1 : -1) ? order : undefined
+     const upper = wave
+       ? 1.72 + 0.98 * raise
+       : shade
+@@ -328,7 +330,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+           ? -0.21
+           : cup
+             ? -0.22
+-            : -forward * (running ? 0.88 : 0.54) - 0.13
++            : -forward * (running ? 0.88 : 0.54) - 0.13 + (hand?.reach ?? 0) * 1.92
+     const lower = wave
+       ? 2.18 + 0.94 * raise + 0.36 * swing
+       : shade
+@@ -337,7 +339,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+           ? 0.32
+           : cup
+             ? 1.16
+-            : upper + (running ? 1.46 : 0.33)
++            : upper + (running ? 1.46 : 0.33) + (hand?.raise ?? 0) * 0.93
+     const ex = ax + 0.145 * Math.sin(upper),
+       ey = sy - 0.145 * Math.cos(upper),
+       ez = az + (wave ? 0.116 - 0.026 * raise : 0.034) * sign
+@@ -489,8 +491,8 @@ export function walker(style: number, phase: number, waiting = false, riding = f
+     1,
+     1,
+     1,
+-    running ? 0.085 * t : 0.19 * t,
+-    running ? -0.078 : 0.01,
++    (running ? 0.085 * t : 0.19 * t) + (order?.look ?? 0),
++    (running ? -0.078 : 0.01) + (order?.pitch ?? 0),
+     0.04 * lift,
+   )
+   return a.geo()
+diff --git a/src/stock.ts b/src/stock.ts
+index 9d47af1..c57d88c 100644
+--- a/src/stock.ts
++++ b/src/stock.ts
+@@ -4,6 +4,7 @@ import { aisle, world, hallYaw, theta } from './market'
+ import { makeProp, type Item } from './items'
+ import { mulberry } from './geo'
+ import { pathFor, motor, patrol } from './motion'
++import { counterStop } from './swarm/shop-chope'
+ 
+ export const tables: { u: number; v: number; turn: number; id: string }[] = []
+ for (let i = 0; i < 12; i++) {
+@@ -137,8 +138,10 @@ export function opening() {
+     offset: number,
+   ) => {
+     const a = aisle(u, v),
+-      b = aisle(end, w)
+-    p.push(patrol('patron' + p.length, a, b, style, speed, offset, true))
++      b = aisle(end, w),
++      person = patrol('patron' + p.length, a, b, style, speed, offset, true)
++    p.push(person)
++    return person
+   }
+   walk(0, -5, -1.56, 32, -1.55, 1.05, 7.83)
+   walk(5, 32, -0.92, -5, -0.91, 1.24, 24.7)
+@@ -146,10 +149,10 @@ export function opening() {
+   walk(0, 32, 3.88, -5, 3.86, 0.92, 26.32)
+   walk(3, -4, -1.64, 31, -1.68, 0.951, 20.36)
+   walk(5, -3, 0.88, 27, 0.924, 1.11, 12)
+-  walk(5, 3.83, 4.12, 3.83, -2.12, 0.81, 1.6)
+-  walk(0, 16.26, -2.67, 16.27, 4.1, 0.85, 1.34)
+-  walk(3, 26.28, -2.17, 26.28, 4.25, 0.94, 3.34)
+-  walk(5, 33, 3.65, 32, -2.28, 1.1, 2.1)
++  counterStop(walk(5, 3.83, 4.12, 3.83, -2.12, 0.81, 1.6), true, 0, 3.12)
++  counterStop(walk(0, 16.26, -2.67, 16.27, 4.1, 0.85, 1.34), false, 5, 3.58)
++  counterStop(walk(3, 26.28, -2.17, 26.28, 4.25, 0.94, 3.34), false, 7, 3.38)
++  counterStop(walk(5, 33, 3.65, 32, -2.28, 1.1, 2.1), true, 9, 2.86)
+   const put = (k: number, f: number, r: number, yaw = 0) => {
+     const c = world(f, r)
+     const it = makeProp('sp' + p.length, k, c.x, c.z, theta + yaw)
