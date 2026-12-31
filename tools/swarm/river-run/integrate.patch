@@ -1,0 +1,31 @@
+diff --git a/src/main.ts b/src/main.ts
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -26,6 +26,8 @@
+ import { Watch } from './watch'
+ setup()
+ async function launch() {
++  if (new URLSearchParams(location.search).get('trip') === 'river-run')
++    return (await import('./swarm/river-run')).launchRiver()
+   const game = new Game()
+   const requested = new URLSearchParams(location.search)
+   const film = requested.get('watch')
+@@ -382,6 +384,7 @@
+       url.searchParams.set('watch', mode)
+     else if (mode === 'watch') url.searchParams.set('watch', 'mbs')
+     else url.searchParams.delete('watch')
++    if (mode === 'river-run') url.searchParams.set('trip', mode)
+     if (mode === 'street') url.searchParams.set('save', 'street')
+     if (mode === 'market') url.searchParams.delete('save')
+     location.replace(url.href)
+diff --git a/src/hud.ts b/src/hud.ts
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -1376,6 +1376,7 @@
+       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
+    <p>${goal}</p>
+    ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? stroll() : ''}${mode}
++   ${!g.trial && !g.outing && !g.spotting ? action('Singapore River Run', () => this.switchMode('river-run')) : ''}
+    ${
+      !g.trial && !g.spotting && !g.outing && !g.sea
+        ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {

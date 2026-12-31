@@ -1,0 +1,392 @@
+import * as T from 'three'
+import { Art, cream, white, red, ink, gold, teal, gem, mat } from '../../art'
+import { featuredSpan } from '../../bridge-art'
+import { Batch, landmarks } from '../../landmarks'
+import { stencil } from '../../stencil'
+import { mulberry } from '../../geo'
+import { cavenagh, gap, paving, shift, type Path, type Pose } from './river'
+import type { Run } from './run'
+import { fleetNames, kinds } from './boats'
+
+const brick = 0xbb614b,
+  timber = 0x873e31,
+  sea = 0x20b6bf,
+  navy = 0x18465a
+const paint = [0xff845c, 0x49c9ae, 0xffc744, 0x56b2d4, 0xff86a5, 0x9975cb]
+const stalls = [
+  ['MILL', 'BAKES', 'ROAST', 'DOCK'],
+  ['TEA', 'CHILLI', 'ICE', 'MINT'],
+  ['SILK', 'SPICE', 'KOPI', 'RICE'],
+]
+type Vertex = [number, number, number]
+const point = (p: Pose, x: number, y: number, z: number): Vertex => {
+  const q = shift(p, x, z)
+  return [q.x, y, q.z]
+}
+
+// Bank and ramp meshes join on identical cross-sections, including on the
+// hairpin below Ord. Positive lateral distances face the right bank.
+function band(b: Batch, a: Pose, c: Pose, u: number, v: number, y: number, h: number, color: number) {
+  b.quad(point(a, 0, y, u), point(a, 0, h, v), point(c, 0, h, v), point(c, 0, y, u), color)
+}
+
+function street(
+  g: Run,
+  bank: Path,
+  start: number,
+  end: number,
+  coarse: Batch,
+  detail: Batch,
+  trees: Art,
+  path: Batch,
+) {
+  const sign = bank.side,
+    river = g.river
+  const section = Math.min(2, river.district(river.course.project(bank.at((start + end) / 2)).s))
+  const floor = [0xe7b787, 0xf2d9aa, 0xe6b69f][section]
+  const edge = [0xd18761, 0x478f97, 0xcb7153][section]
+  for (let at = start; at < end; at += 2) {
+    const a = bank.at(at),
+      c = bank.at(Math.min(end, at + 2))
+    band(path, a, c, 0, sign * 1.8, 0, paving, edge)
+    band(path, a, c, sign * 1.8, sign * 13, paving, paving, floor)
+    band(path, a, c, sign * 13, sign * 58, 0.4, 0.4, 0x8ebf68)
+    band(path, a, c, sign * 1.8, sign * 2.04, paving + 0.008, paving + 0.008, cream)
+    band(path, a, c, sign * 4.65, sign * 4.74, paving + 0.006, paving + 0.006, edge)
+    band(path, a, bank.at(at + 0.035), sign * 1.8, sign * 9, paving + 0.005, paving + 0.005, edge)
+    if (at % 4 === 0)
+      band(path, a, bank.at(at + 0.84), sign * 3.25, sign * 3.36, paving + 0.01, paving + 0.01, white)
+  }
+  // Keep the north civic bank green below Coleman. Place the warehouses
+  // and the five-foot ways on the appropriate sides of the trade crossing.
+  for (let at = start, i = start / 48; at < end; i++) {
+    const [, width, height] = river.survey.shops[i % river.survey.shops.length]
+    const w = Math.min(end - at, section === 0 ? 12 : section === 1 ? 9.6 : width)
+    const p = bank.at(at + w / 2),
+      angle = p.yaw - Math.PI / 2
+    at += w
+    const xyz = (x: number, y: number, z: number) => point(p, x * sign, y + paving, z * sign)
+    const box = (x: number, y: number, z: number, l: number, h: number, d: number, k: number, far = false) =>
+      (far ? coarse : detail).box(...xyz(x, y, z), l, h, d, k, angle)
+    if (
+      gap(p, cavenagh) < 66 ||
+      (section === 2 && sign === -1) ||
+      (sign === 1 && section === 1 && gap(p, river.read) > 260)
+    ) {
+      box(0, 0, 10, w + 0.4, 0.71, 2, cream, true)
+      const [x, , z] = xyz(0, 0, 10)
+      trees.box(timber, x, 2, z, 0.5, 4, 0.5).add(gem, 0x58ab64, x, 4.9, z, 7.7, 5, 6)
+      continue
+    }
+    const k = paint[(i * 5 + section) % 6],
+      h = section === 0 ? 8 : section === 1 ? 9.1 : height - 2 + (i % 3)
+    const wall = section === 0 ? brick : section === 1 ? k : [0xffe7b9, 0xffbd91, 0x9ee1c8, 0xfff5d8][i % 4]
+    box(0, 0, 14, w + 0.25, h, 10, wall, true)
+    box(0, h, 13.8, w + 0.3, 0.45, 11, section === 1 ? cream : timber, true)
+    if (section === 0) {
+      coarse.tri(xyz(-w / 2, h, 8.9), xyz(w / 2, h, 8.9), xyz(0, h + 3.2, 8.9), brick)
+      for (const s of [-1, 1])
+        coarse.quad(
+          xyz((s * w) / 2, h, 8.7),
+          xyz(0, h + 3.2, 8.7),
+          xyz(0, h + 3.2, 19),
+          xyz((s * w) / 2, h, 19),
+          timber,
+        )
+      box(0, h + 0.6, 8.8, w * 0.24, 0.7, 0.2, navy)
+    } else if (section === 1) {
+      // Folded 'umbrella' roofs above the old godowns.
+      for (const s of [-1, 1])
+        coarse.tri(xyz(-w / 2, 6, 8), xyz(w / 2, 6, 8), xyz(s * w * 0.38, 5.15, 4.7), s < 0 ? cream : k)
+    } else box(0, h + 0.4, 9, w, 0.65, 0.55, cream, true)
+    if (w < 3) continue
+    box(0, 0.12, 8.95, w - 0.55, 3.4, 0.15, navy, true)
+    box(0, 0.7, 8.81, w * 0.81, 0.69, 0.18, timber)
+    box(0, 1.37, 8.68, w * 0.81, 0.09, 0.44, cream)
+    for (let n = -3; n <= 3; n++) {
+      const x = n * w * 0.087
+      if (section === 0) {
+        box(x, 1.46, 8.66, 0.45, 0.39, 0.33, n % 2 ? 0xce8c54 : 0xf5c267)
+        box(x, 1.46, 8.63, 0.09, 0.4, 0.39, cream)
+      } else if (section === 1) {
+        detail.drum(...xyz(x, 1.46, 8.65), 0.13, 0.34, k, 6, 0.165)
+        detail.drum(...xyz(x, 1.8, 8.65), 0.17, 0.04, white, 6)
+      } else box(x, 1.46, 8.68, 0.27, 0.77, 0.21, paint[(i + n + 6) % 6])
+    }
+    for (const s of [-1, 1]) {
+      box(s * (w / 2 - 0.22), 0, 8.87, 0.39, 3.72, 0.33, cream)
+      box(s * w * 0.33, 1.15, 8.6, 0.2, 1.9, 0.22, 0xffda84)
+      for (let y = 4.6; y < h - 1.3; y += 3.35) {
+        box(s * w * 0.22, y, 8.91, w * 0.32, 2.14, 0.19, cream)
+        box(s * w * 0.22, y + 0.18, 8.8, w * 0.27, 1.8, 0.14, section === 0 ? navy : teal)
+        box(s * w * 0.22, y + 0.2, 8.7, 0.08, 1.8, 0.09, cream)
+        box(s * w * 0.22, y + 0.84, 8.69, w * 0.27, 0.09, 0.08, cream)
+      }
+    }
+    box(0, 3.67, 8.72, w - 0.2, 0.87, 0.47, section === 1 ? ink : teal, true)
+    stencil(
+      detail,
+      stalls[section][i % 4],
+      (x, y) => xyz(-x, y + 4.09, 8.45),
+      Math.min(4, w - 0.55),
+      0.51,
+      white,
+    )
+    for (let j = 0; j < 7; j++)
+      box((w * (j - 3)) / 7, 3.4, 8, w / 7 + 0.02, 0.19, 2, j % 2 ? cream : section === 1 ? k : red)
+    if (section === 2)
+      for (const s of [-1, 1]) {
+        detail.drum(...xyz(s * w * 0.37, 2.55, 7.23), 0.27, 0.62, red, 7)
+        detail.drum(...xyz(s * w * 0.37, 2.43, 7.23), 0.08, 0.12, gold, 5)
+      }
+  }
+  for (const o of g.obstacles) {
+    if (gap(bank.at((start + end) / 2), o) > 31) continue
+    const near = bank.project(o)
+    if (near.distance > 8 || near.s < start || near.s >= end) continue
+    if (o.name === 'Tree') {
+      trees
+        .add(gem, 0x23895f, o.x, 4.7, o.z, 6, 4.6, 5)
+        .add(gem, 0x87c742, o.x + 0.65, 6.18, o.z, 4.6, 3.8, 4)
+      trees.add(gem, 0x489d44, o.x - 1.7, 5.32, o.z + 1.3, 4, 3.4, 4)
+      coarse.drum(o.x, paving, o.z, 0.35, 4.36, timber, 6, 0.24)
+    } else if (o.name === 'Bench') {
+      const yaw = o.yaw - Math.PI / 2
+      const k = [timber, teal, brick][section]
+      detail.box(o.x, paving + 0.39, o.z, 2.6, 0.15, 0.8, k, yaw)
+      for (const j of [-1, 1]) detail.box(...point(o, j, paving, 0), 0.18, 0.41, 0.69, ink, yaw)
+      if (section !== 2) detail.box(...point(o, 0, paving + 0.54, sign * 0.32), 2.6, 0.43, 0.13, k, yaw)
+    } else {
+      detail.drum(o.x, 0.15, o.z, 0.16, 0.68, ink, 7)
+      detail.drum(o.x, 0.83, o.z, 0.2, 0.14, gold, 7)
+    }
+  }
+}
+
+export function waterfront(g: Run, scene: T.Scene) {
+  const { river } = g,
+    seed = mulberry(451),
+    blocks: { p: Pose; far: T.Group; near: T.Group }[] = []
+  for (const bank of river.banks)
+    for (let start = 0; start < bank.length; start += 48) {
+      const coarse = new Batch(),
+        detail = new Batch(),
+        trees = new Art(),
+        path = new Batch()
+      street(g, bank, start, Math.min(start + 48, bank.length), coarse, detail, trees, path)
+      const far = coarse.build('Quay'),
+        near = detail.build('Five-foot way')
+      far.add(path.build('Paving'))
+      if (trees.i.length) far.add(trees.mesh(false))
+      blocks.push({ p: bank.at(start + 24), far, near })
+      scene.add(far, near)
+    }
+  const town = new Art(),
+    waves = new Art()
+  for (let x = -2640; x < 380; x += 80)
+    for (let z = -1400; z < 620; z += 80) town.ground(0x91c875, x, -0.09, z, 80, 80)
+  const [left, right] = river.banks
+  const banks = [
+    ...left.points,
+    [-214, -350],
+    [-182, -256],
+    ...right.points.slice().reverse(),
+    [-2220, -478],
+    [-2220, -534],
+  ]
+  const surface = new Batch()
+  const xyz = (i: number): Vertex => [banks[i][0], 0, banks[i][1]]
+  for (const [a, b, c] of T.ShapeUtils.triangulateShape(
+    banks.map(([x, z]) => new T.Vector2(x, z)),
+    [],
+  ))
+    surface.tri(xyz(a), xyz(c), xyz(b), sea)
+  scene.add(surface.build('River'))
+  for (const [x, z, w, d, h] of river.survey.towers) {
+    const near = river.nearest({ x, z })
+    if (near.right * near.path.side < Math.hypot(w, d) * 0.5 + 18 || gap({ x, z }, { x: -326, z: -134 }) < 75)
+      continue
+    town.box(h < 43 ? 0xe1c69e : seed() > 0.5 ? 0x608faf : 0x7cabc6, x, h / 2, z, w, h, d)
+    for (let y = 14; y < h; y += 14) town.box(0xa5d6dc, x, y, z, w + 0.38, 1.8, d + 0.38)
+    town.box(h < 43 ? brick : cream, x, h, z, w + 0.8, 2, d + 0.8)
+  }
+  for (let i = 0; i < 1640; i++) {
+    const p = river.course.at(seed() * river.course.length, seed() * 46 - 23)
+    waves.ground(
+      seed() < 0.45 ? 0x65e4dc : 0x219fae,
+      p.x,
+      0.022,
+      p.z,
+      0.47 + seed() * 2.4,
+      0.06 + seed() * 0.21,
+      Math.PI / 2 - p.yaw,
+    )
+  }
+  const ripples = waves.mesh(false)
+  scene.add(town.mesh(false), ripples)
+  const hotel = landmarks.find((l) => l.name === 'The Fullerton Hotel')!,
+    post = hotel.make()
+  post.position.set(hotel.x, 0, hotel.z)
+  scene.add(post)
+  for (const d of river.docks) {
+    const jetty = new Batch(),
+      s = d.bank.side
+    for (let i = 0; i < 5; i++) {
+      const h = ((i + 1) * paving) / 5
+      jetty.box(-5, 0, (i * 1.36 - 4.32) * s, 4, h, 1.36, cream)
+      jetty.box(-5, h - 0.03, (i * 1.36 - 4.94) * s, 4, 0.045, 0.12, gold)
+    }
+    for (let i = 0; i < 20; i++) {
+      const a = i * 0.34 - 5,
+        c = a + 0.34
+      jetty.quad(
+        [-3, (i * paving) / 20, a * s],
+        [7, (i * paving) / 20, a * s],
+        [7, ((i + 1) * paving) / 20, c * s],
+        [-3, ((i + 1) * paving) / 20, c * s],
+        i % 2 ? 0xd89554 : 0xb47540,
+      )
+    }
+    jetty.box(6.65, 0.05, 0, 0.16, 2.8, 0.16, teal)
+    jetty.box(6.65, 2.08, 0, 0.16, 1, 2.52, ink)
+    for (const sign of [-1, 1])
+      stencil(jetty, 'JETTY', (x, y) => [6.65 + sign * 0.09, 2.57 + y, -sign * x], 2.18, 0.5, white)
+    const mesh = jetty.build('Landing')
+    mesh.position.set(d.x, 0, d.z)
+    mesh.rotation.y = Math.PI / 2 - d.yaw
+    scene.add(mesh)
+  }
+  for (const [i, b] of river.bridges.entries()) {
+    if (b.name === 'Cavenagh') {
+      const mesh = new T.Mesh(featuredSpan(cavenagh), mat)
+      mesh.position.set(b.x, 0, b.z)
+      scene.add(mesh)
+      continue
+    }
+    const span = new Batch(),
+      h = b.height,
+      L = b.length / 2,
+      k = [red, cream, 0x327a57, 0xa4c4a1, navy, white][i]
+    span.box(0, h, 0, b.length, 0.51, b.width, i === 2 ? teal : cream)
+    for (const sign of [-1, 1]) {
+      const z = (sign * b.width) / 2
+      span.drum(sign * (L - 6), 0, 0, 0.63, h, 0xbbab8c, 9)
+      // The two Read ramps meet opposite corners of the deck.
+      const opening = b === river.read ? 10 : 0
+      span.box((sign * opening) / 2, h + 0.5, z, b.length - opening, 0.88, 0.2, k)
+      span.box((sign * opening) / 2, h + 1.38, z, b.length - opening, 0.12, 0.29, white)
+      span.box(0, h + 0.11, z, 12, 1.24, 0.24, ink)
+      stencil(
+        span,
+        b.name.toUpperCase() + '  ' + String(h) + ' M',
+        (x, y) => [x * sign, h + 0.72 + y, z + 0.15 * sign],
+        10.7,
+        0.68,
+        white,
+      )
+      for (let j = 0; j <= 22; j++) {
+        const x = (j / 11 - 1) * L
+        const arch = (t: number): Vertex => [
+          t,
+          h + (i === 0 ? 4.7 : i === 5 ? 7 : 3.3) - (t / L) ** 2 * (i === 5 ? 6 : 2.4),
+          z,
+        ]
+        if (j !== 22 && (i === 0 || i === 5 || i === 2)) {
+          span.rod(arch(x), arch(x + L / 11), 0.2, i === 0 ? paint[j % 6] : k)
+          span.rod(arch(x), [x + (i === 2 ? L / 11 : 0), h + 1, z], 0.096, i === 0 ? paint[(j + 1) % 6] : k)
+        }
+        if (j % 5 === 0 && sign * x >= opening - L) {
+          span.drum(x, h + 1.46, z, 0.061, 1.52, ink, 5)
+          span.drum(x, h + 2.98, z, 0.22, 0.45, gold, 6, 0.29)
+        }
+      }
+    }
+    const mesh = span.build(b.name)
+    mesh.position.set(b.x, 0, b.z)
+    mesh.rotation.y = Math.PI / 2 - b.yaw
+    scene.add(mesh)
+  }
+  const road = new Batch()
+  for (let s = river.ramps[0]; s < river.ramps[1]; s += 0.5) {
+    const a = river.trade.at(s),
+      c = river.trade.at(s + 0.5),
+      h = river.tradeHeight(s),
+      v = river.tradeHeight(s + 0.5)
+    road.quad(
+      point(a, 0, h + 0.015, -2.65),
+      point(a, 0, h + 0.015, 2.65),
+      point(c, 0, v + 0.015, 2.65),
+      point(c, 0, v + 0.015, -2.65),
+      0xc58150,
+    )
+    for (const j of [-1, 1]) {
+      road.quad(
+        point(a, 0, h - 0.2, 2.65 * j),
+        point(a, 0, h + 0.05, 2.65 * j),
+        point(c, 0, v + 0.05, 2.65 * j),
+        point(c, 0, v - 0.2, 2.65 * j),
+        timber,
+      )
+      road.rod(point(a, 0, h + 0.04, 2.48 * j), point(c, 0, v + 0.04, 2.48 * j), 0.07, gold)
+    }
+  }
+  const gate = river.course.at(river.bridges[2].s)
+  for (const j of [-1, 1]) {
+    road.drum(...point(gate, 0, 0.01, j * 2.1), 0.29, 0.54, gold, 8, 0.14)
+    road.drum(...point(gate, 0, 0.55, j * 2.1), 0.07, 1.23, white, 5)
+    road.tri(point(gate, 0, 1.8, j * 2.1), point(gate, 0, 1.4, j * 2.1), point(gate, 0, 1.6, j * 1.57), red)
+  }
+  scene.add(road.build('Read crossing and Ord sprint'))
+  return () => {
+    for (const { p, far, near } of blocks) {
+      const distance = gap(p, g)
+      far.visible = distance < (g.giant ? 570 : 285)
+      near.visible = distance < (g.giant ? 0 : 88)
+    }
+    ripples.position.x = Math.sin(g.streetTime) * 0.41
+  }
+}
+
+export function bumboat(i: number) {
+  const b = new Batch(),
+    k = paint[i % 6]
+  const hull = (y: number, f: number): Vertex[] => [
+    [-5.8 * f, y, -1.32 * f],
+    [3.7 * f, y, -1.75 * f],
+    [6 * f, y, 0],
+    [3.7 * f, y, 1.75 * f],
+    [-5.8 * f, y, 1.32 * f],
+  ]
+  b.skin(hull(-0.2, 0.89), hull(0.68, 1), timber)
+  b.skin(hull(0.68, 1), hull(0.81, 1), gold)
+  b.cap(hull(0.81, 1), 0x9a4d35)
+  b.box(3.14, 0.8, 0, 2.04, 1.88, 2.6, cream)
+  b.box(3.14, 1.55, 0, 2.09, 0.92, 2.68, navy)
+  b.box(3.14, 2.68, 0, 2.34, 0.14, 3.2, k)
+  b.box(-1.54, 2.57, 0, 7.45, 0.19, 3.46, k)
+  b.box(-1.54, 2.77, 0, 6.6, 0.08, 2.74, navy)
+  for (const j of [-1, 1]) {
+    for (let n = 0; n < 5; n++) {
+      const x = -4.86 + n * 1.65
+      b.drum(x, 0.82, j * 1.42, 0.065, 1.84, cream, 5)
+      b.drum(x + 0.38, 0.86, j * 0.98, 0.27, 0.69, paint[(i + n) % 6], 6, 0.18)
+      b.orb(x + 0.38, 1.78, j * 0.98, 0.21, 0.25, 0.22, 0xf8ab7a, 6, 3)
+      b.drum(x + 0.38, 1.88, j * 0.98, 0.24, 0.19, n % 2 ? ink : gold, 7, 0.16)
+      b.orb(x, 0.49, j * 1.6, 0.32, 0.31, 0.12, ink, 7, 3)
+    }
+    b.box(-1.58, 0.79, j * 1.56, 7.4, 0.51, 0.12, teal)
+    stencil(b, fleetNames[i], (x, y) => [-1.58 + j * x, 1.06 + y, j * 1.64], 3.23, 0.35, white)
+    b.orb(4.57, 0.76, j * 1.08, 0.27, 0.19, 0.13, white, 6, 3)
+  }
+  return b.build(fleetNames[i])
+}
+
+export function parcel(k: number) {
+  const a = new Art()
+  if (k === kinds.pepper) a.add(gem, 0xb87939, 0, 0.4, 0, 0.85, 0.86, 0.82).cyl(gold, 0, 0.76, 0, 0.32, 0.22)
+  if (k === kinds.tea) a.box(teal, 0, 0.42, 0, 0.93, 0.83, 0.76).box(gold, 0, 0.61, 0, 0.96, 0.09, 0.79)
+  if (k === kinds.silk)
+    a.cyl(red, 0, 0.35, 0, 0.62, 0.96, 0.62, Math.PI / 2).box(gold, 0, 0.34, 0, 0.64, 0.58, 0.2)
+  if (k === kinds.letter) a.box(cream, 0, 0.13, 0, 1, 0.22, 0.68).cyl(red, 0, 0.26, 0, 0.24, 0.08)
+  return a.geo()
+}
