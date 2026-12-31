@@ -1,3 +1,5 @@
+import { clearViewpoint } from './src/location'
+import { joinRoad } from './src/road-level'
 import { finishTiles } from './tiles-test'
 import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game'
@@ -186,4 +188,52 @@ for (const [idx, d] of directory(g.traffic!, g)
   )
   for (let i = 0; i < 310; i++) g.step(1 / 60, 0, 0)
   frame(72 + idx * 3)
+}
+
+// Use the real road links after the collision tiles are loaded. A point can
+// be close to its bridge but land inside a wall and collapse the camera arm.
+await Promise.all([map.housingReady, map.signsReady, finishTiles()])
+g.outing = true
+g.quick = g.countdown = g.cinematic = false
+const bridges = map.roads.footbridges
+assert(bridges.length >= 13)
+for (const [width, height] of [
+  [960, 540],
+  [390, 844],
+]) {
+  size(width, height)
+  for (const pin of bridges) {
+    const label = `${pin.name} at ${width}×${height}`
+    const [x, z] = pin.landing!
+    g.d = view.d = 2
+    g.yaw = pin.yaw!
+    g.streetTime = 0
+    g.moving = g.onDeck = false
+    await map.jump(x, z, true)
+    if (pin.route === undefined || !joinRoad(g, pin.route, pin.metres)) clearViewpoint(g)
+    const shift = Math.hypot(x - g.x, z - g.z)
+    map.dirty = true
+    view.arrive()
+    view.tilt = pin.pitch ?? 0
+    await finishTiles()
+    for (let i = 0; i < 4; i++) {
+      map.update(0)
+      await finishTiles()
+    }
+    g.step(1 / 60, 0, 0)
+    view.draw(1 / 60, 0)
+    const eye = view.camera.position
+    const back = (eye.z - g.z) * Math.cos(g.yaw) - (eye.x - g.x) * Math.sin(g.yaw)
+    assert(shift < 0.2, `${label} displaced by ${shift.toFixed(2)} m on arrival`)
+    assert(back >= 2.6 * g.d, `${label} camera pushed in to ${back.toFixed(2)} m`)
+    if (pin.name === 'Helix Bridge' || pin.name === 'Cavenagh Bridge') {
+      assert(!g.waterContact, label + ' landed in the water')
+      const centre = new T.Vector3(pin.x, 5, pin.z).project(view.camera)
+      assert(
+        Math.max(Math.abs(centre.x), Math.abs(centre.y), Math.abs(centre.z)) < 1,
+        label + ' out of frame',
+      )
+    }
+  }
+  console.log(bridges.length, 'bridge cameras clear at', width, '×', height)
 }

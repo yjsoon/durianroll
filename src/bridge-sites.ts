@@ -83,7 +83,8 @@ export const crossings = new Map<number, Site>([
     164881537,
     {
       name: 'Helix Bridge',
-      landing: [453, -335],
+      // Leave the full camera arm clear of the wall at NS Square.
+      landing: [463, -370],
       pitch: -0.19,
       angle: 1.28,
       story:
@@ -109,7 +110,8 @@ export const crossings = new Map<number, Site>([
     534684103,
     {
       name: 'Cavenagh Bridge',
-      landing: [-375, -193],
+      // Start on the grass with the suspension cables and the Fullerton ahead.
+      landing: [-402, -232],
       pitch: -0.18,
       angle: 1.15,
       story:
