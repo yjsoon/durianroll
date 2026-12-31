@@ -552,6 +552,15 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
       return fixed(l * 0.62, l * 0.49, l * 0.91)
     case 33:
       return fixed(l, 0.58, 0.9)
+    case 34: {
+      // Fruit counter below, striped canopy above. The eaves project
+      // further out but a small roller can duck under them.
+      const counter = fixed(l * 0.885, l * 0.475, l * 0.413)
+      const bottom = l * 0.564
+      if (reach >= bottom)
+        counter.push({ ...box(x, z, t.x, t.z, t.yaw, l * 0.936, l * 0.658, l * 0.791), bottom })
+      return counter
+    }
     case 30:
       return fixed(l, l * 0.71, l * 0.6)
     case 32:

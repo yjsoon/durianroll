@@ -1,7 +1,7 @@
 import { arcade } from './market-shell'
 import { stalls, lantern, balconies, curb, pennants } from './streetscape'
 import * as T from 'three'
-import { Art, red, teal, gold, white, cream, gem, label } from './art'
+import { Art, red, teal, gold, white, cream, gem, label, polygon } from './art'
 import { mulberry } from './geo'
 export const theta = 0.662,
   cs = Math.cos(theta),
@@ -213,10 +213,10 @@ export function flats(index: number, far = false) {
     'LAUNDRY',
     'BAK KUT TEH',
   ]
-  const drum = new T.CylinderGeometry(0.5, 0.5, 1, 36)
-  a.box(wall, x + 28.5, 5.45, 26.3, 57, 10.9, 21.35)
-  a.box(0x315254, x + 30.4, 5.18, 14.94, 53.2, 10.36, 3.67)
-  a.box(0xc06544, x + 29, 10.92, 25.52, 56, 0.25, 22.55)
+  // Leave four metres at each end for the glazed stair bays. The two
+  // eight-shop rows share the existing 6.6 m balcony and awning kit.
+  const scale = 49 / (8 * 6.6)
+  const fit = (f: number) => x + 4 + (f - x - 4) * scale
   for (let i = 0; i < 8; i++) {
     const f = x + 4 + i * 6.6
     const c = [teal, red, 0xf49030, 0x2a809b][i % 4]
@@ -232,13 +232,15 @@ export function flats(index: number, far = false) {
     }
     for (let j = 0; j < 14; j++)
       a.box(j % 2 ? cream : c, f + 0.236 + j * 0.47, 2.81, 12.28, 0.473, 0.14, 1.99, 0, 0, -0.286)
+    const shop = (i + (index === 58 ? 7 : 0)) % 8
+    shopWindow(a, f + 3.25, c, shop)
     label(
       g,
-      names[(i + (index === 58 ? 7 : 0)) % 8],
-      f + 3.29,
+      names[shop],
+      fit(f + 3.29),
       3.39,
       11.55,
-      6.19,
+      6.19 * scale,
       0.698,
       ['#147a75', '#bd4634', '#e77529', '#24618c'][i % 4],
       '#ffeecd',
@@ -256,30 +258,20 @@ export function flats(index: number, far = false) {
       }
     }
   }
-  for (const [y, h, c] of [
-    [3.9, 0.34, white],
-    [4.38, 0.74, wall],
-    [7.25, 0.28, white],
-    [7.7, 0.74, wall],
-    [10.42, 0.28, white],
-    [10.91, 0.65, wall],
-    [11.27, 0.13, coral],
-  ]) {
-    a.add(drum, c, x + 4, y, 15.8, 8.63, h, 8.63)
-    a.box(c, x + 30.5, y, 12.16, 53, h, 1.24)
+  a.box(cream, x + 56.8, 5.265, 13.05, 0.631, 10.55, 1.12)
+  if (!far) balconies(a, x)
+  // Scale this run in place, preserving one closed mesh and the original
+  // normals of the many axis-aligned shopfront and railing faces.
+  for (let j = 0; j < a.p.length; j += 3) {
+    a.p[j] = fit(a.p[j])
+    if (!a.n[j] || Math.abs(a.n[j]) === 1) continue
+    a.n[j] /= scale
+    const len = Math.hypot(a.n[j], a.n[j + 1], a.n[j + 2])
+    for (let k = j; k < j + 3; k++) a.n[k] /= len
   }
-  a.add(drum, 0x365e65, x + 4, 5.22, 15.8, 7.47, 10.44, 7.47)
-  for (let i = 0; i < 20; i++)
-    a.box(
-      cream,
-      x + 4 + Math.sin(i * 0.314) * 3.74,
-      5.24,
-      15.8 + Math.cos(i * 0.314) * 3.74,
-      0.18,
-      10.451,
-      0.12,
-      i * 0.314,
-    )
+  a.box(wall, x + 28.5, 5.45, 26.3, 57, 10.9, 21.35)
+  a.box(0xc06544, x + 28.5, 10.92, 25.52, 56, 0.25, 22.55)
+  stairBays(a, g, x, index, far)
   if (far) {
     g.add(a.mesh(false))
     return g
@@ -289,12 +281,165 @@ export function flats(index: number, far = false) {
   const panel = index === 71 ? 18.99 : 81.5
   a.box(cream, panel, 4.38, 11.504, 6.43, 0.76, 0.19)
   label(g, index + '  SENG POH ROAD', panel, 4.38, 11.39, 6.32, 0.68, '#155e52', '#fff2cf', Math.PI)
-  balconies(a, x)
   serviceSide(a, x, index)
-  label(g, String(index), x + 57.09, 8.13, 20.7, 3, 2.21, '#fff3db', '#18504e', Math.PI / 2)
-  label(g, String(index), x - 0.02, 7.91, 13.93, 3.19, 2.49, '#fff3db', '#18504e', -2)
   g.add(a.mesh())
   return g
+}
+
+// The enamel tile and painted window motifs sit on the solid shopfront.
+// Only their street faces are visible, so keep each mark to two triangles.
+const enamel = new T.PlaneGeometry()
+enamel.userData.closed = true
+function shopWindow(a: Art, x: number, tint: number, shop: number) {
+  const ink = 0x193e49,
+    paint = [0xf8b056, 0x81ca9c, 0xfc9563, 0x8bced1][shop % 4]
+  function mark(c: number, u: number, y: number, w: number, h: number, r: number, z: number) {
+    a.add(enamel, c, x + u, y, z, w, h, 1, Math.PI, r)
+  }
+  // Double glazed sliding doors, hardwood rails and brass pulls.
+  const door = shop % 3 ? 0x286569 : 0x9b5734
+  mark(door, 0, 1.14, 2.12, 2.24, 0, 12.394)
+  for (const side of [-1, 1]) {
+    mark(shop % 2 ? 0x95c4b0 : 0x78a9ab, side * 0.49, 1.44, 0.839, 1.28, 0, 12.38)
+    mark(ink, side * 0.49, 0.44, 0.805, 0.52, 0, 12.38)
+    mark(0xf6c061, side * 0.166, 1.15, 0.053, 0.37, 0, 12.35)
+    mark(paint, side * 1.946, 0.385, 1.67, 0.41, 0, 12.403)
+    for (let j = 0; j < 5; j++)
+      mark(cream, side * (1.316 + 0.313 * j), 0.393, 0.196, 0.196, Math.PI / 4, 12.388)
+    mark(cream, side * 1.92, 2.162, 1.66, 0.054, 0, 12.415)
+  }
+  // Print one pictogram on each shop window, in the same order as names.
+  const u = (shop % 2 ? 1 : -1) * 1.517
+  const badge = (c: number, f: number, y: number, w: number, h: number, r = 0, z = 12.464) =>
+    mark(c, u + f, 1.45 + y, w, h, r, z)
+  badge(ink, 0, 0, 0.733, 1.04, 0, 12.492)
+  badge(tint, 0, 0.014, 0.657, 0.957, 0, 12.481)
+  if (shop === 0 || shop === 7) {
+    // kopi and bak kut teh
+    badge(cream, 0, -0.036, 0.431, 0.17)
+    badge(cream, 0, -0.135, 0.304, 0.109)
+    badge(cream, 0, -0.214, 0.517, 0.044)
+    if (!shop) badge(cream, 0.209, -0.049, 0.114, 0.113, Math.PI / 4)
+    for (const i of [-1, 0, 1]) badge(cream, i * 0.122, 0.206, 0.032, 0.168, -0.31)
+  } else if (shop === 1 || shop === 3) {
+    // fresh fruit, pandan leaf
+    badge(shop === 1 ? gold : cream, 0, -0.041, 0.37, 0.35, Math.PI / 4)
+    badge(0x81d49a, 0.088, 0.236, 0.225, 0.11, 0.4)
+    badge(shop === 1 ? cream : 0xe87939, -0.094, 0.039, 0.083, 0.115, 0, 12.446)
+  } else if (shop === 2 || shop === 4) {
+    badge(cream, 0, 0.012, 0.452, 0.426, -0.16)
+    badge(0xb45826, 0, 0.005, 0.322, 0.309, -0.16, 12.442)
+    badge(gold, -0.032, 0.024, 0.147, 0.132, -0.16, 12.427)
+  } else if (shop === 5) {
+    badge(cream, 0, -0.018, 0.077, 0.55, 0.42)
+    badge(cream, 0.07, 0.175, 0.38, 0.134, 0.42)
+  } else {
+    badge(cream, 0, 0, 0.313, 0.472)
+    badge(cream, 0, 0.119, 0.536, 0.182)
+    badge(tint, 0, 0.244, 0.114, 0.119, Math.PI / 4, 12.439)
+  }
+}
+
+// At both ends of both blocks, URA MP2025 Conserved Building 40810/40812
+// and HDB Existing Building 974094/980020 show a roughly three-metre
+// splay. Fit that profile to the existing playable footprints. The soft
+// bends, glazing, tiled thresholds and period fittings are illustrative.
+function stairProfile() {
+  // Trace the two ends in opposite directions and close behind the shops.
+  // Each level is a single extrusion, including the projecting sunshades.
+  function strip(end: number[][]) {
+    const profile = [
+      ...end,
+      ...end
+        .slice()
+        .reverse()
+        .map(([f, z]) => [57 - f, z]),
+    ]
+    const mesh = polygon(profile.flat(), 1)
+    mesh.userData.closed = true
+    return mesh
+  }
+  const lip = strip([
+    [-0.19, 15.71],
+    [-0.19, 15.18],
+    [-0.1, 14.71],
+    [0.09, 14.255],
+    [2.29, 12.055],
+    [2.82, 11.68],
+    [3.49, 11.54],
+  ])
+  const glass = strip([
+    [0.075, 15.79],
+    [0.075, 15.45],
+    [0.162, 15],
+    [0.445, 14.61],
+    [2.645, 12.41],
+    [3.04, 12.13],
+    [3.49, 12.04],
+    [4.03, 12.04],
+    [4.03, 13.105],
+  ])
+  return { lip, glass }
+}
+let profile: ReturnType<typeof stairProfile> | undefined
+function stairBays(a: Art, g: T.Group, x: number, index: number, far: boolean) {
+  // Reuse the same two sections on both sides of the street at both LODs.
+  const { lip, glass } = (profile ??= stairProfile())
+  const trim = index === 58 ? 0x277c6c : 0x285d82
+  const rim = index === 58 ? 0x6da790 : 0x7098a8
+  a.add(glass, index === 58 ? 0x32666b : 0x366882, x, 0, 0, 1, 10.55, 1)
+  // Abutting layers keep the horizontal pinstripes free of z-fighting.
+  for (const [bottom, edge, top] of [
+    [3.73, 4.01, 4.75],
+    [7.11, 7.4, 8.07],
+    [10.28, 10.67, 11.205],
+  ]) {
+    a.add(lip, white, x, bottom, 0, 1, edge - bottom, 1)
+    if (!far) a.add(lip, rim, x, edge, 0, 1, 0.064, 1)
+    const base = far ? edge : edge + 0.064
+    a.add(lip, wall, x, base, 0, 1, top - base, 1)
+  }
+  a.add(lip, coral, x, 11.205, 0, 1, 0.13, 1)
+  for (const side of [-1, 1]) {
+    const end = x + (side > 0 ? 57 : 0)
+    const yaw = side * Math.PI * 0.75,
+      nx = side * Math.SQRT1_2,
+      nz = -Math.SQRT1_2
+    const f = end - side * 1.545,
+      z = 13.51
+    function detail(c: number, u: number, y: number, out: number, w: number, h: number, d: number, roll = 0) {
+      a.box(c, f + nx * out + nz * u, y, z + nz * out - nx * u, w, h, d, yaw, roll)
+    }
+    for (const u of [-1.555, -0.777, 0, 0.777, 1.555]) detail(cream, u, 5.23, 0.027, 0.095, 10.46, 0.092)
+    for (const [u, r, angle] of [
+      [0.075, 15.45, 0.5],
+      [0.162, 15, 0.58],
+      [3.04, 12.13, 0.92],
+      [3.49, 12.04, 1],
+    ]) {
+      a.box(cream, end - side * u, 5.23, r, 0.112, 10.46, 0.152, side * angle * Math.PI)
+    }
+    if (far) continue
+    // enamelled block plate above the ribbon windows
+    detail(trim, 0, 7.91, 0.46, 2.62, 2.34, 0.22)
+    detail(cream, 0, 7.91, 0.564, 2.49, 2.21, 0.06)
+    label(g, String(index), f + nx * 0.607, 7.91, z + nz * 0.607, 2.38, 2.1, '#fff3db', '#18504e', yaw)
+    for (const y of [3.05, 6.47, 9.76]) detail(cream, 0, y, 0.05, 3.13, 0.071, 0.06)
+    // Recessed double doors, fanlight, brass handles and glazed tile sill.
+    detail(trim, 0, 0.44, 0.066, 3.13, 0.88, 0.102)
+    detail(cream, 0, 0.9, 0.107, 3.15, 0.087, 0.09)
+    for (const k of [-1, 1]) {
+      detail(0x5faca9, k * 0.383, 1.81, 0.058, 0.69, 1.7, 0.064)
+      detail(0x77482f, k * 0.79, 1.39, 0.085, 0.122, 2.78, 0.135)
+      detail(0x995c36, k * 0.383, 0.56, 0.119, 0.72, 0.89, 0.08)
+      detail(0x77482f, k * 0.383, 0.56, 0.167, 0.55, 0.68, 0.038)
+      detail(0xffc764, k * 0.144, 1.24, 0.149, 0.046, 0.43, 0.083)
+      for (const t of [0.978, 1.191, 1.4]) detail(cream, k * t, 0.51, 0.123, 0.142, 0.142, 0.039, Math.PI / 4)
+    }
+    detail(0x77482f, 0, 1.4, 0.11, 0.115, 2.8, 0.127)
+    detail(0x77482f, 0, 2.732, 0.114, 1.705, 0.146, 0.143)
+    detail(cream, 0, 3.003, 0.168, 1.91, 0.12, 0.52)
+  }
 }
 
 // The walk from Seng Poh Lane used to end at a flat wall. Wrap the short
@@ -320,7 +465,6 @@ function serviceSide(a: Art, x: number, index: number) {
     }
     for (const y of [1.85, 5.82, 9.02]) {
       for (const z of [20.78, 28.53, 34.87]) {
-        if (y === 9.02 && z === 20.78) continue
         const w = z === 34.87 ? 2.95 : 4.64
         a.box(pane, end + side * 0.028, y, z, 0.215, 1.87, w)
         a.box(cream, end + side * 0.148, y - 0.943, z, 0.265, 0.119, w + 0.148)

@@ -207,8 +207,9 @@ export function opening() {
     [11, 47.18, 9.68, 1.19],
     [32, 53.23, 8.91, 0.1],
     [12, 55.49, 10.39, 0],
-    [34, 45.81, 16.8, -Math.PI / 2],
-    [34, 54.2, 16.4, Math.PI / 2],
+    // Face both striped valances into Seng Poh Lane, clear of the flats.
+    [34, 47.65, 16.8, Math.PI / 2],
+    [34, 54.2, 16.4, -Math.PI / 2],
   ])
     put(k, f, r, y)
   // Patrol the clear strips between bays and the stall displays. Keep

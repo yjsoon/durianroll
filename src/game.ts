@@ -1358,17 +1358,24 @@ export function extras(x: number, z: number, diam: number, chunks: Chunk[]) {
   return p
 }
 
-function worldItem(name: string, f: number, r: number, w: number, h: number, id: string) {
+// The glazed stairwells cut across the near corners of both walk-ups.
+// Use the same chamfers for the camera and collision, including the ramp exit.
+function sengPohFlat(f: number, id: string): Item {
+  const r = 24.3,
+    w = 57,
+    h = 25
   const points = [
-    [-1, -1],
-    [-1, 1],
-    [1, 1],
-    [1, -1],
+    [0, 3.4],
+    [0, h],
+    [w, h],
+    [w, 3.4],
+    [w - 3.4, 0],
+    [3.4, 0],
   ].map(([a, b]) => {
-    const { x, z } = world(f + a * w * 0.5, r + b * h * 0.5)
-    return [x, z] as [number, number]
+    const { x, z } = world(f + a - w * 0.5, r + b - h * 0.5)
+    return [x, z] as Pt
   })
-  return { id, name, k: -2, ...world(f, r), s: Math.max(w, h), r: Math.hypot(w, h) * 0.51, yaw: 0, points }
+  return { id, name: 'Block ' + id, k: -2, ...world(f, r), s: w, r: Math.hypot(w, h) * 0.51, yaw: 0, points }
 }
 export const marketSites = (): Item[] => [
   {
@@ -1384,8 +1391,8 @@ export const marketSites = (): Item[] => [
       return [p.x, p.z] as Pt
     }),
   },
-  worldItem('Block 71', 17.85, 24.3, 57, 25, '71'),
-  worldItem('Block 58', 84.2, 24.3, 57, 25, '58'),
+  sengPohFlat(17.85, '71'),
+  sengPohFlat(84.2, '58'),
 ]
 
 // Roads over water mask the wake. Walkable openings have their own
