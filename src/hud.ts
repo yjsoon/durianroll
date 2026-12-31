@@ -59,6 +59,7 @@ import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import '@fontsource/nunito/latin-700.css'
 import './style.css'
+import './swarm/touch-launch/style.css'
 import './swarm/keepsakes/style.css'
 const paths: Record<string, string> = {
   pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
@@ -125,7 +126,9 @@ export function setup() {
  <div id="chope" hidden></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
- <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
+ <div id="stick" hidden><i></i></div>
+ <div id="touchLaunch" hidden>Drag to roll</div>
+ <div id="pickup"></div></div>
  <div id="splash">${logo}<div class="loading">${fruit}</div>
    <span id="loadtext" role="status">Opening Tiong Bahru Food Centre…</span>
    <p id="firstTip">Start with drinks and tissue packets. Pick up things up to a quarter of your size.</p>
@@ -411,9 +414,9 @@ export class Hud {
     p.clearRect(0, 0, 219, 78)
     comparison(p, g, target)
   }
-  displayImpact() {
+  displayImpact(allowSteer: boolean) {
     const chip = el('impact'),
-      tag = notice(this.g)
+      tag = notice(this.g, allowSteer)
     chip.hidden = !tag || this.paused
     if (!tag) return
     if (tag.turn !== undefined)
@@ -633,10 +636,10 @@ export class Hud {
         icon('star') + '<span>' + win.title + '</span><b>' + win.total + '/' + win.total + '</b>'
     }
     this.displayFinds()
-    this.displayImpact()
     const closeup = g.showcase > 0
     el('hud').classList.toggle('closeup', closeup || g.won)
     el('tips').hidden = !!meal || g.elapsed > 0.25 || g.sea || g.count > 0
+    el('touchLaunch').hidden = !(navigator.maxTouchPoints > 0) || g.outing || g.spotting || !!g.trial || g.sea
     el('pickup').hidden = this.ticker.until <= g.elapsed
     el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
     if (g.trial) {
@@ -786,6 +789,8 @@ export class Hud {
       }
     }
     g.tricks?.panel(g, el('timer'), target)
+    // The existing impact chip hides the target and toast while visible.
+    this.displayImpact(!this.course && !this.watching && !playing && !strolling && !g.tricks && this.lastMessage <= g.elapsed)
     if (!this.watching && !closeup && !g.won && !el('radar').hidden) this.paintRadar(el('mini') as HTMLCanvasElement)
   }
   paintRadar(canvas: HTMLCanvasElement) {

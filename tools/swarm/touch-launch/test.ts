@@ -1,28 +1,41 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { Script } from 'node:vm'
 import { parseHTML } from 'linkedom'
 import postcss from 'postcss'
 
-const patch = 'tools/swarm/touch-launch/integrate.patch'
 const read = (path: string) => readFileSync(path, 'utf8')
 const hud = 'src/hud.ts'
-const before = read(hud)
-execFileSync('git', ['apply', '--check', patch])
-const after = execFileSync('patch', ['-s', '-o', '-', hud, patch], { encoding: 'utf8' })
+const after = read(hud)
 assert.match(after, /import '\.\/swarm\/touch-launch\/style\.css'/)
 
 const mount = (source: string) => {
   const template = source.match(/el\('root'\).innerHTML = `([^`]+)`/)![1]
   return parseHTML(`<div id="root">${template.replace(/\$\{[^}]+\}/g, '')}</div>`).document
 }
-const baseline = mount(before)
+const baseline = mount(after)
 assert.ok(baseline.querySelector('#stick[hidden]'))
 assert.match(baseline.querySelector('#tips .touch')!.textContent!, /Left to roll/)
 const shared = postcss.parse(read('src/style.css'))
-assert.ok(shared.nodes.some((rule) => rule.type === 'rule' && rule.selector === '.touch' && rule.nodes[0]?.toString() === 'display: none'))
-assert.ok(shared.nodes.some((rule) => rule.type === 'atrule' && rule.params === '(pointer: coarse)' && rule.nodes?.some((child) => child.type === 'rule' && child.selector === '.touch' && child.nodes[0]?.toString() === 'display: inline')))
+assert.ok(
+  shared.nodes.some(
+    (rule) =>
+      rule.type === 'rule' && rule.selector === '.touch' && rule.nodes[0]?.toString() === 'display: none',
+  ),
+)
+assert.ok(
+  shared.nodes.some(
+    (rule) =>
+      rule.type === 'atrule' &&
+      rule.params === '(pointer: coarse)' &&
+      rule.nodes?.some(
+        (child) =>
+          child.type === 'rule' &&
+          child.selector === '.touch' &&
+          child.nodes[0]?.toString() === 'display: inline',
+      ),
+  ),
+)
 
 const css = postcss.parse(read('src/swarm/touch-launch/style.css'))
 const [idle, , media] = css.nodes.filter((node) => node.type !== 'comment')

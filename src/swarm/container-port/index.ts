@@ -9,6 +9,7 @@ import { saves } from '../../saves'
 import { Yard, labels, giantGate } from './yard'
 import { PortView } from './view'
 import './port.css'
+import '../trip-insets/trips.css'
 
 export async function launchPort() {
   const url = new URL(location.href),

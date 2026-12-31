@@ -1,6 +1,7 @@
 import { walkingLimit, type RowHouses } from './rows'
 import { Encounters } from './swarm/wild-encounters/encounters'
 import { KampongFlock } from './swarm/kampong-flock/flock'
+import { WallHold } from './swarm/lost-turn/wall-hold'
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
@@ -56,6 +57,7 @@ import { clamp, segDist, inPoly, offsetLine, type Pt } from './geo'
 import { makeProp, type Item } from './items'
 import { opening } from './stock'
 import { moveTraffic, giveWay } from './lanes'
+import { queueBuses } from './swarm/double-bus'
 import { drive, roadContact, level, separated, portalDistance, inRoad } from './road-level'
 import type { ExpressTraffic } from './express-traffic'
 import type { Expressways, RoadPoint, Choice } from './expressways'
@@ -317,12 +319,13 @@ export class Game {
       this.objects = this.objects.filter((t) => !t.motion?.highway).concat(stream)
       this.actors = this.actors.filter((t) => !t.motion?.highway).concat(stream)
     }
-    if (dt && this.d < 22 && (!inside || exiting)) giveWay(this.actors, this)
+    if (dt && (!inside || exiting)) giveWay(this.actors, this)
     for (const it of this.actors) {
       if ((!!it.indoor !== inside && !exiting) || this.taken.has(it.id)) continue
       if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
       else moveTraffic(it, this.streetTime, dt, this)
     }
+    if (!inside || exiting) queueBuses(this.actors, this.streetTime, this)
     this.wild.update(this, dt)
     this.queues.advance(this)
   }
@@ -625,6 +628,7 @@ export class Game {
   slide = new SlideRide()
   scramble = new Scramble()
   squeeze = new Squeeze()
+  readonly wallHold = new WallHold()
   second = new SecondHelping()
   streak = new Streak()
   get chain() {
@@ -913,7 +917,10 @@ export class Game {
     } else {
       const penetration = r - distance
       const shift = mobile ? Math.min(penetration, r * 0.29) : penetration
-      if (!mobile) this.squeeze.push(this.elapsed, nx, nz)
+      if (!mobile) {
+        this.squeeze.push(this.elapsed, nx, nz)
+        if (!t.motion && !pier && force > 0) this.wallHold.contact(nx, nz)
+      }
       this.x += nx * shift
       this.z += nz * shift
       const dash = this.flick.running
@@ -1192,6 +1199,7 @@ export class Game {
     if (this.bank < 0.00001 || (this.d >= cap && this.sea)) this.bank = 0
   }
   step(dt: number, side: number, forward: number, boost = false) {
+    const previousHold = this.wallHold.begin()
     if (this.won) {
       this.winTime += dt
       if (this.winTime > celebration) this.result = 'Win liao lor!'
@@ -1318,6 +1326,8 @@ export class Game {
       this.onDeck = true
     const hall = this.indoors
     const highway = this.carriage && (this.cruise || separated(this.carriage))
+    if (!hall && !highway && !this.sea && !flick.drawing && !flick.running)
+      this.wallHold.aim(aimX, aimZ, input)
     if (!hall && !highway && this.d >= 6.23 && this.d <= 22) this.queues.touch(this)
     const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
     if (d < 150)
@@ -1373,6 +1383,8 @@ export class Game {
     if (this.stepHeight > this.roof + 0.0001)
       this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
     this.roof = this.slide.supported ? this.stepHeight : Math.max(this.stepHeight, this.roof - d * dt * 1.48)
+    if (!this.squeeze.wading && !this.slide.supported && this.roof <= this.baseHeight + 0.0001)
+      this.wallHold.finish(previousHold, dt, this.x - oldX, this.z - oldZ, sp * input * dt)
     if (dt > 0 && !this.cruise && !flick.running && !flick.drawing) {
       load.run(dt, aimX, aimZ, this.x - oldX, this.z - oldZ, speed)
     }

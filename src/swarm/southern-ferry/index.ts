@@ -9,6 +9,7 @@ import { releaseBuffers } from '../phone-mile'
 import { Ferry, period } from './trip'
 import { Crossing } from './view'
 import './southern-ferry.css'
+import '../trip-insets/trips.css'
 
 export async function launchFerry() {
   document.title = 'Last ferry to Lazarus · Durian Roll'

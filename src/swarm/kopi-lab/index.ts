@@ -3,6 +3,7 @@ import type { View } from '../../view'
 import { stampTrip } from '../../day-trips'
 import { KopiLab } from './lab'
 import './ticket.css'
+import '../trip-insets/trips.css'
 
 export function openCounter(view: View, hud: Hud) {
   const ticket = document.createElement('div')

@@ -14,6 +14,7 @@ import { isMrt } from './mrt-data'
 import { specs } from './props'
 import { isLiving } from './neighbours'
 import { upcoming } from './road-level'
+import { steerDelay } from './swarm/lost-turn/wall-hold'
 
 export function cruiseCue(g: Game) {
   if (!g.cruise || !g.carriage) return
@@ -241,7 +242,7 @@ export type HitNotice = {
   duration: number
   turn?: number
 }
-export function notice(g: Game): HitNotice | undefined {
+export function notice(g: Game, allowSteer = true): HitNotice | undefined {
   if (g.sea || g.won || g.showcase > 0) return
   const { target, ready, won, loot } = g.second
   if (loot && g.elapsed - won < 2.05)
@@ -313,6 +314,8 @@ export function notice(g: Game): HitNotice | undefined {
       duration: 2.8,
       turn: Math.atan2(target.x - g.x, g.z - target.z) - g.yaw,
     }
+  if (allowSteer && !ledge && !g.result && g.wallHold.held >= steerDelay)
+    return { text: 'Wall ahead · Steer to the side', kind: 'hit', age: g.wallHold.held - steerDelay, duration: Infinity }
   const t = g.lastImpact
   const age = g.elapsed - g.lastHit
   if (!t || age < 0 || g.hitPower < 0.29 || g.taken.has(t.id) || t.toss?.airborne) return

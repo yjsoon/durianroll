@@ -102,6 +102,7 @@ export function distribute(id: number, objects: Item[], baseSpeed: number) {
 // Give priority to crossing buses and vehicles already in the junction.
 // Predict the intersection of the centre rays and compare occupancy times.
 // Only consider moving traffic close enough for a street-level player.
+// A larger player still clears each decision, or a held vehicle never moves.
 const nearby: Item[] = []
 const future = { x: 0, z: 0, yaw: 0 }
 // A bus can now turn into a lane whose vehicles belong to another
@@ -147,6 +148,7 @@ export function giveWay(actors: Item[], player: Player) {
     if (m.road === undefined) continue
     m.crossGap = undefined
     if (
+      player.d >= 22 ||
       Math.abs(a.x - player.x) > 109 ||
       Math.abs(a.z - player.z) > 109 ||
       m.fade < (m.course ? 0.01 : 0.14) ||

@@ -1654,6 +1654,13 @@ export class IslandMap {
     this.hoods.length = 0
     if (this.roofs) this.roofs.count = 0
     const exiting = this.indoor && hallLocal(g.x, g.z).u >= 20
+    // On the early streets by the market, contact still takes items below the size cutoff.
+    const tinyRange =
+      !this.indoor && !g.outing && !g.spotting && !g.trial && !g.sea && d < 14 &&
+      Math.hypot(g.x - start.x, g.z - start.z) < 300
+        ? Math.max(12, d * 2)
+        : 0
+    const minSize = d * 0.02
     for (const s of g.items) {
       if (s.crown) {
         if (!this.indoor && !g.taken.has(s.id))
@@ -1668,9 +1675,14 @@ export class IslandMap {
         (!!s.indoor !== this.indoor && (!exiting || (s.s < 0.4 && !(d < 3.8 && s.id.startsWith('produce/')))))
       )
         continue
+      const tiny =
+        tinyRange > 0 && s.k >= 0 && s.s < 0.2 && !s.lift && !s.toss && !s.skid &&
+        s.afloat === undefined && s !== g.wild.fruit &&
+        near(g.x, g.z, s.x, s.z, tinyRange)
+      const rescued = tiny && s.s < minSize
       if (
         (s.s < 0.6 && Math.hypot(g.x - s.x, g.z - s.z) > Math.max(12, d * 4) && s.id.startsWith('a')) ||
-        s.s < d * 0.02 ||
+        (s.s < minSize && !rescued) ||
         !near(
           g.x,
           g.z,
@@ -1687,7 +1699,7 @@ export class IslandMap {
       const car = passengerCar(s.k)
       const coarse = s.indoor
         ? Math.max(Math.hypot(s.x - g.x, s.z - g.z), 2.38 * d) > Math.max(s.s * 18, 3.18)
-        : Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
+        : rescued || Math.max(Math.abs(s.x - g.x), Math.abs(s.z - g.z), d * 2) >
           Math.max(
             s.s *
               ([17, 18, 62, 65].includes(s.k)
@@ -1796,7 +1808,8 @@ export class IslandMap {
         ob.position.set(s.x, floor + (s.lift || 0), s.z)
         ob.rotation.set(0, s.yaw, 0)
         if (s.rail !== undefined) ob.scale.set(s.rail, 2.6, 2.6)
-        else ob.scale.setScalar(s.s)
+        // Keep the ground pivot and authored yaw; enlarge only the render instance.
+        else ob.scale.setScalar(tiny ? Math.max(s.s, d * 0.05) : s.s)
         ob.updateMatrix()
         if (d < 60 && !m.userData.openFrame && s.s > d * 0.37 && near(s.x, s.z, g.x, g.z, 12 + d * 10 + s.s))
           this.obstacles.push({ m, item: s, slot: m.count })

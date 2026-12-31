@@ -186,6 +186,13 @@
     "test-headlamps": "node --import tsx tools/swarm/headlamps/test.ts",
     "test-void-windows": "node --import tsx tools/swarm/void-windows/test.ts",
     "test-save-decay": "node --import tsx tools/swarm/save-decay/test.ts",
+    "test-double-bus": "node --import tsx tools/swarm/double-bus/test.ts",
+    "test-held-pad": "node --import tsx tools/swarm/held-pad/test.ts",
+    "test-trip-rescue": "node --import tsx tools/swarm/trip-rescue/test.ts",
+    "test-touch-launch": "node --import tsx tools/swarm/touch-launch/test.ts",
+    "test-trip-insets": "node --import tsx tools/swarm/trip-insets/test.ts",
+    "test-tiny-can": "node --import tsx tools/swarm/tiny-can/test.ts",
+    "test-lost-turn": "node --import tsx tools/swarm/lost-turn/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

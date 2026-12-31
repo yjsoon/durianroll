@@ -4,19 +4,17 @@ import { parseHTML } from 'linkedom'
 import { isTrip, leaveTrip } from '../../../src/day-trips'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
-let main = read('../../../src/main.ts')
-if (!process.argv.includes('--baseline')) {
-  const patch = read('./integrate.patch').trimEnd().split('\n@@ ')
-  assert.equal(patch.length, 2, 'expected a single main.ts hunk')
-  const lines = patch[1].split('\n').slice(1)
-  const before = lines.filter((line) => !line.startsWith('+')).map((line) => line.slice(1)).join('\n')
-  const after = lines.filter((line) => !line.startsWith('-')).map((line) => line.slice(1)).join('\n')
-  assert.equal(main.split(before).length, 2, 'patch context must match exactly once')
-  main = main.replace(before, () => after)
-}
+const main = read('../../../src/main.ts')
 const catchAt = main.indexOf('\nlaunch().catch(')
 assert.notEqual(catchAt, -1)
-const run = new Function('launch', 'el', 'isTrip', 'leaveTrip', 'console', `return ${main.slice(catchAt + 1)}`)
+const run = new Function(
+  'launch',
+  'el',
+  'isTrip',
+  'leaveTrip',
+  'console',
+  `return ${main.slice(catchAt + 1)}`,
+)
 const splash = read('../../../src/hud.ts').match(/<div id="splash">[\s\S]+?\n <\/div>/)?.[0]
 assert.ok(splash, 'expected the shared loading splash')
 
@@ -65,12 +63,20 @@ for (const [query, error, returnSearch] of cases) {
   assert.equal(retry.hidden, false, query)
   assert.deepEqual([reloads, replacements, storageCalls], [[], [], []], `${query}: no automatic action`)
   const controls = [...el('splash').querySelectorAll('button')].filter((button) => !button.hidden)
-  assert.equal(controls.length, returnSearch === null ? 1 : 2, `${query}: failed trip must offer a second action`)
+  assert.equal(
+    controls.length,
+    returnSearch === null ? 1 : 2,
+    `${query}: failed trip must offer a second action`,
+  )
   if (returnSearch !== null) {
     const back = controls.find((button) => button.textContent === 'Back to my roll')
     assert.ok(back, query)
     back.click()
-    assert.deepEqual(replacements, [base + returnSearch], `${query}: replace with only the selected roll slot`)
+    assert.deepEqual(
+      replacements,
+      [base + returnSearch],
+      `${query}: replace with only the selected roll slot`,
+    )
     assert.deepEqual(reloads, [], `${query}: return must not retry`)
     assert.deepEqual(storageCalls, ['sgTrial'], `${query}: only clear the transient trial`)
   }

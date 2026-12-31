@@ -158,11 +158,13 @@ export class Controller {
         : this.push(13) || this.push(15) || this.forward < -0.48 || this.side > 0.48
           ? 1
           : 0
+    // Confirm only after a neutral navigation sample. An A edge during
+    // navigation or on its release frame is discarded, not deferred.
+    const confirm = this.edge(0) && !step && !this.scroll
     const once = step !== this.scroll
     this.scroll = step
     this.repeat -= dt
-    const confirm = this.edge(0)
-    const navigate = !confirm && step && (once || this.repeat <= 0)
+    const navigate = step && (once || this.repeat <= 0)
     const focused = root.ownerDocument.activeElement
     const selector = 'button,summary,a[href]'
     if (!turntable && this.pitch) root.scrollTop += this.pitch * dt * 530

@@ -5,6 +5,7 @@ import { el } from '../../hud'
 import { Mix } from './mix'
 import { Walk, clues, type Find } from './walk'
 import './walk.css'
+import '../trip-insets/trips.css'
 export { entry } from './walk'
 
 // Original ink stamps. Keep outlines readable even on a small display.

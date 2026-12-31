@@ -1080,9 +1080,23 @@ async function launch() {
 launch().catch((e) => {
   console.error(e)
   el('firstTip').hidden = true
-  el('retry').hidden = false
-  el('retry').onclick = () => location.reload()
+  const retry = el('retry')
+  retry.hidden = false
+  retry.onclick = () => location.reload()
+  const options = new URLSearchParams(location.search)
+  const visitor = options.get('trip') ?? (options.get('tricks') === '1' ? 'trick-lines' : null)
+  // Night Lap's route may land before it is listed in the day-trip menu.
+  const tripFailed = isTrip(visitor) || visitor === 'night-lap'
+  if (tripFailed) {
+    const back = document.createElement('button')
+    back.textContent = 'Back to my roll'
+    back.style.cssText = 'min-height:44px;padding-inline:18px'
+    back.onclick = () => leaveTrip()
+    retry.before(back)
+  }
   el('loadtext').textContent = String(e).includes('WebGL')
     ? 'Enable WebGL 2 in your browser to start rolling.'
-    : 'Couldn’t load Singapore. Check your connection.'
+    : tripFailed
+      ? 'Couldn’t open this trip.'
+      : 'Couldn’t load Singapore. Check your connection.'
 })

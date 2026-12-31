@@ -7,6 +7,7 @@ import { Interior } from './scene'
 import { ambience } from './sound'
 import { trainX, type Jewel } from './trip'
 import './jewel.css'
+import '../trip-insets/trips.css'
 
 // These hints follow the player, not a checklist. Rolling straight past a
 // challenge never requires going back to it before the next one appears.
