@@ -1,0 +1,155 @@
+diff --git a/src/aerial.ts b/src/aerial.ts
+index d3001e3..c244990 100644
+--- a/src/aerial.ts
++++ b/src/aerial.ts
+@@ -7,6 +7,7 @@ import { malls } from './malls'
+ import { cbd } from './cbd'
+ import { Peel } from './swarm/peel-island/peel'
+ import { routes } from './swarm/peel-island/routes'
++import { coarseFrom, fineShare } from './swarm/scale-bridge'
+ 
+ type Grove = [number, number, number, number, number, number]
+ export type Forest = { canopy: Grove[]; street: Grove[]; coast: Record<string, number[]> }
+@@ -183,7 +184,7 @@ export class AerialCity {
+     if (!this.root.visible) return
+     if (g.sea && g.express && !this.roads) this.root.add((this.roads = routes(g.express)))
+     if (this.roads) this.roads.visible = g.sea
+-    const far = d > 385
++    const far = d > coarseFrom()
+     const rows = far ? this.source.canopy : this.source.street
+     const changed = this.peel?.rows !== rows || this.peel.restored !== g.taken.restored
+     if (changed) this.peel = new Peel(g, this.source, rows, this.trees, this.blocks, this.shade)
+@@ -275,7 +276,7 @@ export class AerialCity {
+           const [u, v, w, h, green, id] = rows[index]
+           if (gone[id] || Math.abs(u - x) > window || Math.abs(v - z) > window) continue
+           const distance = d > 175 ? 0 : Math.hypot(u - x, v - z)
+-          const fade = smooth(46, 93, d) * smooth(72, 175, d + distance * 0.13)
++          const fade = smooth(46, 93, d) * smooth(72, 175, d + distance * 0.13) * (far ? 1 : fineShare(d))
+           if (fade < 0.08) continue
+           const width =
+             w * fade * (far ? (green ? 0.76 : 0.53) : 0.54 + smooth(120, 390, d) * 0.23) * (1 + 0.78 * scale)
+diff --git a/src/lite.ts b/src/lite.ts
+index 026881f..e10dc7d 100644
+--- a/src/lite.ts
++++ b/src/lite.ts
+@@ -531,6 +531,7 @@ export class LiteRenderer {
+             (Math.floor((A - Math.floor(A)) * tex.w) + Math.floor((B - Math.floor(B)) * tex.h) * tex.w) * 4
+           const rgba = tex.bytes
+           if (rgba[n + 3] < 110) continue
++          const under = pixels[off]
+           pixels[off] =
+             0xff000000 |
+             (((rgba[n + 2] * blue + fog * 246 * 256) >>> 16) << 16) |
+@@ -556,6 +557,16 @@ export class LiteRenderer {
+                 (((org & 255) * mix + 251 * gain) | 0)
+             }
+           }
++          // A dissolving land atlas shows the vector ground through it.
++          if (opacity < 1) {
++            const over = pixels[off],
++              keep = 1 - opacity
++            pixels[off] =
++              0xff000000 |
++              ((((under >> 16) & 255) * keep + ((over >> 16) & 255) * opacity) << 16) |
++              ((((under >> 8) & 255) * keep + ((over >> 8) & 255) * opacity) << 8) |
++              ((under & 255) * keep + (over & 255) * opacity)
++          }
+         } else if (opacity < 1) {
+           const base = pixels[off]
+           const r = 1 - opacity
+diff --git a/src/map.ts b/src/map.ts
+index 6e3393b..751c52a 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -37,6 +37,7 @@ import { Beaches, nearBeach, type BeachData } from './beaches'
+ import { HarbourView } from './harbour-view'
+ import { Harbour, type HarbourData } from './harbour'
+ import { AerialCity, type Forest } from './aerial'
++import { scaleBridge } from './swarm/scale-bridge'
+ import * as T from 'three'
+ import { signGeometry, signMaterial, warmSignAtlas } from './signs'
+ import { lettering } from './road-paint'
+@@ -1012,6 +1013,8 @@ export class IslandMap {
+     const g = this.game,
+       { x, z } = g,
+       d = g.visual
++    const bridge = scaleBridge(g)
++    bridge.tick(g)
+     this.prepare()
+     if (!g.sea && d > 14) {
+       this.horizonData.sync(this.relief, this.roofsByBlock)
+@@ -1051,11 +1054,12 @@ export class IslandMap {
+     this.strait.update(x, z, d, g.streetTime)
+     if (!this.indoor && !this.beachLoad && !this.beaches) void this.prepareBeach(x, z)
+     this.beaches?.update(x, z, d, g.streetTime)
+-    this.relief?.setScale(d, g.sea, x, z)
++    this.relief?.setScale(d, bridge.offshore(g), x, z)
+     this.districtRoads.update(g)
+-    this.terrain.visible = !this.indoor && !this.relief?.mesh.visible && !g.won
++    this.terrain.visible = !this.indoor && !bridge.covers(this.relief, g) && !g.won
+     if (d > 55) void g.trail.texture
+     this.aerial?.update(this.floor)
++    bridge.aerial(this.aerial, g, this.floor)
+     this.central.update(g, this.floor, this.details)
+     this.airport.update(g, this.floor)
+     const onLine = !g.indoors && !g.won && d < 960 && cableArea(x, z, d < 40 ? 620 : 1290)
+@@ -1140,6 +1144,8 @@ export class IslandMap {
+       this.terrain.visible = !g.won
+       this.groundPaint.mesh.visible = false
+     }
++    bridge.shoreline(this.horizon, g)
++    if (!g.sea && bridge.sunk(this.relief, d)) this.skyline([])
+     this.terrain.scale.y = g.sea ? 1 : Math.max(1, d * 0.02)
+     if (
+       this.indoor &&
+@@ -1322,6 +1328,7 @@ export class IslandMap {
+     cache.sync(this.relief, this.roofsByBlock)
+     const { plan, y, finish } = cache
+     const scale = this.relief?.mesh.visible ? this.relief.mesh.scale.y : 0
++    scaleBridge(g).level(this.relief)
+     g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
+       if (taken[i] || occupied[i] || (local && this.details.has(i)) || (exact && this.roofline.owns(i)))
+         return
+@@ -1562,7 +1569,7 @@ export class IslandMap {
+   }
+   removeBuilding(i: number) {
+     if (malls.has(i)) this.central.hideMall(i)
+-    if (this.game.sea) return
++    if (scaleBridge(this.game).offshore(this.game)) return
+     this.roofline.remove(i)
+     this.hideBox(i)
+   }
+diff --git a/src/view.ts b/src/view.ts
+index 6dd9c19..d975465 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -1,4 +1,5 @@
+ import { lionCopy } from './merlion'
++import { scaleBridge } from './swarm/scale-bridge'
+ import { boat } from './swarm/wok-hei/food'
+ import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
+ import { trackJet } from './swarm/apron-life/crew'
+@@ -719,8 +720,9 @@ export class View {
+       this.fog.far = T.MathUtils.lerp(this.fog.far, 285, factor)
+     }
+     if (g.sea) {
+-      this.fog.near = Math.max(22000, radius * 1.38)
+-      this.fog.far = Math.max(48000, radius * 2.65)
++      const bridge = scaleBridge(g)
++      this.fog.near = bridge.mist(this.fog.near, Math.max(22000, radius * 1.38))
++      this.fog.far = bridge.mist(this.fog.far, Math.max(48000, radius * 2.65))
+     }
+     if (this.shot) {
+       if (g.showcase > 0) {
+@@ -770,8 +772,9 @@ export class View {
+     this.sky.children[1].rotation.y = t * 0.0016
+     this.sky.children[2].rotation.y = t * 0.0039
+     this.sky.children[3].rotation.y = t * 0.0064
+-    this.sky.visible = !g.sea || g.won
+-    this.scene.background = g.sea && !g.won ? this.strait : null
++    const offshore = !g.won && scaleBridge(g).offshore(g)
++    this.sky.visible = !offshore
++    this.scene.background = offshore ? this.strait : null
+     const sun = this.sunlight,
+       r = Math.max(27, d * 6)
+     const finale = g.won ? smooth(0.24, 2.2, g.winTime) : 0
