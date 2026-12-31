@@ -164,6 +164,7 @@ With the patch applied these shared checks still pass: `npx tsc --noEmit -p .`, 
 - Only building models in `map.details` are probed. Trees, vehicles, shopfront instances and landmark models keep their existing handling.
 - Where the fruit itself overlaps a fin, as beside Blk 73 at 90 cm, part of it is covered from every angle. The camera keeps the pose that shows its middle.
 - The lane survey found ten corners with both arms under 3.5 m. The narrowest is 1.96 m; the map has no drivable L-turn at footpath width.
+- The patch is cut against the base commit and applies cleanly there. Main has moved since. At `6573e74` it conflicts on three adjacent lines in `src/view.ts` and `src/watch.ts`, and Boom has gained `shoulder`, a small turn of the lens that keeps a passing bus on its own side, which the view reads from `this.boom`. `CornerSight` does not forward `shoulder`, and its rays assume the lens stands straight behind the fruit. That combination is not built or tested here.
 - Under ceilings the framing is Boom's, eased. A large fruit under a void deck is still pinned by the view as before.
 
 ## Sources
