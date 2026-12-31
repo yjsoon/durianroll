@@ -1,0 +1,87 @@
+diff --git a/package.json b/package.json
+index 1a09348..49b90c5 100644
+--- a/package.json
++++ b/package.json
+@@ -109,6 +109,7 @@
+     "test-cargo-tumble": "node --import tsx tools/swarm/cargo-tumble/test.ts",
+     "test-hitchhikers": "node --import tsx tools/swarm/hitchhikers/test.ts",
+     "test-bus-bends": "node --import tsx tools/swarm/bus-bends/test.ts",
++    "test-double-bus": "node --import tsx tools/swarm/double-bus/test.ts",
+     "test-taxi-ranks": "node --import tsx tools/swarm/taxi-ranks/test.ts",
+     "test-block-stories": "node --import tsx tools/swarm/block-stories/test.ts",
+     "test-sign-trail": "node --import tsx tools/swarm/sign-trail/test.ts",
+diff --git a/src/game.ts b/src/game.ts
+index 6893c1e..a1b8885 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -55,6 +55,7 @@ import { clamp, segDist, inPoly, offsetLine, type Pt } from './geo'
+ import { makeProp, type Item } from './items'
+ import { opening } from './stock'
+ import { moveTraffic, giveWay } from './lanes'
++import { queueBuses } from './swarm/double-bus'
+ import { drive, roadContact, level, separated, portalDistance, inRoad } from './road-level'
+ import type { ExpressTraffic } from './express-traffic'
+ import type { Expressways, RoadPoint, Choice } from './expressways'
+@@ -315,12 +316,13 @@ export class Game {
+       this.objects = this.objects.filter((t) => !t.motion?.highway).concat(stream)
+       this.actors = this.actors.filter((t) => !t.motion?.highway).concat(stream)
+     }
+-    if (dt && this.d < 22 && (!inside || exiting)) giveWay(this.actors, this)
++    if (dt && (!inside || exiting)) giveWay(this.actors, this)
+     for (const it of this.actors) {
+       if ((!!it.indoor !== inside && !exiting) || this.taken.has(it.id)) continue
+       if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
+       else moveTraffic(it, this.streetTime, dt, this)
+     }
++    if (!inside || exiting) queueBuses(this.actors, this.streetTime, this)
+     this.wild.update(this, dt)
+     this.queues.advance(this)
+   }
+diff --git a/src/lanes.ts b/src/lanes.ts
+index ff622c2..eb4ca97 100644
+--- a/src/lanes.ts
++++ b/src/lanes.ts
+@@ -102,6 +102,7 @@ export function distribute(id: number, objects: Item[], baseSpeed: number) {
+ // Give priority to crossing buses and vehicles already in the junction.
+ // Predict the intersection of the centre rays and compare occupancy times.
+ // Only consider moving traffic close enough for a street-level player.
++// A larger player still clears each decision, or a held vehicle never moves.
+ const nearby: Item[] = []
+ const future = { x: 0, z: 0, yaw: 0 }
+ // A bus can now turn into a lane whose vehicles belong to another
+@@ -147,6 +148,7 @@ export function giveWay(actors: Item[], player: Player) {
+     if (m.road === undefined) continue
+     m.crossGap = undefined
+     if (
++      player.d >= 22 ||
+       Math.abs(a.x - player.x) > 109 ||
+       Math.abs(a.z - player.z) > 109 ||
+       m.fade < (m.course ? 0.01 : 0.14) ||
+diff --git a/src/traffic.ts b/src/traffic.ts
+index 6b0da6b..936eae4 100644
+--- a/src/traffic.ts
++++ b/src/traffic.ts
+@@ -1,6 +1,7 @@
+ import { isAnimal, communityCats } from './neighbours'
+ import { BusCourse, type TurnAtlas } from './bus-path'
+ import { following, through } from './swarm/bus-bends'
++import { queueBuses } from './swarm/double-bus'
+ import { roadKind, singleDeck } from './fleet'
+ import { poleHeight, type Platform } from './platform'
+ import { shelterCenter } from './layby'
+@@ -91,6 +92,7 @@ export class Traffic {
+       moveTraffic(car, t, 0, player)
+       if (Math.abs(x - car.x) < radius && Math.abs(z - car.z) < radius) added.push(car)
+     }
++    queueBuses(added, t, player)
+     return added
+   }
+   verge = new Verge(this)
+@@ -419,6 +421,7 @@ export class Traffic {
+         if (Math.abs(it.x - x) < reach + 42 && Math.abs(it.z - z) < reach + 42) objects.push(it)
+       }
+     }
++    queueBuses(objects, t, player)
+     if (this.cached.size > 620)
+       for (const key of this.cached.keys()) if (!ids.has(key)) this.cached.delete(key)
+     for (const [u, v, id, name, routes] of this.stopsAround(x, z, reach)) {
