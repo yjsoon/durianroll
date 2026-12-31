@@ -847,6 +847,8 @@ export class View {
       const h = mall?.podium ?? height
       const footprint = mall?.points ?? g.footprints.get(i)
       b.visible = true
+      // A link roof extends beyond the footprint checked by the software renderer.
+      if (!cut && b.userData.coveredLink) this.sightline.use(b)
       const open = b.userData.passage
       if (open) {
         const below = g.d + g.roof <= open.limit + 1e-7 && y < open.clearance

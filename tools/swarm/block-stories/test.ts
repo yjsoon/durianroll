@@ -283,3 +283,21 @@ await play({
     console.log('20 round trips, disposed:', released)
   },
 })
+
+// At this diameter the camera rises above the link while the fruit is underneath.
+await play({
+  start: { x: 9222, z: -8475, yaw: Math.PI, d: 2.5 },
+  fixedStart: true,
+  hz: 30,
+  seconds: 0.2,
+  controls: () => ({}),
+  capture: ({ frame }) => frame === 5,
+  png({ view }) {
+    const r = view.renderer as LiteRenderer
+    const eye = view.shell.position.clone().applyMatrix4(view.camera.matrixWorldInverse)
+    const p = eye.clone().applyMatrix4(view.camera.projectionMatrix)
+    const pixel = Math.floor((1 - p.y) * r.h / 2) * r.w + Math.floor((1 + p.x) * r.w / 2)
+    const surface = 1 / r.depth[pixel]
+    assert(surface > -eye.z - 1.5 && surface < -eye.z, 'fruit visible through the covered link')
+  },
+})
