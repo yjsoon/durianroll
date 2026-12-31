@@ -1,5 +1,6 @@
 import { Body, type P } from './coachwork'
 import { limeModel, limeSpec } from './swarm/wok-hei/food'
+import { farPlate, kayaSet } from './swarm/kaya-set'
 import { beachItem, beachItems, beachModel } from './beach-finds'
 import { crabModel, sandCrab, sandCrabSpec } from './sand-crab'
 import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
@@ -111,6 +112,11 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  const set = kayaSet(k)
+  if (set) {
+    cache.set(k, set)
+    return set
+  }
   if (specs[k] === limeSpec) {
     const shape = limeModel()
     cache.set(k, shape)
@@ -195,43 +201,6 @@ export function model(k: number) {
       a.sphere(bright, -0.128, 0.687, 0.174, 0.083, 0.147, 0.076)
       break
     }
-    case 58:
-      a.add(new T.CylinderGeometry(0.284, 0.207, 0.664, 16), 0xffac13, 0, 0.348, 0, 1, 1, 1)
-      a.cyl(0xa45124, 0, 0.662, 0, 0.575, 0.11)
-      a.cyl(0xffea66, 0, 0.73, 0, 0.63, 0.069)
-      a.cyl(cream, 0, 0.79, 0, 0.542, 0.068)
-      a.cyl(red, 0.034, 0.896, 0, 0.056, 0.248, 0.056, -0.17)
-      a.cyl(0xffdf47, 0, 0.274, 0, 0.492, 0.385)
-      for (let i = 0; i < 5; i++) {
-        const angle = (2 * Math.PI * i) / 5
-        a.add(
-          gem,
-          0x863e22,
-          0.217 * Math.sin(angle),
-          0.298,
-          0.217 * Math.cos(angle),
-          0.246,
-          0.26,
-          0.15,
-          0,
-          angle,
-          0,
-        )
-        a.add(
-          gem,
-          cream,
-          0.26 * Math.sin(angle),
-          0.32,
-          0.26 * Math.cos(angle),
-          0.09,
-          0.142,
-          0.109,
-          0,
-          angle,
-          0.38,
-        )
-      }
-      break
     case 40:
       a.cyl(0x324a57, 0, 0.49, 0, 0.126, 0.98)
       a.cyl(0xffc117, 0, 0.8, 0, 0.13, 0.142)
@@ -300,8 +269,6 @@ export function model(k: number) {
       break
     case 0:
     case 1:
-    case 2:
-    case 3:
     case 4:
     case 5:
       cache.set(k, snack(k))
@@ -431,26 +398,33 @@ export function smallModel(k: number) {
   if (roadVehicle(k)) return roadModel(k, 0, true)
   const found = coarse.get(k)
   if (found) return found
+  const set = kayaSet(k, true)
+  if (set) {
+    coarse.set(k, set)
+    return set
+  }
   if (k >= firstKueh && k <= dabao) {
     const made = k === dabao ? takeaway(true) : kueh(k, true)
     coarse.set(k, made)
     return made
   }
   const a = new Art()
-  if ([2, 4, 24, 27, 58].includes(k)) {
-    const color = k === 2 ? 0x914929 : k === 4 ? 0xff651e : k === 24 ? 0xf7558a : k === 27 ? 0xb3ce56 : gold
+  if ([4, 24, 27].includes(k)) {
+    const color = k === 4 ? 0xff651e : k === 24 ? 0xf7558a : 0xb3ce56
     const h = k === 4 ? 0.938 : 0.724
     a.add(beaker, color, 0, h / 2, 0, 0.55, h, 0.55)
     a.add(top, white, 0, h - 0.004, 0, 0.616, 0.069, 0.616)
-    if (k === 2 || k === 4) a.add(beaker, k === 4 ? red : cream, 0, 0.376, 0, 0.577, 0.217, 0.577)
+    if (k === 4) a.add(beaker, red, 0, 0.376, 0, 0.577, 0.217, 0.577)
     if (k !== 4) a.box(k === 24 ? white : red, 0.047, 0.86, 0, 0.064, 0.287, 0.051, 0, 0.14)
   } else if (k === 28) {
     a.box(0xcf392c, 0, 0.047, 0, 0.95, 0.07, 0.63)
     a.add(top, white, -0.127, 0.149, 0, 0.412, 0.172, 0.412)
   } else if ((k >= 22 && k <= 26) || (k >= 42 && k <= 44)) {
-    const c = k === 26 ? 0xd48b3e : k === 23 || k === 44 ? 0xb3361d : k === 42 ? 0x6fc352 : white
+    const c = k === 26 ? 0xd48b3e : 0xb3361d
     const h = k === 23 || k === 44 || k === 26 ? 0.335 : 0.101
-    a.add(top, c, 0, h / 2, 0, 0.942, h, 0.942)
+    const plate = farPlate(k)
+    if (plate) a.add(plate, 0xffffff, 0, 0, 0)
+    else a.add(top, c, 0, h / 2, 0, 0.942, h, 0.942)
     a.add(
       gem,
       k === 26 || k === 43 || k === 22 || k === 42 ? cream : 0xf8b54b,
@@ -465,18 +439,9 @@ export function smallModel(k: number) {
   } else if (k === 1) {
     a.box(0x288fe1, 0, 0.11, 0, 0.951, 0.22, 0.55)
     a.box(white, 0, 0.232, 0, 0.938, 0.027, 0.251)
-  } else if (k === 3 || k === 5 || k === 6) {
-    a.add(
-      gem,
-      k === 3 ? 0xda8121 : k === 5 ? 0xf8446c : 0x9eac28,
-      0,
-      k === 3 ? 0.212 : 0.394,
-      0,
-      0.92,
-      k === 3 ? 0.43 : 0.81,
-      k === 3 ? 0.46 : 0.78,
-    )
-    if (k !== 3) a.add(cone, 0x779729, 0.116, 0.823, 0.121, 0.33, 0.281, 0.211)
+  } else if (k === 5 || k === 6) {
+    a.add(gem, k === 5 ? 0xf8446c : 0x9eac28, 0, 0.394, 0, 0.92, 0.81, 0.78)
+    a.add(cone, 0x779729, 0.116, 0.823, 0.121, 0.33, 0.281, 0.211)
   } else if (k === 36) {
     a.add(beaker, 0x4c6262, 0, 0.445, 0, 0.167, 0.89, 0.167)
     a.add(top, 0xf55e45, 0, 0.893, 0, 0.79, 0.21, 0.79)

@@ -183,123 +183,6 @@ function wrap(r: number, x: number) {
   return d < r * 0.5 ? r - d * 0.26794919 : r * 1.3660254 - d
 }
 
-function kopi(a: Food) {
-  const coffee = 0x733219,
-    caramel = 0xbf6736
-  a.turn(
-    12,
-    [
-      [0, 0.197, coffee],
-      [0.207, 0.236, caramel],
-      [0.211, 0.25, 0xe1442b],
-      [0.24, 0.254, cherry],
-      [0.449, 0.28, cream],
-      [0.48, 0.284, cherry],
-      [0.483, 0.271, coffee],
-      [0.665, 0.295, caramel],
-      [0.674, 0.333, 0xaed5de],
-      [0.718, 0.333, white],
-      [0.739, 0.307, 0xe6fbff],
-      [0.739, 0.263, white],
-      [0.716, 0.252, 0xb0ddea],
-    ],
-    coffee,
-  )
-  // Twin cream and vermilion coffee-bean medallions.
-  for (const side of [1, -1]) {
-    const badge = (x: number, y: number, d = 0): P => [
-      x,
-      0.345 + y,
-      side * (wrap(0.271 + 0.129 * y, x) + d),
-    ]
-    a.stamp(
-      cherry,
-      badge(0, 0),
-      ring(12, (t) => badge(0.113 * sin(t), 0.095 * cos(t))),
-    )
-    a.stamp(
-      white,
-      badge(0, 0, 0.004),
-      ring(10, (t) => badge(0.049 * sin(t) + 0.031 * cos(t), 0.067 * cos(t), 0.004)),
-    )
-    a.panel(coffee, badge(-0.033, -0.062, 0.007), badge(0.017, 0.001, 0.007), badge(-0.009, 0.002, 0.007))
-    a.panel(coffee, badge(0.033, 0.062, 0.007), badge(-0.009, 0.002, 0.007), badge(0.017, 0.001, 0.007))
-  }
-  // Draw the ice over the coffee to avoid alpha sorting in instanced draws.
-  for (const [x, z, yaw] of [
-    [-0.12, -0.07, 0.38],
-    [-0.077, 0.114, -0.28],
-    [0.12, -0.083, -0.7],
-    [0.077, 0.132, 0.61],
-  ]) {
-    a.box(0xf3b569, x, 0.716, z, 0.117, 0.033, 0.115, yaw, 0, 0.14)
-    a.panel(
-      cream,
-      [x - 0.039, 0.736, z - 0.031],
-      [x - 0.022, 0.736, z - 0.031],
-      [x - 0.022, 0.736, z + 0.031],
-      [x - 0.039, 0.736, z + 0.031],
-    )
-  }
-  const tube = (y: number, r = 0.028) =>
-    ring(6, (t) => [0.035 + 0.35 * (y - 0.71) + sin(t) * r, y, cos(t) * r])
-  for (let i = 0; i < 7; i++)
-    a.bridge(tube(0.712 + 0.041 * i), tube(0.753 + 0.041 * i), i % 2 ? white : cherry)
-  a.bridge(tube(0.999), tube(0.999, 0.017), white)
-  a.panel(0x612242, ...tube(0.999, 0.017))
-}
-
-function puff(a: Food) {
-  // A convex pastry along a half moon. One side is folded flat, the other
-  // pinched in overlapping pleats along the outer curve.
-  const crust = 0xfb9624
-  const half = (angle: number, t: number): P => {
-    const r = cos(angle)
-    return [0.464 * sin(angle), 0.195 + 0.193 * r * cos(t), -0.205 + r * (0.253 + 0.263 * sin(t))]
-  }
-  const cross = (j: number) => ring(10, (t) => half((j / 14 - 0.5) * PI, t))
-  const tones = [
-    0xffb836, 0xf69b16, 0xe77b13, 0xcb6113, 0xc45910, 0xdb680d, 0xf38213, 0xf5a01a, 0xffad28, 0xffc33c,
-  ]
-  for (let j = 1; j < 13; j++) a.bridge(cross(j), cross(j + 1), (i) => tones[i])
-  for (const s of [-1, 1]) {
-    const end = cross(s < 0 ? 1 : 13)
-    for (let j = 0; j < 10; j++) a.panel(crust, [0.464 * s, 0.195, -0.205], end[j], end[(j + 1) % 10])
-  }
-  let last: Loop | undefined
-  for (let i = 0; i <= 24; i++) {
-    const u = PI * (i / 24 - 0.5),
-      radius = (i % 2 ? 0.074 : 0.053) * (0.66 + 0.34 * cos(u))
-    const next = ring(5, (t) => {
-      const angle = u + 0.068 * cos(t)
-      return [
-        (0.45 + radius * sin(t)) * sin(angle),
-        0.192 + radius * cos(t),
-        -0.205 + (0.505 + radius * sin(t)) * cos(angle),
-      ]
-    })
-    if (last)
-      a.bridge(last, next, (j) => (j <= 1 ? (i % 2 ? 0xffe17d : 0xffbb37) : i % 2 ? crust : 0xd97618))
-    else a.panel(crust, ...next)
-    last = next
-  }
-  a.panel(crust, ...last!)
-  // Small toasted blisters in the flaky crust.
-  for (const [u, t, r] of [
-    [-0.45, -0.48, 0.017],
-    [0.28, 0.04, 0.022],
-    [0.08, 0.47, 0.013],
-    [-0.1, -0.58, 0.013],
-    [0.55, -0.61, 0.017],
-    [-0.69, 0.21, 0.011],
-    [0.4, 0.32, 0.018],
-    [-0.21, 0.26, 0.022],
-  ]) {
-    const [x, y, z] = half(u, t)
-    a.disc(0xc8691c, x, y + 0.003, z, r * 1.24, r * 0.71, 6)
-  }
-}
-
 function soda(a: Food) {
   const orange = 0xff661d,
     orangeLight = 0xffac14,
@@ -410,7 +293,8 @@ function dragon(a: Food) {
 
 export function snack(k: number): ReturnType<Art['geo']> {
   const a = new Food()
-  ;[sweet, tissue, kopi, puff, soda, dragon][k](a)
+  if (k < 2) (k ? tissue : sweet)(a)
+  else (k === 4 ? soda : dragon)(a)
   const g = a.geo()
   g.computeVertexNormals()
   return g

@@ -2,6 +2,7 @@
 // drink height. Each serving has one palette and one instanced draw.
 import * as T from 'three'
 import { Art, white, cream, ink, gold } from './art'
+import { plateRows } from './swarm/kaya-set'
 
 type P = [number, number, number]
 type Row = [y: number, radius: number, color: number]
@@ -102,21 +103,7 @@ class Serving extends Art {
 }
 
 function plate(a: Serving, edge: number, aspect = 1) {
-  a.profile(
-    [
-      [0, 0.277, steel],
-      [0.016, 0.277, glint],
-      [0.024, 0.355, 0xc4dfe6],
-      [0.068, 0.499, glint],
-      [0.087, 0.5, edge],
-      [0.088, 0.476, white],
-      [0.082, 0.457, edge],
-      [0.042, 0.361, white],
-    ],
-    white,
-    24,
-    aspect,
-  )
+  a.profile(plateRows(edge), white, 20, aspect)
 }
 
 function chickenRice(a: Serving) {
@@ -423,67 +410,6 @@ function cooler(a: Serving, bandung: boolean) {
         )
       }
     }
-  }
-}
-
-function kayaToast(a: Serving) {
-  plate(a, aqua, 0.787)
-  // Two individually toasted triangles with a butter and pandan kaya seam.
-  for (const s of [-1, 1]) {
-    const p = local(0.113 * s, 0.047, -0.018 * s, s > 0 ? -0.19 : PI - 0.19)
-    const points = [
-      [-0.08, -0.224],
-      [0.202, -0.075],
-      [0.22, -0.036],
-      [0.191, 0.005],
-      [-0.084, 0.225],
-      [-0.104, 0.193],
-      [-0.105, -0.193],
-    ]
-    const edge = (y: number, f: number) => points.map(([x, z]) => p(f * x, y, f * z))
-    let prev = edge(0, 0.96)
-    a.face(0xaa5a29, ...prev)
-    for (const [h, r, tint] of [
-      [0.026, 1, 0xb25f2c],
-      [0.063, 1, 0xeab56a],
-      [0.074, 0.987, 0x995022],
-      [0.099, 0.965, 0x91ae32],
-      [0.126, 0.913, 0xffd831],
-      [0.136, 0.995, 0xa1511d],
-      [0.181, 1, 0xe59b4a],
-      [0.198, 0.97, 0xab5422],
-      [0.2, 0.89, 0xe39d50],
-    ]) {
-      const next = edge(h, r)
-      a.link(prev, next, tint)
-      prev = next
-    }
-    a.face(0xf6bc63, ...prev)
-    // Toasted grill streaks and small crumb marks.
-    for (let j = -2; j <= 2; j++) {
-      const z = 0.056 * j
-      const width = 0.153 - 0.049 * Math.abs(j)
-      a.face(
-        0xd67938,
-        p(-0.074, 0.202, z - 0.007),
-        p(width, 0.202, z - 0.024),
-        p(width + 0.003, 0.202, z - 0.011),
-        p(-0.065, 0.202, z + 0.009),
-      )
-    }
-    for (let j = 0; j < 16; j++) {
-      const x = -0.052 + 0.007 * j,
-        z = 0.12 * sin(3.87 * j) * (1 - 0.028 * j)
-      a.face(
-        j % 3 ? 0xef9d4c : 0xffda91,
-        ...ring(6, (t) => p(x + 0.012 * cos(t), 0.203, z + 0.008 * sin(t))),
-      )
-    }
-  }
-  for (const s of [-1, 1]) {
-    const pad = local(0.35 * s, 0.065, 0)
-    a.face(0xe49a45, pad(-0.007, 0.008, 0), pad(0.017, 0.009, 0.006), pad(0.011, 0.011, 0.033))
-    a.face(0xe49a45, pad(-0.022, 0.009, -0.045), pad(-0.012, 0.008, -0.015), pad(-0.044, 0.009, -0.037))
   }
 }
 
@@ -797,9 +723,6 @@ export function hawkerFood(index: number): T.BufferGeometry {
       break
     case 2:
       cooler(a, true)
-      break
-    case 3:
-      kayaToast(a)
       break
     case 4:
       dimSum(a)
