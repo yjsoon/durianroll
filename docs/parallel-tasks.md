@@ -1,6 +1,6 @@
 # Durian Roll contributions
 
-Ready for a larger build? [Six full Singapore excursions](expeditions.md) can run in parallel on separate branches.
+The menu boards, bus audit and rain trees in sections 1–3 are already on main. For more substantial projects, see the [expedition briefs and shared game improvements](expeditions.md). Check existing branches before taking a task.
 
 Pick one prompt per agent. Give each a fresh clone. These tasks have independent paths, so the game can keep shipping while art, data and tests are reviewed.
 

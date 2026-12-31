@@ -13,6 +13,9 @@ const teams = [
   'katong-circuit',
   'bus-journey',
   'ubin-trails',
+  'sun-shower',
+  'rolling-skyline',
+  'street-life',
 ]
 const usage = 'node tools/expeditions/preflight.mjs <slug> <base-sha>\n' + teams.join(' • ')
 const report = (...fields) => writeSync(1, fields.join(' ') + '\n')

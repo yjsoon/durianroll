@@ -8,7 +8,7 @@ The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km.
 
 [Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md) · [Playtest checklist](docs/playtest-checklist.md)
 
-Working with other agents? Give them the [six expedition briefs](docs/expeditions.md). These are proposed routes. Each team has its own directory, [offline driving tests](tools/play-route/README.md) and [branch checks](tools/expeditions/README.md).
+Working with other agents? See the [expedition briefs](docs/expeditions.md) for trips and game-wide projects. Orchard, Jewel and the river are playable from **Pause → Day trips**. Each team has its own directory, [offline driving tests](tools/play-route/README.md) and [branch checks](tools/expeditions/README.md).
 
 ## Run locally
 
