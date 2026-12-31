@@ -144,6 +144,14 @@
     "test-mural-walls": "node --import tsx tools/swarm/mural-walls/test.ts",
     "test-orchard-lights": "node --import tsx tools/swarm/orchard-lights/test.ts",
     "test-kampong-flock": "node --import tsx tools/swarm/kampong-flock/test.ts",
+    "test-grid-racers": "node --import tsx tools/swarm/grid-racers/test.ts",
+    "test-pit-pavilion": "node --import tsx tools/swarm/pit-pavilion/test.ts",
+    "test-floating-fans": "node --import tsx tools/swarm/floating-fans/test.ts",
+    "test-grid-lights": "node --import tsx tools/swarm/grid-lights/test.ts",
+    "test-bay-arcs": "node --import tsx tools/swarm/bay-arcs/test.ts",
+    "test-lamp-posts": "node --import tsx tools/swarm/lamp-posts/test.ts",
+    "test-podium-confetti": "node --import tsx tools/swarm/podium-confetti/test.ts",
+    "test-rolling-pit": "node --import tsx tools/swarm/rolling-pit/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {
