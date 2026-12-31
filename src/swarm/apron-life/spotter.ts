@@ -10,6 +10,7 @@ function phase(a: Aircraft, departure: boolean, bags: boolean) {
   if (t < 86.4) return 'Taxi to A0'
   if (t < 90) return 'Stairs in'
   if (t < 94) return 'Belt loader'
+  if (t < 100 && bags) return 'Bags arriving'
   if (t < 105) return bags ? 'Bags aboard' : 'Waiting for bags'
   if (t < 110) return 'Stand clear'
   if (t < 116) return 'Tug in'

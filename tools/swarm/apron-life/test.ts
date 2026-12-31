@@ -96,7 +96,16 @@ await play({
     apron.watching = apron.gate
     return {}
   },
-  capture({ time, game, map }) {
+  capture({ time, game, map, view }) {
+    if (time === 10 || time === 17) {
+      // The arriving train used to run underneath the camera controls.
+      const carts = map.airport.root.getObjectsByProperty('name', 'Bag cart').filter(o => o instanceof T.Group)
+      assert.equal(carts.length, 3)
+      for (const cart of carts) {
+        const p = cart.getWorldPosition(new T.Vector3()).project(view.camera)
+        assert(Math.abs(p.x) < 1 && (1 - p.y) * 270 < 540 - 92, 'cart behind the desk')
+      }
+    }
     if (shots.has(time)) {
       const a = game.air!.apron.watching!
       const mesh = map.airport.root.getObjectByName(a.name + ' · ' + a.id) as T.Mesh

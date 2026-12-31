@@ -8,7 +8,7 @@
 #apron-live { left: var(--gap); top: var(--gap); padding: 9px 16px; display: grid }
 #apron-live b { color: var(--gold); font: 600 22px Fredoka }
 #apron-live span { font-variant-numeric: tabular-nums }
-#apron-desk { left: 50%; transform: translateX(-50%); bottom: max(30px, env(safe-area-inset-bottom)); padding: 7px }
+#apron-desk { left: 50%; transform: translateX(-50%); bottom: max(34px, env(safe-area-inset-bottom)); padding: 7px }
 #apron-desk div { display: flex; align-items: center; justify-content: center; gap: 4px }
 #apron-desk button { color: var(--navy); box-shadow: none }
 #apron-lenses button:last-child { background: #ffb29b; width: 44px }
@@ -17,7 +17,7 @@
 #apron-quiz button { background: var(--gold) }
 #apron-quiz span { flex: 1; text-align: center; line-height: 1.1 }
 @media (min-width: 641px) {
-  #apron-desk { display: flex; gap: 16px; bottom: max(12px, env(safe-area-inset-bottom)) }
+  #apron-desk { display: flex; gap: 16px }
   #apron-quiz { margin: 0; min-width: 310px }
 }
 @media (max-width: 759px), (max-height: 480px) {
@@ -25,7 +25,7 @@
   #apron-life button { padding: 4px 8px }
   #apron-live { padding: 7px 12px }
   #apron-live b { font-size: 16px }
-  #apron-desk { bottom: max(25px, env(safe-area-inset-bottom)); padding: 4px }
+  #apron-desk { padding: 4px }
   #apron-desk div { gap: 1px }
 }
 @media (max-width: 640px) {

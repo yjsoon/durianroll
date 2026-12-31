@@ -14,11 +14,11 @@ export function trackJet(cam: T.PerspectiveCamera, jet: Aircraft) {
   // Leave room below the nose for the baggage train and the controls.
   // In portrait the wingspan rather than height sets the viewing distance.
   const service = smooth(74, 85, jet.age) * (1 - smooth(116, 128, jet.age))
-  const distance = s * Math.max(1.08, 1.36 / cam.aspect)
-  const angle = yaw + 0.56 + service * 0.33
+  const distance = Math.max(s * 1.08 + 12 * service, s * 1.36 / cam.aspect)
+  const angle = yaw + 0.56 - service * 0.29
   cam.position.set(x + distance * Math.sin(angle), lift + distance * (0.47 + service * 0.55),
     z + distance * Math.cos(angle))
-  const lead = s * service * 0.085
+  const lead = s * service * 0.13
   cam.lookAt(x + lead * Math.cos(yaw), lift - s * 0.07, z - lead * Math.sin(yaw))
   cam.fov = 50
   cam.near = 0.6
