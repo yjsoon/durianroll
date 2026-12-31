@@ -324,7 +324,8 @@ export class Ticker {
                   : 2
     const remaining = this.until - g.elapsed
     if (!landmark && !isMrt(t) && t.k < 45 && t.s / g.visual < 0.032) return false
-    if (remaining > 0 && score < 8) {
+    // Successive cars have the same name but a different progress caption.
+    if (remaining > 0 && score < 8 && !(t.k === -8 && this.item?.k === -8)) {
       if (
         score < this.priority ||
         (score === this.priority && (remaining > (score >= 5 ? 1.1 : 0.94) || this.item?.name === t.name))

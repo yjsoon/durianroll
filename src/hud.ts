@@ -1,4 +1,5 @@
 import { cableLines } from './ropeway'
+import { trainCaption } from './swarm/mrt-snake/rail'
 import { pastries, giftBox } from './kueh'
 import { trips, visited } from './day-trips'
 import { walkKey, walks, walkNames } from './walks'
@@ -471,8 +472,8 @@ export class Hud {
       this.beep(pickupTone(t, g))
     if (!announce) return
     const m = el('pickup')
-    m.innerHTML =
-      icon('star') + '<b>' + escapeHTML(label(t)) + '</b><span>' + escapeHTML(caption(t)) + '</span>'
+    const text = t.k === -8 ? trainCaption(g, t.id) ?? caption(t) : caption(t)
+    m.innerHTML = icon('star') + '<b>' + escapeHTML(label(t)) + '</b><span>' + escapeHTML(text) + '</span>'
   }
   update(t: number) {
     const g = this.g

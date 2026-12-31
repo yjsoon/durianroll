@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { mat } from './art'
 import { beamGeo, beamScale, endGeo, pierGeo, stationGeo, trainGeo, wayfinding } from './mrt-art'
-import { type RailItem, MRT, mrtBounds, mrtConcourse } from './mrt-data'
+import { type RailItem, MRT, mrtBounds, mrtConcourse, trainCar } from './mrt-data'
+import { destination, display, gangway, tailPin } from './swarm/mrt-snake/coach'
 export * from './mrt-data'
 export { mrtModel, type RailLod } from './mrt-art'
 
 type Plate = NonNullable<ReturnType<typeof wayfinding>>
 type Copy = { mesh: T.InstancedMesh; slot: number }
-type Cut = { a: RailItem; copy: Copy; base: number; sign?: Plate; pier?: Copy; portal?: Copy }
+type Cut = { a: RailItem; copy: Copy; base: number; sign?: Plate; pier?: Copy; portal?: Copy; joint?: Copy }
 const hidden = new T.Matrix4().makeScale(0, 0, 0)
 const ob = new T.Object3D()
 const atZero = () => 0
@@ -79,33 +80,49 @@ export class MRTView {
       const lod = near ? 'detail' : 'far'
       const y = scaled ? ground(a.x, a.z) : 0
       let plate: Plate | undefined, pier: Copy | undefined, portal: Copy | undefined, copy: Copy
+      let joint: Copy | undefined
       ob.position.set(a.x, y, a.z)
       ob.rotation.set(0, a.yaw, 0, 'YXZ')
       ob.scale.set(1, 1, 1)
-      if (station || sign) {
-        // A near gate has an individual sign. Keep sign textures only
-        // for the handful currently legible at pavement level.
-        copy = this.instance(stationGeo(a, lod), station ? 1 : 185, near)
-        if (near) {
-          plate = this.signs.get(a.id)
-          if (!plate) {
-            plate = wayfinding(a)
-            if (plate) {
-              this.signs.set(a.id, plate)
-              this.root.add(plate)
-            }
-          }
-          if (plate) {
-            plate.visible = true
-            plate.position.copy(ob.position)
-            plate.rotation.copy(ob.rotation)
-          }
-        }
-      } else if (train) {
+      const n = train ? trainCar(a) : -1
+      if (train) {
         ob.position.y += a.lift || 0
         ob.rotation.z = a.tilt
         ob.scale.x = a.visibleLength ?? 1
+      }
+      // Only keep signs close enough to read. A turning train changes
+      // destination at the same instant its driving lights switch ends.
+      const cab = (n === 0 || n === 5) && ob.scale.x === 1 && radius2 < 120 ** 2
+      if (near && (station || sign || cab) && typeof document !== 'undefined') {
+        const title = cab ? destination(a) : '', key = a.id + title
+        plate = this.signs.get(key)
+        if (!plate) {
+          plate = cab ? display(title) : wayfinding(a)
+          if (plate) {
+            this.signs.set(key, plate)
+            this.root.add(plate)
+          }
+        }
+        if (plate) {
+          plate.visible = true
+          plate.position.copy(ob.position)
+          plate.rotation.copy(ob.rotation)
+        }
+      }
+      if (station || sign) {
+        copy = this.instance(stationGeo(a, lod), station ? 1 : 185, near)
+      } else if (train) {
         copy = this.instance(trainGeo(a, lod), near ? 96 : 420, near)
+        if (near && ob.scale.x === 1) {
+          const neighbour = this.network.trains[a.set!].cars[n - 1]
+          if (neighbour?.active && neighbour.visibleLength === 1)
+            joint = this.instance(gangway(ob, a, neighbour, n), 350, false)
+        }
+        if (a.tail && d >= 4 * a.s && d < 200 && radius2 < 400 ** 2) {
+          ob.position.set(a.x, y + a.lift!, a.z)
+          ob.rotation.y = a.yaw + ((n === 5) !== a.reversed ? Math.PI : 0)
+          this.instance(tailPin(ob, d, time), 70, false)
+        }
       } else {
         let slope = a.tilt
         // At low zoom the relief interpolates the endpoint ground heights.
@@ -143,7 +160,7 @@ export class MRTView {
         }
       }
       if (d < 82 && radius2 < (a.r + Math.max(9, d * 7)) ** 2)
-        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal })
+        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal, joint })
     }
     for (const [id, m] of this.signs) {
       if (m.visible) continue
@@ -212,6 +229,7 @@ export class MRTView {
         copy.mesh.setMatrixAt(copy.slot, hidden)
         if (sign) sign.visible = false
         if (cut.portal) cut.portal.mesh.setMatrixAt(cut.portal.slot, hidden)
+        if (cut.joint) cut.joint.mesh.setMatrixAt(cut.joint.slot, hidden)
       }
       if (pier && a.pier && hit(a.pier.x, a.pier.z, a.yaw, 1.88, 1.88, base, a.pier.height))
         pier.mesh.setMatrixAt(pier.slot, hidden)

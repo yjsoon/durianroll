@@ -106,9 +106,11 @@ function coach(a: Art, cab: boolean, variant: number, tail: boolean, lod: RailLo
   }
   for (const s of both) {
     if (cab && s === 1) continue
-    a.box(ink, s * (halfLength - 0.21), 1.93, 0, 0.402, 2.37, 2.26)
-    if (close)
-      for (const u of [0.075, 0.199, 0.33]) a.box(steel, s * (halfLength - u), 1.89, 0, 0.059, 2.51, 2.41)
+    // The flexible section belongs to the pair. Leave a sealed door
+    // behind when the neighbouring car comes off.
+    a.box(ink, s * (halfLength - 0.34), 1.93, 0, 0.16, 2.37, 2.26)
+    a.box(steel, s * (halfLength - 0.23), 1.91, 0, 0.07, 2.22, 1.28)
+    a.box(glass, s * (halfLength - 0.18), 2.31, 0, 0.06, 0.84, 0.89)
   }
   // Two low rooftop air conditioning boxes, visible as the player grows.
   for (const sign of both) {
@@ -135,6 +137,8 @@ function coach(a: Art, cab: boolean, variant: number, tail: boolean, lod: RailLo
       const x = (i - 1.5) * 4.9
       patch(a, silver, x, 1.981, 1.581, 1.673, 2.54, side)
       patch(a, snow, x, 1.981, 1.585, 1.499, 2.47, side)
+      patch(a, ribbon, x, 1.36, 1.59, 1.49, 0.23, side)
+      patch(a, red, x, 1.087, 1.59, 1.49, 0.198, side)
       patch(a, ink, x, 2.293, 1.59, 1.335, 1.03, side)
       patch(a, glass, x, 2.29, 1.595, 1.201, 0.905, side)
       patch(a, snow, x, 2.297, 1.597, 0.108, 1.024, side)
@@ -142,7 +146,7 @@ function coach(a: Art, cab: boolean, variant: number, tail: boolean, lod: RailLo
       if (close) {
         patch(a, gold, x, 0.745, 1.6, 1.3, 0.067, side)
         patch(a, 0xb6cace, x, 3.21, 1.59, 1.732, 0.064, side)
-        patch(a, steel, x, 1.29, 1.59, 0.097, 0.42, side)
+        patch(a, steel, x, 1.29, 1.596, 0.097, 0.42, side)
       }
     }
     for (const sign of both) {

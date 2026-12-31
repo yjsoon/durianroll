@@ -43,7 +43,8 @@ import { box, polygon, support, surfaces, yields, pressedHeight, type Contact } 
 import { malls, mallSkip, setMallHeights } from './malls'
 import { cbdWings, cbd, cbdBase, cbdTower, cbdSkip, setCbdHeights } from './cbd'
 import { cityItems, cityReplacements, keepsake, isFind, souvenirKey, isSite } from './districts'
-import { isMrt, MRT } from './mrt-data'
+import { isMrt, MRT, type RailItem } from './mrt-data'
+import { rollUp, touchesCar } from './swarm/mrt-snake/rail'
 import { measureIsland, landingRadius, islandGain, finalSize, type Island } from './islands'
 import { Pavements } from './pavements'
 import { postHeight } from './signs'
@@ -931,6 +932,10 @@ export class Game {
       if (touchesCabin(dist, this.baseHeight, d, t)) this.take(t)
       return
     }
+    if (t.k === -8 && this.eligible(t)) {
+      if (touchesCar(t as RailItem, this)) this.take(t)
+      return
+    }
     if (isAir(t) && (t.lift || 0) > d + this.baseHeight) return
     if (t.k === -3) {
       if (dist <= landingRadius(t, d)) this.take(t)
@@ -1084,7 +1089,7 @@ export class Game {
   }
   private touchDoor = (t: Item, hit: Contact) => this.resolve(t, hit)
   private touchVehicle = (t: Item) => this.contact(t)
-  private streets() {
+  private streets(oldX: number, oldZ: number) {
     const d = this.visual
     this.air?.near(this.x, this.z, d * 0.74 + 80, this.touchVehicle)
     this.cables?.contact(this.streetTime, this.taken, this.x, this.z, d, this.touchVehicle)
@@ -1110,7 +1115,7 @@ export class Game {
         if (Math.abs(tree.x - this.x) < d * 0.61 && Math.abs(tree.z - this.z) < d * 0.61) this.contact(tree)
     const rail = this.mrt?.near(this.x, this.z, d * 0.78 + 90)
     if (rail) {
-      for (const t of rail) if (t.k === -8) this.contact(t)
+      rollUp(this, rail, oldX, oldZ)
       for (const t of rail) if (t.k !== -8) this.contact(t)
     }
     const reach = d * 0.78 + 180
@@ -1287,7 +1292,7 @@ export class Game {
     } else {
       this.onDeck = false
       if (!highway) {
-        this.streets()
+        this.streets(oldX, oldZ)
         // The garden lift adds support after solid walls and before
         // gravity so a fruit that outgrows the gate can roll off the roof.
         this.stepHeight = Math.max(this.stepHeight, flyerLift(this.x, this.z, this.d, this.baseHeight, dt))

@@ -4,6 +4,7 @@
 import type { Item } from './items'
 import type { Sky } from './game'
 import source from './mrt.json'
+import { delay, onRails } from './swarm/mrt-snake/rail'
 
 type RailData = {
   names: Record<string, [string, string[]]>
@@ -46,6 +47,8 @@ export type RailItem = Item & {
   railY?: number
   reversed?: boolean
   visibleLength?: number
+  set?: number
+  tail?: boolean
 }
 const widths: Record<string, number> = Object.fromEntries(data.platforms.map((s) => [s[0], s[4]]))
 // Additional platform height on the Tuas West Extension. Keep these
@@ -92,6 +95,8 @@ type Path = {
 }
 type Train = {
   revision: number
+  braked: number
+  release: number
   path: Path
   cars: RailItem[]
   offset: number
@@ -221,6 +226,7 @@ function makeTrains(paths: Path[]) {
           mrtLine(code) + ' carriage',
           10.5,
         )
+        a.set = trains.length
         a.active = false
         cars.push(a)
       }
@@ -237,6 +243,8 @@ function makeTrains(paths: Path[]) {
       const offset = (phase + cycle * (i / count)) % cycle
       trains.push({
         revision: -1,
+        braked: -Infinity,
+        release: -Infinity,
         cars,
         speed,
         dwell,
@@ -281,7 +289,7 @@ function trainPosition(path: Path, dwell: number, at: number) {
 function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>, x = 0, z = 0, range = Infinity) {
   const { cars, speed, dwell, cycle } = t
   let { path, reverse } = t
-  let phase = t.offset + (t.returnPath ? 1 : reverse ? -1 : 1) * time * speed
+  let phase = t.offset + (t.returnPath ? 1 : reverse ? -1 : 1) * (time - delay(t, time)) * speed
   let flipped = false
   if (t.returnPath) {
     // Build a triangle wave around the terminal berth. When travelling
@@ -316,39 +324,27 @@ function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>, x = 0, 
     if (dx * dx + dz * dz > (range + 58) ** 2) return false
   }
   const sign = t.reverse ? -1 : 1
-  for (let n = 0; n < 6; n++) {
+  let tail = true
+  for (let k = 0; k < 6; k++) {
+    const n = flipped ? k : 5 - k
     const it = cars[n],
       at = centre + sign * spacing[n]
     it.reversed = flipped
+    it.tail = false
     if (at <= 0 || at >= path.end) {
       it.active = false
       continue
     }
     const room = Math.min(at, path.end - at)
     it.visibleLength = Math.min(1, room / (it.s * 0.5))
-    const i = segment(path, at),
-      span = path.spans[i],
-      j = i * 4
-    it.span = span.id
-    const f = (at - path.dist[i]) / (path.dist[i + 1] - path.dist[i])
-    it.x = (p[j] + (p[j + 4] - p[j]) * f) * 0.1
-    it.z = (p[j + 1] + (p[j + 5] - p[j + 1]) * f) * 0.1
-    it.lift = (p[j + 2] + (p[j + 6] - p[j + 2]) * f) * 0.1
-    it.box.bottom = it.lift
-    it.active = !(taken && (taken.has(it.id) || taken.has(span.id)))
-    const dir = t.reverse !== (n === 5)
-    // Interpolate the tangent between adjacent spans rather than snapping
-    // the whole carriage body to the next direction at each track joint.
-    const other = path.spans[i + (f > 0.5 ? 1 : -1)]
-    let yaw = span.yaw
-    if (other) {
-      let delta = other.yaw - yaw
-      if (delta > Math.PI) delta -= Math.PI * 2
-      else if (delta < -Math.PI) delta += Math.PI * 2
-      yaw += delta * Math.abs(f - 0.5)
+    const i = segment(path, at)
+    it.span = path.spans[i].id
+    onRails(it, path, i, at, t.reverse !== (n === 5), time)
+    it.active = !(taken && (taken.has(it.id) || taken.has(it.span)))
+    if (it.active) {
+      it.tail = tail
+      tail = false
     }
-    it.yaw = yaw + (dir ? Math.PI : 0)
-    it.tilt = dir ? -span.tilt : span.tilt
   }
   return true
 }
