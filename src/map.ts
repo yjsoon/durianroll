@@ -104,6 +104,15 @@ const whiteTone = new T.Color(0xffffff)
 const distantWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.57))
 const pastel = schemes.map(([tone]) => new T.Color(tone).lerp(whiteTone, 0.38))
 const whiteWall = palette.map((p) => new T.Color(p).lerp(whiteTone, 0.94))
+// Source bearings are integer degrees. Reuse the quaternion's Y rotation.
+const rotationC = new Float64Array(180),
+  rotationS = new Float64Array(180)
+for (let angle = 0; angle < 180; angle++) {
+  const half = (angle * Math.PI) / 360,
+    s = Math.sin(half)
+  rotationC[angle] = 1 - 2 * s * s
+  rotationS[angle] = Math.cos(half) * 2 * s
+}
 const skyPalette = [0x6695af, 0x7ab0c3, 0x99b6c6, 0x789bb8]
 const layers = new Map<number, T.MeshLambertMaterial>()
 function facade(style: number) {
@@ -487,7 +496,7 @@ export class IslandMap {
   // slot is -1 so building 0 and the first visible mesh are both valid.
   private slots: Int32Array
   readonly horizonCells: HorizonCells
-  private rotations = new Map<number, [number, number]>()
+  private readonly custom: Uint8Array
   next = 0
   dirty = false
   lastX = Infinity
@@ -521,6 +530,9 @@ export class IslandMap {
     sky: Sky[],
   ) {
     this.slots = new Int32Array(sky.length).fill(-1)
+    this.custom = new Uint8Array(sky.length)
+    for (const i of cbd.keys()) this.custom[i] = 1
+    for (const i of malls.keys()) this.custom[i] = 1
     this.horizonCells = new HorizonCells(this.slots)
     this.startup = game.stock
     this.survey = new Survey(game)
@@ -1149,24 +1161,35 @@ export class IslandMap {
     this.slots.fill(-1)
     this.horizonCells.begin()
     this.cut.clear()
+    // Keep low-rise districts in view up to the fog. A separate short
+    // range used to cut entire rows of terraces away in clear daylight.
+    const lowRiseReach = Math.max(780, Math.min(1900, d * 22 + 650))
+    const local = this.details.size > 0,
+      exact = this.roofline.size > 0
+    const occupied = this.custom
+    const taken = g.taken.buildings
+    const tiny = d > 350 ? d * 0.026 : 0
+    const far = 9 * d * d
+    const floorsByBlock = this.housing?.byIndex
+    const roofs = this.roofsByBlock?.flags
+    const tints = g.rows?.tint
+    const data = g.sky
     g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
-      if (this.details.has(i) || this.roofline.owns(i) || g.taken.buildings[i] || cbd.has(i) || malls.has(i))
+      if (taken[i] || occupied[i] || (local && this.details.has(i)) || (exact && this.roofline.owns(i)))
         return
-      const [u, v, w, b, h, width, depth, angle] = g.sky[i]
-      if (d < 175 && h < 34 && Math.max(Math.abs(x - u), Math.abs(z - v)) > Math.max(780, d * 8)) return
-      if (d > 350 && Math.max(w, b, h) < 0.026 * d && Math.hypot(x - u, z - v) > d * 3) return
+      const row = data[i],
+        u = row[0],
+        v = row[1],
+        h = row[4]
+      if (d < 175 && h < 34 && Math.max(Math.abs(x - u), Math.abs(z - v)) > lowRiseReach) return
+      if (tiny && h < tiny && row[2] < tiny && row[3] < tiny && (x - u) * (x - u) + (z - v) * (z - v) > far)
+        return
       const ground = this.relief?.at(u, v) || 0
-      // Snapshot bearings are whole degrees. Reuse a Y rotation and
-      // write Three's column-major scale / rotation / translation directly.
-      let rot = this.rotations.get(angle)
-      if (!rot) {
-        const half = (angle * Math.PI) / 360,
-          s = Math.sin(half)
-        rot = [1 - 2 * s * s, Math.cos(half) * 2 * s]
-        this.rotations.set(angle, rot)
-      }
-      const c = rot[0],
-        s = rot[1],
+      const width = row[5],
+        depth = row[6],
+        angle = row[7]
+      const c = rotationC[angle],
+        s = rotationS[angle],
         j = count * 16
       matrices[j] = width * c
       matrices[j + 1] = 0
@@ -1192,12 +1215,12 @@ export class IslandMap {
         0.5 * (Math.abs(matrices[j]) + Math.abs(matrices[j + 8])) + 1,
         0.5 * (Math.abs(matrices[j + 2]) + Math.abs(matrices[j + 10])) + 1,
       )
-      const tint = g.rows?.tint[i] || 0
-      const [style, rows, cols, side] = dimensions(g.sky[i], tint ? 15 : undefined)
-      const floors = style >= 4 && style <= 7 ? this.housing?.byIndex.get(i)?.[4] : undefined
+      const tint = tints?.[i] || 0
+      const [style, rows, cols, side] = dimensions(row, tint ? 15 : undefined)
+      const floors = style >= 4 && style <= 7 ? floorsByBlock?.get(i)?.[4] : undefined
       panel.setXYZW(
         count,
-        paintedStyle(style, i, this.roofsByBlock?.flags[i] ?? 0),
+        paintedStyle(style, i, roofs?.[i] ?? 0),
         floors ? Math.min(21, floors) : rows,
         cols,
         side,

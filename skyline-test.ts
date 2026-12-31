@@ -75,6 +75,34 @@ for (const roof of [Roof.Flat, Roof.Hip, Roof.Gable, Roof.Pyramid, Roof.LeanTo])
   }
 }
 const box = standingBox()
+// The GPU's first 18 indices give the complete visible envelope in all
+// quadrants. Test each normal and UV against the full software mesh.
+const pBox = box.attributes.position,
+  nBox = box.attributes.normal,
+  uBox = box.attributes.uv
+const faces = (sx: number, sz: number, compact: boolean) => {
+  const rows = []
+  for (const j of box.index!.array.slice(0, compact ? 18 : 30)) {
+    const nx = nBox.getX(j),
+      nz = nBox.getZ(j)
+    if (!compact && (nx * sx < 0 || nz * sz < 0)) continue
+    const f = compact ? (nx ? sx : nz ? sz : 1) : 1
+    rows.push(
+      [
+        f * pBox.getX(j),
+        pBox.getY(j),
+        f * pBox.getZ(j),
+        f * nx,
+        nBox.getY(j),
+        f * nz,
+        uBox.getX(j),
+        uBox.getY(j),
+      ].join(','),
+    )
+  }
+  return rows.sort()
+}
+for (const x of [-1, 1]) for (const z of [-1, 1]) assert.deepEqual(faces(x, z, true), faces(x, z, false))
 const sample = new Float32Array(box.attributes.uv.count * 2)
 for (let k = 0; k < 16; k++) {
   for (const flags of [0, Roof.Green, Roof.Solar, Roof.Clay, Roof.Metal]) {

@@ -262,24 +262,47 @@ export function standingBox() {
   const box = cube.clone(),
     idx = box.index!.array,
     normal = box.attributes.normal
-  const triangles: number[] = []
-  for (let i = 0; i < idx.length; i += 3)
-    if (normal.getY(idx[i]) > -0.5) triangles.push(idx[i], idx[i + 1], idx[i + 2])
+  // The first three faces are +X, +Y and +Z. WebGL draws just those
+  // for the horizon, turning each wall half a turn if the camera is on
+  // its other side. The software renderer and aerial pass draw all five.
+  const front: number[] = [],
+    back: number[] = []
+  for (let i = 0; i < idx.length; i += 3) {
+    const j = idx[i]
+    if (normal.getY(j) < -0.5) continue
+    const target = normal.getX(j) < -0.5 || normal.getZ(j) < -0.5 ? back : front
+    target.push(idx[i], idx[i + 1], idx[i + 2])
+  }
   box.clearGroups()
-  box.setIndex(triangles)
+  box.setIndex(front.concat(back))
   return box
 }
 export function skylineBatch() {
   const box = standingBox()
   const attr = new T.InstancedBufferAttribute(new Float32Array(135000 * 4), 4)
   box.setAttribute('panel', attr)
+  // No transformed parents or shadow passes use this mesh. Rotate each
+  // vertical face around the building centre, preserving UV orientation
+  // and winding. The roof always keeps the same orientation.
   const material = new T.MeshLambertMaterial({ map: facadeAtlas() })
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'attribute vec4 panel;\n' +
-      shader.vertexShader.replace(
-        '#include <uv_vertex>',
-        `
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `
+        #include <beginnormal_vertex>
+        vec3 toEye=cameraPosition-instanceMatrix[3].xyz;
+        vec3 axis=normal.x>.5 ? instanceMatrix[0].xyz:instanceMatrix[2].xyz;
+        float facing=normal.y<.5 && dot(toEye,axis)<0.? -1.:1.;
+        objectNormal.xz*=facing;
+      `,
+        )
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.xz*=facing;')
+        .replace(
+          '#include <uv_vertex>',
+          `
       #include <uv_vertex>
       bool roof=abs(normal.y)>.5;
       float plan=mod(floor(panel.x/16.),32.)-1.;
@@ -291,7 +314,7 @@ export function skylineBatch() {
       vMapUv=(origin+patchUv)/2048.;
       vMapUv.y=1.-vMapUv.y;
     `,
-      )
+        )
   }
   return new T.InstancedMesh(box, material, 135000)
 }
