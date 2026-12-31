@@ -1,0 +1,139 @@
+diff --git a/src/hud.ts b/src/hud.ts
+index e146f64..cc74a00 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -1,4 +1,5 @@
+ import { cableLines } from './ropeway'
++import { CableTouch } from './swarm/cable-touch'
+ import { trainCaption } from './swarm/mrt-snake/rail'
+ import { pastries, giftBox } from './kueh'
+ import { trips, visited } from './day-trips'
+@@ -135,6 +136,7 @@ export function setup() {
+ const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
+ export class Hud {
+   readonly controller = new Controller()
++  readonly cableTouch?: CableTouch
+   rumble = saves.getItem('sgRumble') === 'on'
+   paused = false
+   travelling = false
+@@ -203,8 +205,22 @@ export class Hud {
+     if (g.cableRide) {
+       el('hud').classList.add('cable')
+       el('wires').hidden = false
+-      el('leftWire').onclick = () => g.cableRide?.press(-1)
+-      el('rightWire').onclick = () => g.cableRide?.press(1)
++      this.cableTouch = new CableTouch(el('wires'), () => !this.paused && !g.result)
++      for (const [id, side] of [['leftWire', -1], ['rightWire', 1]] as const) {
++        const wire = el(id)
++        // A second finger can hop while the first holds a pace button.
++        wire.onpointerdown = (e) => {
++          if (e.button === 0 && !this.paused) g.cableRide?.press(side)
++        }
++        wire.onclick = (e) => {
++          if (!e.detail && !this.paused) g.cableRide?.press(side)
++        }
++      }
++      el('pause').onpointerdown = (e) => {
++        if (e.pointerType !== 'touch' || e.button !== 0 || !this.cableTouch?.pace || this.paused) return
++        e.preventDefault()
++        this.show('pause')
++      }
+       el('challenge').hidden = true
+       el('radar').hidden = true
+       el('location').onclick = () => this.show('pause')
+@@ -1298,6 +1314,7 @@ export class Hud {
+     if (which === 'walks') this.walksFrom = this.panel || 'pause'
+     this.panel = which
+     this.paused = true
++    this.cableTouch?.clear()
+     this.ambient?.quiet()
+     const actions: (() => void)[] = []
+     const action = (s: string, fn: () => void, style = '') =>
+@@ -1416,7 +1433,7 @@ export class Hud {
+             ' s</p>'
+           : '<p>' +
+             cable.intro +
+-            ' Gold bells are on the left and jade on the right. Hold ↑ to go faster, ↓ to brake or Space to boost.</p>') +
++            ' Gold bells are on the left and jade on the right. On touch, hold Brake or Boost. With a keyboard, hold ↑ to go faster, ↓ to brake or Space to boost.</p>') +
+         (result ? '' : action('Resume', resume, 'primary')) +
+         action('Ride again', fresh, result ? 'primary' : '') +
+         action('Try the ' + cable.other.title, () => this.switchMode(cable.other.id)) +
+diff --git a/src/main.ts b/src/main.ts
+index 6b68b84..3cbdcac 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -691,6 +691,7 @@ async function launch() {
+     game.flick.cancel()
+     tapTime = -1
+     turn.cancel()
++    hud.cableTouch?.clear()
+     touchBoost = false
+     side = forward = 0
+     el('stick').hidden = true
+@@ -912,6 +913,7 @@ async function launch() {
+     }
+   })
+   addEventListener('pagehide', (event) => {
++    hud.cableTouch?.clear()
+     hud.ambient?.quiet()
+     if (!event.persisted) tricks?.leave(game, view)
+     if (!changing) save()
+@@ -983,8 +985,9 @@ async function launch() {
+     if (watch) watch.frame(dt, document.hidden ? 0 : realFrame)
+     else if (!hud.paused) {
+       t += dt
++      const cablePace = hud.cableTouch?.pace
+       const a = side + pad.side + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft')
+-      const b = forward + pad.forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
++      const b = cablePace === -1 ? -1 : forward + pad.forward + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
+       game.yaw += (key('KeyE') - key('KeyQ') + pad.yaw * 1.27) * dt * 2 + turn.advance(dt, game.steady)
+       if (pad.pitch) view.tilt = clamp(view.tilt + dt * pad.pitch * 1.54, game.indoors ? -0.11 : -0.46, 0.74)
+       view.zoom = clamp(view.zoom + dt * (pad.zoom + key('Minus') - key('Equal')), 0.66, 2.15)
+@@ -995,7 +998,7 @@ async function launch() {
+         n = Math.ceil(dt * 90)
+       for (let i = 0; i < n; i++) {
+         const { x, z } = game
+-        game.step(dt / n, a, b, pad.boost || touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
++        game.step(dt / n, a, b, pad.boost || touchBoost || cablePace === 1 || !!key('ShiftLeft', 'ShiftRight', 'Space'))
+         if (!game.orchard?.frameChanged) view.roll(game.x - x, game.z - z)
+       }
+       if (usingPad && hud.rumble) pad.feedback(game, before, count)
+diff --git a/src/style.css b/src/style.css
+index 47de456..6f35c5d 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -2187,6 +2187,34 @@ button.geocard {
+   #wires { bottom: 21px }
+ }
+ 
++#wires .cable-pace { display: none }
++@media (any-pointer: coarse) {
++  #wires .cable-pace {
++    position: absolute;
++    bottom: calc(100% + 10px);
++    left: 50%;
++    transform: translateX(-50%);
++    display: flex;
++    gap: 10px;
++  }
++  #wires .cable-pace button {
++    min-width: 84px;
++    min-height: 44px;
++    padding: 0 10px;
++    font-size: 17px;
++    touch-action: none;
++    transform: none;
++    transition: none;
++    box-shadow: var(--shadow);
++    background: var(--paper);
++  }
++  #wires .cable-pace button[data-held] {
++    background: var(--navy);
++    color: var(--paper);
++    border-color: var(--paper);
++  }
++}
++
+ #timer.fixture[data-tray] {
+   background:var(--navy);
+   gap:7px;
