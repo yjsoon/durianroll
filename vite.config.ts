@@ -10,18 +10,19 @@ export default defineConfig({
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'
           if (id.endsWith('/three/build/three.module.js')) return 'three-webgl'
           // Isolate the infrequently updated surveys and models from the
-          // entry chunk. Keep preload order and all lazy worker reads intact.
+          // entry chunk. Keep Vite preloads and all lazy worker reads intact.
           const name = id.split('/src/')[1]
           if (!name) return
           if (/^(wayfinding|neighbourhoods)\.json$/.test(name)) return 'streets'
           if (name === 'kerb-shifts.json') return 'kerbs'
           if (/^(mrt|footbridges|changi|lanes)\.json$/.test(name)) return 'transport'
           if (name.endsWith('.json')) return 'places'
+          // Let Rollup place the small movement helpers with their users.
           if (/^(hud|atlas-view|radar|guide)\.ts$/.test(name)) return 'guide'
-          if (/^(flick|traction|scramble|slide-ride|roll-feel|combo|inventory|pickup-fx|sightline)\.ts$/.test(name))
-            return 'rolling'
+          // Wildlife and woodland need the walker catalogue and canopy art.
+          // Group them with the models to avoid imports from guide and buildings.
           if (
-            /^(art|geo|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data|bus-body|coachwork|playground|platform|shelter|woodland|ground-paint|visible-rows)\.ts$/.test(
+            /^(art|geo|neighbours|park-canopy|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data|bus-body|coachwork|playground|platform|shelter|woodland|ground-paint|visible-rows)\.ts$/.test(
               name,
             )
           )
