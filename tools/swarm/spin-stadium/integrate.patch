@@ -1,0 +1,14 @@
+diff --git a/src/swarm/kallang-wave/index.ts b/src/swarm/kallang-wave/index.ts
+--- a/src/swarm/kallang-wave/index.ts
++++ b/src/swarm/kallang-wave/index.ts
+@@ -106,6 +106,10 @@ export async function launch() {
+   resume.onclick = () => freeze(false)
+   exit.onclick = () => leaveTrip()
+   menu.oncancel = e => { e.preventDefault(); freeze(false) }
++  // View's earlier resize listener clears the canvas; repaint the frozen scene.
++  window.addEventListener('resize', () => {
++    if (t.paused && !lost) arena.draw(0)
++  }, options)
+   window.addEventListener('pagehide', e => {
+     if (e.persisted) return freeze(true)
+     cancelAnimationFrame(handle)

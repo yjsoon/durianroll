@@ -1,0 +1,9 @@
+Kallang Wave paused rotation
+
+Sources: Durian Roll base a58632fa6e58153f1d39d2b016a7c37ffe1a2e40.
+View.resize in src/view.ts sizes the canvas and updates the camera projection.
+LiteRenderer.setSize in src/lite.ts resets the backing canvas on dimension changes.
+The Kallang Wave loop in src/swarm/kallang-wave/index.ts skips drawing while paused.
+The fix reuses Arena.draw(0), the trip's existing frozen-scene redraw path.
+
+No new third-party data or art. Existing Kallang Wave venue credits are unchanged.
