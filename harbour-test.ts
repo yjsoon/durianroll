@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import { Harbour, ship, crane, stack, type PortItem, harbourTypes } from './src/harbour'
+import { Wharves } from './src/strait'
 import { HarbourView } from './src/harbour-view'
 import { portGeometry, portModel } from './src/ships'
 import { initialSize, trimCargo } from './src/cargo'
@@ -19,6 +20,44 @@ import { inventory, readRoll, saves } from './src/saves'
 import { mulberry } from './src/geo'
 
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
+
+// Entering Seng Poh Road used to triangulate every terminal on the island.
+// Each end of even the longest quay still needs the right fenders and paint.
+{
+  const data = read('harbour')
+  const wharves = new Wharves(data),
+    built = wharves.root.children
+  const shown = (name: string) => built.filter((o) => o.visible && o.name === name)
+  wharves.update(-2600, 44, 3, 490)
+  assert.equal(built.length, 0)
+  let count = 0
+  for (const [x, z, h, len] of data.quays) {
+    const a = Math.PI * (0.5 - h / 1800),
+      l = len / 10
+    const start = (m: T.Object3D) =>
+      m.position.x === x / 10 && m.position.z === z / 10 && Math.abs(m.rotation.y - a) < 1e-8
+    for (const u of [0, l / 2, l]) {
+      const cx = x / 10 + u * Math.cos(a),
+        cz = z / 10 - u * Math.sin(a)
+      wharves.update(cx, cz, 12, 440)
+      assert(shown('Quay').some(start))
+      assert(shown('Quay fittings').some(start))
+      if (!count) assert(shown('Quay').length < data.quays.length)
+      count++
+    }
+  }
+  assert.equal(built.filter((o) => o.name === 'Quay').length, data.quays.length)
+  const numbers = built.length
+  const [x, z] = data.quays[0]
+  wharves.update(x / 10, z / 10, 80, 440)
+  assert.equal(shown('Quay fittings').length, 0)
+  wharves.update(-2600, 44, 3, 490)
+  assert(!built.some((o) => o.visible))
+  wharves.update(x / 10, z / 10, 12, 440)
+  assert(shown('Container terminal').length)
+  assert(shown('Quay fittings').length)
+  assert.equal(built.length, numbers)
+}
 const g = new Game()
 g.port = new Harbour(read('harbour'))
 const p = g.port,

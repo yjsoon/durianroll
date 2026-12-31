@@ -72,91 +72,171 @@ export class Strait {
   }
 }
 
+type Yard = {
+  minX: number
+  minZ: number
+  maxX: number
+  maxZ: number
+  patches: number[][]
+  lanes: number[][]
+  mesh?: T.Mesh
+}
+type Berth = {
+  x: number
+  z: number
+  angle: number
+  c: number
+  s: number
+  l: number
+  base?: T.Mesh
+  strips: { start: number; mesh?: T.Mesh }[]
+}
+
+// Index the survey once. A roll out of the market shouldn't have to
+// triangulate the port in Tuas, or build bollards 20 km away.
 export class Wharves {
   root = new T.Group()
-  private docks: { x: number; z: number; r: number; detail: T.Mesh; base: T.Mesh }[] = []
-  private surfaces: T.Mesh[] = []
-  private built = false
-  constructor(private data: HarbourData) {}
-  private build() {
-    this.built = true
-    const areas = new Map<number, Art>()
-    const getArea = (x: number, z: number) => {
-      const key = Math.floor(x / 1152) * 1000 + Math.floor(z / 1152)
-      if (!areas.has(key)) areas.set(key, new Art())
-      return areas.get(key)!
+  private docks: Berth[] = []
+  private surfaces: Yard[]
+  private concrete = new T.MeshBasicMaterial({ vertexColors: true })
+
+  constructor(data: HarbourData) {
+    const areas = new Map<number, Yard>()
+    const cell = 768
+    const area = (x: number, z: number, X: number, Z: number) => {
+      const key = Math.floor((x + X) / (2 * cell)) * 1000 + Math.floor((z + Z) / (2 * cell))
+      let tile = areas.get(key)
+      if (!tile) {
+        tile = { minX: x, minZ: z, maxX: X, maxZ: Z, patches: [], lanes: [] }
+        areas.set(key, tile)
+      } else {
+        tile.minX = Math.min(tile.minX, x)
+        tile.minZ = Math.min(tile.minZ, z)
+        tile.maxX = Math.max(tile.maxX, X)
+        tile.maxZ = Math.max(tile.maxZ, Z)
+      }
+      return tile
     }
-    for (const pts of this.data.yards) {
+    for (const pts of data.yards) {
+      let x = Infinity,
+        z = Infinity,
+        X = -Infinity,
+        Z = -Infinity
+      for (let i = 0; i < pts.length; i += 2) {
+        x = Math.min(x, pts[i])
+        z = Math.min(z, pts[i + 1])
+        X = Math.max(X, pts[i])
+        Z = Math.max(Z, pts[i + 1])
+      }
+      area(x, z, X, Z).patches.push(pts)
+    }
+    for (const row of data.rows) {
+      const [x, z, h, n] = row
+      const a = Math.PI * (0.5 - h / 1800),
+        half = n * 6.3 + 2,
+        c = Math.abs(Math.cos(a)),
+        s = Math.abs(Math.sin(a)),
+        dx = half * c + 11.57 * s,
+        dz = half * s + 11.57 * c
+      area(x / 10 - dx, z / 10 - dz, x / 10 + dx, z / 10 + dz).lanes.push(row)
+    }
+    this.surfaces = [...areas.values()]
+    for (const [x, z, h, len] of data.quays) {
+      const angle = Math.PI * (0.5 - h / 1800),
+        l = len / 10
+      this.docks.push({
+        x: x / 10,
+        z: z / 10,
+        angle,
+        c: Math.cos(angle),
+        s: Math.sin(angle),
+        l,
+        strips: Array.from({ length: Math.ceil((l - 4) / 480) }, (_, i) => ({ start: i * 480 })),
+      })
+    }
+  }
+
+  private surface(tile: Yard) {
+    const yards = new Art()
+    for (const pts of tile.patches) {
       const geo = polygon(pts)
-      getArea(pts[0], pts[1]).add(geo, 0xafa99d, 0, -0.045, 0)
+      yards.add(geo, 0xafa99d, 0, -0.045, 0)
       geo.dispose()
     }
-    for (const [x, z, h, n] of this.data.rows) {
-      const yards = getArea(x / 10, z / 10)
+    for (const [x, z, h, n] of tile.lanes) {
       // The gaps mark the neighbouring tractor lanes.
       const a = Math.PI * (0.5 - h / 1800)
       yards.ground(0xb9b6ae, x / 10, -0.031, z / 10, n * 12.6 + 4, 23.14, a)
       yards.ground(0x938f89, x / 10, -0.019, z / 10, n * 12.6 + 1, 16.5, a)
     }
-    const concrete = new T.MeshBasicMaterial({ vertexColors: true })
-    for (const a of areas.values()) {
-      const mesh = a.mesh(false)
-      mesh.material = concrete
-      mesh.geometry.computeBoundingSphere()
-      this.surfaces.push(mesh)
-      this.root.add(mesh)
-    }
-    for (const [x, z, h, len] of this.data.quays) {
-      const a = Math.PI * (0.5 - h / 1800),
-        c = Math.cos(a),
-        s = Math.sin(a),
-        l = len / 10
-      const base = new Art(),
-        detail = new Art()
-      // The survey stores the quay edge with water to starboard.
-      base.ground(0xb0aea8, l * 0.5, -0.012, -27, l, 54)
-      base.ground(0x908e87, l * 0.5, 0.002, -18, l, 31)
-      base.box(0x827971, l * 0.5, -1.27, -0.68, l, 2.86, 1.5)
-      for (const d of [3, 33]) {
-        base.ground(0x615955, l * 0.5, 0.031, -d, l, 0.65)
-        base.ground(0xffedbf, l * 0.5, 0.036, -d - 1, l, 0.18)
-      }
-      for (let u = 3; u < l - 1; u += 12) {
-        detail.ground(0xffd047, u, 0.041, -2, 5, 0.45)
-        detail.ground(0xf5efda, u, 0.042, -8, 5, 0.25)
-        detail.ground(0xf5efda, u, 0.042, -26, 5, 0.25)
-        detail.box(0x364455, u, -0.54, 0.31, 2.6, 1.87, 0.93)
-        detail.box(0xffb011, u, 0.34, -1, 0.89, 0.62, 0.67)
-      }
-      const mesh = base.mesh(false),
-        fine = detail.mesh(false)
-      for (const m of [mesh, fine]) {
-        m.position.set(x / 10, 0, z / 10)
-        m.rotation.y = a
-        m.receiveShadow = true
-        this.root.add(m)
-      }
-      this.docks.push({
-        x: x / 10 + c * l * 0.5,
-        z: z / 10 - s * l * 0.5,
-        r: l * 0.51,
-        detail: fine,
-        base: mesh,
-      })
-    }
+    const mesh = new T.Mesh(yards.geo(), this.concrete)
+    mesh.name = 'Container terminal'
+    this.root.add(mesh)
+    return mesh
   }
+
+  private place(art: Art, dock: Berth, name: string) {
+    const m = art.mesh(false)
+    m.name = name
+    m.position.set(dock.x, 0, dock.z)
+    m.rotation.y = dock.angle
+    this.root.add(m)
+    return m
+  }
+
+  private quay(dock: Berth) {
+    const { l } = dock,
+      base = new Art()
+    // The survey stores the quay edge with water to starboard.
+    base.ground(0xb0aea8, l * 0.5, -0.012, -27, l, 54)
+    base.ground(0x908e87, l * 0.5, 0.002, -18, l, 31)
+    base.box(0x827971, l * 0.5, -1.27, -0.68, l, 2.86, 1.5)
+    for (const d of [3, 33]) {
+      base.ground(0x615955, l * 0.5, 0.031, -d, l, 0.65)
+      base.ground(0xffedbf, l * 0.5, 0.036, -d - 1, l, 0.18)
+    }
+    return this.place(base, dock, 'Quay')
+  }
+
+  private fittings(dock: Berth, start: number) {
+    const detail = new Art()
+    // Each strip starts on the same 12 m interval as the whole quay.
+    const end = Math.min(dock.l - 1, start + 480)
+    for (let u = start + 3; u < end; u += 12) {
+      detail.ground(0xffd047, u, 0.041, -2, 5, 0.45)
+      detail.ground(0xf5efda, u, 0.042, -8, 5, 0.25)
+      detail.ground(0xf5efda, u, 0.042, -26, 5, 0.25)
+      detail.box(0x364455, u, -0.54, 0.31, 2.6, 1.87, 0.93)
+      detail.box(0xffb011, u, 0.34, -1, 0.89, 0.62, 0.67)
+    }
+    return this.place(detail, dock, 'Quay fittings')
+  }
+
   update(x: number, z: number, d: number, fog: number) {
     this.root.visible = d < 150 && z > -6800 && z < 9500 && x < 2800
     if (!this.root.visible) return
-    if (!this.built) this.build()
-    for (const mesh of this.surfaces) {
-      const { center, radius } = mesh.geometry.boundingSphere!
-      mesh.visible = (x - center.x) ** 2 + (z - center.z) ** 2 < (fog + radius) ** 2
+    for (const t of this.surfaces) {
+      const dx = Math.max(0, t.minX - x, x - t.maxX),
+        dz = Math.max(0, t.minZ - z, z - t.maxZ)
+      const here = dx * dx + dz * dz < fog * fog
+      if (here && !t.mesh) t.mesh = this.surface(t)
+      if (t.mesh) t.mesh.visible = here
     }
     for (const p of this.docks) {
-      const q = (p.x - x) ** 2 + (p.z - z) ** 2
-      p.base.visible = q < (fog + p.r) ** 2
-      p.detail.visible = d < 55 && q < (550 + p.r) ** 2
+      // Transform into the same alongshore / cross-shore frame as the art.
+      const u = (x - p.x) * p.c - (z - p.z) * p.s,
+        v = (x - p.x) * p.s + (z - p.z) * p.c,
+        dz = Math.max(0, -54 - v, v - 1),
+        dx = Math.max(0, -u, u - p.l)
+      const here = dx * dx + dz * dz < fog * fog
+      if (here && !p.base) p.base = this.quay(p)
+      if (p.base) p.base.visible = here
+      for (const strip of p.strips) {
+        const du = Math.max(0, strip.start - u, u - Math.min(p.l, strip.start + 480))
+        const near = here && d < 55 && du * du + dz * dz < 550 * 550
+        if (near && !strip.mesh) strip.mesh = this.fittings(p, strip.start)
+        if (strip.mesh) strip.mesh.visible = near
+      }
     }
   }
 }
