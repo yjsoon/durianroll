@@ -1,3 +1,4 @@
+import { flyerCopy } from './flyer'
 import { lionCopy } from './merlion'
 import { cabinNames, hang } from './ropeway'
 import { gondolaModel, carStories } from './cable-sites'
@@ -183,7 +184,8 @@ const locations: Record<string, string> = {
   '71': '71 Seng Poh Road was completed in 1938. Follow the bands of windows around its curved corner.',
   '58': '58 Seng Poh Road dates to 1938. Look behind the shops for drying poles and service balconies.',
   'LMarina Bay Sands': 'Three hotel towers share one long rooftop SkyPark. Now it sits on your durian.',
-  'LSingapore Flyer': 'The observation wheel stands 165 metres tall on the Marina Promenade.',
+  'LSingapore Flyer':
+    'The observation wheel rises 165 metres above Marina Promenade. All 28 cabins stay level as they turn.',
   'LArtScience Museum': 'The white petals surround a central opening beside Marina Bay.',
   'LSupertree Grove': 'The tall branching structures stand in Gardens by the Bay.',
   'LFlower Dome': 'The wider of the two glass conservatories at Gardens by the Bay.',
@@ -349,6 +351,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       item.name,
       item.s,
       () => {
+        if (item.id === 'LSingapore Flyer') return flyerCopy(map.landmark(item.id))
         if (item.id === 'LMerlion') return lionCopy(map.landmark(item.id), true)
         const replica = map.landmark(item.id).clone()
         replica.visible = true

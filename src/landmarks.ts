@@ -1,3 +1,5 @@
+import { flyerReplica } from './flyer-model'
+import { flyerPlan } from './flyer-plan'
 import { ionBase, ionUpper, ionCanopy, ionPosts, ionTower, ionOrigin, ionRadius } from './orchard'
 import { stencil } from './stencil'
 import { lion } from './merlion-jet'
@@ -311,31 +313,6 @@ function sands(b: Batch, pocket = false) {
   b.box(-26, 206, 78, 18, 1.5, 29, white, 0.51)
   b.drum(36, 199, -78, 9, 5, glass, 12, 12)
   b.drum(36, 204, -78, 13, 2, white)
-}
-
-function flyer(b: Batch) {
-  const yaw = -0.663,
-    p = frame(0, 0, yaw)
-  const rim = (i: number, z: number, r = 72) => p(r * cos((i * TAU) / 28), 90 + r * sin((i * TAU) / 28), z)
-  b.drum(0, 0, 0, 54, 13, dark, 24, 60)
-  for (const y of [4, 9, 13]) b.drum(0, y, 0, 55 + y * 0.47, 1.25, white, 24)
-  for (const d of signs) {
-    for (const side of signs) b.rod(p(side * 11, 13, d * 22), p(0, 90, d * 14), 2.8, white, 8)
-    b.rod(p(0, 90, d * 12), p(0, 90, d * 18), 5.3, slate, 12)
-  }
-  b.rod(p(0, 90, -15), p(0, 90, 15), 4.5, pearl, 12)
-  for (let i = 0; i < 28; i++) {
-    for (const d of signs) {
-      b.rod(rim(i, 3 * d), rim(i + 1, 3 * d), 1.24, white, 6)
-      b.rod(p(0, 90, 10 * d), rim(i, 3 * d), 0.32, pearl)
-    }
-    b.rod(rim(i, 3), rim(i + 1, -3), 0.55, pearl)
-    const [x, y, z] = rim(i, 0, 73.5)
-    b.box(x, y - 2, z, 4.5, 4.2, 8.1, glass, yaw)
-    b.box(x, y + 1.2, z, 5.2, 1.15, 8.5, white, yaw)
-    b.box(x, y - 2.2, z, 4.9, 0.95, 8.5, red, yaw)
-    b.box(x, y - 1.8, z, 4.8, 3.7, 0.6, white, yaw)
-  }
 }
 
 // The same sections drive both the shell and the overhead contacts.
@@ -1308,6 +1285,7 @@ function landmark(name: string, x: number, z: number, size: number, radius: numb
       }
       model(b)
       const root = b.build(name)
+      if (model === flyerReplica) root.children[0].name = 'Flyer miniature'
       if (model === merlion) {
         root.children[0].name = 'Merlion miniature'
         const stone = new Batch()
@@ -1327,6 +1305,7 @@ function landmark(name: string, x: number, z: number, size: number, radius: numb
 // Independent pickup models. Gallery and street models never inherit
 // layer masks or changes in geometry from the pile.
 const reduced: Record<string, (b: Batch) => void> = {
+  'Singapore Flyer': (b) => flyerReplica(b, true),
   'ArtScience Museum': (b) => lotus(b, true),
   'ION Orchard': (b) => ion(b, true),
   'Supertree Grove': (b) => grove(b, true),
@@ -1346,7 +1325,7 @@ export function pocketLandmark(name: string) {
 
 export const landmarks: Landmark[] = [
   landmark('Marina Bay Sands', 520, 140, 340, 45, sands),
-  landmark('Singapore Flyer', 793, -488, 165, 54, flyer),
+  landmark('Singapore Flyer', flyerPlan.x, flyerPlan.z, 165, 70, flyerReplica),
   landmark('ArtScience Museum', 353, -121, 90, 30, lotus),
   landmark('Supertree Grove', 880, 335, 155, 45, grove),
   landmark('Flower Dome', 967, 52, 170, 51, conservatory(85, 50, 38, 0.32)),

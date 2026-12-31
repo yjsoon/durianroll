@@ -23,6 +23,7 @@ for (const l of landmarks) {
 assert.deepEqual(
   lighter,
   new Set([
+    'Singapore Flyer',
     'ArtScience Museum',
     'Supertree Grove',
     'Jewel Changi Airport',

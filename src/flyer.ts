@@ -1,0 +1,63 @@
+import * as T from 'three'
+import { Batch } from './landmarks'
+import { flyerPlan as f, flyerYaw } from './flyer-plan'
+import { flyerBase, rimModel, podModel } from './flyer-model'
+import type { Game } from './game'
+
+function part(name: string, make: (b: Batch) => void) {
+  const b = new Batch()
+  make(b)
+  return b.build(name).children[0] as T.Mesh
+}
+// Three near draws. Geometry stays resident and the cabins share a
+// translation buffer so their floors stay horizontal throughout a turn.
+export class Flyer {
+  readonly assembly = new T.Group()
+  readonly wheel = new T.Group()
+  readonly rim: T.Mesh
+  readonly pods: T.InstancedMesh
+  private placement = new T.Matrix4()
+  private previous = NaN
+  constructor(readonly root: T.Group) {
+    const tower = part('Marina Promenade terminal', flyerBase)
+    this.rim = part('Observation wheel', rimModel)
+    const pod = part('Flyer capsule', podModel)
+    const pods = (this.pods = new T.InstancedMesh(pod.geometry, pod.material, f.capsules))
+    pods.name = 'Singapore Flyer capsules'
+    pods.castShadow = pods.receiveShadow = true
+    pods.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    pods.boundingSphere = new T.Sphere(new T.Vector3(), f.outer + 4)
+    this.wheel.position.y = f.hub
+    this.wheel.rotation.y = flyerYaw
+    this.wheel.add(this.rim, pods)
+    this.assembly.add(tower, this.wheel)
+    this.assembly.name = 'Singapore Flyer on Marina Promenade'
+    root.add(this.assembly)
+    this.turn(0)
+  }
+  turn(time: number) {
+    if (time === this.previous) return
+    this.previous = time
+    const angle = ((time % f.period) * Math.PI * 2) / f.period
+    this.rim.rotation.z = angle
+    for (let i = 0; i < f.capsules; i++) {
+      const a = angle + (i * 2 * Math.PI) / f.capsules
+      this.placement.makeTranslation(f.cabin * Math.cos(a), f.cabin * Math.sin(a), 0)
+      this.pods.setMatrixAt(i, this.placement)
+    }
+    this.pods.instanceMatrix.needsUpdate = true
+  }
+  update(g: Game, range: number) {
+    const near = range < 900 && g.visual < 204
+    this.assembly.visible = near
+    this.root.getObjectByName('Flyer miniature')!.visible = !near
+    if (near) this.turn(g.streetTime)
+  }
+}
+export function flyerCopy(root: T.Group) {
+  const out = new T.Group()
+  const mesh = root.getObjectByName('Flyer miniature')!.clone()
+  mesh.visible = true
+  out.add(mesh)
+  return out
+}

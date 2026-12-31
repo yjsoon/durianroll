@@ -1,3 +1,4 @@
+import { Flyer } from './flyer'
 import { MerlionPark } from './merlion'
 import { schemes } from './row-palette'
 import { rowBuilding } from './row-art'
@@ -380,6 +381,7 @@ export class IslandMap {
   // IDs and dimensions are immediately available for collisions and
   // discovery. Populate the expensive meshes only near their district.
   merlion?: MerlionPark
+  flyer?: Flyer
   private pendingLandmarks = new Map<string, () => T.Group>()
   landmark(id: string) {
     const root = this.specials.get(id)!
@@ -1053,6 +1055,11 @@ export class IslandMap {
       )
       const obj = visible && !far ? this.landmark(s.id) : this.specials.get(s.id)!
       obj.visible = visible && !far
+      if (s.id === 'LSingapore Flyer' && obj.visible) {
+        const range = Math.hypot(x - s.x, z - s.z)
+        if (!this.flyer && range < 900 && g.visual < 204) this.flyer = new Flyer(obj)
+        this.flyer?.update(g, range)
+      }
       if (s.id === 'LMerlion' && obj.visible) {
         this.merlion ??= new MerlionPark(obj)
         this.merlion.update(g, Math.hypot(x - s.x, z - s.z))
