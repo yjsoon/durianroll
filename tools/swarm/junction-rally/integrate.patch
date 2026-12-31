@@ -772,13 +772,32 @@ index 458cf41..9c8251a 100644
  export type DayTrip = (typeof trips)[number]['id']
  export const isTrip = (value: string | null): value is DayTrip => trips.some((t) => t.id === value)
 diff --git a/src/express-art.ts b/src/express-art.ts
-index 3ded8a8..1f07d24 100644
+index 3ded8a8..0ff5055 100644
 --- a/src/express-art.ts
 +++ b/src/express-art.ts
-@@ -510,6 +510,15 @@ export class ExpressView {
+@@ -243,6 +243,7 @@ function deck(
+   end: number,
+   data: Expressways,
+   boards: Board[],
++  rally: boolean,
+   mrt?: MRT,
+ ) {
+   // Use the same plan and headroom as the rail collision boxes. Keep
+@@ -307,6 +308,8 @@ function deck(
+     const mask = openEdges(r, s)
+     if (mask === 3) continue
+     if (r.span(s).grade < 0) {
++      // KPE 2B is within a metre of a row of hanging lane arrows.
++      if (rally && boards.some(b => Math.abs(b.at - s) < 4)) continue
+       fittings(inner, r, s, mask)
+       continue
+     }
+@@ -509,7 +512,16 @@ export class ExpressView {
+       // Scanning a long main line for exit signs is a job of its own.
        if (warm) return
      }
-     deck(p.root, p.road, p.start, p.end, this.data, boards, this.game.mrt)
+-    deck(p.root, p.road, p.start, p.end, this.data, boards, this.game.mrt)
++    deck(p.root, p.road, p.start, p.end, this.data, boards, !!this.game.rally, this.game.mrt)
 +    // At a stacked split the parent bore disappears when the fruit turns,
 +    // but the chase camera is still behind the fork for several frames.
 +    if (this.game.rally && !p.start && p.road.span(0).grade < 0 && stacked(p.road)) {
@@ -791,7 +810,7 @@ index 3ded8a8..1f07d24 100644
      p.built = true
    }
    // A player leaving the hawker centre always passes the same ramp.
-@@ -540,6 +549,12 @@ export class ExpressView {
+@@ -540,6 +552,12 @@ export class ExpressView {
        road.forks.some((f) => f.other === other && Math.abs(at - f.at) < f.length + 310)
      for (const patch of this.patches.values()) {
        const { root, road, start, end, tube } = patch

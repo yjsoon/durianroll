@@ -61,7 +61,8 @@ for (const name of Object.keys(scenarios) as (keyof typeof scenarios)[]) {
       const line = rally?.finishLine && game.carriage!.at > 49 && !passed
       passed = !!line || !!rally?.finishLine && passed
       if (change) console.log(name, time, tag, game.d.toFixed(2), rally?.snacks)
-      return !!dir && !!(change || line || [30, 55, 90, 300, 450, 600, 645, 660, 690, 750, 950, 1850, 3200, 4380, 4426].includes(frame))
+      const gantry = name === 'clean' && [427, 434, 4208, 4218, 7126, 7134].includes(frame)
+      return !!dir && !!(change || line || gantry || [30, 55, 90, 300, 450, 600, 645, 660, 690, 750, 950, 1850, 3200, 4380, 4426].includes(frame))
     },
     png({ frame }, data) { writeFileSync(`${dir}/${name}-${frame}.png`, data) },
     done: () => !!rally?.over,

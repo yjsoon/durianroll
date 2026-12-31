@@ -65,13 +65,13 @@
 }
 #rally .return { position: absolute; bottom: 31px; right: var(--gap) }
 #rally .return button { min-height: 42px; padding: 6px 12px; font-size: 0.9em }
-@media (max-width: 960px), (max-height: 570px) {
+@media (max-width: 1040px), (max-height: 570px) {
   #rally { font-size: 15px }
   #rally .boards button { min-width: 130px; padding: 6px 10px }
   #rally .return { flex-direction: column }
-  #rally .route { max-width: 50vw }
+  #rally .route { max-width: 46vw }
 }
-@media (max-width: 690px) {
+@media (max-width: 760px) {
   #hud.rally :is(#radar, #score .logo, #count, #combo) { display: none }
   #rally .route { top: 70px; max-width: 95vw }
   #rally .return { bottom: 160px; right: 7px }
@@ -83,8 +83,11 @@
   #hud.rally :is(#score, #radar, #book) { display: none }
   #rally { font-size: 13px }
   #rally .route { left: 8px; top: 10px; transform: none; max-width: calc(100vw - 116px) }
-  #rally .controls { bottom: 25px }
+  #rally .controls { bottom: max(34px, env(safe-area-inset-bottom)) }
   #rally .return { bottom: 26px }
   #rally .detail { margin-bottom: 6px }
   #rally .boards button { gap: 2px; padding: 4px 8px }
+}
+@media (max-height: 480px) and (max-width: 560px) {
+  #rally .return { bottom: 142px }
 }
