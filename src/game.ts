@@ -418,11 +418,13 @@ export class Game {
   blocks = new Map<number, number[]>()
   // A separate, shrinking contact index at district scale. Map queries
   // still see all footprints. The order within each cell matches nearby.
-  private activeBlocks = new Map<number, number[]>()
+  // Key the cache by the cell itself. Another set of footprints at the
+  // same coordinates must not inherit an empty contact list.
+  private activeBlocks = new WeakMap<number[], number[]>()
   private rebuiltAt = -1
   private visitLargeArea(x: number, z: number, reach: number) {
     if (this.rebuiltAt !== this.taken.restored) {
-      this.activeBlocks.clear()
+      this.activeBlocks = new WeakMap()
       this.rebuiltAt = this.taken.restored
     }
     const u0 = Math.floor((x - reach) / 256),
@@ -433,13 +435,10 @@ export class Game {
     for (let u = u0; u <= u1; u++) {
       const base = u * 1e5
       for (let v = v0; v <= v1; v++) {
-        const key = base + v
-        let list = this.activeBlocks.get(key)
-        if (!list) {
-          const source = this.blocks.get(key)
-          if (!source) continue
-          this.activeBlocks.set(key, (list = source.slice()))
-        }
+        const source = this.blocks.get(base + v)
+        if (!source) continue
+        let list = this.activeBlocks.get(source)
+        if (!list) this.activeBlocks.set(source, (list = source.slice()))
         let active = 0
         for (let n = 0; n < list.length; n++) {
           const t = list[n]
@@ -636,7 +635,7 @@ export class Game {
       this.special.push(...sites.filter((s) => !provided.has(s.id)))
     this.taken.indexBuildings(sky.length)
     this.blocks.clear()
-    this.activeBlocks.clear()
+    this.activeBlocks = new WeakMap()
     this.blockRadius = new Float64Array(sky.length)
     this.large = []
     sky.forEach(([x, z, w, b, , l, depth], i) => {
