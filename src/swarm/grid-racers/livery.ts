@@ -586,4 +586,97 @@ const husk: Livery = {
   },
 }
 
-export const liveries = [kueh, kopitiam, kingfisher, husk]
+// Vermilion and gold, with two arcs borrowed from a rain tree seed pod.
+// The number reads the same on the rear flap and both sides of the engine fin.
+const red = 0xed2337,
+  gold = 0xffb730,
+  plum = 0x771435
+const ember: Livery = {
+  name: 'Ember Express',
+  number: '25',
+  base: red,
+  accent: gold,
+  trim: plum,
+  edge: red,
+  wheel: gold,
+  spoke: red,
+  front: [plum, red, gold, red],
+  blade: red,
+  plate: red,
+  main: plum,
+  flap: red,
+  beam: gold,
+  halo: gold,
+  suit: plum,
+  camera: gold,
+  helmet: [gold, red, white],
+  paint(b, far) {
+    if (far) {
+      flank(
+        b,
+        [
+          [0.2, 0.36],
+          [0.2, 0.22],
+          [2, 0.88],
+          [2, 1.05],
+        ],
+        gold,
+        ['cover', 'pod'],
+      )
+      b.paint('flap', 'z', rect(-0.28, 0.68, 0.28, 1.11), gold, 1)
+      return
+    }
+    const arch = [
+      [-2.4, 0.14],
+      [-0.85, 0.28],
+      [0.1, 0.4],
+      [0.6, 0.58],
+      [1.4, 0.85],
+      [2.1, 1.08],
+      [2.1, 0.64],
+      [1.6, 0.5],
+      [0.9, 0.31],
+      [0.2, 0.25],
+      [-1, 0.18],
+    ]
+    flank(b, arch, plum)
+    flank(
+      b,
+      arch.slice(0, 6).concat([
+        [2.1, 1.01],
+        [1.4, 0.78],
+        [0.6, 0.51],
+        [0.1, 0.34],
+        [-0.85, 0.22],
+      ]),
+      gold,
+    )
+    deck(
+      b,
+      'nose',
+      [
+        [0.015, -2.33],
+        [0.05, -2.33],
+        [0.181, -0.62],
+        [0.075, -0.48],
+      ],
+      gold,
+    )
+    for (const j of [-1, 1])
+      b.paint(
+        'flap',
+        'z',
+        [
+          [0.32 * j, 0.68],
+          [0.46 * j, 0.68],
+          [0.67 * j, 1.12],
+          [0.53 * j, 1.12],
+        ],
+        gold,
+        1,
+      )
+    number(b, this, plum, white)
+  },
+}
+
+export const liveries = [kueh, kopitiam, kingfisher, husk, ember]

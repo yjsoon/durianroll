@@ -36,9 +36,9 @@ const count = (a: Uint32Array, f: (p: number, i: number) => boolean) => a.reduce
 const rgb = (p: number) => [p & 255, (p >> 8) & 255, (p >> 16) & 255]
 const angles = [0, 0.5, 1.57, 2.6, 3.14, 4, 4.71, 5.8].flatMap((a) => [0.05, 0.35, 1.1].map((b) => [a, b]))
 
-assert.equal(racerNames.length, 4)
+assert.equal(racerNames.length, 5)
 const tail: number[][] = []
-for (let id = 0; id < 4; id++) {
+for (let id = 0; id < racerNames.length; id++) {
   const near = racer(id),
     far = racer(id, true)
   assert(meshes(near).length <= 3 && meshes(far).length === 1, 'draws')
@@ -140,14 +140,14 @@ for (let id = 0; id < 4; id++) {
     `near ${total} triangles, ${meshes(near).length} draws; far ${tris(meshes(far)[0].geometry)}, 1 draw; outline match ${least.toFixed(3)}`,
   )
 }
-for (let a = 0; a < 4; a++)
-  for (let b = a + 1; b < 4; b++) {
+for (let a = 0; a < racerNames.length; a++)
+  for (let b = a + 1; b < racerNames.length; b++) {
     const shared = tail[a].reduce((n, v, i) => n + Math.min(v, tail[b][i]), 0)
     assert(shared < 0.55, `${racerNames[a]} and ${racerNames[b]} look alike from behind: ${shared}`)
     console.log(
       `${racerNames[a]} / ${racerNames[b]}: ${(shared * 100).toFixed(0)}% shared paint from the chase view`,
     )
   }
-for (const bad of [-1, 4, 1.5, NaN])
+for (const bad of [-1, racerNames.length, 1.5, NaN])
   assert.equal(meshes(racer(bad))[0].geometry, meshes(racer(0))[0].geometry)
 console.log('grid racers passed')
