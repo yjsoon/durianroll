@@ -1,0 +1,156 @@
+diff --git a/package.json b/package.json
+index 1a09348..4bac49e 100644
+--- a/package.json
++++ b/package.json
+@@ -144,6 +144,7 @@
+     "test-mural-walls": "node --import tsx tools/swarm/mural-walls/test.ts",
+     "test-orchard-lights": "node --import tsx tools/swarm/orchard-lights/test.ts",
+     "test-kampong-flock": "node --import tsx tools/swarm/kampong-flock/test.ts",
++    "test-parallel-save": "node --import tsx tools/swarm/parallel-save/test.ts",
+     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
+   },
+   "dependencies": {
+diff --git a/src/hud.ts b/src/hud.ts
+index e146f64..2ef40e0 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -34,6 +34,7 @@ import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item
+ import { collection, ticket, Turntable } from './collection'
+ import { Keepsakes } from './swarm/keepsakes/history'
+ import { directions, shelf } from './swarm/keepsakes/shelf'
++import { keepGuide } from './swarm/parallel-save'
+ import { haul } from './haul'
+ import { postcard, savePostcard } from './postcard'
+ import type { View } from './view'
+@@ -1395,7 +1396,7 @@ export class Hud {
+       const result = which === 'result'
+       if (result) {
+         if (cable.newBest) saves.setItem(cable.key, String(cable.best))
+-        saves.setItem('sgGuide', JSON.stringify(this.guide))
++        keepGuide(this.guide)
+         this.keepsakes?.flush()
+       }
+       title = result ? g.result : cable.line.title
+diff --git a/src/main.ts b/src/main.ts
+index 6b68b84..5d95b92 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -14,6 +14,7 @@ import { CableRide, chosenLine } from './cable-ride'
+ import { clearViewpoint, readLocation, rollLink } from './location'
+ import { TrialGhost } from './ghost'
+ import { saves, session, readCollection, readRoll, inventory } from './saves'
++import { guardRoll, keepGuide, progress } from './swarm/parallel-save'
+ import { PortRun, portStart } from './port-run'
+ import { planeHunt } from './changi'
+ import { Game, trials, rollLimit, type Overview, type Sky } from './game'
+@@ -152,6 +153,7 @@ async function launch() {
+   // Keep it available as its own slot while new games start upstairs.
+   const streetSlot = requested.get('save') === 'street'
+   const slot = streetSlot ? 'sgSave' : 'sgMarketSave'
++  const roll = guardRoll(slot)
+   if (trial !== null) game.trial = trials[Number(trial)]
+   game.countdown =
+     !watching && !game.spotting && !game.outing && !game.trial && (!preference || preference === 'countdown')
+@@ -302,19 +304,20 @@ async function launch() {
+   }
+   const save = (leaving = false) => {
+     if (watching) return
+-    saves.setItem('sgGuide', JSON.stringify(guide))
++    keepGuide(guide)
+     hud.keepsakes?.flush()
+     if (game.spotting || game.outing) return
+     if (game.won) {
+-      saves.removeItem(slot)
++      roll.clear()
+       return
+     }
+     // A one-off pace in a launch URL is lost on a trip, even before the
+     // player takes the first step. Keep it with this roll, not their defaults.
+     if (game.trial || (!game.moving && game.elapsed === 0 && !(leaving && params.has('pace')))) return
+     const { x, z, d, bank, yaw, count, elapsed, landmarks, sea, collectedIslands } = game
+-    saves.setItem(
+-      slot,
++    // An idle tab never writes, and a tab the player has left never
++    // replaces a roll that another tab has since continued.
++    roll.save(progress(game), () =>
+       JSON.stringify({
+         version: 4,
+         deliveries: [...game.delivery.opened],
+@@ -363,9 +366,9 @@ async function launch() {
+     changing = true
+     if (mode === undefined) {
+       // A reset can follow a discovery before the six-second autosave.
+-      saves.setItem('sgGuide', JSON.stringify(guide))
++      keepGuide(guide)
+       hud.keepsakes?.flush()
+-      if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
++      if (!game.trial && !game.spotting && !game.outing) roll.clear()
+       session.removeItem('sgTrial')
+     } else {
+       save(true)
+@@ -535,7 +538,9 @@ async function launch() {
+     hud.picked(t)
+     if (t.k === -3) save()
+   }
+-  const restored = !watching && !game.spotting && !game.outing && !game.trial && readRoll(slot, game)
++  const rolling = !watching && !game.spotting && !game.outing && !game.trial
++  const restored = rolling && readRoll(slot, game)
++  if (rolling) roll.loaded(restored ? progress(restored) : undefined)
+   if (restored) {
+     const {
+       taken,
+@@ -899,9 +904,18 @@ async function launch() {
+     if (usingPad && game.moving && !watch && !hud.paused) pause()
+     else clear()
+   })
++  // Another tab continued or reset this roll while the player was away.
++  // Pick it up here instead of playing on from a copy that can't be saved.
++  const catchUp = () => {
++    if (changing || document.hidden || !roll.superseded) return
++    changing = true
++    location.reload()
++  }
+   addEventListener('focus', () => {
+     inFocus = true
++    catchUp()
+   })
++  addEventListener('pageshow', catchUp)
+   document.addEventListener('visibilitychange', () => {
+     if (document.hidden) {
+       hud.ambient?.quiet()
+@@ -909,7 +923,7 @@ async function launch() {
+       pad.release()
+       if (!watch && !hud.paused && game.moving) pause()
+       if (!changing) save()
+-    }
++    } else catchUp()
+   })
+   addEventListener('pagehide', (event) => {
+     hud.ambient?.quiet()
+diff --git a/ui-test.ts b/ui-test.ts
+index 30d3d28..f8dd52c 100644
+--- a/ui-test.ts
++++ b/ui-test.ts
+@@ -2493,8 +2493,10 @@ if (mode === 'offshore') {
+   $('track').click()
+   await step(3)
+   assert(!$('target').hidden && !$('menu').open)
++  // An idle tab leaves the slot as stored. Another tab may be rolling it.
++  const untouched = data.get('sgMarketSave')
+   window.dispatchEvent(new window.Event('pagehide'))
+-  assert.equal(JSON.parse(data.get('sgMarketSave')!).sticky.length, 1)
++  assert.equal(data.get('sgMarketSave'), untouched)
+   const g = game!
+   const goal = g.focusIsland
+   const chart = $('scaleChart')
+@@ -2515,6 +2517,10 @@ if (mode === 'offshore') {
+     assert.equal(g.focusIsland, goal)
+     g.d = 3500
+   }
++  // A pace change is the player's own. That save drops the invalid stickers.
++  $('pace').click()
++  window.dispatchEvent(new window.Event('pagehide'))
++  assert.equal(JSON.parse(data.get('sgMarketSave')!).sticky.length, 1)
+ }
+ if (mode === 'invalid') {
+   assert.equal(game!.d, 0.6)
