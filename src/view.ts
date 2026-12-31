@@ -338,7 +338,7 @@ export class View {
       // Older saved stickers retain the surveyed size, but no platform.
       const length = t.s === 6 || t.s === 12 || t.s === 9 ? t.s : 0
       mesh = new T.Mesh(shelter(t.platform?.[0] ?? length, true), mat)
-    } else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, bodyVariant(t.k, t.id), false), mat)
+    } else if (passengerCar(t.k)) mesh = new T.Mesh(roadModel(t.k, t.cabTrim ?? bodyVariant(t.k, t.id)), mat)
     else if (heritageRainTree(t)) mesh = new T.Mesh(oldRainTree(), mat)
     else if (
       parkKind(t) !== undefined ||

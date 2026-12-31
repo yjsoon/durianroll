@@ -1,5 +1,6 @@
 import { isAnimal, communityCats } from './neighbours'
 import { BusCourse, type TurnAtlas } from './bus-path'
+import { following, through } from './swarm/bus-bends'
 import { roadKind, singleDeck } from './fleet'
 import { poleHeight, type Platform } from './platform'
 import { shelterCenter } from './layby'
@@ -10,6 +11,7 @@ import { clamp, mulberry } from './geo'
 import { aisle, local } from './market'
 import { makeProp, type Item, type Path } from './items'
 import { distribute, moveTraffic } from './lanes'
+import { addRanks } from './swarm/taxi-ranks/ranks'
 import { motor, patrol, pathFor, position } from './motion'
 type Stop = [number, string, string, string]
 export type Service = [string, number, number, number[], Stop[]]
@@ -57,6 +59,8 @@ export class Traffic {
   nextTraffic = Infinity
   private streams: Item[] = []
   private extraBuses(i: number, code: string, route: string) {
+    const calls = following(route, code)
+    if (calls) for (const next of calls) this.extraBuses(i, next, route)
     const matched = this.turns?.matches[code]?.[route]
     if (!matched || !this.turns) return
     const { edges, runs } = this.turns
@@ -97,6 +101,7 @@ export class Traffic {
   constructor(
     source: Network,
     readonly turns?: TurnAtlas,
+    private readonly throughServices = () => true,
   ) {
     const data = (this.data = stitchRoutes(source))
     data.roads.forEach(([, , , line, stations], i) => {
@@ -266,8 +271,10 @@ export class Traffic {
       m.stop = at
     }
     for (const car of objects)
-      if (car.route && car.motion?.bays?.length)
-        car.motion.course = new BusCourse(car.motion, car.route, this.turns)
+      if (car.route && car.motion?.bays?.length) {
+        const extension = this.throughServices() ? through(this, car.motion, car.route, car.dest!) : undefined
+        car.motion.course = new BusCourse(car.motion, car.route, this.turns, extension)
+      }
     // Populate the verge at separated, plausible destinations. Keep the
     // carriageway clear and leave junctions free of furniture.
     const endpoint = (f: number, lateral: number) => {
@@ -377,6 +384,7 @@ export class Traffic {
       objects: Item[] = []
     this.neighbourhood(x, z, reach, ids, arms)
     const player = { x, z, d, taken }
+    addRanks(this, ids, player, reach, objects, this.streams)
     if (d < 14)
       for (const site of this.visits) {
         if (Math.abs(site.x - x) > 67 || Math.abs(site.z - z) > 67) continue

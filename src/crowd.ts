@@ -115,12 +115,12 @@ function distantWalker(s: number, phase: number) {
   return a.geo()
 }
 const stride = new Map<number, T.BufferGeometry>()
-export function walkerPose(style: number, frame: number, far: boolean, choice: number) {
-  const id = (far ? 96 : 0) + style * 16 + frame
+export function walkerPose(style: number, frame: number, far: boolean, choice: number, lunch = false) {
+  const id = lunch ? 192 + style * 17 + frame : (far ? 96 : 0) + style * 16 + frame
   let g = stride.get(id)
   if (!g) {
     const phase = (frame * 2 * Math.PI) / (far ? 4 : 16)
-    g = far ? distantWalker(style, phase) : walker(style, phase)
+    g = far ? distantWalker(style, phase) : walker(style, phase, frame === 16, false, lunch)
     stride.set(id, g)
   }
   return dress(g, style, choice)

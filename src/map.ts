@@ -919,7 +919,8 @@ export class IslandMap {
       .catch(() => {
         /* Individual trees are still part of each street tile. */
       })
-    this.game.traffic = new Traffic(life, turns)
+    // Soundwalk times its door cue to the original repeating local service.
+    this.game.traffic = new Traffic(life, turns, () => !this.game.soundwalk)
     if (highways) {
       this.game.express = new Expressways(highways)
       this.game.motorwayTraffic = new ExpressTraffic(this.game.express)

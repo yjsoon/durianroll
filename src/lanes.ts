@@ -5,6 +5,7 @@ import { roadKind } from './fleet'
 import { mulberry } from './geo'
 import { makeProp, type Item } from './items'
 import { advance, motor, pathFor } from './motion'
+import { rankFor } from './swarm/taxi-ranks/ranks'
 
 export const laneData: Record<number, number[][]> = paths
 const lanes = new WeakMap<Item, Lane>()
@@ -49,7 +50,7 @@ class Lane {
   }
 }
 export function moveTraffic(car: Item, time: number, dt: number, player: Player) {
-  const lane = lanes.get(car)
+  const lane = car.cabTrim ? rankFor(car.motion!.path) : lanes.get(car)
   if (lane) lane.update(time, dt, player)
   else advance(car, time, dt, player)
 }

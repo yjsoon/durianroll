@@ -10,6 +10,7 @@ export type Motion = {
   speed: number
   pace: number
   walk?: number
+  lunch?: import('./swarm/lunch-rush').Lunch
   passLeft?: number
   foraging?: number
   peck?: number
@@ -56,6 +57,7 @@ export type Item = {
   crown?: [radius: number, kind: number]
   points?: Pt[]
   height?: number
+  cabTrim?: number
   pavingY?: number
   /** Phase of a floating toy on the sea surface, in radians. */
   afloat?: number

@@ -84,5 +84,6 @@ export function souvenirKey(t: Item) {
 // only the immutable information needed to reconstruct a find on reload.
 export function keepsake(i: Item): Item {
   const { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift, crown } = i
+  if (i.cabTrim) return { k, id, x, z, name, yaw, s, r, cabTrim: i.cabTrim, height: i.height }
   return { k, id, x, z, name, yaw, s, r, sign, rail, route, dest, idx, stop, lift, crown }
 }

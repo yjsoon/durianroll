@@ -543,7 +543,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 21:
     case 19: {
       const [width, height] = vehicleDimensions(t.k, t.route)
-      return fixed(l * (t.k === 19 ? 0.98 : 0.97), width, height)
+      return fixed(l * (t.k === 19 ? 0.98 : 0.97), width, t.height ?? height)
     }
     case 13:
       return fixed(l * 0.92, 0.37, 1.05)

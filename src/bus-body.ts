@@ -6,6 +6,7 @@ import { Body, front, side, type Face, type P, type Section } from './coachwork'
 import { batteryBus, sgBus, singleDeck } from './fleet'
 import { white, gold, cream, mat } from './art'
 import { hash, smooth } from './geo'
+import { skirt } from './swarm/bus-bends/trim'
 const lime = sgBus,
   high = 0xaff03a,
   low = 0x70b426
@@ -482,7 +483,7 @@ function nose(b: Body, deck: boolean, ev: boolean, route: string, dest: string, 
   }
   trim(b, f, plate, 0.334, false)
 }
-function tail(b: Body, deck: boolean, ev: boolean, route: string, plate: string) {
+function tail(b: Body, deck: boolean, ev: boolean, route: string, dest: string, plate: string) {
   const f = front(-1, 5.939),
     top = deck ? 4.004 : 2.834
   // Dark grille and glass form a tall, tapered panel on the A95.
@@ -511,8 +512,7 @@ function tail(b: Body, deck: boolean, ev: boolean, route: string, plate: string)
   for (let i = 0; i < (deck ? 7 : 3); i++)
     b.rect(f, 0x394550, 0, bottom + 0.095 + i * (deck ? 0.144 : 0.078), 1.861, deck ? 0.079 : 0.039, 0.043)
   b.rect(f, red, 0, top - 0.088, 0.708, 0.054, 0.046)
-  b.rect(f, mask, -0.592, top - 0.552, 0.815, 0.47, 0.066)
-  b.text(f, amber, route, -0.592, top - 0.552, route.length > 2 ? 0.667 : 0.476, 0.356, 0.076)
+  led(b, front(-1, 5.963), route, dest, 0, top - 0.552, false)
   livery(b, f, 0, deck ? 2.538 : ev ? 1.424 : 1.092, 0.513, 0.065, deck || ev ? white : mask)
   dot(b, f, white, -0.68, 0.762, 0.14, 0.051)
   b.text(f, ink, '60', -0.68, 0.757, 0.204, 0.139, 0.06)
@@ -544,7 +544,8 @@ export function busBody(route: string, dest: string, open = false) {
   flanks(b, deck, ev, route, dest, open)
   roof(b, deck, ev, base)
   nose(b, deck, ev, route, dest, plate)
-  tail(b, deck, ev, route, plate)
+  tail(b, deck, ev, route, dest, plate)
+  skirt(b, ev, open)
   const geometry = b.geo()
   geometry.scale(1 / 12, 1 / 12, 1 / 12)
   geometry.computeBoundingSphere()
@@ -619,14 +620,14 @@ export function distantBus(single: boolean, electric: boolean) {
   b.box(
     electric ? high : 0xc4cac4,
     electric ? -1.45 : -1.05,
-    base + 0.104,
+    base + (electric ? 0.1245 : single ? 0.1325 : 0.136),
     0,
     electric ? 5.33 : 3.24,
     electric ? 0.307 : single ? 0.315 : 0.236,
     1.69,
   )
   const nose: Face = (u, y, e = 0) => [
-    5.967 - ((5.944 - frontEnd) * Math.max(0, y - 0.95)) / (base - 1.033) + e,
+    (electric ? 6.035 : 5.967) - ((5.944 - frontEnd) * Math.max(0, y - 0.95)) / (base - 1.033) + e,
     y,
     -u,
   ]
@@ -637,9 +638,15 @@ export function distantBus(single: boolean, electric: boolean) {
   b.rect(nose, amber, electric ? 0.757 : -0.757, 2.442, 0.53, 0.291, 0.026)
   b.rect(nose, amber, electric ? -0.324 : 0.324, 2.442, 1.296, 0.098, 0.026)
   b.rect(rear, jet, 0, base - 0.796, 2.288, 1.279)
-  b.rect(rear, amber, 0, base - 1.224, 0.436, 0.177, 0.01)
+  b.rect(rear, amber, -0.72, base - 0.71, 0.56, 0.31, 0.064)
+  b.rect(rear, amber, 0.34, base - 0.71, 1.29, 0.11, 0.064)
+  skirt(b, electric, false, true)
   for (const s of sides) {
     const f = side(s, w + 0.023)
+    const arm = electric ? 5.88 : 6.134
+    const tip = (electric ? 1.4875 : 1.583) * s
+    const y = electric ? 2.65 : 2.24
+    b.face(jet, [5.57, y, s * w], [arm, y, tip], [arm, y - (electric ? 0.14 : 0.55), tip], [5.57, y - 0.07, s * w])
     b.rect(nose, mask, s * 0.886, 0.611, 0.531, 0.317, 0.04)
     b.rect(nose, white, s * 0.886, 0.661, 0.432, 0.13, 0.06)
     b.rect(rear, red, s * 1.041, 0.746, 0.217, 0.61, 0.03)
@@ -662,8 +669,8 @@ export function distantBus(single: boolean, electric: boolean) {
     b.rect(f, red, cx, cy, 0.448, 0.396, 0.043)
     const axles = single ? (electric ? [-3.06, 3.35] : [-2.872, 3.284]) : [-4.107, -2.861, 3.11]
     for (const x of axles) {
-      dot(b, f, tyre, x, 0.505, 0.503, 0.037, 8)
-      dot(b, f, steel, x, 0.505, 0.304, 0.045, 6)
+      dot(b, f, tyre, x, 0.497, 0.497, 0.037, 8)
+      dot(b, f, steel, x, 0.497, 0.304, 0.045, 6)
     }
   }
   const geo = b.geo()

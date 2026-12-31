@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Art, white, gold, cream, ink } from './art'
+import { lunchBag } from './swarm/lunch-rush/bag'
 
 const dye = 0x28202e,
   rose = 0xed4269,
@@ -221,7 +222,7 @@ function groceries(a: Art, x: number, y: number, z: number) {
   a.add(dot, 0xff872e, x + 0.048, y - 0.086, z, 0.092)
 }
 
-function parasol(a: Art, x: number, y: number, z: number) {
+function parasol(a: Art, x: number, y: number, z: number, fabric: number) {
   const h = 1.071 + (y - 0.565) * 0.72
   stroke(a, ink, [x, y - 0.059, z], [x, h + 0.141, z], 0.014)
   a.add(dot, gold, x, h + 0.141, z, 0.037, 0.068, 0.037)
@@ -242,7 +243,7 @@ function parasol(a: Art, x: number, y: number, z: number) {
       Q = arc(v, 0.362, 0),
       M = arc((u + v) / 2, 0.347, -0.038)
     p.push(...O, ...B, ...A, ...A, ...B, ...P, ...P, ...B, ...Q, ...P, ...Q, ...M)
-    const tint = new T.Color(i % 2 ? 0xffb125 : cream)
+    const tint = new T.Color(i % 2 ? fabric : cream)
     for (let j = 0; j < 12; j++) c.push(tint.r, tint.g, tint.b)
   }
   const g = new T.BufferGeometry()
@@ -252,7 +253,7 @@ function parasol(a: Art, x: number, y: number, z: number) {
   a.add(g, 0xffffff, 0, 0, 0)
 }
 
-export function walker(style: number, phase: number, waiting = false, riding = false): T.BufferGeometry {
+export function walker(style: number, phase: number, waiting = false, riding = false, lunch = false): T.BufferGeometry {
   const s = style,
     a = new Art(),
     [skin, , shirt, pants, shoe] = outfits[s]
@@ -372,7 +373,8 @@ export function walker(style: number, phase: number, waiting = false, riding = f
       a.add(dot, skin, wx + 0.041, wy, wz - sign * 0.019, 0.054, 0.064, 0.05)
     } else a.add(pebble, skin, ...v, 0.071, 0.086, 0.068)
     if (bag) groceries(a, ...v)
-    if (shade) parasol(a, ...v)
+    if (shade) parasol(a, ...v, lunch ? shirt : 0xffb125)
+    if (lunch && sign === 1 && !bag && !running) lunchBag(a, ...v, s === 3)
     if (running && sign === 1)
       a.box(ink, wx * 0.81 + ex * 0.19, wy * 0.81 + ey * 0.19, wz, 0.067, 0.035, 0.072, 0, lower)
     if (cup) {

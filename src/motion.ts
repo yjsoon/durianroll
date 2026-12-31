@@ -1,4 +1,5 @@
 import { sandCrab } from './sand-crab'
+import { moveLunch } from './swarm/lunch-rush'
 import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
 import { axlePosition } from './steering'
 import type { Pavements } from './pavements'
@@ -87,6 +88,7 @@ export function advance(
   const m = it.motion!,
     p = m.path,
     len = p.length
+  if (m.lunch) return moveLunch(it, t, player)
   if (m.turn) {
     // Each animal alternates short bursts with looking around. Small
     // birds flush along the same clear corridor if approached by a

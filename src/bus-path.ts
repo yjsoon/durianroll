@@ -2,6 +2,7 @@ import type { Motion } from './items'
 import { laneAt, pathFor, position } from './motion'
 import { axlePosition } from './steering'
 import { clamp, smooth } from './geo'
+import { headings, type through } from './swarm/bus-bends'
 
 // Directed OSM chains in decimetres. A (run, chainage) pair identifies
 // the occurrence of a platform in this direction of a particular service.
@@ -14,11 +15,12 @@ type Pose = { x: number; z: number; yaw: number }
 const tmp = { x: 0, z: 0, yaw: 0 },
   second = { ...tmp },
   target = { ...tmp }
-function arm(atlas: TurnAtlas | undefined, route: string, code: string) {
+function arm(atlas: TurnAtlas | undefined, route: string, code: string, joined?: number[]) {
   const matched = atlas?.matches[code]?.[route]
   if (!atlas || !matched) return
   const [run, at] = matched
-  const [relation, edges] = atlas.runs[run]
+  const [relation, local] = atlas.runs[run]
+  const edges = joined ?? local
   const centres = edges.map((id) => {
     const [x, z] = atlas.edges[id]
     return { x: x / 10, z: z / 10 }
@@ -80,14 +82,15 @@ export class BusCourse {
   end: number
   private pts: Vertex[] = []
   private prev = 0
+  private angles?: Float64Array
   readonly inRoute?: number
   readonly outRoute?: number
-  constructor(m: Motion, route: string, atlas?: TurnAtlas) {
+  constructor(m: Motion, route: string, atlas?: TurnAtlas, extension?: ReturnType<typeof through>) {
     const stops = anchors(m)
     const first = stops[0],
       last = stops.at(-1)!
     const incoming = arm(atlas, route, first.code),
-      outgoing = arm(atlas, route, last.code)
+      outgoing = arm(atlas, route, last.code, extension?.edges)
     this.inRoute = incoming?.relation
     this.outRoute = outgoing?.relation
     // Bound each side by a single continuous run. Never switch back
@@ -98,6 +101,10 @@ export class BusCourse {
     const allowOut = outgoing && outgoing.end >= Math.max(42, outSpan - 0.5)
     this.start = allowIn ? Math.min(0, first.at + Math.max(-310, incoming.start)) : 0
     this.end = allowOut ? Math.max(m.path.length, last.at + Math.min(310, outgoing.end)) : m.path.length
+    if (extension && allowOut) {
+      stops.push(...extension.stops)
+      this.end = Math.min(stops.at(-1)!.at + 175, last.at + outgoing.end)
+    }
     const bounds = [this.start, ...stops.map((s) => s.at), this.end]
     const pts = this.pts
     // Locate the first change of direction relative to the source road.
@@ -107,7 +114,10 @@ export class BusCourse {
     // solely because two data sources count turn pockets differently.
     const divergence = (direction: number, stop: number, side: ReturnType<typeof arm>, base: number) => {
       if (!side) return base
-      for (let dist = 12; dist < base; dist += 4) {
+      // The 10141 lay-by is itself over 7 m from the atlas lane. Give
+      // laneAt's 31.4 m island bypass room before blending over 42 m.
+      const pocket = extension && direction > 0 && last.code === '10141'
+      for (let dist = pocket ? 74 : 12; dist < base; dist += 4) {
         curb(m, stop + direction * dist, tmp)
         side.sample(direction * dist, second)
         if (
@@ -144,10 +154,11 @@ export class BusCourse {
         z = tmp.z
       for (const stop of stops) {
         const gap = f - stop.at
-        if (Math.abs(gap) > 15) continue
+        const reach = stop.at > last.at ? 40 : 15
+        if (Math.abs(gap) > reach) continue
         // Hold the complete wheelbase parallel to the kerb. The first
         // derivative is continuous when the rear wheels clear the bay.
-        const w = 1 - smooth(5.65, 15, Math.abs(gap))
+        const w = 1 - smooth(5.65, reach, Math.abs(gap))
         x += (stop.x + gap * Math.cos(stop.yaw) - x) * w
         z += (stop.z - gap * Math.sin(stop.yaw) - z) * w
       }
@@ -204,6 +215,7 @@ export class BusCourse {
       // to swing around a sharp angle without bursting out of the bend.
       distance[i] = distance[i - 1] + Math.max(span, travel * 0.92, angle * 13.9)
     }
+    if (extension) this.angles = headings(pts, stopsAt, dirs, extension.rear)
     const marks = [0, ...stopsAt, pts.length - 1]
     for (let j = 1; j < marks.length; j++) {
       const lo = marks[j - 1],
@@ -257,8 +269,10 @@ export class BusCourse {
       w = span * t * t * (t - 1)
     out.x = a.x + (b.x - a.x) * u + a.dx * v + b.dx * w
     out.z = a.z + (b.z - a.z) * u + a.dz * v + b.dz * w
+    if (this.angles) out.yaw = this.angles[i] + t * (this.angles[i + 1] - this.angles[i])
   }
   at(f: number, out: Pose) {
+    if (this.angles) return this.centre(f, out)
     this.centre(f - 5.4, tmp)
     this.centre(f + 5.4, target)
     this.centre(f, out)

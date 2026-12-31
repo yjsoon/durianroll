@@ -9,6 +9,7 @@ import { cream, white, ink, gold, red, teal } from './art'
 
 import { Body, front, side, wheel, plate, reflection, type Face, type P } from './coachwork'
 import { busBody, distantBus } from './bus-body'
+import { cabModel } from './swarm/taxi-ranks/cabs'
 const { cos, PI, sin } = Math
 const directions = [-1, 1]
 const tyre = 0x18273a,
@@ -468,6 +469,11 @@ export function roadModel(k: number, trim = 0, far = false, single = false, elec
   const key = k + '/' + trim + '/' + Number(far) + '/' + Number(single) + '/' + Number(electric)
   const old = simple.get(key)
   if (old) return old
+  if (k === 15 && Number.isInteger(trim) && trim >= 10 && trim <= 21) {
+    const mesh = cabModel(trim, far)
+    simple.set(key, mesh)
+    return mesh
+  }
   if (!far) {
     const mesh = vehicle(k, single ? '33' : '80', single ? 'BEDOK' : 'SENGKANG', trim)
     simple.set(key, mesh)

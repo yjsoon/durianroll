@@ -22,6 +22,8 @@ import { crossesBox } from './geo'
 export function floorAt(it: Item) {
   if (it.pavingY !== undefined) return it.pavingY
   if (it.motion?.highway) return it.motion.highway.y + 0.022
+  // Surface buses stay on asphalt even inside the market's local floor bands.
+  if (it.motion?.course) return 0.039
   if (it.id.startsWith('kueh/')) return tileLevel + 0.001
   if (it.id.startsWith('vd')) return 0.082
   if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
@@ -37,7 +39,7 @@ export function floorAt(it: Item) {
 // climbs onto it. Use the lower part of the *visible* durian instead.
 export function vehicleBlocksView(it: Item, x: number, z: number, d: number, floor: number, cam: T.Vector3) {
   const [width, height] = vehicleDimensions(it.k, it.route)
-  const top = height + floorAt(it) + 0.045
+  const top = (it.height ?? height) + floorAt(it) + 0.045
   const start = floor + 0.065 + d * 0.225
   if (start > top && cam.y > top) return false
   const limit = cam.y > top ? (top - start) / (cam.y - start) : 1
@@ -172,13 +174,15 @@ export class Actors {
       const frames = person ? (simple ? 4 : 16) : it.k === sandCrab ? scuttleFrames : 12
       const flap = pet && !!it.lift && m.flight !== undefined
       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
-      const frame = peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
-      const trim = car ? bodyVariant(it.k, it.id) : 0
+      const lunch = !!m.lunch && !simple
+      const frame = lunch ? (m.velocity ? Math.round(m.phase / tau * 8) % 8 * 2 : 16)
+        : peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
+      const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : 0
       const single = it.k === 19 && it.route && singleDeck(it.route)
       const electric = single && batteryBus(it.route!)
       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
       const key = person
-        ? (simple ? 'farP' : 'p') + m.walk + '/' + choice + '/' + frame
+        ? (simple ? 'farP' : lunch ? 'lunch' : 'p') + m.walk + '/' + choice + '/' + frame
         : simple
           ? 'far' + it.k + '/' + (electric ? 'electric' : single ? 'single' : trim)
           : pet
@@ -192,7 +196,7 @@ export class Actors {
           roadVehicle(it.k) && (!it.route || simple)
             ? roadModel(it.k, trim, simple, !!single, !!electric)
             : person
-              ? walkerPose(m.walk!, frame, simple, choice)
+              ? walkerPose(m.walk!, frame, simple, choice, lunch)
               : simple
                 ? pet
                   ? distantAnimal(it.k)
