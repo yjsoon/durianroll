@@ -976,6 +976,7 @@ export class View {
       cut ? this.sightline : undefined,
     )
     // The GPU can choose the visible face per axis in the vertex shader.
+    this.map.aerial?.select(cut)
     this.map.horizon.geometry.setDrawRange(0, cut ? 18 : 30)
     if (cut) this.map.horizonCells.select(this.map.horizon, cam, this.fog.far)
     this.map.roofline.select(cam, shadows, cut)
