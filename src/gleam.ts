@@ -2,12 +2,19 @@ import * as T from 'three'
 import { floorAt } from './actors'
 import { canTake, type Game } from './game'
 import { clamp } from './geo'
+import type { Item } from './items'
+import { firstGlint, firstGlintSize } from './swarm/first-glints'
 
-// A short, intermittent glint over eligible food. Star points are geometry
-// oriented to the camera. The floor, model and pickup radius never move.
+const firstGap = 0.075
+
+// Star points are geometry oriented to the camera. The floor, model and
+// pickup radius never move.
 export class Gleam {
   mesh: T.InstancedMesh
   dummy = new T.Object3D()
+  private projection = new T.Matrix4()
+  private frustum = new T.Frustum()
+  private viewPoint = new T.Vector3()
   constructor() {
     const points: number[] = []
     for (let i = 0; i < 8; i++) {
@@ -52,11 +59,34 @@ export class Gleam {
       if (m.visible) m.instanceMatrix.needsUpdate = true
       return
     }
+    let first: Item | undefined
+    if (g.count < 5) {
+      cam.updateWorldMatrix(true, false)
+      this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+      first = firstGlint(g, (it) => {
+        const floor = floorAt(it), height = it.height ?? it.s
+        return (
+          this.frustum.containsPoint(ob.position.set(it.x, floor + height * 0.5, it.z)) &&
+          this.frustum.containsPoint(ob.position.set(it.x, floor + height + firstGap, it.z))
+        )
+      })
+    }
     let i = 0,
       trails = 0
     for (const it of g.items) {
       if (m.count >= 36) break
       i++
+      if (it === first) {
+        ob.position.set(it.x, floorAt(it) + (it.height ?? it.s) + firstGap, it.z)
+        const depth = -this.viewPoint.copy(ob.position).applyMatrix4(cam.matrixWorldInverse).z
+        // Limit the star's full height to 3% of the viewport even up close.
+        const maxRadius = (0.03 * depth) / cam.projectionMatrix.elements[5]
+        ob.scale.setScalar(firstGlintSize(it.s, t, g.steady, maxRadius))
+        ob.quaternion.copy(cam.quaternion)
+        ob.updateMatrix()
+        m.setMatrixAt(m.count++, ob.matrix)
+        continue
+      }
       if (
         it.k < 0 ||
         it.motion ||

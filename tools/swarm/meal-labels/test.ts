@@ -1,29 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { registerHooks, stripTypeScriptTypes } from 'node:module'
 
-// Load the proposed guide without changing the checkout or starting the game UI.
-const guide = new URL('../../../src/guide.ts', import.meta.url)
-if (!process.argv.includes('--baseline')) {
-  const patch = readFileSync(new URL('integrate.patch', import.meta.url), 'utf8')
-    .split(/(?=^diff --git )/m)
-    .find((part) => part.startsWith('diff --git a/src/guide.ts b/src/guide.ts\n'))
-  assert(patch, 'integration patch must update the guide')
-  let source = readFileSync(guide, 'utf8')
-  for (const hunk of patch.split(/^@@[^\n]*\n/m).slice(1)) {
-    const lines = hunk.trimEnd().split('\n')
-    const before = lines.filter((line) => line[0] !== '+').map((line) => line.slice(1)).join('\n')
-    const after = lines.filter((line) => line[0] !== '-').map((line) => line.slice(1)).join('\n')
-    assert.equal(source.split(before).length, 2, 'patch context must match the guide once')
-    source = source.replace(before, () => after)
-  }
-  registerHooks({
-    load(url, context, next) {
-      if (url === guide.href) return { format: 'module', shortCircuit: true, source: stripTypeScriptTypes(source) }
-      return next(url, context)
-    },
-  })
-}
 const { notice } = await import('../../../src/guide')
 const { Game } = await import('../../../src/game')
 

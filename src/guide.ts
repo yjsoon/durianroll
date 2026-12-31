@@ -301,9 +301,6 @@ export function notice(g: Game): HitNotice | undefined {
       age: hold,
       duration: 1.35,
     }
-  const hit = impact(g)
-  if (hit && g.lastImpact && !g.eligible(g.lastImpact))
-    return { text: hit, kind: 'hit', age: g.elapsed - g.lastHit, duration: 1.35 }
   if (target && g.elapsed - ready < 2.8)
     return {
       text:
@@ -316,13 +313,25 @@ export function notice(g: Game): HitNotice | undefined {
       duration: 2.8,
       turn: Math.atan2(target.x - g.x, g.z - target.z) - g.yaw,
     }
-}
-export function impact(g: Game) {
   const t = g.lastImpact
-  if (!t || g.elapsed - g.lastHit > 1.35 || g.taken.has(t.id) || g.sea || g.hitPower < 0.29) return ''
-  if (g.indoors && t.s * 4 > marketLimit) return shortName(t) + ' · Go around'
+  const age = g.elapsed - g.lastHit
+  if (!t || age < 0 || g.hitPower < 0.29 || g.taken.has(t.id) || t.toss?.airborne) return
+  // Keep one chip. A bump near a spilled drink gets extra time so the
+  // catch and landing directions can finish before the bump is forgotten.
+  const { landed } = g.delivery
+  const nearSpill = g.indoors && g.lastHit >= landed - 1.2 && g.lastHit < landed + floorCue
+  const duration = nearSpill ? 3.7 : 2.2
+  if (age >= duration) return
   const climb = g.scramble.ledge?.id === t.id && t.k < 0
-  return shortName(t) + ' · ' + (climb ? 'Boost to climb' : 'Collect at ' + requirement(t.s * 4))
+  const hint =
+    g.indoors && t.s * 4 > marketLimit
+      ? 'Go around'
+      : climb
+        ? 'Boost to climb'
+        : canTake(g.d, t.s)
+          ? 'Missed · Change angle'
+          : 'Too big · fits at ' + requirement(t.s * 4)
+  return { text: shortName(t) + ' · ' + hint, kind: 'hit', age, duration }
 }
 export const knockTone = (power: number) => 165 - Math.min(72, power * 55)
 export class Ticker {

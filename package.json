@@ -168,6 +168,11 @@
     "test-focus-brake": "node --import tsx tools/swarm/focus-brake/test.ts",
     "test-safe-retry": "node --import tsx tools/swarm/safe-retry/test.ts",
     "test-parallel-save": "node --import tsx tools/swarm/parallel-save/test.ts",
+    "test-pinch-help": "node --import tsx tools/swarm/pinch-help/test.ts --working-tree",
+    "test-first-glints": "node --import tsx tools/swarm/first-glints/test.ts",
+    "test-return-ticket": "node --import tsx tools/swarm/return-ticket/test.ts",
+    "test-meal-labels": "node --import tsx tools/swarm/meal-labels/test.ts",
+    "test-sign-audit": "node --import tsx tools/swarm/sign-audit/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {
