@@ -13,7 +13,6 @@ g.fillStyle = '#f3ead8'
 g.fillRect(0, 0, c.width, c.height)
 Object.entries(breeds).forEach(([name, k], breed) =>
   [before, after].forEach((src, side) => {
-    if (!src) return
     const s = k === breeds.corgi ? 0.69 : 0.96, n = src.frames(k), pace = measure(src, 60, 1)[name].strideCm / 100
     const ox = (breed * 2 + side) * W
     g.fillStyle = '#333'

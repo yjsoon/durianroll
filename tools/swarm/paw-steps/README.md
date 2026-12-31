@@ -1,22 +1,22 @@
-# Paw steps: dogs that walk instead of skate
+# Paw placement for Singapore Specials and corgis
 
-A planted paw now stays where it landed. Review #98 measured a grounded front paw sliding forward 21.6 cm (Singapore Special) and 21.5 cm (corgi) during one stance. That drift is now 0.0 cm for front and rear paws on both breeds.
+On straight paths, a planted paw now moves an average of 2.4 cm for the Singapore Special and 1.5 cm for the corgi at 60 Hz. With the previous gait the averages were 26.1 and 23.9 cm. The original review’s separate single-stance calculation now gives zero drift for both breeds. Dogs still slide some as they pivot on the spot.
 
 ![One leg cycle over a fixed ruler, before and after](strip.webp)
 
 Each column is one leg cycle walked over a ruler fixed to the ground. A line marks where a near-side paw landed (red fore, blue rear) and a dot shows where that paw is now.
 
-## Apply and test
+## Run the checks
 
-Built on `393f45c672927f6fa18b41a82d8a9c506a6693f1`.
+The game includes both the close-up gait and [distant pet animation](../range-pets). The [original patch](integrate.patch) against `393f45c672927f6fa18b41a82d8a9c506a6693f1` supplies the old gait for the comparison.
 
 ```sh
-git apply tools/swarm/paw-steps/integrate.patch
-node --import tsx tools/swarm/paw-steps/test.ts
-node --import tsx tools/swarm/paw-steps/strip.ts out.webp   # optional: redraw the strip
+npm run test-paw-steps
+npm run test-range-pets
+node --import tsx tools/swarm/paw-steps/strip.ts out.webp   # optional illustration
 ```
 
-The test runs with or without the patch applied. It builds the other side in a scratch copy of `src`, so every run measures before and after. No browser, network or server. It takes about 3 seconds.
+Run from the repository root with Git installed. The test reads the integrated game directly. It reconstructs the previous gait by reversing only the habitat, motion and mesh changes in a temporary source copy and supplying the previous 12-frame count. The comparison is mandatory. A patch mismatch fails the test. Neither command uses a browser, network or server.
 
 ## What was wrong
 
@@ -24,16 +24,16 @@ Both breeds covered 0.87 body lengths per leg cycle, but a planted paw only swep
 
 ## What changed
 
-`src/swarm/paw-steps/gait.ts` holds the gait. `integrate.patch` hooks it into four shared files with 15 added lines:
+`src/swarm/paw-steps/gait.ts` defines the trot.
 
-* `wildlife.ts`: a walking paw follows `paw()`. On the ground it moves back at exactly the body's forward speed. In the air it swings on a curve that leaves and meets the ground at ground speed.
-* `habitats.ts`: ground covered per leg cycle comes from the same curve: 57.6 cm for the Special and 40.0 cm for the corgi.
-* `motion.ts`: a dog's leg phase follows the ground it really covers (`pawTravel`). It slows with the body at each path end and steps through the half turn there.
-* `actors.ts`: dogs bake 16 poses a cycle, not 12, so a held pose carries a planted paw less far.
+* `wildlife.ts` follows `paw()` for each leg. During contact the paw moves back at the body's forward speed. In the air it swings on a curve that leaves and meets the pavement at ground speed.
+* `habitats.ts` uses the same stride, 57.6 cm for the Special and 40.0 cm for the corgi.
+* `motion.ts` uses `pawTravel` for the leg phase. It slows with the body at each path end and steps through the half turn.
+* `actors.ts` uses 16 poses per dog gait within 12 m. Beyond 12 m the far model uses three poses tied to that same phase.
 
 Each paw is down for 42% of the cycle, so both diagonal pairs are briefly airborne. That allows a longer stride without the rear paw landing on the front paw ahead of it.
 
-Unchanged: where every dog is at every moment, its speed, pickup and size; collected pets paddling on the durian; the standing pose in the collection; the far model beyond 12 m; cats, otters and birds. The test compares all of these against the unpatched game, vertex for vertex and tick for tick.
+The test checks dog paths, speed, collection poses and paddling on the durian against the previous gait. It also checks that the other animals keep their routes and phases. The [range test](../range-pets) verifies the real actor meshes on both sides of the 12 m transition.
 
 ## Measurements
 
@@ -60,16 +60,12 @@ Unchanged: where every dog is at every moment, its speed, pickup and size; colle
 
 ## Performance
 
-* Memory: four more poses per breed, 110 KB (Special) and 88 KB (corgi) each, so at most 792 KB more once both breeds have walked a full cycle within 12 m. Triangles per dog are unchanged at 2,794 and 2,276.
-* Per frame: one extra function call per dog. `advance()` measured 76 to 91 ns per dog before and 84 to 114 ns after on a Linux orb.
-* Baking a pose takes 0.5 to 0.8 ms, as before. Draw calls, materials and textures are unchanged.
+Four extra near poses per breed cost about 792 KB in total once both have completed a cycle within 12 m. A pose occupies roughly 110 KB for the Special and 88 KB for the corgi. Triangle counts remain 2,794 and 2,276 per dog. See the [range test](../range-pets) for the cost of the distant poses.
 
 ## Verification
 
-* `test.ts` passes on this branch, and again with the patch applied to the checkout. It checks the curve (continuous, never below ground, no ground speed at landing or lift-off), the meshes, the unchanged poses and positions, leg distance against ground covered at 20, 30 and 60 Hz, and the slip figures above. It reproduces the review's 21.6 and 21.5 cm before asserting 0.
-* With the patch applied, `tsc --noEmit`, `habitat-test.ts` and `tools/swarm/hitchhikers/test.ts` pass.
-* The strip is drawn by `strip.ts` from the real meshes with a small side-view painter. It is not the game's renderer.
-* One portable-renderer frame of the Dog run walk rendered with the patch. Dogs are a few pixels tall there, so it shows nothing about foot contact. No browser session and no phone were used, and nobody has watched the dogs move in play.
+* The integrated test checks the gait curve, paw height and separation, stationary and carried geometry, and leg travel at 20, 30 and 60 Hz. It reproduces review #98’s 21.6 and 21.5 cm before asserting zero on that measure.
+* The strip comes from a side-view painter in `strip.ts` using the game meshes. The numeric tests and this illustration do not measure legibility on phones or in WebGL.
 
 ## Provenance
 

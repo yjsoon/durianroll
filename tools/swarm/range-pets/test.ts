@@ -2,14 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
-import type { Item } from '../../../src/items'
+import { makeProp, type Item } from '../../../src/items'
+import { motor, pathFor, tau } from '../../../src/motion'
+import { bird as birdModel } from '../../../src/wildlife'
 import type { Habitat } from '../../../src/habitats'
 import { source } from './source'
 
 type Actors = InstanceType<typeof import('../../../src/actors').Actors>
 type Game = InstanceType<typeof import('../../../src/game').Game>
-async function build(patched: boolean) {
-  const { load } = source(patched)
+async function build(animated: boolean) {
+  const load = source(animated, 'test')
   return {
     ...((await load('src/actors.ts')) as typeof import('../../../src/actors')),
     ...((await load('src/game.ts')) as typeof import('../../../src/game')),
@@ -22,7 +24,7 @@ async function build(patched: boolean) {
 }
 type Build = Awaited<ReturnType<typeof build>>
 const before = await build(false), after = await build(true)
-const { ranges, rangeAnimal, rangePose, distantAnimal, animal, isBird, isAnimal, corgi, villageDog, pigeon, mynah } = after
+const { ranges, rangeAnimal, rangePose, distantAnimal, animal, isBird, isAnimal, corgi, villageDog, stand, peck } = after
 const faces = (g: T.BufferGeometry) => g.index!.count / 3
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length
 
@@ -73,8 +75,10 @@ for (const k of pets) {
   }
 }
 // Resting animals hold still. Other animals keep their single model.
-for (const k of [corgi, 9, pigeon])
-  for (let i = 0; i < 40; i++) assert.equal(rangePose({ k, motion: { phase: i / 5, velocity: 0, speed: 1 } } as Item), 0)
+for (const k of pets)
+  for (const velocity of [0, 0.099, 0.1])
+    for (let i = 0; i < 40; i++)
+      assert.equal(rangePose({ k, motion: { phase: i / 5, velocity, speed: 1 } } as Item), stand)
 assert.equal(rangePose({ k: 10, motion: { phase: 1.57, velocity: 1, speed: 1 } } as Item), 0)
 console.log('models', { kinds: pets.length, addedBytes: bytes, triangles: Object.fromEntries(pets.map((k) => [k, faces(distantAnimal(k))])) })
 
@@ -196,27 +200,79 @@ for (const [name, x, z] of scenes) {
   }
   const a = count(before), b = count(after)
   assert.deepEqual([a.dogs, a.far], [10, 8])
-  assert(a.meshes <= 2 && b.meshes > a.meshes)
+  assert.deepEqual([b.dogs, b.far], [10, 8])
+  assert.equal(a.meshes, 2)
+  assert(b.meshes > a.meshes)
   console.log('Bishan at 4.8 s', { before: a, after: b })
 }
 
-// 3. Either side of the switch, in all quarters of the stride.
-for (const k of [corgi, villageDog, pigeon, mynah, 9]) {
-  const poses = (b: Build, r: number) => {
-    const g = new b.Game(), actors = new b.Actors(), set = new Set<T.BufferGeometry>()
-    Object.assign(g, { x: -2315, z: -2029, d: 1.6, onDeck: false })
-    const it = { id: 'pet', k, x: g.x - r, z: g.z, s: 0.7, yaw: 0, r: 0.2, name: '', motion: { path: { line: [], distance: [], length: 1, offset: 0 }, speed: 1, velocity: 1, offset: 0, pace: 1, wait: 0, phase: 0, fade: 1 } } as Item
-    for (let i = 0; i < 48; i++) {
-      it.motion!.phase = (i * Math.PI) / 24
-      g.actors = [it]
-      actors.update(g, new T.Vector3(g.x + 4, 2.6, g.z), 0)
-      for (const m of actors.active) set.add(m.geometry)
-    }
-    return set.size
+// 3. Sample the actual renderer on either side of the switch, using the
+// same actor instance throughout. An out-of-range pet must never leave its
+// previous pose visible. Only the gait directly under test differs here.
+function renderPet(b: Build, k: number) {
+  const g = new b.Game(), actors = new b.Actors()
+  Object.assign(g, { x: -2315, z: -2029, d: 1.6, onDeck: false })
+  const it = makeProp('pet', k, g.x, g.z)
+  const m = motor(pathFor([it, { x: it.x + 2, z: it.z }]), 1, 0)
+  it.motion = m
+  g.actors = [it]
+  const cam = new T.Vector3(g.x + 4, 2.6, g.z)
+  return (r: number, phase: number, velocity = 1, peck = 0) => {
+    it.x = g.x - r
+    Object.assign(m, { phase, velocity, peck })
+    actors.update(g, cam, 0)
+    assert.equal(actors.active.size, r <= 43 ? 1 : 0)
+    if (r > 43) return
+    const [mesh] = actors.active
+    assert.equal(mesh.count, 1)
+    assert(mesh.visible)
+    return mesh.geometry as T.BufferGeometry
   }
-  assert.deepEqual([11.9, 12.1, 42.9, 43.1].map((r) => poses(before, r)), [12, 1, 1, 0])
-  assert.deepEqual([11.9, 12.1, 42.9, 43.1].map((r) => poses(after, r)), [12, 3, 3, 0])
 }
+for (const k of pets) {
+  const live = renderPet(after, k), old = renderPet(before, k)
+  const dog = k === corgi || k === villageDog, bird = isBird(k)
+  const close = dog ? 16 : 12
+  for (const [render, far] of [[old, 1], [live, 3]] as const) {
+    const poses = (r: number) => {
+      const set = new Set<T.BufferGeometry>()
+      for (let i = 0; i < 48; i++) {
+        const geo = render(r, i * tau / 48)
+        if (geo) set.add(geo)
+      }
+      return set.size
+    }
+    assert.deepEqual([11.9, 12, 12.1, 42.9, 43, 43.1].map(poses), [close, close, far, far, far, 0])
+  }
+
+  const stride = Array.from({ length: close }, (_, i) => animal(k, i * tau / close))
+  const beats = [stand, after.left, stand, after.right]
+  for (let i = -60; i < 60; i++) {
+    // Sample between rounding boundaries, including a negative cycle.
+    const cycle = (i + 0.125) / 120
+    const phase = cycle * tau
+    const near = live(11.99, phase)!, far = live(12.01, phase)!
+    const step = beats[(Math.round(cycle * 4) + 4) % 4]
+    const expected = stride[(Math.round(cycle * close) + close) % close]
+    assert.deepEqual(near.attributes.position.array, expected.attributes.position.array, 'wrong near phase for ' + k)
+    assert.equal(far, rangeAnimal(k, step))
+    if (step === stand) continue
+    const a = lead(near, bird, 0.09), b = lead(far, bird, 0.02)
+    assert(Math.abs(a) > 0.02 && a * b > 0, `${k} switches leading feet at ${phase}`)
+  }
+  assert.equal(live(12.01, tau / 4, 0), rangeAnimal(k, stand))
+  if (bird) {
+    assert.equal(live(12.01, tau / 4, 0, 0.5), rangeAnimal(k, stand))
+    for (const p of [0.51, 0.75, 1]) {
+      const bow = live(11.99, tau / 4, 0, p)!
+      const expected = birdModel(k, 0, false, Math.round(p * 4) / 4)
+      assert.deepEqual(bow.attributes.position.array, expected.attributes.position.array)
+      assert.equal(live(12.01, tau / 4, 0, p), rangeAnimal(k, peck))
+      assert.equal(live(12.01, tau / 4, 0, 0), rangeAnimal(k, stand))
+    }
+  }
+}
+console.log('Checked 120 stride phases either side of 12 m for all 11 kinds, including four bird pecks.')
 
 // 4. Phone budget. Look for the busiest pets in the whole habitat map, then
 // measure the real loop there.
@@ -246,7 +302,8 @@ for (const [cell] of busy) {
     }
   }
 }
-assert(worst.extra <= 8, 'too many extra draws for a phone')
+assert.equal(extras.length, 2880)
+assert(worst.extra > 0 && worst.extra <= 8, 'far-pet draw delta outside the expected budget')
 console.log('busiest 60 places', { samples: extras.length, meanExtraDraws: +mean(extras).toFixed(1), worst })
 
 const time = (b: Build, x: number, z: number) => {
@@ -268,7 +325,7 @@ console.log('actor update at the worst place, ms', {
   after: [0.5, 0.95].map((f) => Math.min(p(runs[1], f), p(runs[2], f))),
 })
 const started = performance.now()
-// The unpatched copy has not baked any yet.
+// The static comparison has not baked any animated far poses yet.
 for (const k of pets) for (let pose = 0; pose < (isBird(k) ? 4 : 3); pose++) before.rangeAnimal(k, pose)
 console.log('bake every pose, ms', +(performance.now() - started).toFixed(2))
 console.log('range-pets ok')

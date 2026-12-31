@@ -1,5 +1,6 @@
 import { sandCrab } from './sand-crab'
 import { moveLunch } from './swarm/lunch-rush'
+import { isDog, pawTravel } from './swarm/paw-steps/gait'
 import { counterClock } from './swarm/shop-chope'
 import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
 import { axlePosition } from './steering'
@@ -149,7 +150,9 @@ export function advance(
     position(p, f, it, lane + Math.sin(t * 0.94 + m.offset) * (forage === undefined ? 0.055 : 0.029))
     const curving = m.passLeft ? (along < len * 0.5 ? angle : -angle) : (1 - corner) * angle
     it.yaw += (going ? 0 : Math.PI) + (going ? 1 : -1) * curving
-    m.phase = ((m.offset + distance) * tau) / m.pace
+    // A dog's legs follow the ground it covers, not the patrol clock.
+    const walked = m.offset + distance
+    m.phase = ((isDog(it.k) ? pawTravel(walked, len, easing, f, going, corner, it.s * 0.2) : walked) * tau) / m.pace
     m.velocity = m.speed * corner * (1 - idle)
     if (idle > 0) {
       it.yaw += idle * Math.sin(t * 3.26 + m.offset) * (bird ? 0.26 : 0.41)

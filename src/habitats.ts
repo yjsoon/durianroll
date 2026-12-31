@@ -3,6 +3,7 @@ import { makeProp, type Item } from './items'
 import { motor, pathFor, patrol } from './motion'
 import { communityCats, villageDog, corgi, pigeon, mynah, rooster, hen } from './neighbours'
 import type { Art } from './art'
+import { stride } from './swarm/paw-steps/gait'
 
 // Paths follow surveys. Crowds and wildlife are simulated for the game.
 // See /map/HABITATS.txt for data sources and positioning rules.
@@ -148,7 +149,7 @@ export function corridor(c: number[], j: number, x: number, z: number) {
       pathFor([a, b], lane),
       speed,
       start,
-      t.s * (small ? 0.68 : pet ? 0.87 : pack === otters ? 0.57 : 0.78),
+      t.s * (small ? 0.68 : pet ? stride(k) : pack === otters ? 0.57 : 0.78),
       true,
     )
     if (!pet && pack !== otters) {

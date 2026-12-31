@@ -3,6 +3,7 @@ import { Art, white } from './art'
 import { corgi, hen, mynah, pigeon, rooster } from './neighbours'
 import { cityBird } from './swarm/birdwatch/birds'
 import { flightFeathers } from './swarm/hitchhikers/wing'
+import { paw } from './swarm/paw-steps/gait'
 
 // One metre in the model is one nominal item span. Right is +X and
 // +Z is the flank closest to the camera in the collection viewer.
@@ -120,10 +121,13 @@ export function pet(kind: number, phase?: number, riding = false) {
         z = side * 0.103,
         step = t + (fore * side > 0 ? Math.PI : 0)
       const paddle = riding && fore > 0
-      const stride = phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
+      // On the ground a planted paw stays put while the body passes over it.
+      const planted = phase !== undefined && !riding && paw(short, step)
+      const stride = planted ? planted[0] : phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
       const x = stride + (paddle ? 0.069 + 0.054 * sin(step) : 0)
-      const high =
-        phase === undefined
+      const high = planted
+        ? planted[1]
+        : phase === undefined
           ? 0
           : paddle
             ? 0.044 + 0.048 * cos(step) + 0.022 * sin(step)

@@ -1,13 +1,17 @@
 // How far a paw moves over the ground while it is down. Everything is read
 // from the game's own code: the baked meshes, the habitat packs, the patrol
-// and the frame the renderer would pick. Works on a patched or unpatched src.
+// and the frame the renderer would pick.
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { BufferGeometry } from 'three'
 import type { Item } from '../../../src/items'
+import { pet as currentPet } from '../../../src/wildlife'
+import { corridor as currentCorridor } from '../../../src/habitats'
+import { advance as currentAdvance } from '../../../src/motion'
+import { pawFrames } from '../../../src/swarm/paw-steps/gait'
 
 export type Source = {
   pet: (k: number, phase?: number, riding?: boolean) => BufferGeometry
@@ -42,6 +46,7 @@ export function measure({ pet, corridor, advance, frames }: Source, hz = 60, sec
   for (const k of Object.values(breeds)) {
     const still = pet(k).attributes.position
     const pads = padsOf(still)
+    if (pads.includes(-1) || new Set(pads).size !== 4) throw new Error('missing paw pads in standing pose')
     const n = frames(k)
     poses.set(
       k,
@@ -71,7 +76,8 @@ export function measure({ pet, corridor, advance, frames }: Source, hz = 60, sec
       const drift = legs.map((_, leg) => {
         const paw = (f: number) => cycle[((f % n) + n) % n][leg * 2]
         let first = 0
-        while (!down(paw(first)) || down(paw(first - 1))) first++
+        while (first < n && (!down(paw(first)) || down(paw(first - 1)))) first++
+        if (first === n) throw new Error('no complete stance in the gait')
         let last = first
         while (down(paw(last + 1))) last++
         const s = mine[0].s
@@ -119,32 +125,28 @@ export function measure({ pet, corridor, advance, frames }: Source, hz = 60, sec
   )
 }
 
-// The game with and without integrate.patch, whichever way the checkout is.
-// The other one is a scratch copy of src with the patch applied or reversed.
+// Use the integrated modules in place. For comparison, undo just the three
+// gait inputs in a separate copy. The original actor import hunk overlaps
+// the range-pets integration, and the old frame count is supplied below.
 export async function sources() {
   const repo = resolve(import.meta.dirname, '../../..')
-  const patched = readFileSync(join(repo, 'src/motion.ts'), 'utf8').includes('swarm/paw-steps')
-  async function load(base: string, after: boolean): Promise<Source> {
-    const file = (name: string) => import(pathToFileURL(join(base, 'src', name + '.ts')).href)
-    const [{ pet }, { corridor }, { advance }, { pawFrames }] = await Promise.all(
-      ['wildlife', 'habitats', 'motion', 'swarm/paw-steps/gait'].map(file),
-    )
-    return { pet, corridor, advance, frames: after ? pawFrames : () => 12 }
-  }
   const scratch = mkdtempSync(join(tmpdir(), 'paw-steps-'))
-  process.on('exit', () => rmSync(scratch, { recursive: true, force: true }))
-  cpSync(join(repo, 'src'), join(scratch, 'src'), { recursive: true })
-  cpSync(join(repo, 'package.json'), join(scratch, 'package.json'))
-  symlinkSync(join(repo, 'node_modules'), join(scratch, 'node_modules'))
-  let other: Source | undefined
   try {
+    cpSync(join(repo, 'src'), join(scratch, 'src'), { recursive: true })
+    cpSync(join(repo, 'package.json'), join(scratch, 'package.json'))
+    symlinkSync(join(repo, 'node_modules'), join(scratch, 'node_modules'))
     const patch = join(import.meta.dirname, 'integrate.patch')
-    execFileSync('git', ['apply', ...(patched ? ['-R'] : []), patch], { cwd: scratch, stdio: 'pipe' })
-    other = await load(scratch, !patched)
-  } catch (e) {
-    // Once merged, later edits may stop the patch reversing. The fix still tests.
-    if (!patched) throw e
+    execFileSync('git', ['apply', '--reverse', '--exclude=src/actors.ts', patch], {
+      cwd: scratch,
+      env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() },
+      stdio: 'inherit',
+    })
+    const file = (name: string) => import(pathToFileURL(join(scratch, 'src', name + '.ts')).href)
+    const [{ pet }, { corridor }, { advance }] = await Promise.all(['wildlife', 'habitats', 'motion'].map(file))
+    const before: Source = { pet, corridor, advance, frames: () => 12 }
+    const after: Source = { pet: currentPet, corridor: currentCorridor, advance: currentAdvance, frames: pawFrames }
+    return { before, after }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
   }
-  const here = await load(repo, patched)
-  return patched ? { before: other, after: here } : { before: here, after: other! }
 }

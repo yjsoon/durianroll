@@ -218,6 +218,8 @@
     "test-kopi-detail": "node --import tsx tools/swarm/kopi-detail/test.ts",
     "test-river-spray": "node --import tsx tools/swarm/river-spray/test.ts",
     "test-hawker-glass": "node --import tsx tools/swarm/hawker-glass/test.ts",
+    "test-paw-steps": "node --import tsx tools/swarm/paw-steps/test.ts",
+    "test-range-pets": "node --import tsx tools/swarm/range-pets/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

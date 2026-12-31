@@ -8,7 +8,7 @@ import { batteryBus, bodyVariant, singleDeck, roadVehicle, vehicleDimensions } f
 import { roadModel } from './vehicles'
 import { BusDoors, doorFraction } from './bus-body'
 import { Passengers } from './passengers'
-import { distantAnimal, dress, wardrobe, walkerPose } from './crowd'
+import { dress, wardrobe, walkerPose } from './crowd'
 import { bird } from './wildlife'
 import { isAnimal } from './neighbours'
 import { animal } from './animals'
@@ -23,6 +23,8 @@ import { crossesBox } from './geo'
 import type { Sightline } from './sightline'
 import { Headlamps, isNight, reach } from './swarm/headlamps'
 import { carriageway, onCarriageway } from './swarm/pavement'
+import { pawFrames } from './swarm/paw-steps/gait'
+import { rangeAnimal, rangePose } from './swarm/range-pets'
 export function floorAt(it: Item) {
   if (it.pavingY !== undefined) return it.pavingY
   if (it.motion?.highway) return it.motion.highway.y + 0.022
@@ -201,7 +203,7 @@ export class Actors {
         continue
       const simple = r > (it.k === 19 ? 69 : car ? it.s * 10 : pet ? 12 : 21)
       const choice = person ? wardrobe(it.id) : 0
-      const frames = person ? (simple ? 4 : 16) : it.k === sandCrab ? scuttleFrames : 12
+      const frames = person ? (simple ? 4 : 16) : it.k === sandCrab ? scuttleFrames : pawFrames(it.k)
       const flap = pet && !!it.lift && m.flight !== undefined
       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
       const lunch = !!m.lunch && !simple
@@ -209,7 +211,7 @@ export class Actors {
       const gesture = order && orderFrame(order, g.steady)
       const frame = lunch ? (m.velocity ? Math.round(m.phase / tau * 8) % 8 * 2 : 16)
         : peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
-      const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : 0
+      const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : pet && simple ? rangePose(it) : 0
       const single = it.k === 19 && it.route && singleDeck(it.route)
       const electric = single && batteryBus(it.route!)
       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
@@ -233,7 +235,7 @@ export class Actors {
                 : dress(orderPose(m.walk!, gesture), m.walk!, choice)
               : simple
                 ? pet
-                  ? distantAnimal(it.k)
+                  ? rangeAnimal(it.k, trim)
                   : smallModel(it.k)
                 : pet
                   ? peck
