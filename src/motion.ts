@@ -4,6 +4,7 @@ import { isDog, pawTravel } from './swarm/paw-steps/gait'
 import { counterClock } from './swarm/shop-chope'
 import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
 import { axlePosition } from './steering'
+import { flushCooldown, flutter, hopHeight } from './swarm/flush'
 import type { Pavements } from './pavements'
 import { lightLimit } from './wayfinding'
 import { clamp, smooth } from './geo'
@@ -85,7 +86,7 @@ export function advance(
   it: Item,
   t: number,
   dt: number,
-  player: { x: number; z: number; d: number; taken?: Set<string>; pavements?: Pavements },
+  player: { x: number; z: number; d: number; vx?: number; vz?: number; taken?: Set<string>; pavements?: Pavements },
 ) {
   const m = it.motion!,
     p = m.path,
@@ -108,28 +109,36 @@ export function advance(
       distance = m.speed * walkingClock(t + forage, cycle, run)
       if (bird) {
         const flier = it.k === pigeon || it.k === mynah
-        const duration = flier ? 0.88 : 0.51
         if (
           dt > 0 &&
-          (m.flight === undefined || t - m.flight > 7) &&
-          player.d < it.s * 4 &&
+          (m.flight === undefined || t - m.flight > flushCooldown) &&
+          player.d + 1e-7 < it.s * 4 &&
           Math.hypot(player.x - it.x, player.z - it.z) < (flier ? 1.74 : 1.29) + player.d * 0.55
         )
           m.flight = t
+        // Read the hop after a possible takeoff. A new full flight must
+        // not inherit the shorter duration of a bird's old hop.
+        const hop = flutter(it, t, dt, player)
+        const duration = hop?.duration ?? (flier ? 0.88 : 0.51)
         const since = t - (m.flight ?? -100)
         const flying = since >= 0 && since < duration
-        if (m.flight !== undefined && since >= 0 && since < 7) {
-          const escape =
-            m.speed * walkingClock(m.flight + forage, cycle, run) +
-            (flier ? 1.36 : 0.86) * smooth(0, duration, since)
+        if (!hop && m.flight !== undefined && since >= 0 && since < flushCooldown) {
+          // Slow fliers can cover less than 1.36 m during the cooldown.
+          // Land no farther than the seeded patrol can reach by its end,
+          // or resuming the walk would pull the bird backwards in one frame.
+          const start = m.speed * walkingClock(m.flight + forage, cycle, run)
+          const end = m.speed * walkingClock(m.flight + flushCooldown + forage, cycle, run)
+          const escape = start + Math.min(flier ? 1.36 : 0.86, end - start) * smooth(0, duration, since)
           if (escape > distance) {
+            // Ease into the peck and release the head turn before walking.
+            const rest = smooth(0, m.speed * 0.22, escape - distance)
+            idle = smooth(duration, duration + 0.22, since) * (idle + (1 - idle) * rest)
             distance = escape
-            idle = flying ? 0 : 1
           }
         }
         if (flying) {
           const f = since / duration
-          it.lift = (flier ? 0.79 : 0.244) * 4 * f * (1 - f)
+          it.lift = hop ? hopHeight(hop, since) : (flier ? 0.79 : 0.244) * 4 * f * (1 - f)
         } else it.lift = 0
         m.peck = idle * (0.5 + 0.5 * Math.cos((u - run) * 8.8 + m.offset * 2.212))
       }

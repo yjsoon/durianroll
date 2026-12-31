@@ -1,15 +1,13 @@
-// Run from the repository root with integrate.patch applied:
-// node --import tsx tools/swarm/flush/test.ts
-// Without the patch it prints the same roll and timing as a baseline, then fails.
+// Run the integrated game from the repository root with npm run test-flush.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { Game } from '../../../src/game'
+import { canTake, Game } from '../../../src/game'
+import type { Item } from '../../../src/items'
 import { corridor, type Habitat } from '../../../src/habitats'
 import { advance, tau } from '../../../src/motion'
 import { hen, isBird, mynah, pigeon, rooster } from '../../../src/neighbours'
 
-const patched = readFileSync('src/motion.ts', 'utf8').includes('./swarm/flush')
 const tiles: Record<string, Habitat> = JSON.parse(gunzipSync(readFileSync('public/map/habitats/0_0.bin')).toString())
 const { c } = tiles['-2_-1']
 const flock = (j: number) => corridor(c, j, -4096, -2048).filter((t) => isBird(t.k))
@@ -42,7 +40,7 @@ function roll(d: number) {
   return { d, peak: fixed(peak), air: fixed(air, 2), speed: fixed(speed, 2), caught: caught && fixed(caught), landed }
 }
 const rolls = [1.35, 1.36, 1.39].map(roll)
-console.log('Review roll at', id, patched ? '(patched)' : '(baseline)')
+console.log('Review roll at', id)
 console.table(rolls)
 
 // 2. Cost of one bird per physics step: catchable far and near, then too big to catch.
@@ -60,10 +58,10 @@ function cost(d: number, gap: number) {
 const best = (d: number, gap: number) => Math.min(...[0, 1, 2, 3, 4].map(() => cost(d, gap)))
 const ns = { far: best(3, 60), near: best(3, 3), small: best(0.7, 60) }
 console.log('advance() per bird, ns:', ns)
-assert(patched, 'apply tools/swarm/flush/integrate.patch first')
 
-// A full flush below catch size is untouched. At catch size the pigeon hops,
-// lands and is collected from the ground. The baseline prints the same times.
+// Below catch size the pigeon still makes the full-height escape. At catch
+// size it hops, lands and is collected at the original instant.
+assert.deepEqual(rolls.map(r => r.caught), [undefined, 2.378, 2.344])
 assert(rolls[0].peak === 0.79 && rolls[0].caught === undefined && rolls[0].air > 0.85)
 for (const r of rolls.slice(1)) {
   assert(r.peak > 0.08 && r.peak < 0.12 && r.air > 0.3 && r.air <= 0.37, 'no short hop at d = ' + r.d)
@@ -148,7 +146,7 @@ for (const [k, [j, n]] of sites) {
     assert(hop.air > 0.27 && hop.air < (flier ? 0.37 : 0.31) && hop.beat > 0.85 && hop.beat < 1.1)
     assert(hop.at! - hop.first - hop.air > 0.05, 'no time to settle')
     // A full flick dash that fires as the bird takes off, after a slow creep.
-    // The bird drops at once and is collected when it would have been anyway.
+    // Its descent shortens and the catch still occurs at the same instant.
     for (let o = -8; o <= 8; o++) {
       const run: Pass = { j, n, d, speed: pace(d) * 0.3, angle: 0.3, side: (o / 8) * (d * 0.65 + s), start: 20, dt: 1 / 90 }
       const after = pass(run, true, { speed: pace(d) * 3.7 })
@@ -199,6 +197,115 @@ for (const [gap, wanted] of [[0.63, true], [0.3, false]] as const) {
     if (bird.motion!.flight !== flushed) next ||= bird.motion!.flight!
   }
   assert(flushed === 20 && next - flushed > 7 && next - flushed < 7.1)
+}
+// 6. Returning to the seeded patrol must not pull a slow pigeon or myna
+// backwards at the seven-second boundary. Use every small flier in this
+// tile, triggering real takeoffs instead of assigning flight timestamps.
+const locals: Item[] = []
+for (let j = 0; j < c.length; j += 5) locals.push(...flock(j))
+const fliers = locals.filter(it => it.k === pigeon || it.k === mynah)
+assert.equal(fliers.length, 376)
+const arrivals = [0, 7, 20, 40]
+const fresh = (it: Item) => ({ ...it, motion: { ...it.motion! } })
+for (const hz of [20, 30, 60, 120]) {
+  const dt = 1 / hz
+  let maxStep = 0, jumps = 0, total = 0, travel = 0
+  for (const original of fliers) for (const start of arrivals) {
+    const bird = fresh(original), walker = fresh(original)
+    advance(bird, start, 0, away)
+    const launch = { x: bird.x, z: bird.z, d: 0.6 }
+    advance(bird, start, dt, launch)
+    assert.equal(bird.motion.flight, start)
+    advance(bird, start + 0.44, dt, away)
+    assert(Math.abs(bird.lift! - 0.79) < 1e-6)
+    advance(bird, start + 0.9, dt, away)
+    assert.equal(bird.lift, 0)
+    if (Math.hypot(bird.x - launch.x, bird.z - launch.z) >= 1.35) travel++
+    // All the way from touchdown to the handoff, limit travel to the
+    // walking speed plus 29 mm of lateral sway at 0.94 rad/s. Bound head
+    // turns as well, including those near a path reversal.
+    const limit = Math.hypot(bird.motion.speed, 0.029 * 0.94) * dt + 1e-8
+    for (let frame = Math.round(hz * 0.9) + 1; frame <= hz * 7; frame++) {
+      const { x, z, yaw } = bird
+      advance(bird, start + frame / hz, dt, away)
+      const step = Math.hypot(bird.x - x, bird.z - z)
+      const angle = bird.yaw - yaw
+      assert(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) < dt * 6, 'instant head turn after landing')
+      if (step > limit) jumps++
+      if (frame === hz * 7) maxStep = Math.max(maxStep, step)
+    }
+    advance(walker, start + 7, dt, away)
+    assert.deepEqual([bird.x, bird.z, bird.yaw, bird.motion.phase], [walker.x, walker.z, walker.yaw, walker.motion.phase])
+    total++
+  }
+  console.log('Flight handoffs', { hz, total, jumps, maxStepCm: fixed(maxStep * 100, 2) })
+  assert.equal(jumps, 0, 'bird jumped after landing')
+  assert(travel > total * 0.7, 'the flock stopped making full-length flights')
+}
+
+// 7. Flick at the top of a hop. The bird needs several short steps to
+// descend, without dropping from the crest or missing a ground pickup.
+for (const hz of [90, 120]) {
+  const dt = 1 / hz
+  let biggest = 0, landed = 0
+  for (const original of locals) {
+    const bird = fresh(original), walker = fresh(original)
+    const d = 4 * bird.s
+    const speed = pace(d)
+    g.taken.clear()
+    g.d = d
+    g.vx = speed * 0.3
+    g.vz = 0
+    advance(bird, 20, 0, away)
+    g.x = bird.x - d * 0.65 - bird.r - 0.2 - (g.vx + 1) * (2 * dt + 0.39)
+    g.z = bird.z
+    let steps = 0
+    for (let i = 0; i * dt < 0.7; i++) {
+      if (i * dt >= 0.165) g.vx = speed * 3.7
+      const last = bird.lift!
+      advance(bird, 20 + i * dt, dt, g)
+      advance(walker, 20 + i * dt, dt, away)
+      assert(bird.x === walker.x && bird.z === walker.z && bird.yaw === walker.yaw)
+      if (i === 1) assert(bird.lift! > 0)
+      if (bird.lift! < last) steps++
+      biggest = Math.max(biggest, last - bird.lift!)
+      g.x += g.vx * dt
+      const groundContact = Math.hypot(walker.x - g.x, walker.z - g.z) <= g.reach(walker)
+      g.contact(bird)
+      assert.equal(g.taken.has(bird.id), groundContact)
+      if (groundContact) {
+        assert.equal(bird.lift, 0)
+        assert(steps >= 2, 'the bird dropped to the pavement in one frame')
+        landed++
+        break
+      }
+    }
+  }
+  assert.equal(landed, locals.length)
+  assert(biggest < 3.25 * dt, 'abrupt descent during a flick')
+  console.log('Crest dashes', { hz, landed, maxStepCm: fixed(biggest * 100, 2) })
+}
+
+// 8. The pickup tolerance also decides whether a full flight is allowed.
+for (const [kind, [j, n]] of sites) {
+  for (const delta of [-2e-7, -5e-8, 0]) {
+    const b = flock(j)[n], d = b.s * 4 + delta
+    advance(b, 20, 0, away)
+    advance(b, 20, 1 / 90, { x: b.x, z: b.z, d })
+    assert.equal(b.motion!.flight === undefined, canTake(d, b.s), 'threshold for ' + kind)
+  }
+}
+// A smaller roll returning after the hop cooldown can still start a
+// full flight. Retained motion objects must not reuse stale hop durations.
+{
+  const bird = flock(reviewed)[0]
+  advance(bird, 20, 0, away)
+  advance(bird, 20, 1 / 90, { x: bird.x + 1.4 * 0.65 + bird.r + 0.63, z: bird.z, d: 1.4 })
+  advance(bird, 20.18, 1 / 90, away)
+  assert(bird.lift! > 0 && bird.lift! < 0.12)
+  advance(bird, 28, 1 / 90, { x: bird.x, z: bird.z, d: 0.6 })
+  advance(bird, 28.44, 1 / 90, away)
+  assert(Math.abs(bird.lift! - 0.79) < 1e-6)
 }
 Math.random = random
 console.log('Flush passed')
