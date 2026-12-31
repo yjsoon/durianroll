@@ -1,0 +1,131 @@
+diff --git a/src/game.ts b/src/game.ts
+index 7d67e49..91163b9 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -2,6 +2,7 @@ import { walkingLimit, type RowHouses } from './rows'
+ import type { CableRide } from './cable-ride'
+ import { CableTraffic, gondola, touchesCabin } from './ropeway'
+ import { Shunt } from './shunt'
++import { Meal } from './swarm/chope-chain/order'
+ import { Delivery } from './spill'
+ import { Flick } from './flick'
+ import { Shore } from './water'
+@@ -238,6 +239,7 @@ export class Game {
+     return !this.carriage || !separated(this.carriage)
+   }
+   readonly delivery = new Delivery()
++  readonly meal = new Meal()
+   readonly shunt = new Shunt()
+   readonly flick = new Flick()
+   readonly traction = new Traction()
+@@ -712,6 +714,7 @@ export class Game {
+     if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
+     if (t.toss?.drink) this.delivery.catchDrink(this, t)
+     this.taken.add(t.id)
++    if (t.indoor) this.meal.pick(t.id)
+     this.walk?.pick(this, t)
+     this.count++
+     if (this.flick.running) this.flick.collect(this, t)
+@@ -1274,8 +1277,10 @@ export class Game {
+           continue
+         if ((!highway || t.motion?.highway) && this.reachable(t)) this.contact(t)
+       }
+-    if (hall) this.constrainHall()
+-    else {
++    if (hall) {
++      this.constrainHall()
++      this.meal.pass(this)
++    } else {
+       this.onDeck = false
+       if (!highway) {
+         this.streets()
+diff --git a/src/hall.ts b/src/hall.ts
+index 3ed3f99..19f08de 100644
+--- a/src/hall.ts
++++ b/src/hall.ts
+@@ -1,4 +1,5 @@
+ import { MarketBoards } from './market-boards'
++import { Markers } from './swarm/chope-chain/markers'
+ import { menus } from './menus'
+ import { marketWings, sengPoh } from './market-wings'
+ import * as T from 'three'
+@@ -474,11 +475,13 @@ export class Hall {
+       }
+     }
+   }
++  private order?: Markers
+   cover(g: Game, cam: T.Vector3) {
+     if (!this.root.visible) return
+     if (g.indoors) this.boards.prepare()
+     const eye = hallLocal(cam.x, cam.z),
+       p = hallLocal(g.x, g.z)
++    if (g.meal.rack && !this.cutaway) (this.order ??= new Markers(this.root)).show(g, eye)
+     const h = cam.y - deck,
+       y = hallFloor(p.u) - deck + g.d * 0.52
+     const du = eye.u - p.u,
+diff --git a/src/hud.ts b/src/hud.ts
+index 629167a..4949302 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -13,6 +13,7 @@ import { cruiseControl, joinRoad, takeExit, continuation } from './road-level'
+ import { roadLink } from './road-directory'
+ import { clearViewpoint, rollLink } from './location'
+ import { meter } from './combo'
++import { orderStrip } from './swarm/chope-chain/strip'
+ import { singleDeck } from './fleet'
+ import { cargoManifest } from './port-run'
+ import { harbourTypes } from './harbour'
+@@ -114,6 +115,7 @@ export function setup() {
+  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span><span class="pad">Left stick to roll · A to boost · Hold X to flick</span></div>
+  <div id="toasts" role="status"></div>
++ <div id="chope" hidden role="status"></div>
+  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
+  <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
+  <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
+@@ -576,6 +578,7 @@ export class Hud {
+     el('hud').classList.toggle('closeup', closeup || g.won)
+     el('tips').hidden = g.elapsed > 0.25 || g.sea || g.count > 0
+     el('pickup').hidden = this.ticker.until <= g.elapsed
++    if (g.meal.rack) orderStrip(g, el('chope'), this.showRoute)
+     el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
+     if (g.trial) {
+       el('timer').textContent =
+diff --git a/src/main.ts b/src/main.ts
+index 6cc1b4d..560a99b 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -318,6 +318,7 @@ async function launch() {
+         trail: game.trail.strokes,
+         bestChain: game.bestChain,
+         points: game.points,
++        trayReturned: game.meal.returned || undefined,
+         kopiLeft: game.kopiLeft,
+         roof: game.roof,
+         x,
+@@ -588,6 +589,7 @@ async function launch() {
+       }
+     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
+   }
++  if (!watching && !game.spotting && !game.outing && !game.trial && !view.kopi) game.meal.open(game)
+   if (game.indoors && !game.cableRide) map.hall.boards.prepare()
+   if (game.cableRide) hud.notify(game.cableRide.intro)
+   else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')
+diff --git a/src/saves.ts b/src/saves.ts
+index a262fd2..6864286 100644
+--- a/src/saves.ts
++++ b/src/saves.ts
+@@ -1,4 +1,5 @@
+ import { keepsake } from './districts'
++import { Meal } from './swarm/chope-chain/order'
+ import { erp } from './erp'
+ import { overhead, overpasses } from './wayfinding'
+ import type { Game, Item } from './game'
+@@ -214,6 +215,7 @@ export function readRoll(slot: string, g: Game) {
+       (s.quick === undefined && saves.getItem('sgPace') === 'quick'),
+     trail,
+     finds,
++    meal: new Meal(s.trayReturned === true),
+     points: Number.isSafeInteger(s.points) ? Math.max(0, s.points) : 0,
+     kopiEnd:
+       s.onDeck === true && Number.isFinite(s.kopiLeft) ? s.elapsed + Math.max(0, Math.min(6, s.kopiLeft)) : 0,
