@@ -37,16 +37,22 @@ const tripCases: Record<string, string> = {
   'container-port': 'container-port',
   supertrees: 'supertrees',
   'trick-lines': 'trick-lines',
+  'kallang-wave': 'kallang-wave',
   'little-india': 'little-india',
   'kopi-lab': 'kopi-lab',
   'junction-rally': 'junction-rally',
   soundwalk: 'soundwalk',
+  'southern-ferry': 'southern-ferry',
+  'mandai-wings': 'mandai-wings',
 }
 const solo: Record<string, { root: string; pause: string; resume: string; url?: string }> = {
+  'southern-ferry': { root: 'ferry', pause: '#sf-pause', resume: '#sf-resume', url: 'shore.json' },
+  'mandai-wings': { root: 'mandai', pause: '.pause', resume: '.resume' },
   skyville: { root: 'skyville', pause: '.actions button:last-child', resume: '.resume', url: 'dawson.json' },
   seletar: { root: 'seletar', pause: '.pause', resume: '.go' },
   'container-port': { root: 'port', pause: '#pt-pause', resume: '#pt-resume', url: 'quay.json' },
   supertrees: { root: 'grove', pause: '#sg-pause', resume: '#sg-resume', url: 'paths.json' },
+  'kallang-wave': { root: 'kallang', pause: '.pause', resume: '.resume' },
 }
 const specials: Record<string, string> = {
   'little-india': 'tekka',
@@ -593,12 +599,47 @@ if (custom || specials[mode]) {
   if (!production) {
     assert(game?.outing && !game.countdown && !game.trial, 'clock or trial leaked into ' + mode)
     assert(!game.won)
-    if (mode === 'seletar') {
+    if (mode === 'southern-ferry') {
+      assert.match(status(), /1\/3/)
+      assert(game.book.has('Picnic basket'))
+      key('keydown', 'KeyW')
+      key('keydown', 'ShiftLeft')
+      await step(198, 100)
+      assert(!$('sf-beach').hidden, 'offer the sandbar on reaching Lazarus')
+      key('keydown', 'KeyF')
+      key('keyup', 'KeyF')
+      await step(96, 100)
+      assert.match(status(), /Race across/)
+      await step(45, 100)
+      assert.equal(data.get('sgTrip/southern-ferry'), '1')
+      key('keyup', 'KeyW')
+      key('keyup', 'ShiftLeft')
+    } else if (mode === 'seletar') {
       await step(135)
       assert.match(status(), /1\/3 spotted/)
     } else if (mode === 'skyville') {
       await step(60)
       assert.notEqual(status(), before)
+    } else if (mode === 'kallang-wave') {
+      assert(game.count > 0 && game.z < 89, 'roll through the CC6 entrance')
+      panel.querySelector('nav button').click()
+      assert.equal(data.get('sgSound'), 'off')
+      pause.click()
+      panel.querySelector('.steady').click()
+      assert(game.steady)
+      panel.querySelector('.resume').click()
+      key('keydown', 'ShiftLeft')
+      key('keydown', 'KeyW')
+      for (let i = 0; i < 440 && !status().includes('Catch the return'); i++) await step(1, 1000 / 12)
+      assert.match(status(), /Catch the return/)
+      key('keyup', 'KeyW')
+      key('keydown', 'KeyS')
+      for (let i = 0; i < 200 && game.z < 68; i++) await step(1, 1000 / 12)
+      assert(!data.has('sgTrip/kallang-wave'))
+      key('keyup', 'KeyS')
+      key('keydown', 'KeyA')
+      await step(420, 1000 / 12)
+      assert.equal(data.get('sgTrip/kallang-wave'), '1')
     } else if (mode === 'soundwalk') {
       assert(game.soundwalk && game.indoors)
       assert.match(status(), /Soundwalk [01]\/5/)

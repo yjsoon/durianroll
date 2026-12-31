@@ -221,8 +221,9 @@ export class View {
     )
     if (game.ghost?.shell) this.scene.add(game.ghost.shell)
     this.resize()
-    window.addEventListener('resize', () => this.resize())
+    window.addEventListener('resize', this.onResize)
   }
+  readonly onResize = () => this.resize()
   private baseFov = 62
   private boostFov = 0
   resize() {
@@ -290,7 +291,7 @@ export class View {
         isAir(t) ||
         t.k === -3
     if (t.k === -1) this.map.removeBuilding(t.idx!)
-    if (t.k >= 0 && !t.motion) this.map.propsDirty = true
+    if (this.map && t.k >= 0 && !t.motion) this.map.propsDirty = true
     if (!restoring) {
       if (t.indoor && g.d < 3.43) this.drinks.burst(g, t)
       this.wake?.scoop(g, t)

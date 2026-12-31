@@ -58,6 +58,12 @@ export const trips = [
     area: 'Padang · Saint Andrew’s Road',
   },
   {
+    id: 'kallang-wave',
+    title: 'Start the Kallang Wave',
+    caption: 'Boost across three lines, score and roll a victory lap.',
+    area: 'CC6 · National Stadium',
+  },
+  {
     id: 'kopi-lab',
     title: 'Kopi Lab',
     caption: 'Serve three iced drinks. Stay for a round of hot kopi.',
@@ -74,6 +80,18 @@ export const trips = [
     title: 'Soundwalk',
     caption: 'Follow five sounds from the stalls to bus 33, even on mute.',
     area: 'Tiong Bahru',
+  },
+  {
+    id: 'southern-ferry',
+    title: 'Last ferry to Lazarus',
+    caption: 'Catch the ferry and pack a picnic before the tide turns.',
+    area: 'Marina South Pier · St John’s',
+  },
+  {
+    id: 'mandai-wings',
+    title: 'Feathers over Mandai',
+    caption: 'Spot three birds and ride a gust above the canopy.',
+    area: 'Bird Paradise',
   },
 ] as const
 export type DayTrip = (typeof trips)[number]['id']

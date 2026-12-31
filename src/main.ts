@@ -30,11 +30,14 @@ setup()
 async function launch() {
   const options = new URLSearchParams(location.search)
   const visitor = options.get('trip') ?? (options.get('tricks') === '1' ? 'trick-lines' : null)
+  if (visitor === 'mandai-wings') return (await import('./swarm/mandai-wings')).launch()
   if (visitor === 'supertrees') return (await import('./swarm/supertrees')).launchGrove()
   if (visitor === 'skyville') return (await import('./swarm/skyville')).launch()
   if (visitor === 'container-port') return (await import('./swarm/container-port')).launchPort()
   if (visitor === 'seletar') return (await import('./swarm/seletar')).launchSeletar()
   if (visitor === 'river-run') return (await import('./swarm/river-run')).launchRiver()
+  if (visitor === 'kallang-wave') return (await import('./swarm/kallang-wave')).launch()
+  if (visitor === 'southern-ferry') return (await import('./swarm/southern-ferry')).launchFerry()
   const game = new Game()
   // A standalone interior runs before the outdoor map starts. On departure
   // the same player, renderer and rolling cargo continue at the airport.

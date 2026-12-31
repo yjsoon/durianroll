@@ -249,7 +249,7 @@ export class Volley {
         if (this.scored && this.time > this.returnAt) this.backspin()
         else if (
           !this.scored &&
-          this.self &&
+          (this.self || g.play.returnMisses) &&
           (this.time > 2.2 || (!this.target && dist > 16) || this.passed)
         ) {
           this.backspin()
@@ -257,6 +257,7 @@ export class Volley {
         } else if (
           !this.scored &&
           !this.self &&
+          !g.play.returnMisses &&
           ((this.time > 2.65 && !item.lift) ||
             (dist > (this.basket ? 18 : 29) && !item.lift) ||
             (this.floor && Math.hypot(this.vx, this.vz) < 0.2))
@@ -277,6 +278,7 @@ export class Volley {
 
 export type Whistle = 'kick' | 'rim' | 'bounce' | 'goal'
 export class Play {
+  returnMisses = false
   readonly balls: Item[] = []
   readonly frames: Item[] = []
   readonly moving = new Map<string, Volley>()
