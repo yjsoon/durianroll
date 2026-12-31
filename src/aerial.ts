@@ -6,7 +6,7 @@ import { smooth } from './geo'
 import { Peel } from './swarm/peel-island/peel'
 import { routes } from './swarm/peel-island/routes'
 import { coarseFrom, fineShare } from './swarm/scale-bridge'
-import { Survey, lean, reserve, room } from './swarm/light-load'
+import { Survey, lean, limit, reserve, room } from './swarm/light-load'
 
 type Grove = [number, number, number, number, number, number]
 export type Forest = { canopy: Grove[]; street: Grove[]; coast: Record<string, number[]> }
@@ -103,8 +103,99 @@ function instance(
   if (c !== undefined) mesh.setColorAt(mesh.count, tone(c))
   mesh.count++
 }
+
+// A strait view can submit 75,000 instances of just 2–10 triangles each.
+// Draw 64 neighbours per WebGL instance. Keep the original slot order,
+// geometry and lighting, including the transparent shadows. Lite and the
+// pickup ledger still use the individual matrices.
+function groupInstances(source: T.InstancedMesh, root: T.Group) {
+  const size = 64, geo = new T.InstancedBufferGeometry()
+  const vertices = source.geometry.attributes.position.count
+  for (const [name, attr] of Object.entries(source.geometry.attributes)) {
+    const data = new Float32Array(size * attr.array.length)
+    for (let i = 0; i < size; i++) data.set(attr.array, i * attr.array.length)
+    geo.setAttribute(name, new T.BufferAttribute(data, attr.itemSize))
+  }
+  const indices = source.geometry.index?.array
+  if (indices) {
+    const all: number[] = []
+    for (let i = 0; i < size; i++) for (const index of indices) all.push(i * vertices + index)
+    geo.setIndex(all)
+  }
+  // Each row holds 256 slots. The unused end of the final group has w=0.
+  const height = Math.ceil(limit(source) / 256)
+  const data = new Float32Array(256 * height * 12)
+  const atlas = new T.DataTexture(data, 768, height, T.RGBAFormat, T.FloatType)
+  const material = (source.material as T.Material).clone()
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.survey = { value: atlas }
+    shader.vertexShader = `uniform highp sampler2D survey;\n` + shader.vertexShader.replace(
+      'void main() {', `void main() {
+      int slot = gl_InstanceID * ${size} + gl_VertexID / ${vertices};
+      ivec2 uvSlot = ivec2((slot % 256) * 3, slot / 256);
+      vec4 axes = texelFetch(survey, uvSlot, 0);
+      vec4 origin = texelFetch(survey, uvSlot + ivec2(1,0), 0);
+      vec4 tint = texelFetch(survey, uvSlot + ivec2(2,0), 0);
+      if (origin.w == 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
+      mat4 instanceMatrix = mat4(vec4(axes.x,0.,axes.y,0.), vec4(0.,tint.w,0.,0.),
+                                 vec4(axes.z,0.,axes.w,0.), origin);
+      vec3 instanceColor = tint.rgb;
+      #define USE_INSTANCING
+      #ifdef USE_COLOR
+        #define USE_INSTANCING_COLOR
+      #endif
+    `)
+  }
+  const mesh = new T.Mesh(geo, material)
+  mesh.frustumCulled = false
+  root.add(mesh)
+  let version = -1, count = 0, previous: T.InstancedBufferAttribute | undefined
+  return (enabled: boolean) => {
+    mesh.visible = enabled && source.count > 0
+    source.visible = !enabled && source.count > 0
+    if (!mesh.visible) return
+    mesh.scale.copy(source.scale)
+    material.opacity = (source.material as T.Material).opacity
+    const matrix = source.instanceMatrix, color = source.instanceColor?.array
+    // Removing the last slot doesn't dirty any remaining matrix.
+    if (previous === matrix && version === matrix.version && count === source.count) return
+    previous = matrix
+    version = matrix.version
+    count = source.count
+    geo.instanceCount = Math.ceil(count / size)
+    const m = matrix.array
+    for (let i = 0, j = 0, k = 0; i < count; i++, j += 16, k += 12) {
+      data[k] = m[j]
+      data[k + 1] = m[j + 2]
+      data[k + 2] = m[j + 8]
+      data[k + 3] = m[j + 10]
+      data[k + 4] = m[j + 12]
+      data[k + 5] = m[j + 13]
+      data[k + 6] = m[j + 14]
+      data[k + 7] = 1
+      if (color) {
+        data[k + 8] = color[i * 3]
+        data[k + 9] = color[i * 3 + 1]
+        data[k + 10] = color[i * 3 + 2]
+      }
+      data[k + 11] = m[j + 5]
+    }
+    data.fill(0, count * 12, geo.instanceCount * size * 12)
+    atlas.needsUpdate = true
+  }
+}
 export class AerialCity {
   root = new T.Group()
+  private canopy?: (enabled: boolean) => void
+  private buildings?: ((enabled: boolean) => void)[]
+  select(webgl: boolean) {
+    const enabled = webgl && this.root.visible
+    if (enabled && this.trees.count > 4096) this.canopy ??= groupInstances(this.trees, this.root)
+    this.canopy?.(enabled)
+    if (enabled && this.game.sea)
+      this.buildings ??= [this.shade, this.blocks].map((m) => groupInstances(m, this.root))
+    if (this.buildings) for (const show of this.buildings) show(enabled && this.game.sea)
+  }
   private peel?: Peel
   private roads?: T.Mesh
   coast: Uint8Array
