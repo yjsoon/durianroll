@@ -1,5 +1,5 @@
 import { Art, white, cream } from './art'
-import { mulberry } from './geo'
+import { mulberry, area, type Pt } from './geo'
 
 const digits: Record<string, string> = {
   '0': '123567',
@@ -34,6 +34,33 @@ export const walkUp = (x: number, z: number, h: number, kind: string) =>
   z > -160 &&
   z < 369 &&
   (kind.startsWith('hdb') || kind === 'condo')
+// Camera-only stairwell projections. The entrance wall stands nearly
+// 90 cm outside the surveyed footprint. Cache against the streamed ring
+// so unloading the block also releases this small set of extra edges.
+const stairAt = 0.247
+export const walkUpStairs = new WeakMap<Pt[], Pt[][]>()
+export function registerWalkUp(wall: Pt[]) {
+  const face = area(wall) < 0 ? 1 : -1
+  const stairs: Pt[][] = []
+  for (let i = 0; i < wall.length; i++) {
+    const [x, z] = wall[i],
+      [bx, bz] = wall[(i + 1) % wall.length],
+      length = Math.hypot(bx - x, bz - z)
+    if (length < 20) continue
+    const c = (bx - x) / length,
+      s = (z - bz) / length
+    for (const sign of [-1, 1]) {
+      const at = length * (0.5 + stairAt * sign)
+      const corner = (along: number, across: number): Pt => [
+        x + (at + along) * c + face * s * across,
+        z - (at + along) * s + face * c * across,
+      ]
+      stairs.push([corner(-1.4, 0), corner(1.4, 0), corner(1.4, 1.06), corner(-1.4, 1.06)])
+    }
+  }
+  if (stairs.length) walkUpStairs.set(wall, stairs)
+}
+
 // Give the low-rise estate its own treatment. The surveyed footprints and
 // heights remain unchanged. Fine details represent the neighbourhood style.
 export function frontage(
@@ -68,7 +95,7 @@ export function frontage(
     add(0x66aaa0, 0, h + 0.462, 0.023, width + 0.26, 0.135, 0.389)
     if (width >= 20) {
       for (const sign of [-1, 1]) {
-        const u = width * 0.247 * sign
+        const u = width * stairAt * sign
         add(0xeee4cc, u, h * 0.501, 0.379, 2.61, h + 0.427, 0.871)
         add(white, u, h + 0.42, 0.477, 3, 0.283, 1.33)
         add(0x385860, u, 1.27, 0.851, 2.25, 2.565, 0.077)
@@ -84,7 +111,7 @@ export function frontage(
       for (let i = 0; i < 10; i++) {
         const u = (rng() - 0.5) * (width - 3.6),
           f = 1 + Math.floor(rng() * (floors - 1))
-        if (Math.abs(Math.abs(u) - width * 0.247) < 3) continue
+        if (Math.abs(Math.abs(u) - width * stairAt) < 3) continue
         const y = f * step + 1.087
         if (i % 2) {
           add(0x667e80, u, y, 0.632, 2.824, 0.057, 0.067)

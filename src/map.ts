@@ -47,7 +47,7 @@ import { Roofline } from './roofline'
 import { RoofData, type RoofRecord } from './roof-data'
 import { skylineBatch } from './skyline'
 import { addBlockPlate } from './block-plate'
-import { frontage, walkUp, windows, expo } from './frontage'
+import { frontage, registerWalkUp, walkUp, windows, expo } from './frontage'
 import { streamlineBlock, streamlineTrim } from './tiong-bahru'
 import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
@@ -760,7 +760,9 @@ export class IslandMap {
     this.game.passages.add(c.r, key)
     for (const [h, f, n, r, i] of c.b) {
       if (this.game.omitted.has(i) || cbd.has(i)) continue
-      this.game.footprints.set(i, ring(r))
+      const wall = ring(r)
+      this.game.footprints.set(i, wall)
+      if (walkUp(this.game.sky[i][0], this.game.sky[i][1], h, f) && !streamlineBlock(i)) registerWalkUp(wall)
       this.game.names.set(
         i,
         malls.get(i)?.name ||

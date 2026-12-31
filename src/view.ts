@@ -542,9 +542,7 @@ export class View {
     this.sparks.update(dt, d)
     this.coffee.update(g, d, ground)
     if (g.indoors || this.drinks.root.visible) this.drinks.update(g)
-    const cam = this.camera,
-      s = Math.sin(yaw),
-      c = Math.cos(yaw)
+    const cam = this.camera
     const scale = clamp(Math.log2(d / 0.6) / 8, 0, 1)
     const portrait = clamp((0.8 - cam.aspect) * 3, 0, 1)
     let pitch =
@@ -580,6 +578,9 @@ export class View {
     const { radius, lift: autoRise } = route
       ? { radius: desired, lift: 0 }
       : this.boom.measure(g, d, desired, pitch, this.crest, dt, portrait)
+    const look = route ? yaw : yaw + this.boom.shoulder
+    const s = Math.sin(look),
+      c = Math.cos(look)
     // Tiny gaps between the piers would otherwise send the lens up
     // and down with every bay, obscuring what is on the pavement.
     const arcade = g.underLink ?? (!g.moving ? g.arcadeAt(g.x, g.z, g.d) : undefined)
@@ -913,6 +914,7 @@ export class View {
     this.map.cover(cam.position, this.shell.position, d, cut)
     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
     this.map.rows.select(cam, shadows)
+    this.map.actors.sightline = this.sightline
     this.map.actors.update(g, cam.position, this.crest, cam)
     // Setting the drawing buffer size clears its contents. Commit any change
     // immediately before the next render so a slow tablet never shows a blank frame.

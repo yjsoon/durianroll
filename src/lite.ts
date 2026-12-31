@@ -261,7 +261,9 @@ export class LiteRenderer {
       lit = !!material.isMeshLambertMaterial || toon,
       cf = a.color?.normalized ? 1 / 255 : 1
     const len = Math.min(g.drawRange.count, idx ? idx.length : P.length / 3)
-    const near = this.near
+    // Approximate the WebGL vehicle lens dissolve with a near clip.
+    // Preserve the visible side of a bus when its mirror passes the eye.
+    const near = material.userData.coverage ? Math.max(0.255, this.near) : this.near
     for (let i = 0; i < len; i += 3) {
       const j = (idx ? idx[i] : i) * 3,
         k = (idx ? idx[i + 1] : i + 1) * 3,

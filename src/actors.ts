@@ -19,6 +19,7 @@ import type { Game } from './game'
 import { tileLevel } from './rows'
 import type { Item } from './items'
 import { crossesBox } from './geo'
+import type { Sightline } from './sightline'
 export function floorAt(it: Item) {
   if (it.pavingY !== undefined) return it.pavingY
   if (it.motion?.highway) return it.motion.highway.y + 0.022
@@ -59,13 +60,13 @@ export function vehicleBlocksView(it: Item, x: number, z: number, d: number, flo
 }
 // Geometry is baked once per pose. The simulation retains the same item
 // across map refreshes and picking, including the yaw on a bend.
-// Dissolve only at a clipped route boundary. The per-instance channel
-// controls coverage, never the model matrix or the contact dimensions.
-// A screen-space screen door keeps opaque depth and a single car draw.
+// Retain the full vehicle shape at a route boundary or as a wing mirror
+// brushes the lens. Only the fragments very close to the eye dissolve.
+// Instances retain their contact dimensions, opaque depth and shared draw.
 function vehicleInk() {
   const material = mat.clone()
   material.userData.coverage = true
-  material.customProgramCacheKey = () => 'vehicleCoverage-v1'
+  material.customProgramCacheKey = () => 'vehicleCoverage-v2'
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying float coverage;\n' +
@@ -87,7 +88,8 @@ function vehicleInk() {
         '#include <clipping_planes_fragment>',
         `
       #include <clipping_planes_fragment>
-      if(coverage<0.999 && coverage<fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))))) discard;
+      float ink = coverage * smoothstep(.11,.4,vViewPosition.z);
+      if(ink<0.999 && (ink==0.0 || ink<fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715)))))) discard;
     `,
       )
   }
@@ -98,6 +100,7 @@ const tint = new T.Color()
 export class Actors {
   root = new T.Group()
   private wildlife = new WildlifeArt(this.root)
+  sightline?: Sightline
   passengers = new Passengers()
   doors = new BusDoors()
   groups = new Map<string, T.InstancedMesh>()
@@ -119,6 +122,7 @@ export class Actors {
   }
   update(g: Game, cam: T.Vector3, floor = g.roof, lens?: T.PerspectiveCamera) {
     this.doors.begin()
+    this.sightline?.use(this.doors.mesh)
     for (const o of this.active) {
       o.visible = false
       o.count = 0
@@ -167,7 +171,9 @@ export class Actors {
       if (r > (car ? Math.max(155, g.d * 5) : indoors ? 23 : 43)) continue
       const behind = rx * cx + rz * cz,
         offset = Math.abs(rx * cz - rz * cx)
-      if (behind > len + (car ? it.s : 2)) continue
+      // A steep pitch can still show a vehicle past the lens in plan.
+      // Use the real projection for all four edges of the frame.
+      if (!car && behind > len + 2) continue
       if (cull && !pet && r > (car ? 2 * it.s : 5)) {
         const y = m.highway?.y ?? 0
         this.bounds.center.set(it.x, y + (it.k === 19 ? 2 : 1), it.z)
@@ -176,7 +182,9 @@ export class Actors {
       }
       if (person && Math.hypot(rx - dx, rz - dz) < 1.58) continue
       if (car) {
-        if (vehicleBlocksView(it, g.x, g.z, g.d, floor, cam)) continue
+        // A passing bus may fill half a frame before a single corner
+        // brushes this line. Clip the obstructing fragments instead.
+        if (!this.sightline && vehicleBlocksView(it, g.x, g.z, g.d, floor, cam)) continue
       } else if (
         behind > 0 &&
         behind < len + 0.46 &&
@@ -224,6 +232,7 @@ export class Actors {
                     ? bus(it.route, it.dest!, atStop)
                     : model(it.k)
         mesh = new T.InstancedMesh(geo, car ? vehicles : mat, car && !it.route ? 16 : 4)
+        if (car) this.sightline?.use(mesh)
         mesh.castShadow = !simple
         mesh.receiveShadow = true
         mesh.frustumCulled = false
