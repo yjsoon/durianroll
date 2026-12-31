@@ -1,0 +1,21 @@
+diff --git a/src/view.ts b/src/view.ts
+index 9a7f967..b84c2b0 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -28,6 +28,7 @@ import { roadModel } from './vehicles'
+ import { passengerCar, bodyVariant } from './fleet'
+ import { Boom, streetPitch } from './boom'
+ import { Sightline } from './sightline'
++import { closeFocus } from './swarm/close-focus'
+ import { tradeWinds } from './tropics'
+ import { drift } from './swarm/cloud-parade'
+ import { parkSticker } from './park-canopy'
+@@ -766,6 +767,8 @@ export class View {
+     this.map.merlion?.fountain?.cover(this.sightline)
+     this.sightline.use(this.map.roofline.mesh)
+     for (const frame of this.map.openFrames) this.sightline.use(frame)
++    // Dining tables and the hanging name board, while in the food centre.
++    closeFocus(this.sightline, this.map, g.indoors)
+     for (const { mesh } of this.map.shopLife.built.values()) this.sightline.use(mesh)
+     if (cut) {
+       this.map.shopfronts?.cover(this.sightline)
