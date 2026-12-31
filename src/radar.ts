@@ -199,7 +199,7 @@ export class RadarBase {
         for (const [, , , line, i] of chunk.b) {
           if (!g.taken.buildings[i] && !g.omitted.has(i) && path(line, '#eed9b3')) this.buildings.push(i)
         }
-        for (const [b, , line] of chunk.r) path(line, '#fffbea', Math.max(b, 2))
+        for (const road of chunk.r) path(road[2], road.foot ? '#f0ce9e' : '#fffbea', Math.max(road[0], 2))
       }
       if (g.express && !g.sea) drawExpressways(p, path, g.express, w / (2 * r), undefined, true)
       const outline = market && g.special.find((site) => site.id === 'market')?.points

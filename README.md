@@ -248,6 +248,8 @@ Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprin
 
 The [Merlion sculpture](public/map/MARINA.txt) is a 74 kB optional near view. A second model covers slow loads, distant views and the rolling pile. The cub, walkers, birds, flower boxes, shade trees and souvenirs at Merlion Park are an interpretation of the site. The deck follows the waterline in the game.
 
+The [walkway index](public/map/MARINA.txt) restores pedestrian surfaces on 505 segments. The game keeps the 16 six-metre streets used by vehicles separate from the 477 pedestrian ways of the same width. Swim beneath Cavenagh, Jubilee and Helix bridges to see the wake under the decks.
+
 The [park canopy](public/map/PARK-CANOPY.txt) adds 32,010 collectible trees and 17,697 patches of grass and flowers. Tree positions and heights are estimated, and species are illustrative. Try the dog walk in Bishan for the yellow flame and pink trumpet tree. Look for coconut palms and casuarinas on the coast.
 
 The [park directory](public/map/PARKS.txt) uses NParks paths and park boundaries with permanent URA park parcels. The HUD identifies 77 named parks and reserves from these sources. You can launch a roll in 73. A more specific forest path such as Venus Loop takes priority over a park name.
@@ -365,6 +367,8 @@ python public/map/build_corners.py "$RIDE"
 python public/map/build_food_centre.py
 node --import tsx arrivals.ts | python public/map/build_housing.py "$TRANSIT" "$TRANSIT/Singapore.osm.pbf"
 npm run curbs
+python -B public/map/build_walkways.py "$BASE"
+node --import tsx tools/bay-models.ts "$BASE"
 python -B public/map/build_passages.py "$BASE"
 python -B public/map/build_stops.py
 python -B public/map/build_bus_turns.py "$TRANSIT/Singapore.osm.pbf"

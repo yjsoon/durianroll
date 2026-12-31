@@ -1,3 +1,4 @@
+import { walkways } from './bay-paths'
 import { parkVisits, parkPitch } from './parks'
 import { walkNames, walks, type WalkName } from './walks'
 import { teaWays, rowViews, teaPitch } from './row-visits'
@@ -311,6 +312,7 @@ export class AtlasView {
         void load<Chunk>(key)
           .then((tile) => {
             if (!this.canvas.isConnected) return
+            walkways(key, tile.r)
             this.tiles.set(key, tile)
             if (this.tiles.size > 10) this.tiles.delete(this.tiles.keys().next().value!)
           })
@@ -713,7 +715,7 @@ export class AtlasView {
           if (!c) continue
           for (const [, , , r, id] of c.b)
             if (!g.taken.buildings[id] && !g.omitted.has(id)) path(r, '#d3cfaa')
-          for (const [width, , line] of c.r) path(line, '#fffae4', Math.max(width, 2 / k))
+          for (const road of c.r) path(road[2], road.foot ? '#efcda5' : '#fffae4', Math.max(road[0], 2 / k))
         }
         for (const site of g.special)
           if (site.points && !g.taken.has(site.id)) path(site.points.flat(), '#e3b491')

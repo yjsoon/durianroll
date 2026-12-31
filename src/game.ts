@@ -13,7 +13,7 @@ import { Scramble } from './scramble'
 import { SecondHelping, returnBonus } from './second-helping'
 import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
-import { elevatedHelix } from './bay-paths'
+import { aboveWater, walkways, type Street } from './bay-paths'
 import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
 import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
@@ -63,7 +63,7 @@ export type Overview = {
 }
 export type Chunk = {
   b: [number, string, string, number[], number][]
-  r: [number, string, number[]][]
+  r: Street[]
   sign?: [number, number, number, number][]
   paint?: [number, number, number, number][]
   l: [number, number][]
@@ -1369,8 +1369,9 @@ export class PassageIndex {
   }
   add(roads: Chunk['r'], id = '') {
     if (id && !this.sources.has(id)) this.sources.set(id, new Set())
+    walkways(id, roads)
     for (const road of roads) {
-      if (elevatedHelix(road)) continue
+      if (aboveWater(road)) continue
       const [width, , line] = road
       const w = Math.max(0.36, width * 0.275)
       for (let i = 2; i < line.length; i += 2) {

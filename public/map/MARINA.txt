@@ -20,3 +20,27 @@ To regenerate both files, install the dependencies and run
 node --import tsx tools/bay-models.ts /path/to/fly-around-sg
 Use the upstream revision in the link above. Generated packs ship with the
 game. No API key, network request to the source or conversion is needed to play.
+
+Merlion Park uses the existing Marina Reservoir waterline. The cub's
+position, tree pits and the terrace layout refer to the site model in
+src/areas/marinabay/west/park.ts in the same Fly Around SG release.
+Our cub, viewing deck, paving, flower boxes, fan inlays, crowd movements,
+birds, souvenir trail and pickups are stylised. They are not a survey.
+
+Pedestrian surfaces
+© OpenStreetMap contributors, ODbL 1.0, via Fly Around SG tiles.
+https://github.com/yjsoon/durianroll/blob/main/src/walkways.json
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_walkways.py
+
+Rebuild the walkway index with Python 3 and Shapely 2.1 or later after
+building the map and footbridge data.
+python3 -B public/map/build_walkways.py /path/to/fly-around-sg
+
+The map uses 505 pedestrian segments in 39 chunks, 37,286.7 m summed
+along the compact polylines. Each entry records the street index, OSM way
+ID and a surface code. 1 covers paving stones, general paved surfaces and
+unknown finishes. 2 is concrete, 3 wood, 4 setts or level cobbles and 5
+asphalt. 6 covers 16 separately modelled spans and lookouts on the Helix,
+Jubilee and Cavenagh bridges. Small joins can overlap. These totals include
+short approaches, side paths and overlaps. They exclude the general
+footpath and trail network. Timber, colours and joint spacing are illustrative.

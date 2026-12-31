@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { aboveWater } from './bay-paths'
 import type { Chunk, Game } from './game'
 import type { Relief } from './relief'
 import type { Trail } from './trail'
@@ -18,7 +19,7 @@ export function roadBand(d: number) {
 }
 function surface() {
   const c = document.createElement('canvas')
-  c.width = 1024
+  c.width = (roadWidths.length + 1) * 128
   c.height = 64
   const ctx = c.getContext('2d')!
   for (let row = 0; row < roadWidths.length; row++) {
@@ -44,6 +45,14 @@ function surface() {
       strip(side * (w * 0.5 - 0.24), 0.17, count >= 4 ? '#fff4cd' : '#f6d472')
     }
   }
+  // Keep pedestrian paths recognisable above the street-detail range.
+  const start = roadWidths.length * 128
+  ctx.fillStyle = '#c8c9ad'
+  ctx.fillRect(start, 0, 128, 64)
+  ctx.fillStyle = '#ddd1b5'
+  ctx.fillRect(start + 10, 0, 108, 64)
+  ctx.fillStyle = '#efe4c9'
+  for (let y = 0; y < 64; y += 16) ctx.fillRect(start + 12, y, 104, 2)
   const map = new T.CanvasTexture(c)
   map.colorSpace = T.SRGBColorSpace
   map.wrapT = T.RepeatWrapping
@@ -98,10 +107,10 @@ export class DistrictRoads {
     this.p.setXYZ(this.points, x, h, z)
     this.uv.setXY(this.points++, u, v)
   }
-  private line(w: number, p: number[]) {
-    const k = w < 4 ? 0 : w < 5.4 ? 1 : Math.min(7, Math.round(w / 3.4))
-    const lo = (k + 0.03125) / 8
-    const hi = (k + 0.96875) / 8
+  private line(w: number, p: number[], foot = false) {
+    const k = foot ? roadWidths.length : w < 4 ? 0 : w < 5.4 ? 1 : Math.min(7, Math.round(w / 3.4))
+    const lo = (k + 0.03125) / (roadWidths.length + 1)
+    const hi = (k + 0.96875) / (roadWidths.length + 1)
     const half = w * 0.5 + curb
     const max = w < 5.4 ? this.range * 0.73 : this.range
     let rx = 0,
@@ -209,8 +218,9 @@ export class DistrictRoads {
     this.underlay = d < endsSurvey ? Math.max(260, d * 5) : 0
     geometry.boundingSphere!.center.set(this.x, 0, this.z)
     outer: for (const chunk of chunks) {
-      for (const [w, , p] of chunk.r) {
-        this.line(w, p)
+      for (const road of chunk.r) {
+        if (aboveWater(road)) continue
+        this.line(road[0], road[2], !!road.foot)
         if (this.count >= capacity * 6) break outer
       }
     }

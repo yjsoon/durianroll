@@ -59,26 +59,65 @@ function band(a: Art, p: Pt, q: Pt, r: Pt, s: Pt, y: number, c: number, light = 
   }
   a.i.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
 }
-// These 6 m pedestrian ways are included in the road lines of tile
-// 0_-1. Use their own centrelines for paving, with no vehicle markings.
-// OSM w528509257, w528509258 (Olympic Walk), w531336842 (Bayfront Ave).
-export function bayWalk(a: Art, line: number[]) {
-  const x = line[0],
-    z = line[1]
-  const index =
-    x === 362.9 && z === -58.2 ? 1 : x === 335.8 && z === 16 ? 2 : x === 429.5 && z === -140.9 ? 3 : 0
-  if (!index) return false
+// Retain the finish of each surveyed pedestrian way. No yellow edge
+// lines or vehicle dividers. Reject distant paths before building their
+// joint normals, and bound the cost of long boardwalks.
+const finishes = [
+  [0xdad2c4, 0xc3bdb3, 0x93958d, 1.35],
+  [0xced0c9, 0xb0b6b1, 0x989f9c, 2.15],
+  [0xcb925a, 0xb7784c, 0x744f3d, 0.347],
+  [0xc99582, 0xb5796a, 0x916654, 0.78],
+  [0xa3a6a6, 0x9ea1a1, 0xc9c8bd, 4.23],
+]
+export function footway(
+  a: Art,
+  line: number[],
+  width: number,
+  style: number,
+  x: number,
+  z: number,
+  bound: number,
+) {
+  let close = false
+  for (let j = 2; j < line.length; j += 2) {
+    const x0 = line[j - 2],
+      x1 = line[j],
+      z0 = line[j - 1],
+      z1 = line[j + 1]
+    if (
+      Math.min(x0, x1) > x + bound ||
+      Math.max(x0, x1) < x - bound ||
+      Math.min(z0, z1) > z + bound ||
+      Math.max(z0, z1) < z - bound
+    )
+      continue
+    close = true
+    break
+  }
+  if (!close) return
   const axis: Pt[] = []
   for (let j = 0; j < line.length; j += 2) axis.push([line[j], line[j + 1]])
-  const left = offsetLine(axis, -3),
-    right = offsetLine(axis, 3)
-  const y = -0.046 + index * 0.003
+  const left = offsetLine(axis, -width / 2),
+    right = offsetLine(axis, width / 2)
+  const [base, accent, trim, step] = finishes[style - 1]
+  // A small deterministic height offset prevents flicker at joins
+  // while keeping crosswalks and furniture above the paving.
+  const y = -0.045 + Math.abs((Math.round(line[0] * 10) * 7 + Math.round(line[1] * 10)) % 11) * 0.00067
   for (let j = 1; j < axis.length; j++) {
+    const prev = axis[j - 1],
+      next = axis[j]
+    if (
+      Math.min(prev[0], next[0]) > x + bound ||
+      Math.max(prev[0], next[0]) < x - bound ||
+      Math.min(prev[1], next[1]) > z + bound ||
+      Math.max(prev[1], next[1]) < z - bound
+    )
+      continue
     const p = left[j - 1],
       q = left[j],
       r = right[j - 1],
       s = right[j]
-    const n = Math.max(1, Math.round(dist(axis[j - 1], axis[j]) / 1.25))
+    const n = Math.min(128, Math.max(1, Math.round(dist(prev, next) / step)))
     for (let k = 0; k < n; k++) {
       const t = k / n,
         u = (k + 1) / n
@@ -89,8 +128,8 @@ export function bayWalk(a: Art, line: number[]) {
         point(r, s, t),
         point(r, s, u),
         y,
-        k % 6 === 0 ? 0xbac1b8 : 0xd4d1c2,
-        1.05,
+        k % (style === 3 ? 3 : 6) === 0 ? accent : base,
+        style === 5 ? 1.008 : 1.052,
       )
     }
     for (const t of [0.035, 0.94])
@@ -101,10 +140,9 @@ export function bayWalk(a: Art, line: number[]) {
         point(p, r, t + 0.025),
         point(q, s, t + 0.025),
         y + 0.0015,
-        0x919e96,
+        trim,
       )
   }
-  return true
 }
 
 // A thin concrete lip carries the rail. Just beyond the metal cap is

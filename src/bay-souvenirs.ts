@@ -1,4 +1,4 @@
-import { Body, type Face, type P } from './coachwork'
+import { Body, type Face } from './coachwork'
 import { cream, gem, gold, ink, red, white } from './art'
 
 export const cub = 142,
@@ -22,7 +22,6 @@ const navy = 0x17324a,
   pink = 0xff6572,
   orange = 0xff972e
 const flat: Face = (x, y, d = 0) => [x, d, -y]
-const round = (t: number, r: number, y: number): P => [r * cos(t), y, r * sin(t)]
 function cubModel(b: Body, far: boolean) {
   // The small, inland-facing statue, on a dark blue crest of waves.
   b.cyl(ink, 0, 0.041, 0, 0.97, 0.082)

@@ -5,8 +5,8 @@ import { RowHouses, type RowHouse, type Streetscape } from './rows'
 import { CableView } from './cable-view'
 import { cableArea } from './ropeway'
 import { obscuresStop } from './platform'
-import { elevatedHelix } from './bay-paths'
-import { sunShelter, marinaRail, railStyle, bayWalk } from './promenade'
+import { aboveWater } from './bay-paths'
+import { sunShelter, marinaRail, railStyle, footway } from './promenade'
 import { shelter } from './shelter'
 import { Woodland, warmRoadside } from './woodland'
 import { Groves, type Greenery } from './groves'
@@ -1133,13 +1133,12 @@ export class IslandMap {
       this.districtRoads.prepare(g, chunks, this.relief)
       if (d < endsSurvey) {
         const bound = Math.max(260, d * 5)
-        const atBay = near(x, z, 390, -115, bound + 135)
         for (const chunk of chunks)
           for (const road of chunk.r) {
-            if (elevatedHelix(road)) continue
+            if (aboveWater(road)) continue
             const [w, , line] = road
-            if (atBay && w === 6 && bayWalk(a, line)) continue
-            strip(a, line, w, x, z, bound, this.survey)
+            if (road.foot) footway(a, line, w, road.foot, x, z, bound)
+            else strip(a, line, w, x, z, bound, this.survey)
           }
       }
       if (d < 65)

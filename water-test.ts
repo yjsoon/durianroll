@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { Game, ring, makeProp, type Chunk, type Overview } from './src/game'
+import { footway } from './src/promenade'
+import { Art } from './src/art'
+import { aboveWater, walkways } from './src/bay-paths'
 import { Wake } from './src/wake'
 import { surfaces } from './src/contact'
 import { cityItems } from './src/districts'
@@ -248,6 +251,73 @@ fruit.roof = 9
 assert(!bay.shore.contact(fruit))
 fruit.passages.remove('0_-1')
 console.log('Continuous surface contact at', beneath, 'water crossings under The Helix')
+
+// The label and width alone are insufficient. Recheck every street index
+// including the asphalt walkways, vehicle links and named bridge approaches.
+let footCount = 0,
+  vehicleSix = 0,
+  walkSix = 0,
+  metres = 0
+const types = new Map<number, number>()
+const bridged = new Map<string, number>()
+for (const file of readdirSync('public/map').filter((k) => /^-?\d+_-?\d+\.bin$/.test(k))) {
+  const key = file.slice(0, -4)
+  const data = read(key) as Chunk
+  walkways(key, data.r)
+  for (const road of data.r) {
+    const [width, name, path] = road
+    if (!road.foot) {
+      if (width === 6) vehicleSix++
+      continue
+    }
+    footCount++
+    if (width === 6) walkSix++
+    types.set(road.foot, (types.get(road.foot) ?? 0) + 1)
+    for (let i = 2; i < path.length; i += 2)
+      metres += Math.hypot(path[i] - path[i - 2], path[i + 1] - path[i - 1])
+    if (aboveWater(road)) continue
+    const mesh = new Art()
+    footway(mesh, path, width, road.foot, path[0], path[1], 260)
+    assert(mesh.p.length > 0 && mesh.p.every(Number.isFinite))
+    assert.equal(mesh.c.length, mesh.p.length)
+    assert(mesh.i.every((i) => i >= 0 && i * 3 < mesh.p.length))
+    const far = new Art()
+    footway(far, path, width, road.foot, path[0] + 22000, path[1], 260)
+    assert.equal(far.p.length, 0)
+  }
+  if (key === '-1_-1') {
+    fruit.passages.add(data.r, key)
+    fruit.roof = 0
+    assert(data.r.some((r) => r[1] === 'Merlion Park' && r.foot === 1))
+    assert(data.r.some((r) => r[1] === 'Jubilee Bridge' && r.foot === 1))
+    for (const road of data.r) {
+      if (!aboveWater(road)) continue
+      const [, name, p] = road
+      for (let j = 2; j < p.length; j += 2) {
+        fruit.x = (p[j] + p[j - 2]) * 0.5
+        fruit.z = (p[j + 1] + p[j - 1]) * 0.5
+        if (!wet.wet(fruit.x, fruit.z, fruit.taken)) continue
+        assert(bay.shore.contact(fruit), 'interrupted wake at ' + name + ' ' + fruit.x + ',' + fruit.z)
+        bridged.set(name, (bridged.get(name) ?? 0) + 1)
+      }
+    }
+    fruit.passages.remove(key)
+  }
+}
+assert.deepEqual([footCount, walkSix, vehicleSix], [505, 477, 16])
+assert(Math.abs(metres - 37286.7) < 0.1)
+assert.equal(types.size, 6)
+assert.equal(types.get(6), 16)
+for (const name of ['Jubilee Bridge', 'Cavenagh Bridge']) assert((bridged.get(name) ?? 0) > 3)
+console.log(
+  footCount,
+  'pedestrian segments,',
+  metres.toFixed(1),
+  'm and',
+  vehicleSix,
+  'six-metre streets preserved. Verified crossings',
+  Object.fromEntries(bridged),
+)
 
 // Include the obstacle pass in a real roll. The old museum cylinder
 // stopped a 3.9 m durian inside open water at (384,-169). A smaller
