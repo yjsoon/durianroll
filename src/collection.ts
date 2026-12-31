@@ -115,6 +115,7 @@ const stories: Record<number, string> = {
   126: 'Kopi to go. Hold the little green tie and sip through the straw.',
   127: 'The neighbourhood bakery sends you home with a hot green waffle in a paper sleeve.',
   128: 'A wide insulated bag keeps the orders warm on the trip from the stalls to the lift lobby.',
+  129: 'The giant taro can grow five metres tall. Find the younger plants beside the paths near MacRitchie.',
   9: 'The neighbourhood cat knows all the shady spots.',
   10: 'Smooth-coated otters travel in family groups along Singapore’s waterways.',
   11: 'A shopping trolley for the walk home from the wet market.',

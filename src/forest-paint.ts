@@ -230,6 +230,15 @@ function ixora(a: Art, x: number, z: number, palette: number) {
   }
 }
 
+// The common pickup floor sits above the grass. Nest upright
+// markers and taro in a low patch of moss so their roots meet it.
+function moss(a: Art, x: number, z: number, marker = false) {
+  const h = (x + z) % 6.28
+  a.add(chip, 0x55963b, x, -0.087, z, marker ? 0.91 : 1.18, 0.32, 0.83, h)
+  fronds(a, x + 0.18, z - 0.1, 0.24, h + 0.71)
+  if (!marker) fronds(a, x - 0.22, z + 0.051, 0.21, h + 2)
+}
+
 export function forestPaint(forest: Forest, key: string, data: ForestData, group: Paint) {
   const trails = forest.paths.get(key) ?? []
   const near = new Set(data.shore)
@@ -240,6 +249,16 @@ export function forestPaint(forest: Forest, key: string, data: ForestData, group
     const x = west + u * 0.1,
       z = north + v * 0.1
     group(x, z, (a) => ixora(a, x, z, tint))
+  }
+  for (const [u, v] of data.taro ?? []) {
+    const x = west + u * 0.1,
+      z = north + v * 0.1
+    group(x, z, (a) => moss(a, x, z))
+  }
+  for (const [u, v] of data.signs ?? []) {
+    const x = west + u * 0.1,
+      z = north + v * 0.1
+    group(x, z, (a) => moss(a, x, z, true))
   }
   for (const [a, b, u, v] of data.banks ?? []) {
     const x = west + a * 0.1,

@@ -1,4 +1,4 @@
-import { keruing, petai, rhododendron, taro, trailMarker } from './forest-art'
+import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 import { isAnimal } from './neighbours'
 import { ionBase, ionCanopy, ionUpper, ionPosts, ionTower } from './orchard'
 import {
@@ -27,7 +27,28 @@ export type Contact = { distance: number; nx: number; nz: number; top: number; b
 
 // Slender street props can give under pressure. They still need to reach
 // the ordinary 4× threshold to come off the ground.
-const flexible = new Set([7, 9, 10, 11, 13, 14, 17, 18, 20, 31, 32, 33, 39, 40, 41, 63, 64, 65, trailMarker])
+const flexible = new Set([
+  7,
+  9,
+  10,
+  11,
+  13,
+  14,
+  17,
+  18,
+  20,
+  31,
+  32,
+  33,
+  39,
+  40,
+  41,
+  63,
+  64,
+  65,
+  trailMarker,
+  giantTaro,
+])
 export function yields(t: Item, d: number) {
   return (t.s < d * 1.2 || t.r < d * 0.115) && (flexible.has(t.k) || isAnimal(t.k))
 }
@@ -342,6 +363,8 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
       return fixed(l, l * 0.24, l * 0.104)
     case rhododendron:
       return [circle(dx, dz, l * 0.46, l * 0.28)]
+    case giantTaro:
+      return [circle(dx, dz, l * (reach < 0.23 * l ? 0.139 : 0.396), l)]
     case taro:
       return fixed(l * 0.79, l, l * 0.123)
     case 15:

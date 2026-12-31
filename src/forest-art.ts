@@ -6,7 +6,10 @@ export const keruing = 115,
   petai = 116,
   rhododendron = 117,
   taro = 118,
-  trailMarker = 119
+  trailMarker = 119,
+  giantTaro = 129
+
+export const giantTaroSpec = ['Giant taro', 1.28, 'New leaf, same ears!'] as const
 
 export const flora = [
   ['Keruing fruit', 0.15, 'Helicopter incoming!'],
@@ -196,7 +199,7 @@ function blossoms(a: Art, far: boolean) {
 
 // Broad curling blades with a deep basal notch. The ribs travel along
 // the folds rather than floating on a plane above them.
-function elephantEar(a: Art, far: boolean) {
+function elephantEar(a: Art, far: boolean, bladeOnly = false) {
   const centre: Pt = [0, 0.083, 0.236]
   const tip: Pt = [0.038, 0.048, -0.498]
   const spine: Pt[] = [centre, [0.008, 0.115, -0.038], [0.019, 0.099, -0.271], tip]
@@ -214,6 +217,16 @@ function elephantEar(a: Art, far: boolean) {
       tip,
     ]
     if (far) {
+      if (bladeOnly) {
+        for (const [u, v] of [
+          [0, 2],
+          [2, 4],
+          [4, 6],
+          [6, 9],
+        ])
+          tri(a, side < 0 ? 0x6fc73d : 0x229457, centre, border[u], border[v])
+        continue
+      }
       for (let i = 1; i < border.length; i++)
         tri(a, i % 3 ? 0x55b642 : 0x99d838, centre, border[i - 1], border[i])
       continue
@@ -227,7 +240,45 @@ function elephantEar(a: Art, far: boolean) {
     }
   }
   if (!far) for (let i = 0; i < 3; i++) vein(a, spine[i], spine[i + 1], 0.019 - i * 0.005, 0xeafa84)
-  a.add(seed, 0x9dc538, 0, 0.061, 0.366, 0.06, 0.072, 0.31, 0, 0, 0.2)
+  if (!bladeOnly) a.add(seed, 0x9dc538, 0, 0.061, 0.366, 0.06, 0.072, 0.31, 0, 0, 0.2)
+}
+
+// Alocasia macrorrhizos. Reuse a detached leaf's folds and veins
+// with its notched base centred at the tip of each upright petiole.
+function alocasia(a: Art, far: boolean) {
+  const leaf = new Art()
+  elephantEar(leaf, far, true)
+  const blade = leaf.geo().translate(0, -0.083, -0.236)
+  const stalk = new T.CylinderGeometry(0.39, 0.61, 1, far ? 4 : 6, 1, true)
+  const stems = [
+    // azimuth, height, radial reach, leaf length and tilt
+    [0.19, 0.773, 0.093, 0.464, 1.357],
+    [2.57, 0.649, 0.149, 0.593, 0.839],
+    [4.9, 0.623, 0.165, 0.558, 0.642],
+    [0.94, 0.436, 0.239, 0.479, 0.527],
+    [3.53, 0.394, 0.257, 0.49, 0.228],
+    [5.85, 0.272, 0.255, 0.386, 0.165],
+  ]
+  for (const [i, [h, y, r, l, tilt]] of stems.entries()) {
+    const x = -Math.sin(h) * r,
+      z = -Math.cos(h) * r
+    const tone = [0xf4ffab, 0xeaffea, 0xd3fff0, 0x97e5e8, 0xa2f5c0, 0x95fee8][i]
+    a.add(
+      stalk,
+      i % 2 ? 0x80b92c : 0x6a9b26,
+      x * 0.5,
+      y * 0.5,
+      z * 0.5,
+      0.047,
+      Math.hypot(r, y),
+      0.047,
+      h,
+      0,
+      -Math.atan2(r, y),
+    )
+    a.add(blade, tone, x, y, z, l, l, l, h, 0, tilt)
+    if (!far) a.add(seed, 0xadde35, x, y, z, 0.06, 0.069, 0.06)
+  }
 }
 
 export const markerPlate = { height: 0.351, halfText: 0.62, centre: 0, y: 1.126, depth: 0.081 }
@@ -280,6 +331,7 @@ export function forestModel(k: number, far = false, example = false) {
   else if (k === petai) beans(a, far)
   else if (k === rhododendron) blossoms(a, far)
   else if (k === taro) elephantEar(a, far)
+  else if (k === giantTaro) alocasia(a, far)
   else {
     marker(a, far)
     if (example) specimen(a)

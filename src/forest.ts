@@ -5,7 +5,7 @@ import { hash, mulberry, offsetLine, segDist, type Pt } from './geo'
 import { makeProp, type Item, type Path } from './items'
 import { motor, pathFor, patrol, position } from './motion'
 import { macaque, mynah } from './neighbours'
-import { keruing, petai, rhododendron, taro, trailMarker } from './forest-art'
+import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 
 export const macRitchieStart = { x: -2163.7, z: -6714.75, yaw: -0.88, d: 3.45, hall: false }
 export type ForestData = {
@@ -15,6 +15,7 @@ export type ForestData = {
   paths: [name: string, style: number, bank: number, ...points: number[]][]
   signs?: [x: number, z: number, yaw: number, label: string, ref: number][]
   blooms?: [x: number, z: number, palette: number][]
+  taro?: [x: number, z: number][]
   trees?: [x: number, z: number, height: number, radius: number, type: number][]
   huts?: [x: number, z: number, yaw: number, ref: number][]
 }
@@ -271,6 +272,11 @@ export class Forest {
       const x = west + u * 0.1,
         z = north + v * 0.1
       add(x, z, () => [makeProp('hut/' + ref, 81, x, z, yaw * 0.001)])
+    }
+    for (const [u, v] of data.taro ?? []) {
+      const x = west + u * 0.1,
+        z = north + v * 0.1
+      add(x, z, () => [makeProp('taro/' + key + '/' + u + '/' + v, giantTaro, x, z, (u * 7 + v * 13) % 6.28)])
     }
     for (const [u, v, h, r, k] of data.trees ?? []) {
       const x = west + u * 0.1,

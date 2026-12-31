@@ -102,6 +102,10 @@ Blank direction boards use the nearest trail name. Posts move to the verge
 for clearance, including the 0/11 KM post at the start. Existing shelter
 footprints take precedence over illustrative park huts.
 
+The verge generator places wild ixora and giant taro near the paths,
+clear of the reservoir. Scattered leaves roll up at 3.12 m. The younger
+whole plants are 1.28 m high and roll up at 5.12 m.
+
 The canopy selection uses the source tiles' t0 boundary, the URA reserve
 polygons, distance to paths and clearance from water, buildings, traffic,
 signs and existing trees. Taller candidates take precedence. Height in

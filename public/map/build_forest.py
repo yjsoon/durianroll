@@ -324,11 +324,18 @@ def canopy(base, routes, tiles, reserves, obstacles, clearance):
         )
 
 
-def flowers(routes, tiles, obstacles, clearance):
-    # Illustrative low flowers close to humid paths. Sample the verge
-    # rather than the path, never plant a flower out on the boardwalk.
-    rows = [[-2167.2, -6710.9, 1], [-2168.2, -6722.8, 0], [-2178.1, -6722.0, 2]]
-    for i, (title, style, line) in enumerate(routes):
+def understorey(routes, tiles, obstacles, clearance):
+    # Illustrative low flowers and giant taro. Use the dry verge,
+    # keeping both sides clear of walkers and the pickup lane.
+    flowers = [[-2167.2, -6710.9, 1], [-2168.2, -6722.8, 0], [-2178.1, -6722.0, 2]]
+    shrubs = [
+        [-2167.9, -6709.8],
+        [-2170.2, -6711.2],
+        [-2165.5, -6721.8],
+        [-2171.8, -6725.6],
+        [-2160.1, -6716.3],
+    ]
+    for i, (_, style, line) in enumerate(routes):
         angle = (i * 1.731) % 1
         spacing = 18 if style == 1 else 25
         for j, t in enumerate(
@@ -336,22 +343,54 @@ def flowers(routes, tiles, obstacles, clearance):
         ):
             side = 1 if (i + j) % 2 else -1
             distance = 2.86 + 0.95 * math.sin(i + j * 1.726) ** 2
-            location = point(line, t) + frame(line, t)[1] * (distance * side)
-            if np.linalg.norm(location - rows[0][:2]) < 25:
-                continue
-            rows.append([*location, (i + j) % 3])
-    samples = np.array(rows)
+            p = point(line, t) + frame(line, t)[1] * (distance * side)
+            if np.linalg.norm(p - flowers[0][:2]) >= 25:
+                flowers.append([*p, (i + j) % 3])
+        for j, t in enumerate(np.arange(3 + 7 * angle, line.length - 0.3, 7.46)):
+            side = 1 if (i + j) % 2 else -1
+            distance = 2.71 + 0.82 * math.sin(i + j * 0.742) ** 2
+            p = point(line, t) + frame(line, t)[1] * (distance * side)
+            if np.linalg.norm(p - flowers[0][:2]) >= 17:
+                shrubs.append(p)
+
     network = sh.STRtree([line for _, _, line in routes])
-    indices, dist = network.query_nearest(
-        sh.points(samples[:, :2]), return_distance=True, all_matches=False
-    )
-    samples = samples[indices[0][dist > 2.76]]
-    # The clearance for canopy crowns can be relaxed for low flowers.
-    samples = clear(samples, obstacles, np.minimum(clearance, 1.05))
-    for x, z, hue in samples:
+
+    def verge(rows, minimum):
+        samples = np.array(rows)
+        indices, dist = network.query_nearest(
+            sh.points(samples[:, :2]), return_distance=True, all_matches=False
+        )
+        samples = samples[indices[0][dist > minimum]]
+        # Clearance for big crowns can be relaxed for low plants.
+        return clear(samples, obstacles, np.minimum(clearance, 1.05))
+
+    for x, z, hue in verge(flowers, 2.76):
         key = tile((x, z))
         if name(key) in tiles:
             tiles[name(key)]["blooms"].append([*dm(key, (x, z)), int(hue)])
+
+    nearby = []
+    for key, data in tiles.items():
+        origin = np.asarray(key.split("_"), int) * span
+        for field_name in ("trees", "blooms", "huts"):
+            for u, v, *_ in data.get(field_name, []):
+                nearby.append(sh.Point(origin + [u * 0.1, v * 0.1]))
+    field = defaultdict(list)
+    samples = clear(verge(shrubs, 2.59), nearby, [1.25] * len(nearby))
+    for x, z in samples:
+        key = tile((x, z))
+        if name(key) not in tiles:
+            continue
+        u, v = math.floor(x / 2), math.floor(z / 2)
+        if any(
+            (x - a) ** 2 + (z - b) ** 2 < 1.96
+            for i in (u - 1, u, u + 1)
+            for j in (v - 1, v, v + 1)
+            for a, b in field.get((i, j), ())
+        ):
+            continue
+        field[u, v].append((x, z))
+        tiles[name(key)]["taro"].append(dm(key, (x, z)))
 
 
 def build(args):
@@ -416,7 +455,7 @@ def build(args):
     for p in posts:
         block(p, 2.5)
     canopy(args.base, routes, tiles, reserve_mask(args), obstacles, clearance)
-    flowers(routes, tiles, obstacles, clearance)
+    understorey(routes, tiles, obstacles, clearance)
 
     def save(file, content):
         if args.check:

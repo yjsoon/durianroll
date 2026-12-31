@@ -4,7 +4,9 @@ import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { Art } from './src/art'
 import { Forest, macRitchieStart, type ForestData } from './src/forest'
-import { keruing, petai, rhododendron, taro, trailMarker } from './src/forest-art'
+import { surfaces, yields } from './src/contact'
+import { model, smallModel, specs } from './src/props'
+import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './src/forest-art'
 import { forestPaint } from './src/forest-paint'
 import { rainforestTree } from './src/forest-canopy'
 import { Pollinators } from './src/forest-wings'
@@ -38,6 +40,7 @@ let m = 0,
   bytes = 0,
   rails = 0,
   monkeys = 0,
+  shrubs = 0,
   flowers = 0
 for (const tile of files) {
   const size = statSync('public/map/forest/' + tile + '.bin').size
@@ -86,6 +89,11 @@ for (const item of items) {
     assert(!shore.wet(item.x, item.z, taken))
     assert(!trails.onPath(item.x, item.z, 2.2), item.id)
   }
+  if (item.k === giantTaro) {
+    shrubs++
+    assert(!shore.wet(item.x, item.z, taken))
+    assert(!trails.onPath(item.x, item.z, 0.8), item.id)
+  }
   if (item.k === trailMarker) {
     assert(item.stop && !shore.wet(item.x, item.z, taken))
     if (/km$/i.test(item.stop)) kmPosts++
@@ -121,6 +129,24 @@ assert(items.some((t) => t.stop === '0/11 KM') && items.some((t) => t.stop === '
 assert.equal(trails.place(start.x, start.z), 'MacRitchie Nature Trail')
 assert.equal(trails.place(-2229.96, -6711.67), 'Prunus Trail')
 assert.equal(trails.place(17, -1698), undefined)
+assert(shrubs > 2500)
+const taroPlant = items.find((t) => t.k === giantTaro && Math.hypot(t.x - start.x, t.z - start.z) < 6)!
+assert(taroPlant && specs[giantTaro][0] === 'Giant taro')
+assert(!canTake(5.119, taroPlant.s) && canTake(5.12, taroPlant.s))
+assert(yields(taroPlant, start.d))
+assert(
+  surfaces(taroPlant, taroPlant.x, taroPlant.z, 0.15)[0].distance >
+    surfaces(taroPlant, taroPlant.x, taroPlant.z, 1)[0].distance,
+)
+const full = model(giantTaro),
+  simple = smallModel(giantTaro)
+assert(simple.index!.count * 3 < full.index!.count)
+for (const plant of [full, simple]) {
+  plant.computeBoundingBox()
+  const box = plant.boundingBox!
+  assert(Math.abs(box.max.y - 1) < 0.001 && Math.abs(box.min.y) < 0.001)
+  assert(box.max.x > 0.29 && box.max.z > 0.29)
+}
 // Paint each block once. All surfaces must be valid indexed triangles.
 let faces = 0
 for (const tile of files) {
@@ -209,6 +235,7 @@ console.log({
   crowns,
   kmPosts,
   flowers,
+  shrubs,
   rails,
   groups: groups.size,
   monkeys,
