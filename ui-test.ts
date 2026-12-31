@@ -76,13 +76,18 @@ if (!mode) {
   }
   process.exit(0)
 }
+const production = mode === 'bundle' || process.argv.includes('--built')
+const loadedTrips = new Set<string>()
 registerHooks({
   resolve(spec, context, next) {
+    if (production) {
+      const scene = /\/(orchard-underground|jewel-interior|river-run)-[\w-]+\.js$/.exec(spec)
+      if (scene) loadedTrips.add(scene[1])
+    }
     if (spec.endsWith('.css')) return { url: 'data:text/javascript,export default {}', shortCircuit: true }
     return next(spec, context)
   },
 })
-const production = mode === 'bundle'
 const html = readFileSync(production ? 'dist/index.html' : 'index.html', 'utf8')
 const { window, document } = parseHTML(html)
 const $ = (id: string) => document.getElementById(id) as any
@@ -178,7 +183,7 @@ if (riverMode)
   Object.assign(globalThis, {
     fetch: async (path: string) => {
       assert.equal(path, '/swarm/river-run/river.json')
-      return new Response(readFileSync('public' + path), { status: 200 })
+      return new Response(readFileSync((production ? 'dist' : 'public') + path), { status: 200 })
     },
   })
 const tripMode = mode === 'jewel' || mode === 'orchard' || riverMode
@@ -426,6 +431,18 @@ if (production) {
     Object.defineProperty(window.HTMLLinkElement.prototype, 'relList', {
       get: () => ({ supports: () => true }),
     })
+  // Vite waits for each route's dynamically installed stylesheet. LinkeDOM
+  // has no network or layout, so verify the file and acknowledge its load.
+  const append = document.head.appendChild.bind(document.head)
+  document.head.appendChild = ((element: HTMLLinkElement) => {
+    const result = append(element)
+    if (element.tagName === 'LINK' && element.rel === 'stylesheet') {
+      assert.match(element.href, /^\/assets\/[\w-]+\.css$/)
+      assert(readFileSync('dist' + element.href).byteLength > 100)
+      queueMicrotask(() => element.dispatchEvent(new window.Event('load')))
+    }
+    return result
+  }) as typeof document.head.appendChild
   await import('./dist' + entry)
 } else await import('./src/main.ts')
 for (const panel of riverMode ? [] : ['hud', 'splash']) {
@@ -474,6 +491,33 @@ const close = () => $('close').click()
 const jump = async () => {
   for (let n = 0; n < 50 && $('menu').open; n++) await wait()
   assert(!$('menu').open, 'jump did not resume')
+}
+if (production) {
+  // The built entry has its own Game and renderer. Drive the real callbacks
+  // and observe its DOM independently of the source-level probes above.
+  const slug = new URL(location.href).searchParams.get('trip')
+  assert.deepEqual([...loadedTrips], slug ? [slug] : [])
+  if (tripMode) {
+    assert(slug && document.querySelector('link[href^="/assets/' + slug + '-"][rel=stylesheet]'))
+    assert.equal(document.querySelectorAll('#view').length, 1)
+    const panel = $(mode)
+    assert(panel && !panel.hidden)
+    const control = riverMode ? $('rr-pause') : mode === 'jewel' ? panel.querySelector('.pause') : $('pause')
+    key('keydown', 'KeyW')
+    await step(7, 65)
+    key('keyup', 'KeyW')
+    control.click()
+    const menu = mode === 'orchard' ? $('menu') : panel.querySelector('dialog')
+    assert(menu.open)
+    if (riverMode) $('rr-exit').click()
+    else if (mode === 'jewel') panel.querySelector('.back').click()
+    else action('Back to my roll')
+    assert.equal(new URL(changed).search, '?save=street')
+    assert.equal(data.get('sgMarketSave'), existing)
+    assert.equal(data.get('sgSave'), 'remember-street-slot')
+    console.log('Built ' + slug + ' route, local CSS, controls and exit passed')
+    process.exit(0)
+  }
 }
 if (riverMode) {
   assert($('river') && $('rr-score').textContent.includes('0/4 cargo'))
