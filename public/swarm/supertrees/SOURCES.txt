@@ -1,0 +1,41 @@
+Supertree Grove · Gardens by the Bay, Singapore · 31 December 2026
+
+This is a game, not a visitor map. There is no splash ride on the real Skyway.
+
+© OpenStreetMap contributors. The adapted database paths.json is offered
+under the Open Database Licence 1.0, including the changes described below.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Machine-readable copy: /swarm/supertrees/paths.json
+Source: Fly Around SG's OSM island tile, snapshot 21 December 2026, read
+31 December 2026. No Fly Around SG artwork or executable code imported.
+https://raw.githubusercontent.com/garfield-oo7/fly-around-sg/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/public/island/t/1_0.gz
+SHA-256 a35a473fef1da453affe0227093fa7046de671e040ddd6ddcb24abeb2ed0a02d
+
+tools/swarm/supertrees/survey.mjs selects 26 local garden ways (including
+start way 172297319) and way 687915906 from the tile's roads. Decode local
+decimetres as X=(5120+u)/10, Z=v/10. Same frame as src/location.ts: metres
+east (lon-103.856)*111291.6 and south (1.285-lat)*110574.6; Y up. The whole
+209.1 m line includes tower loops. Its vertices 17 through 49 (zero based)
+give a 127.37 m crossing between aprons, close to the published 128 m.
+Art, rails, tracking and clues share this unscaled line at the published 22 m.
+
+Gardens by the Bay visitor references, consulted 31 December 2026. Factual
+dimensions and planting references only; text, maps, images, shows and music
+remain their owners' property and are not reproduced.
+https://www.gardensbythebay.com.sg/en/things-to-do/attractions/ocbc-skyway.html
+https://www.gardensbythebay.com.sg/en/things-to-do/attractions/supertree-grove.html
+12 of 18 Supertrees are in the Grove, up to 50 m. The vertical gardens
+inspire the fern, bromeliad and orchid colour panels.
+
+All twelve src/landmarks.ts centres translated by (880,335) agree with
+the tree survey to within a metre. The two tower centres (860,378) and
+(908,296) round the survey's (860.4,377.65) and (908.45,295.6). Retain
+these, the existing approximate heights and the game's bay miniatures.
+Replace only the schematic crossing in this separate outing. There is no
+second collectible tower or change to normal island contact or clearance.
+
+Illustrative: planting, path widths, the 4.2 m rolling deck, branch and
+cable details, open lifts on the aprons, timed movement, decorative skyline
+and ground-level shortcuts. The two colour trails, landing pond, spring,
+light wave, signs, chimes and activities are inventions for Durian Roll.
