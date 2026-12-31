@@ -6,14 +6,17 @@ import { Art } from './src/art'
 import { Central } from './src/central'
 import { cityItems, isSite } from './src/districts'
 import { jelutongTower, jelutongColumns } from './src/forest-tower'
-import { Forest, macRitchieStart, type ForestData } from './src/forest'
+import { Forest, macRitchieStart, type ForestData, type TrailSection } from './src/forest'
+import { Groves } from './src/groves'
+import { addFixtures, fixture } from './src/grounds'
+import { along, dist, lineLength } from './src/geo'
 import { surfaces, yields } from './src/contact'
 import { model, smallModel, specs } from './src/props'
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './src/forest-art'
 import { forestPaint } from './src/forest-paint'
 import { rainforestTree } from './src/forest-canopy'
 import { Pollinators } from './src/forest-wings'
-import { Game, canTake, type Item } from './src/game'
+import { Game, canTake, ring, type Item } from './src/game'
 import { place } from './src/guide'
 import { advance } from './src/motion'
 import { macaque, mynah } from './src/neighbours'
@@ -127,6 +130,59 @@ for (const item of items) {
     assert(max - min > 0.32, item.id)
   }
 }
+
+// Compare optional verge replacements to their source survey. A shifted
+// bench keeps its identity across visits. The named huts replace generic
+// pavilions only when the matching optional data is loaded.
+let shifted = 0,
+  duplicates = 0
+for (const tile of files) {
+  const { verge }: ForestData = read('forest/' + tile)
+  if (!verge) continue
+  const [west, north] = tile.split('_').map((x) => Number(x) * 2048)
+  const grounds = read('grounds/' + tile)
+  const positions = new Map<string, Item>()
+  addFixtures(
+    tile,
+    { g: grounds.g },
+    (x, z, make) => {
+      const [item] = make()
+      assert.equal(item.x, x)
+      assert.equal(item.z, z)
+      positions.set(item.id, item)
+    },
+    verge,
+  )
+  for (const row of verge) {
+    const [i, kind, u, v] = row,
+      entry = grounds.g[i]
+    assert.deepEqual(entry.slice(0, 3), [u, v, kind])
+    const source = fixture(west + 0.1 * u, north + 0.1 * v, entry)
+    const current = positions.get(source.id)
+    if (row.length === 4) {
+      assert(!current && kind === 81)
+      assert(
+        items.some(
+          (t) =>
+            t.id.startsWith('hut/') &&
+            t.name.endsWith(' Hut') &&
+            Math.hypot(t.x - source.x, t.z - source.z) < 18,
+        ),
+      )
+      duplicates++
+      continue
+    }
+    assert(current && current.k === kind)
+    assert(Math.hypot(current.x - source.x, current.z - source.z) < 8)
+    assert(!shore.wet(current.x, current.z, taken))
+    assert(!trails.onPath(current.x, current.z, kind === 81 ? 2.85 : 0.75))
+    shifted++
+  }
+}
+assert(shifted >= 20 && duplicates >= 2)
+assert.equal(items.filter((t) => t.id.startsWith('hut/')).length, 8)
+const junction = items.filter((t) => t.id === 'trailsign/4313' || t.id === 'trailsign/4310')
+assert(junction.length === 2 && junction.every((t) => !trails.onPath(t.x, t.z, 0.8)))
 assert(crowns > 6000 && kmPosts > 10 && rails > 100 && groups.size > 60 && monkeys > 150)
 assert(items.some((t) => t.stop === '0/11 KM') && items.some((t) => t.stop === 'Petai Hut'))
 assert.equal(trails.place(start.x, start.z), 'MacRitchie Nature Trail')
@@ -295,6 +351,8 @@ console.log({
   paths: names.size,
   crowns,
   kmPosts,
+  shifted,
+  duplicates,
   flowers,
   shrubs,
   rails,
@@ -303,3 +361,72 @@ console.log({
   faces,
   bytes,
 })
+
+// Longer regression pass over the actual decoded and rounded trail geometry.
+// Each run holds its initial diameter so earlier pickups cannot conceal
+// a blocked section. Chain contiguous sections across survey tile edges.
+function rollTrails(d: number) {
+  const game = new Game()
+  game.configure(read('overview'), read('sky').sky, cityItems())
+  game.groves = new Groves(read('greenery'))
+  game.air = game.mrt = game.cables = undefined
+  game.quick = game.countdown = game.cinematic = game.onDeck = false
+  const chunks = files.map((tile) => {
+    const chunk = read(tile)
+    for (const [, , name, flat, index] of chunk.b) {
+      if (game.omitted.has(index)) continue
+      game.footprints.set(index, ring(flat))
+      if (name) game.names.set(index, name)
+    }
+    game.pavements.add(tile, {
+      ...read('streets/' + tile),
+      grounds: read('grounds/' + tile),
+      forest: read('forest/' + tile),
+    })
+    return chunk
+  })
+  const left = new Set([...game.pavements.forest.paths.values()].flat())
+  const linked = (a: TrailSection, b: TrailSection) =>
+    a.name === b.name && dist(a.points.at(-1)!, b.points[0]) < 0.01
+  let metres = 0,
+    steps = 0,
+    runs = 0
+  const hz = 30
+  while (left.size) {
+    const pieces = [...left]
+    let section = pieces.find((p) => !pieces.some((q) => linked(q, p))) ?? pieces[0]
+    const points = [...section.points]
+    left.delete(section)
+    while (true) {
+      const next = [...left].find((p) => linked(section, p))
+      if (!next) break
+      section = next
+      points.push(...next.points.slice(1))
+      left.delete(next)
+    }
+    metres += lineLength(points)
+    runs++
+    Object.assign(game, { d, x: points[0][0], z: points[0][1], vx: 0, vz: 0, roof: 0 })
+    let lastX = Infinity,
+      lastZ = Infinity
+    for (const { x, z } of along(points, 1)) {
+      let frames = 0
+      while (Math.hypot(game.x - x, game.z - z) > d * 0.32 + 0.54) {
+        if (++frames > 3 * hz)
+          assert.fail(`Stalled on ${section.name} near (${x.toFixed(1)}, ${z.toFixed(1)}) at ${d} m`)
+        if (Math.hypot(game.x - lastX, game.z - lastZ) > 22) {
+          game.refresh(chunks)
+          lastX = game.x
+          lastZ = game.z
+        }
+        game.yaw = Math.atan2(x - game.x, game.z - z)
+        game.step(1 / hz, 0, 1, false)
+        game.d = d
+        steps++
+      }
+    }
+  }
+  assert(Math.abs(metres - m) < 0.01)
+  console.log({ diameter: d, metres: Math.round(metres), runs, steps, collected: game.count })
+}
+if (process.argv.includes('--roll')) for (const d of [start.d, 2.2]) rollTrails(d)

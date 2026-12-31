@@ -97,6 +97,14 @@ python -B public/map/build_forest.py path/to/fly-around-sg \
   nature_plan.geojson public_tracks.geojson
 node --import tsx forest-test.ts
 
+The longer check adds --roll to the command above. It steers along every
+decoded trail at 3.45 m, then at 2.2 m. It samples a target each metre
+along each centreline, tolerating 1.24 to 1.65 m of steering error, and
+reports a stall if it cannot reach a target within three simulated
+seconds. The test holds each diameter steady so growth cannot mask a
+blocked bend. It loads the local streets, buildings, greenery and forest
+wildlife. Trains, cable cars and air traffic are outside this check.
+
 For byte comparison use --check with the original snapshots. Forest tiles
 are gzip JSON under /map/forest/i_j.bin. Their keys are listed in
 src/forest-files.json. Coordinates are decimetres east and south of
@@ -110,6 +118,7 @@ replacement is loaded.
 
 Named routes take precedence over overlapping numbered itineraries.
 Small pieces of MNT Route 4 and track 12119 join mapped endpoints.
+A 20 m segment from track 12149 connects Venus Loop to Hanguana Trail.
 At junctions, gaps between 1.8 and 10 m can connect to an adjacent
 trail. Two Golf Link vertices move around an existing shelter. A short
 bend in Sime Track (feature 85899) gives the tower's columns clearance.
@@ -118,6 +127,15 @@ Blank direction boards use the nearest trail name. Posts move to the verge
 for clearance, including the 0/11 KM post at the start. Existing shelter
 footprints take precedence over illustrative park huts.
 
+The eight named huts use NParks coordinates. Five generic pavilions
+within 18 m of a named hut drop out while the forest tile is loaded.
+To keep the path clear the game moves 12 benches, seven map boards,
+two litter bins and two other pavilions by up to seven metres. A verge
+record specifies the original fixture index, kind and local coordinates
+in the matching grounds file. A move adds the new local coordinates and
+heading in milliradians. A shorter record indicates a duplicate. The
+game also filters tree trunks over the trail in both street tree layers.
+
 The verge generator places wild ixora and giant taro near the paths,
 clear of the reservoir. Scattered leaves roll up at 3.12 m. The younger
 whole plants are 1.28 m high and roll up at 5.12 m.
@@ -125,6 +143,6 @@ whole plants are 1.28 m high and roll up at 5.12 m.
 The canopy selection uses the source tiles' t0 boundary, the URA reserve
 polygons, distance to paths and clearance from water, buildings, traffic,
 signs and existing trees. Taller candidates take precedence. Height in
-metres is capped at 31. Crown radius is in decimetres. The 6,633 selected
+metres is capped at 31. Crown radius is in decimetres. The 6,628 selected
 samples include inferred forest cover and 143 palm silhouettes. Individual
 trunks, branches and species are estimates.

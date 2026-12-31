@@ -4,6 +4,7 @@
 import { hash, mulberry, offsetLine, segDist, type Pt } from './geo'
 import { makeProp, type Item, type Path } from './items'
 import { motor, pathFor, patrol, position } from './motion'
+import type { VergeMove } from './grounds'
 import { macaque, mynah } from './neighbours'
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 
@@ -12,6 +13,7 @@ export type ForestData = {
   banks?: [x: number, z: number, u: number, v: number][]
   shore?: number[]
   parallel?: number[]
+  verge?: VergeMove[]
   paths: [name: string, style: number, bank: number, ...points: number[]][]
   signs?: [x: number, z: number, yaw: number, label: string, ref: number][]
   blooms?: [x: number, z: number, palette: number][]
@@ -271,7 +273,11 @@ export class Forest {
     for (const [u, v, yaw, ref] of data.huts ?? []) {
       const x = west + u * 0.1,
         z = north + v * 0.1
-      add(x, z, () => [makeProp('hut/' + ref, 81, x, z, yaw * 0.001)])
+      add(x, z, () => {
+        const hut = makeProp('hut/' + ref, 81, x, z, yaw * 0.001)
+        hut.name = data.signs?.find((s) => s[4] === ref)?.[3] ?? hut.name
+        return [hut]
+      })
     }
     for (const [u, v] of data.taro ?? []) {
       const x = west + u * 0.1,

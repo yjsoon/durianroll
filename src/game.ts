@@ -310,6 +310,9 @@ export class Game {
     }
     const { x, z, d } = this
     const traffic = this.traffic?.around(x, z, d, this.streetTime, this.taken) || []
+    const groves = this.groves?.around(x, z, d) ?? []
+    const forest = this.pavements.forest
+    const onTrail = (t: Item) => forest.onPath(t.x, t.z, 1.86)
     const under: Item[] = []
     if (d < 16 && this.housing) {
       this.nearby(x, z, 184, (i) => {
@@ -327,7 +330,7 @@ export class Game {
     }
     this.items = this.stock.concat(
       extras(x, z, d, chunks).filter((t) => {
-        if ((t.k === 17 || t.k === 18) && this.pavements.forest.onPath(t.x, t.z, 1.86)) return false
+        if ((t.k === 17 || t.k === 18) && onTrail(t)) return false
         if (!this.express || (t.k !== 17 && t.k !== 18 && t.k !== 20 && t.k !== 39)) return true
         // A surveyed lamp at ground level may poke through a flyover.
         // Allow for the cross arm as well as the post. Check all decks,
@@ -359,7 +362,7 @@ export class Game {
           !spot || Math.abs(spot.lateral) > spot.road.width(spot.at) + (canopy ? Math.min(4, t.s * 0.3) : 0.3)
         )
       }),
-      this.groves?.around(x, z, d) ?? [],
+      forest.paths.size ? groves.filter((t) => !onTrail(t)) : groves,
       this.motorwayTraffic?.around(this) ?? [],
       under,
       this.pavements.around(x, z, d).filter((it) => {

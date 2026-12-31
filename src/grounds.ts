@@ -7,6 +7,9 @@ import { makeProp, type Item } from './items'
 import { passengerCar } from './fleet'
 
 export type Fixture = [x: number, z: number, kind: number, angle: number, plate?: string]
+// Original survey key and replacement location on the forest verge.
+type FixtureRef = [index: number, kind: number, fromX: number, fromZ: number]
+export type VergeMove = FixtureRef | [...FixtureRef, toX: number, toZ: number, angle: number]
 export type Grounds = {
   w?: [kind: number, width: number, ...line: number[]][]
   p?: [kind: number, ...rings: number[][]][]
@@ -31,12 +34,21 @@ export function addFixtures(
   key: string,
   data: Grounds,
   add: (x: number, z: number, fn: () => Item[]) => void,
+  verge?: VergeMove[],
 ) {
   const [a, b] = key.split('_').map((n) => Number(n) * 2048)
-  for (const entry of data.g ?? []) {
+  const moves = verge && new Map(verge.map((v) => [v[0], v]))
+  for (const [index, entry] of (data.g ?? []).entries()) {
     const x = a + 0.1 * entry[0],
       z = b + 0.1 * entry[1]
-    add(x, z, () => [fixture(x, z, entry)])
+    const row = moves?.get(index)
+    if (row && row[1] === entry[2] && row[2] === entry[0] && row[3] === entry[1]) {
+      if (row.length === 4) continue // Replaced by a named NParks hut.
+      // Keep the original identity when a nearby reserve trail is loaded.
+      const u = a + 0.1 * row[4],
+        v = b + 0.1 * row[5]
+      add(u, v, () => [Object.assign(fixture(x, z, entry), { x: u, z: v, yaw: row[6] * 0.001 })])
+    } else add(x, z, () => [fixture(x, z, entry)])
   }
   for (const [u, v, h, r, kind] of data.t ?? []) {
     const x = a + 0.1 * u,

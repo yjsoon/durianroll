@@ -128,6 +128,9 @@ def trails(args):
     for line, prop in lines(args.tracks):
         if prop["OBJECTID"] == 12119:
             yield "MacRitchie Reservoir", 2, line
+        if prop["OBJECTID"] == 12149 and 18 < line.length < 22:
+            # The short Windsor footpath joins Venus Loop to Hanguana.
+            yield "Hanguana Trail", 0, line
 
 
 def alignments(args):
@@ -236,6 +239,81 @@ def shoreline(routes, tiles, water):
                     tiles[name(key)]["banks"].append(dm(key, [first, last]))
 
 
+def on_verge(p, network, line, margin, water, blocked):
+    # Place a prop parallel to the path, facing the centreline. At a fork
+    # test both sides and a few adjacent positions along the verge.
+    at = line.project(p)
+    for along in (0, -1.8, 1.8, -3.7, 3.7, -5.3, 5.3):
+        offset = min(line.length, max(0, at + along))
+        centre = point(line, offset)
+        normal = frame(line, offset)[1]
+        if np.dot(normal, np.array(p.coords[0]) - centre) < 0:
+            normal *= -1
+        for sign in (1, -1):
+            side = sign * normal
+            candidate = np.round(centre + side * (margin + 0.14), 1)
+            q = sh.Point(candidate)
+            if (
+                p.distance(q) < 8.0
+                and not len(network.query(q, predicate="dwithin", distance=margin))
+                and q.distance(water) > 0.72
+                and not blocked(q)
+            ):
+                return q, heading(math.atan2(-side[0], -side[1]))
+    return None
+
+
+def fixtures(tiles, network, water, facilities, obstacles, clearance, duplicates):
+    # Small differences between the source alignments can leave a
+    # pavilion pillar on a path. Apply these offsets only in the game
+    # and only when those exact fixtures still exist in the grounds data.
+    margins = {53: 2.74, 67: 2.49, 77: 2.85, 81: 4.69}
+    huts = []
+    for key, data in tiles.items():
+        origin = np.asarray(key.split("_"), int) * span
+        for u, v, *_ in data.get("huts", []):
+            point = sh.Point(origin + [u * 0.1, v * 0.1])
+            huts.append(point)
+            obstacles.append(point.buffer(2.42))
+            clearance.append(2.69)
+    fixed = sh.STRtree(obstacles)
+    moved = []
+    for key, index, kind, u, v, p, obstacle in facilities:
+        margin = margins.get(kind)
+        if not margin:
+            continue
+        # Where the grounds layer already includes a generic shelter,
+        # use the named NParks hut in its surveyed position instead.
+        if kind == 81 and any(p.distance(hut) < 18 for hut in huts):
+            tiles[key]["verge"].append([index, kind, u, v])
+            continue
+        line = network.geometries[network.nearest(p)]
+        if line.distance(p) >= margin:
+            continue
+
+        radius = 2.27 if kind == 81 else 1.01
+
+        def blocked(q, radius=radius, obstacle=obstacle):
+            if any(q.distance(a) < radius + r for a, r in moved):
+                return True
+            for j in fixed.query(q, predicate="dwithin", distance=radius + 1):
+                if j == obstacle or j in duplicates:
+                    continue
+                if q.distance(fixed.geometries[j]) < radius + min(1, clearance[j] / 2):
+                    return True
+            return False
+
+        choice = on_verge(p, network, line, margin, water, blocked)
+        if choice is None:
+            raise ValueError(f"No safe trail verge for {key} fixture {index} ({kind})")
+        q, yaw = choice
+        x, z = dm(tuple(map(int, key.split("_"))), q.coords[0])
+        tiles[key]["verge"].append([index, kind, u, v, x, z, yaw])
+        obstacles[obstacle] = q
+        clearance[obstacle] = radius + 1.1
+        moved.append((q, radius))
+
+
 def hardware(args, routes, tiles, water, buildings):
     nearest = sh.STRtree([r[2] for r in routes])
     positions = []
@@ -278,6 +356,21 @@ def hardware(args, routes, tiles, water, buildings):
                 point_on_verge = position - front * 2.05
                 front += across * 0.26
         center = sh.Point(point_on_verge)
+        # At a fork the closest side of one trail can be on another.
+        if len(nearest.query(center, predicate="dwithin", distance=2.15)):
+            alternative = on_verge(
+                marker,
+                nearest,
+                line,
+                2.68,
+                water,
+                lambda q: len(buildings.query(q, predicate="dwithin", distance=0.92)),
+            )
+            if alternative is None:
+                continue
+            center = alternative[0]
+            point_on_verge = np.array(center.coords[0])
+            front = tangent - (point_on_verge - here) * 0.093
         if (
             kind == 2
             and ref != 4271
@@ -452,6 +545,8 @@ def build(args):
         clearance.append(distance)
 
     buildings = []
+    facilities = []
+    duplicates = set()
     for key in sorted(tiles):
         data = read(key)
         for _, _, _, r, _ in data["b"]:
@@ -466,8 +561,10 @@ def build(args):
         if key in layer("grounds"):
             grounds = read("grounds/" + key)
             origin = np.asarray(key.split("_"), int) * span
-            for x, z, *_ in grounds.get("g", []):
-                block(sh.Point(origin + [x * 0.1, z * 0.1]), 1.7)
+            for index, (x, z, k, *_) in enumerate(grounds.get("g", [])):
+                site = sh.Point(origin + [x * 0.1, z * 0.1])
+                facilities.append((key, index, k, x, z, site, len(obstacles)))
+                block(site, 1.7)
             for x, z, *_ in grounds.get("t", []):
                 block(sh.Point(origin + [x * 0.1, z * 0.1]), 5.5)
             for index, (style, width, *r) in enumerate(grounds.get("w", [])):
@@ -475,7 +572,7 @@ def build(args):
                 block(l, 0.05 * width + 1)
                 # An OSM path often traces the same trail a few metres away.
                 # Keep genuine cross-paths and the rest of the estate layer.
-                if style != 0 or l.length < 12:
+                if style != 0:
                     continue
                 probes = sh.line_interpolate_point(
                     l, np.linspace(0, l.length, max(7, math.ceil(l.length / 6)))
@@ -483,8 +580,11 @@ def build(args):
                 _, dist = network.query_nearest(
                     probes, return_distance=True, all_matches=False
                 )
-                if np.mean(dist < 7.6) > 0.8 and np.max(dist) < 16:
+                if (
+                    l.length >= 12 and np.mean(dist < 7.6) > 0.8 and np.max(dist) < 16
+                ) or (l.length < 12 and np.max(dist) < 1.6):
                     tiles[key]["parallel"].append(index)
+                    duplicates.add(len(obstacles) - 1)
     for key, points in read("greenery").items():
         origin = np.asarray(key.split("_"), int) * 256
         if name(tile(origin)) in tiles:
@@ -508,6 +608,7 @@ def build(args):
     posts = hardware(args, routes, tiles, water, sh.STRtree(buildings))
     for p in posts:
         block(p, 2.5)
+    fixtures(tiles, network, water, facilities, obstacles, clearance, duplicates)
     canopy(args.base, routes, tiles, reserve_mask(args), obstacles, clearance)
     understorey(routes, tiles, obstacles, clearance)
 

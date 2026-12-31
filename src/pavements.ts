@@ -77,7 +77,7 @@ export class Pavements {
       cells.get(i)!.features.push(make)
     }
     if (forest) this.forest.add(key, forest, add)
-    if (grounds) addFixtures(key, grounds, add)
+    if (grounds) addFixtures(key, grounds, add, forest?.verge)
     for (const p of poles(key)) add(p.x, p.z, () => [p])
     this.addHeads(key)
     for (const [i, [x, z]] of bollard.entries()) add(x, z, () => [makeProp('post' + key + '/' + i, 40, x, z)])
