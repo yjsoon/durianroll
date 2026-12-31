@@ -2210,3 +2210,52 @@ button.geocard {
   .walk-row .thumb { width: 38px; height: 38px }
   .walk-row small { font-size: 12px }
 }
+
+.day-trips {
+  background: #156960;
+  color: var(--paper);
+}
+.day-trips span { color: #ffed91 }
+button.trip-card {
+  display: grid;
+  grid-template-columns: 1fr 42px;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 0;
+  text-align: left;
+  background: #fffdf8;
+}
+.trip-card img {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.65;
+  object-fit: cover;
+  background: #cff2e6;
+  border-bottom: 2px solid var(--navy);
+}
+.trip-card .day-name { padding: 11px 0 14px 15px }
+.day-name span, .day-name b, .day-name small { display: block }
+.day-name span {
+  font: 900 12px Nunito;
+  color: #00695b;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.day-name b { font: 700 22px/1.2 Fredoka, sans-serif }
+.day-name small { font: 800 14px/1.3 Nunito; margin-top: 2px }
+.trip-card strong {
+  width: 31px;
+  line-height: 31px;
+  border-radius: 50%;
+  background: var(--gold);
+  text-align: center;
+  font-size: 23px;
+}
+.trip-card.explored strong { background: #076858; color: white }
+@media (max-height: 625px) {
+  .trip-card img { aspect-ratio: 4.4 }
+  .trip-card .day-name { padding: 7px 0 8px 12px }
+  .day-name b { font-size: 18px }
+}

@@ -1,3 +1,4 @@
+import { isTrip, leaveTrip, withReturnSlot } from './day-trips'
 import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
@@ -9,7 +10,7 @@ import { flatName } from './housing'
 import { findPark, parkPitch } from './parks'
 import { findMall } from './malls'
 import { CableRide, chosenLine } from './cable-ride'
-import { clearViewpoint, readLocation } from './location'
+import { clearViewpoint, readLocation, rollLink } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { PortRun, portStart } from './port-run'
@@ -27,6 +28,17 @@ import { Watch } from './watch'
 setup()
 async function launch() {
   const game = new Game()
+  // A standalone interior runs before the outdoor map starts. On departure
+  // the same player, renderer and rolling cargo continue at the airport.
+  const visitor = new URLSearchParams(location.search).get('trip')
+  let interior: View | undefined
+  if (visitor === 'jewel-interior') {
+    const { play } = await import('./swarm/jewel-interior')
+    interior = new View(game)
+    await play(interior)
+    session.removeItem('sgTrial')
+    history.replaceState(null, '', withReturnSlot(rollLink(location.href, game)))
+  }
   const requested = new URLSearchParams(location.search)
   const film = requested.get('watch')
   let tour: StreetName | undefined =
@@ -40,6 +52,15 @@ async function launch() {
   if (!watching && !game.spotting && params.get('port') === '1') {
     game.portRun = new PortRun()
     here = portStart
+  }
+  const trip =
+    !watching && !game.spotting && !here && params.get('trip') === 'orchard-underground'
+      ? await import('./swarm/orchard-underground')
+      : undefined
+  if (trip) {
+    here = trip.start
+    game.orchard = new trip.Route()
+    el('firstTip').textContent = 'Orchard Underground · Roll into Exit 7 at ION.'
   }
   const stroll = !watching && !game.spotting && !here ? walkName(params.get('walk')) : undefined
   if (stroll) {
@@ -127,7 +148,7 @@ async function launch() {
     game.cableRide ? undefined : load<Network>('life'),
     document.fonts.ready,
   ])
-  const view = new View(game)
+  const view = interior ?? new View(game)
   const [data, { sky }, network] = await dataLoading
   el('loadtext').textContent = 'Loading buildings and streets…'
   const map = new IslandMap(view.scene, game, data, sky)
@@ -193,7 +214,7 @@ async function launch() {
     const key = Math.floor(here.x / 2048) + '_' + Math.floor(here.z / 2048)
     if (data.chunks.includes(key)) {
       game.d = view.d = here.d
-      game.quick = game.countdown = params.get('pace') === 'countdown'
+      game.quick = game.countdown = !trip && params.get('pace') === 'countdown'
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true)
       game.onDeck = here.hall
@@ -202,7 +223,9 @@ async function launch() {
       if (expressId === undefined || !joinRoad(game, expressId, road?.metres))
         clearViewpoint(game, street?.sign)
       map.dirty = true
+      const roll = interior?.shell.quaternion.clone()
       view.arrive()
+      if (roll) view.shell.quaternion.copy(roll)
       if (street) view.tilt = -0.05
       if (mall) view.tilt = -0.21
       if (game.walk) view.tilt = game.walk.site.pitch
@@ -297,6 +320,7 @@ async function launch() {
     if (tour) url.search = streetStarts[tour]
     if (game.outing && game.countdown) url.searchParams.set('pace', 'countdown')
     if (mode !== undefined) {
+      url.searchParams.delete('trip')
       for (const k of [
         'changi',
         'play',
@@ -331,6 +355,8 @@ async function launch() {
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
+    url.searchParams.delete('trip')
+    if (isTrip(mode)) return leaveTrip(mode)
     for (const k of [
       'sign',
       'play',
@@ -505,6 +531,7 @@ async function launch() {
   if (game.indoors && !game.cableRide) map.hall.boards.prepare()
   if (game.cableRide) hud.notify(game.cableRide.intro)
   else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')
+  else if (interior) hud.notify('Changi Airport · ' + game.count + ' finds aboard')
   else if (game.walk) hud.notify(game.walk.site.intro)
   else if (game.afterSchool) hud.notify(game.afterSchool.intro)
   else if (yard) hud.notify('The play area is unavailable. Try again or keep exploring.')
@@ -537,6 +564,7 @@ async function launch() {
   )
     hud.notify('Your earlier street roll is in the pause menu.')
   if (game.trial) hud.notify(game.trial.title + ' · Roll to start!')
+  const orchard = trip?.mount(game, view, hud, game.orchard!, view.pile)
   const pad = hud.controller,
     turn = new Turn()
   let usingPad = false,
@@ -602,12 +630,16 @@ async function launch() {
     clear()
     then = performance.now()
     if (watch) watch.dirty = true
+    else if (orchard) orchard.frame(0, t, 0)
     else view.draw(0, t)
     recover.close()
   })
   // setSize clears the drawing buffer even while a dialog is open.
   addEventListener('resize', () => {
-    if (!lost && hud.paused && !watch) view.draw(0, t)
+    if (!lost && hud.paused && !watch) {
+      if (orchard) orchard.frame(0, t, 0)
+      else view.draw(0, t)
+    }
   })
   const toggle = (s: string) => {
     if (hud.paused) hud.close()
@@ -851,11 +883,14 @@ async function launch() {
       for (let i = 0; i < n; i++) {
         const { x, z } = game
         game.step(dt / n, a, b, pad.boost || touchBoost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
-        view.roll(game.x - x, game.z - z)
+        if (!game.orchard?.frameChanged) view.roll(game.x - x, game.z - z)
       }
       if (usingPad && hud.rumble) pad.feedback(game, before, count)
-      view.draw(dt, t, document.hidden ? 0 : realFrame)
-      hud.update(t)
+      if (orchard) orchard.frame(dt, t, document.hidden ? 0 : realFrame)
+      else {
+        view.draw(dt, t, document.hidden ? 0 : realFrame)
+        hud.update(t)
+      }
       if (game.elapsed - lastSave > 6) {
         save()
         lastSave = game.elapsed
@@ -866,8 +901,11 @@ async function launch() {
     }
     requestAnimationFrame(frame)
   }
-  hud.update(0)
-  view.draw(0, 0)
+  if (orchard) orchard.frame(0, 0, 0)
+  else {
+    hud.update(0)
+    view.draw(0, 0)
+  }
   el('splash').hidden = true
   el('hud').hidden = false
   then = performance.now()

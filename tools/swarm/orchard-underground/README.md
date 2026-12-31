@@ -1,6 +1,6 @@
 # Orchard Underground
 
-After applying the patch, open [the outing](/?trip=orchard-underground) on the game server or pick **Orchard Underground** from pause. Start with a 60 cm durian at ION. Swap lines or enable **Rush hour** before entering Exit 7.
+Open `/?trip=orchard-underground` on a running build or choose **Pause → Day trips → Orchard Underground**. Start with a 60 cm durian at ION. Swap lines or enable **Rush hour** before entering Exit 7.
 
 ![B4 travelators, looking towards TE14](transfer.webp)
 
@@ -10,11 +10,11 @@ Use WASD/arrows or drag on the left. Shift or a long drag boosts. Drag on the ri
 
 ## Integration and checks
 
-Base `c160550367f817788d02df6f09e82b80e377e7fc`. The branch intentionally contains **no applied shared edits**. Apply the patch from the root of a disposable checkout. It adds the mode link, lazy load, frame and movement hooks, pause/return actions and read access to the existing cargo batch. No new IDs in the kind table, dependencies, local save slots or network services. Main-run saves stay put; the game still shares its discovery guide and sound/steady preferences.
+Base `c160550367f817788d02df6f09e82b80e377e7fc`. Main includes the shared changes. The archived patch documents the original proposal for the mode link, lazy load, frame and movement hooks, pause/return actions and read access to the existing cargo batch. No new IDs in the kind table, dependencies, local save slots or network services. Main-run saves stay put; the game still shares its discovery guide and sound/steady preferences.
 
 ```sh
 dir=tools/swarm/orchard-underground
-git apply --check "$dir/integrate.patch" && git apply "$dir/integrate.patch"
+node --version
 npm ci
 npm run build
 npm test

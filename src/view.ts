@@ -88,7 +88,7 @@ export class View {
   fog = new T.Fog(0xb2e1fa, 120, 740)
   expression = new Expression(this.shell)
   stickers: T.Object3D[] = []
-  private pile?: Pile
+  readonly pile?: Pile
   private waterline = new Waterline()
   shot?: SandsShot
   victory?: Finale

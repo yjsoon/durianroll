@@ -1,5 +1,6 @@
 import { cableLines } from './ropeway'
 import { pastries, giftBox } from './kueh'
+import { trips, visited } from './day-trips'
 import { walkKey, walks, walkNames } from './walks'
 import { specs } from './props'
 import { walkingLimit } from './rows'
@@ -132,6 +133,7 @@ export class Hud {
   travelling = false
   watching = false
   panel = ''
+  private tripsFrom = 'pause'
   private walksFrom = 'pause'
   private seenOnWalk = 0
   sound = saves.getItem('sgSound') !== 'off'
@@ -239,6 +241,7 @@ export class Hud {
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
   }
   togglePace() {
+    if (this.g.orchard) return
     if (this.watching || this.g.trial || this.g.spotting || this.g.cableRide) return
     const g = this.g
     if (g.quick) g.freePlay()
@@ -1229,11 +1232,13 @@ export class Hud {
   show(which: string, launch?: Destination, ride?: Arrival) {
     const g = this.g
     const cable = g.cableRide
+    if (g.orchard && !['book', 'haul', 'credits', 'trips'].includes(which)) which = 'pause'
     if (cable && ['map', 'challenge', 'transit', 'school', 'share', 'reset'].includes(which)) which = 'pause'
     if (which === 'challenge' && g.trial) which = 'end'
     this.museum = undefined
     let mount = () => {}
     this.dialog.classList.toggle('map-open', which === 'map')
+    if (which === 'trips') this.tripsFrom = this.panel || 'pause'
     if (which === 'walks') this.walksFrom = this.panel || 'pause'
     this.panel = which
     this.paused = true
@@ -1260,6 +1265,16 @@ export class Hud {
         'split planes',
       )
     const seePile = () => action('On my durian', () => this.show('haul'), 'pile-link')
+    const outings = () =>
+      action(
+        '<b>Day trips</b><span>' +
+          trips.filter((t) => visited(t.id)).length +
+          '/' +
+          trips.length +
+          ' stamps</span>',
+        () => this.show('trips'),
+        'split day-trips',
+      )
     const stroll = () =>
       action(
         '<b>Neighbourhood walks</b><span>' +
@@ -1274,7 +1289,32 @@ export class Hud {
       action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
       fresh = () => this.restart()
-    if (cable && (which === 'pause' || which === 'result')) {
+    if (g.orchard && which === 'pause') {
+      title = 'Orchard Underground'
+      body =
+        g.orchard.instructions(g) +
+        action('Resume', resume, 'primary') +
+        (g.orchard.inside
+          ? action('Lift to street', () => {
+              g.orchard!.exitRequested = true
+              resume()
+            })
+          : '') +
+        action('Back to my roll', () => this.switchMode('play')) +
+        outings() +
+        seePile() +
+        action('Reset view', () => {
+          this.centre()
+          resume()
+        }) +
+        action(g.steady ? 'Enable boost camera' : 'Use steady camera', () => {
+          g.steady = !g.steady
+          saves.setItem('sgSteady', g.steady ? 'on' : 'off')
+          resume()
+        }) +
+        action('Start over', fresh) +
+        action('Map data & credits', () => this.show('credits'), 'plain')
+    } else if (cable && (which === 'pause' || which === 'result')) {
       const result = which === 'result'
       if (result) {
         if (cable.newBest) saves.setItem(cable.key, String(cable.best))
@@ -1375,7 +1415,7 @@ export class Hud {
             )
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
    <p>${goal}</p>
-   ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? stroll() : ''}${mode}
+   ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() : ''}${mode}
    ${
      !g.trial && !g.spotting && !g.outing && !g.sea
        ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {
@@ -1459,6 +1499,32 @@ export class Hud {
         '</p>' +
         action('Keep rolling', resume, 'primary') +
         action(which === 'end' ? 'Back to free roll' : 'Restart roll', fresh)
+    } else if (which === 'trips') {
+      const from = this.tripsFrom
+      title = 'Day trips'
+      body =
+        '<p>Earn a stamp on each outing. Take your time. Your main roll stays saved.</p>' +
+        trips
+          .map(({ id, title, area, caption }) => {
+            const done = visited(id)
+            return action(
+              '<img alt="" width="372" height="135" loading="lazy" src="/trips/' +
+                id +
+                '.webp">' +
+                '<span class="day-name"><span>' +
+                area +
+                '</span><b>' +
+                title +
+                '</b><small>' +
+                caption +
+                '</small></span>' +
+                (done ? '<strong aria-label="Complete">✓</strong>' : '<strong aria-hidden="true">›</strong>'),
+              () => this.switchMode(id),
+              'trip-card' + (done ? ' explored' : ''),
+            )
+          })
+          .join('') +
+        action('Back', () => this.show(from), 'plain')
     } else if (which === 'walks') {
       const from = this.walksFrom
       title = 'Neighbourhood walks'
@@ -1539,6 +1605,7 @@ export class Hud {
             planeHunt() +
             portHunt() +
             cableMenu() +
+            outings() +
             stroll() +
             school())
     } else if (which === 'result' && g.timedOut) {
@@ -2091,6 +2158,7 @@ export class Hud {
    <p>Building heights include estimates. Street props, shops, architecture and terrain are stylised for play. Local streets use a level surface. Expressway grades and tunnel depths are estimates. Terrain appears at city scale.</p><p>At sea the camera compresses the durian above 1.9 km. The comparison circle shows the island and durian at the same scale. The gold line marks one quarter of your diameter. Islands use their longest mapped span. Each one adds growth based on its area.</p>
    <p><a href="/map/BEACHES.txt" target="_blank">Beaches and shallows</a> use OpenStreetMap beach polygons from Fly Around SG. The waves and sand are illustrated. <a href="/map/beaches.bin" download>Beach data</a> · <a href="/map/build_beaches.py" download>Converter</a></p>
    <p>The <a href="/map/HARBOUR.txt" target="_blank">working port</a> uses Fly Around SG’s adapted map, including OpenStreetMap and Open Buildings. Ships follow simulated routes.</p>
+   <p>Day trips use illustrated interiors, shortened paths and simulated departures. <a href="/swarm/orchard-underground/credits.txt" target="_blank" rel="noopener">Orchard MRT sources</a> · <a href="https://www.jewelchangiairport.com/en/getting-to-jewel.html" target="_blank" rel="noopener">Jewel visitor information</a>.</p>
    <p>Changi gates, terminals and taxiways come from OpenStreetMap. CAAS air traffic totals and LTA vehicle data via data.gov.sg inform simulated traffic. <a href="/map/CHANGI.txt" target="_blank">Airport sources</a> · <a href="/map/TRANSPORT.txt" target="_blank">Street fleet</a>.</p>
    <p>Surface MRT data from <a href="https://github.com/satviksinha/sg-mrt" target="_blank">Singapore’s MRT in 3D</a>, LTA and OpenStreetMap contributors (ODbL 1.0). Train schedules and station details are simulated. <a href="/map/MRT.txt" target="_blank">Rail sources and licences</a>.</p>
    <p>See the <a href="/map/CBD.txt" target="_blank">downtown building notes</a>, <a href="/map/MALLS.txt" target="_blank">shopping streets</a>, <a href="/map/CIVIC.txt" target="_blank">landmark sources</a>, <a href="/map/CABLE.txt" target="_blank">cable car lines</a> and <a href="/map/build_canopy.py" download>tree map converter</a>. Tower signs are stylised. Some towers use proposed designs.</p>

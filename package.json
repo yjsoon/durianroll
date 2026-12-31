@@ -87,6 +87,9 @@
     "test-shore": "node --import tsx marina-shore-test.ts",
     "test-water": "node --import tsx water-test.ts",
     "test-harbour": "node --import tsx harbour-test.ts",
+    "test-trips": "node --import tsx ui-test.ts dayTrips && node --import tsx ui-test.ts jewel && node --import tsx ui-test.ts orchard",
+    "test-orchard": "node --import tsx tools/swarm/orchard-underground/route-test.ts",
+    "test-jewel": "node --import tsx tools/swarm/jewel-interior/test.ts",
     "test-airport": "node --import tsx airport-test.ts",
     "test-rail": "node --import tsx mrt-test.ts"
   },

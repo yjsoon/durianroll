@@ -1,0 +1,44 @@
+import { saves, session } from './saves'
+
+// Keep the menu independent of the scene modules. Their JS, CSS and art
+// should only be requested when opening a trip, never at normal startup.
+export const trips = [
+  {
+    id: 'orchard-underground',
+    title: 'Orchard Underground',
+    caption: 'Catch the MRT and transfer between the two lines.',
+    area: 'NS22 · TE14',
+  },
+  {
+    id: 'jewel-interior',
+    title: 'Jewel after landing',
+    caption: 'Match the bags, pick orchids and spot the Skytrain.',
+    area: 'Changi T3',
+  },
+] as const
+export type DayTrip = (typeof trips)[number]['id']
+export const isTrip = (value: string | null): value is DayTrip => trips.some((t) => t.id === value)
+const progressKey = (id: DayTrip) => 'sgTrip/' + id
+export const visited = (id: DayTrip) => saves.getItem(progressKey(id)) === '1'
+export function stampTrip(id: DayTrip) {
+  if (!visited(id)) saves.setItem(progressKey(id), '1')
+}
+
+// A day trip has its own clock and never writes either roll. Only the
+// return slot follows the player, including after leaving an interior.
+export function withReturnSlot(url: string, current = location.href) {
+  const target = new URL(url, current)
+  if (new URL(current).searchParams.get('save') === 'street') target.searchParams.set('save', 'street')
+  return target.href
+}
+export function tripLink(id?: DayTrip, current = location.href) {
+  const url = new URL(current)
+  url.search = ''
+  url.hash = ''
+  if (id) url.searchParams.set('trip', id)
+  return withReturnSlot(url.href, current)
+}
+export function leaveTrip(id?: DayTrip) {
+  session.removeItem('sgTrial')
+  location.replace(tripLink(id))
+}

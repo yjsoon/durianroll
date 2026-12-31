@@ -241,6 +241,7 @@ export class Game {
   readonly flick = new Flick()
   readonly traction = new Traction()
   readonly play = new Play()
+  orchard?: import('./swarm/orchard-underground/route').Route
   cableRide?: CableRide
   cables?: CableTraffic
   afterSchool?: AfterSchool
@@ -1143,12 +1144,12 @@ export class Game {
       return
     }
     this.streetTime += dt
-    if (!this.indoors) {
+    if (!this.indoors && !this.orchard?.inside) {
       this.mrt?.schedule(this.streetTime, this.taken)
       this.air?.update(this.streetTime, this.taken)
       this.port?.update(this.streetTime)
     }
-    if (this.d < 150) this.moveActors(dt)
+    if (this.d < 150 && !this.orchard?.inside) this.moveActors(dt)
     if (this.cruise && (!this.carriage || this.d > 3.9 || forward < -0.3)) {
       this.cruise = false
       this.turnOff = undefined
@@ -1227,6 +1228,15 @@ export class Game {
       this.slide.push(this, dt, forward < -0.2)
       this.x = clamp(this.x + this.vx * dt, -29800, 27500)
       this.z = clamp(this.z + this.vz * dt, -21900, 15000)
+      if (this.orchard?.resolve(this, dt)) {
+        if (!this.orchard.frameChanged && dt > 0) {
+          const dx = this.x - oldX,
+            dz = this.z - oldZ
+          if (!flick.running && !flick.drawing) load.run(dt, aimX, aimZ, dx, dz, speed)
+          load.sample(this.elapsed, dt, d, dx, dz, 0, false, false)
+        }
+        return
+      }
       if (this.express && this.d <= 6.3) roadContact(this)
       else this.carriage = undefined
     }

@@ -1,6 +1,6 @@
 # Jewel after landing
 
-Open [the untimed outing](/?trip=jewel-interior) on an integrated build or choose **Jewel after landing** in Pause. The 60 cm durian starts in Changi T3. Roll up tarts and bag tags in the aisle, then press against a carousel as its gold suitcase goes past. You need four times its span (1.24 m). The matching bag is on the other belt.
+Open `/?trip=jewel-interior` on a running build, or choose **Pause → Day trips → Jewel after landing**. The 60 cm durian starts in Changi T3. Roll up tarts and bag tags in the aisle, then press against a carousel as its gold suitcase goes past. You need four times its span (1.24 m). The matching bag is on the other belt.
 
 ![Looking up from the Skytrain circle in the Lite renderer](valley.webp)
 
@@ -12,9 +12,9 @@ Take the dark moving walkway to Jewel. Go right around the high rim for three or
 
 ## Integration keeps saves separate
 
-Base `c160550367f817788d02df6f09e82b80e377e7fc`, branch `swarm/jewel-interior`. Apply the patch once **after** taking the two feature folders. Only the patch touches `src/main.ts` and `src/hud.ts`. When combining trips, merge the menu and launch checks into the common dispatcher. Only this slug imports this chunk; do not import the scene into the normal render loop.
+Base `c160550367f817788d02df6f09e82b80e377e7fc`, branch `swarm/jewel-interior`. Main includes the integration. The archived patch documents the original proposal. Only the patch touches `src/main.ts` and `src/hud.ts`. When combining trips, merge the menu and launch checks into the common dispatcher. Only this slug imports this chunk; do not import the scene into the normal render loop.
 
-`play(view)` owns the input and animation loop until departure. It runs the real Game before the outdoor map starts, reuses the View, disposes its interior, releases the audio context and listeners, then replaces the trip URL with a normal `rollLink`. The existing `readLocation` → `map.jump` → `clearViewpoint` → `view.arrive` path takes over with the same game, points, diameter, book, taken IDs and shell cargo. Reloading the new link starts a fresh outing; it does not serialize the collection. No changes to trials, save formats, the airport model or the flight simulation.
+`play(view)` owns the input and animation loop until departure. It runs the real Game before the outdoor map starts, reuses the View, disposes its interior, releases the audio context and listeners, then hands back control to the shared launcher, which updates the trip URL using `rollLink`. The existing `readLocation` → `map.jump` → `clearViewpoint` → `view.arrive` path takes over with the same game, points, diameter, book, taken IDs and shell cargo. Reloading the new link starts a fresh outing; it does not serialize the collection. No changes to trials, save formats, the airport model or the flight simulation.
 
 Registration: `kinds` in `trip.ts` is the entire local table. Tag −101, tart −102, gold case −103, cabin bag −104, orchid −105 and cart −106 are private, never sent to the normal prop generator or persisted. The myna reuses `mynah` (111) and the existing animated rider system. Every ID starts with `jewel-interior/`.
 
@@ -27,11 +27,11 @@ Registration: `kinds` in `trip.ts` is the entire local table. Tag −101, tart �
 
 ## Reproduce the checks
 
-From a clean checkout with Node 26, run these from the root. The deterministic driver steers with input axes, boost and camera only. It never moves the player directly or grants items.
+From a clean checkout with Node 24 or newer, run these from the root. The deterministic driver steers with input axes, boost and camera only. It never moves the player directly or grants items.
 
 ```sh
 J=tools/swarm/jewel-interior
-git apply --check "$J/integrate.patch" && git apply "$J/integrate.patch"
+node --version
 npm ci
 npm run build && npm test && npm run test-airport && npm run test-ui
 node --import tsx "$J/test.ts"
@@ -42,7 +42,7 @@ ffmpeg -framerate 15 -i .amp/in/orb-backup/take/%04d.jpg -vf "select='between(t,
 
 For the optional WebGL check serve `dist` with `npx vite preview --port 5177`. Set `CHROME` to the Chrome executable and `PLAYWRIGHT` to an absolute external `playwright-core/index.mjs` (tested with 1.66.1). Run `node tools/swarm/jewel-interior/browser.mjs http://localhost:5177 .amp/in/orb-backup/web`. It uses an isolated browser context. No game dependencies change.
 
-## Results on a two-vCPU Xeon orb
+## Original branch measurements on a two-vCPU Xeon host
 
 - 12/30/60 Hz: three stamps, 64 finds in 50.7–51.0 simulated seconds. Direct descent skipped all goals, missed the train and recovered on the next pass. The oversized return brought 75 finds to T3 at 4.4 m. Checked the 60 cm rejection across two laps, duplicate rewards, glass, pillars, overhead clearance, void edge, water impacts, surface joins and pause on the moving walkway.
 - Lite, 800 × 450, Node 26.15.1: 30 Hz simulation p50/p95 0.037/0.180 ms per input update, sampled Lite draws 41.52/55.31 ms. Scene build 142.6 ms cold, 63.0/111.4 ms warm. At the pool, median raster time across 20 alternating samples each: 40.77 ms full, 35.69 without the canopy, 36.35 without the water. These are CPU measurements, not GPU timings.

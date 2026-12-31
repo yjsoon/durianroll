@@ -1,3 +1,4 @@
+import { stampTrip } from '../../day-trips'
 import type { Game } from '../../game'
 import type { View } from '../../view'
 import type { Hud } from '../../hud'
@@ -20,12 +21,15 @@ const notes = {
 
 function guide(g: Game, r: Route) {
   const to = r.reverse ? 'NS22' : 'TE14'
+  const arrowFor = (heading: number) => '↑↗→↘↓↙←↖'[Math.round(((heading - g.yaw) * 4) / Math.PI) & 7]
+  const ahead = arrowFor(r.reverse ? Math.PI : 0)
   if (!r.inside) {
     if (g.d > clearance || g.taken.has('mE:NS22:7')) return 'Too big for the gates · Pause to start over'
     if (r.distance(g) > 6) return `Exit 7 · ${Math.round(r.distance(g))} m to Orchard Turn`
     if (r.completed) return 'Round trip complete! Turn around for the other line'
-    return matchMedia('(pointer: coarse)').matches
-      ? 'Drag left side to roll · Right to look'
+    if (Math.cos(g.yaw - start.yaw) < -0.65) return 'Turn around for Exit 7 · Roll back to enter'
+    return window.matchMedia?.('(pointer: coarse)').matches
+      ? 'Roll on the left · Look on the right'
       : 'Roll ahead with W · Shift to boost'
   }
   if (r.lift) return 'Lift moving · Roll straight out at the chime'
@@ -38,13 +42,12 @@ function guide(g: Game, r: Route) {
     const right = Math.abs(g.x) < 0.8 ? !r.reverse : g.x > 0
     const t = r.away || r.services[(r.s < 67 ? 0 : 2) + Number(right)]
     const boarded = g.x * t.side > t.edge
-    const toward = t.side * (r.reverse ? -1 : 1) > 0
-    const arrow = toward ? '→' : '←'
+    const arrow = arrowFor((t.side * Math.PI) / 2)
+    const out = arrowFor((-t.side * Math.PI) / 2)
     const racing = u > 84 && !r.raced && r.raceEnd > r.time
-    if (!r.away && r.rides && boarded && !racing)
-      return `Orchard · Roll out ${toward ? '←' : '→'} through the doors`
+    if (!r.away && r.rides && boarded && !racing) return `Orchard · Roll out ${out} through the doors`
     if (!r.away && r.rides && (!r.rush || u < 52 || r.raced || r.time > r.raceEnd))
-      return u < 52 ? `Centre lane ↑  Transfer to ${to}` : 'Centre lane ↑  Exit 7 to ION'
+      return u < 52 ? `Centre lane ${ahead}  Transfer to ${to}` : `Centre lane ${ahead}  Exit 7 to ION`
     const left = t.dwell - t.phase
     const clock = t.holding
       ? 'Door held'
@@ -61,10 +64,10 @@ function guide(g: Game, r: Route) {
   if (u < 84) {
     if (r.rush && r.raceEnd > r.time)
       return `Race to ${to} · ${r.reverse ? 'A' : 'C'} departs in ${Math.ceil(r.raceEnd - r.time)} s`
-    return `Transfer ↑  ${to}  ·  Follow yellow`
+    return `Transfer ${ahead}  ${to}  ·  Follow yellow`
   }
   if (!r.rides) return `Still need a ride · Turn back to ${to}`
-  return u < 116 ? 'Tap out ↑  Exit 7' : 'Street ↑  ION Orchard'
+  return u < 116 ? `Tap out ${ahead}  Exit 7` : `Street ${ahead}  ION Orchard`
 }
 
 export function mount(g: Game, v: View, hud: Hud, r: Route, pile?: Pile) {
@@ -132,7 +135,10 @@ export function mount(g: Game, v: View, hud: Hud, r: Route, pile?: Pile) {
         const q = v.shell.quaternion.clone()
         v.arrive()
         v.shell.quaternion.copy(q)
-        if (!underground) returned = time
+        if (!underground) {
+          returned = time
+          if (r.completed) stampTrip('orchard-underground')
+        }
         last = -1
       }
       if (underground) interior!.draw(v, r, dt, time, pile)
@@ -140,7 +146,7 @@ export function mount(g: Game, v: View, hud: Hud, r: Route, pile?: Pile) {
         v.draw(dt, time, realFrame)
         hud.update(time)
       }
-      if (time - last < 0.08) return
+      if (time - last < 0.08 && dt > 0) return
       last = time
       const s = Math.min(r.s, 134 - r.s),
         link = s >= 53,

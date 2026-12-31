@@ -27,6 +27,9 @@ const mode = process.argv[2]
 if (!mode) {
   for (const name of [
     'controls',
+    'dayTrips',
+    'jewel',
+    'orchard',
     'trial',
     'shared',
     'postal',
@@ -169,6 +172,12 @@ if (mode === 'invalid') {
   data.set('sgGuide', '["one", "two"]')
   data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), d: 0, step: null }))
 }
+const tripMode = mode === 'jewel' || mode === 'orchard'
+if (tripMode) {
+  data.set('sgMarketSave', existing)
+  data.set('sgSave', 'remember-street-slot')
+  data.set('sgTrial', '0')
+}
 const storage = {
   getItem: (key: string) => data.get(key) ?? null,
   setItem: (k: string, v: string) => data.set(k, v),
@@ -243,8 +252,9 @@ const initialQuery =
                               : ''
 const afterSchool = ['kueh', 'hoops', 'football', 'slide'].includes(mode)
 const rideMode = ['faber', 'sentosa'].includes(mode)
-const query =
-  mode === 'beachWalk'
+const query = tripMode
+  ? '?trip=' + (mode === 'jewel' ? 'jewel-interior' : 'orchard-underground') + '&save=street'
+  : mode === 'beachWalk'
     ? '?walk=siloso'
     : mode === 'walks'
       ? '?walk=macritchie'
@@ -270,6 +280,15 @@ const location = {
     changed = 'replay'
   },
 }
+if (tripMode)
+  Object.assign(globalThis, {
+    history: {
+      replaceState(_: unknown, __: unknown, s: string) {
+        location.href = s
+        location.search = new URL(s).search
+      },
+    },
+  })
 Object.assign(window, { localStorage: storage, sessionStorage: storage, location })
 Object.assign(document, { fonts: { ready: Promise.resolve() } })
 Object.assign(window.HTMLElement.prototype, {
@@ -403,7 +422,13 @@ for (const panel of ['hud', 'splash']) {
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
   assert.equal(Array.from(brand.querySelectorAll('span'), (s) => s.textContent).join(' '), 'Durian Roll')
 }
-for (let n = 0; n < 250 && !callbacks.length; n++) await wait()
+const launched = async () => {
+  const deadline = performance.now() + 12000
+  while (!callbacks.length && performance.now() < deadline && $('retry').hidden)
+    await new Promise((resolve) => setTimeout(resolve, 4))
+}
+if (tripMode) await launched()
+else for (let n = 0; n < 250 && !callbacks.length; n++) await wait()
 if (mode === 'network') {
   assert(!callbacks.length)
   assert($('hud').hidden && !$('splash').hidden)
@@ -415,7 +440,7 @@ if (mode === 'network') {
   process.exit(0)
 }
 assert(callbacks.length, $('loadtext')?.textContent)
-assert($('splash').hidden && !$('hud').hidden)
+assert($('splash').hidden && (mode === 'jewel' ? $('hud').hidden : !$('hud').hidden))
 let now = performance.now()
 const step = async (n: number, ms = 1000 / 30) => {
   for (let i = 0; i < n; i++) {
@@ -438,6 +463,113 @@ const close = () => $('close').click()
 const jump = async () => {
   for (let n = 0; n < 50 && $('menu').open; n++) await wait()
   assert(!$('menu').open, 'jump did not resume')
+}
+if (mode === 'dayTrips') {
+  const { trips, tripLink, isTrip, stampTrip } = await import('./src/day-trips')
+  assert(!isTrip('constructor') && !isTrip(null) && !isTrip(''))
+  for (const { id } of trips) {
+    const url = new URL(
+      tripLink(id, 'https://game.invalid/?trial=1&watch=mbs&trip=other&save=street&d=90#hash'),
+    )
+    assert.equal(url.search, '?trip=' + id + '&save=street')
+    assert.equal(url.hash, '')
+    assert(readFileSync('public/trips/' + id + '.webp').length < 100000)
+  }
+  stampTrip(trips[0].id)
+  $('challenge').click()
+  action('Day trips')
+  assert.equal(document.querySelectorAll('button.trip-card').length, trips.length)
+  assert.equal(document.querySelectorAll('button.trip-card.explored').length, 1)
+  action('Back')
+  assert.match($('menu').textContent, /Time trials/)
+  close()
+  key('keydown', 'KeyW')
+  await step(45)
+  key('keyup', 'KeyW')
+  $('pause').click()
+  action('Day trips')
+  action('Jewel after landing')
+  assert.equal(new URL(changed).search, '?trip=jewel-interior')
+  assert.ok(JSON.parse(data.get('sgMarketSave')!).elapsed > 0)
+  console.log('Menu cards, stamp, launch link, clock and return slot checked')
+  process.exit(0)
+}
+if (tripMode) {
+  const canvas = $('view')
+  if (mode === 'jewel') {
+    assert($('jewel'))
+    const $j = (q: string) => $('jewel').querySelector(q)
+    assert(!$j('dialog').open)
+    $j('.audio').click()
+    assert.equal(data.get('sgSound'), 'off')
+    key('keydown', 'KeyW')
+    key('keydown', 'ShiftLeft')
+    await step(100)
+    key('keyup', 'KeyW')
+    key('keyup', 'ShiftLeft')
+    assert(game.count > 7 && !game.trial && game.outing)
+    key('keydown', 'Escape')
+    const paused = game.streetTime
+    assert($j('dialog').open)
+    await step(25)
+    assert.equal(game.streetTime, paused)
+    $j('.steady').click()
+    assert(game.steady && !$j('dialog').open)
+    window.dispatchEvent(new window.Event('resize'))
+    key('keydown', 'KeyW')
+    key('keydown', 'ShiftLeft')
+    for (let n = 0; n < 650 && game.z > 11; n++) await step(1)
+    key('keyup', 'KeyW')
+    key('keyup', 'ShiftLeft')
+    assert.equal($j('.route b').textContent, 'Rain Vortex')
+    const first = game.count,
+      size = game.d
+    assert(first >= 24)
+    $j('.pause').click()
+    $j('.exit').click()
+    await step(1)
+    await launched()
+    assert(!$('jewel') && !$('hud').hidden && $('splash').hidden)
+    assert.equal($('view'), canvas)
+    assert.equal(game.count, first)
+    assert(Math.abs(size - game.d) < 0.001)
+    assert(game.outing && !game.trial && !game.countdown && game.x > 14000 && game.z < -8100)
+    assert.equal(new URL(location.href).searchParams.get('save'), 'street')
+    assert(!new URL(location.href).searchParams.has('trip'))
+    key('keydown', 'KeyW')
+    await step(21)
+    key('keyup', 'KeyW')
+    assert(!game.trial)
+    $('pause').click()
+    action('On my durian')
+    assert($('menu').querySelectorAll('[data-pile]').length > 1)
+    close()
+  } else {
+    assert($('orchard') && $('orchard').textContent.includes('ION Orchard'))
+    key('keydown', 'KeyW')
+    key('keydown', 'ShiftLeft')
+    await step(156)
+    key('keyup', 'KeyW')
+    key('keyup', 'ShiftLeft')
+    assert(game.orchard?.inside)
+    assert(game.count && game.outing && !game.trial && !game.countdown)
+    const paused = game.streetTime
+    $('pause').click()
+    window.dispatchEvent(new window.Event('resize'))
+    await step(35)
+    assert.equal(game.streetTime, paused)
+    action('Lift to street')
+    await step(12)
+    assert(!game.orchard?.inside && game.x < -2600)
+  }
+  $('pause').click()
+  action('Back to my roll')
+  assert.equal(new URL(changed).search, '?save=street')
+  assert(!data.has('sgTrial'))
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert.equal(data.get('sgSave'), 'remember-street-slot')
+  console.log(mode, game.count, 'pickups, departure, menu and saves OK')
+  process.exit(0)
 }
 if (production) {
   await step(1)
