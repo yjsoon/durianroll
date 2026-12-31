@@ -17,6 +17,7 @@ import type { Walk } from './walks'
 import type { AfterSchool } from './after-school'
 import { SlideRide } from './slide-ride'
 import { Scramble } from './scramble'
+import { Squeeze } from './swarm/street-stalls/squeeze'
 import { SecondHelping, returnBonus } from './second-helping'
 import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
@@ -623,6 +624,7 @@ export class Game {
   hitZ = 0
   slide = new SlideRide()
   scramble = new Scramble()
+  squeeze = new Squeeze()
   second = new SecondHelping()
   streak = new Streak()
   get chain() {
@@ -911,6 +913,7 @@ export class Game {
     } else {
       const penetration = r - distance
       const shift = mobile ? Math.min(penetration, r * 0.29) : penetration
+      if (!mobile) this.squeeze.push(this.elapsed, nx, nz)
       this.x += nx * shift
       this.z += nz * shift
       const dash = this.flick.running
@@ -1335,6 +1338,8 @@ export class Game {
       this.onDeck = false
       if (!highway) {
         this.streets(oldX, oldZ)
+        // Surrounded by walls it has outgrown, the durian wades out.
+        this.squeeze.settle(this, oldX, oldZ, dt, aimX * sp, aimZ * sp)
         // The garden lift adds support after solid walls and before
         // gravity so a fruit that outgrows the gate can roll off the roof.
         this.stepHeight = Math.max(this.stepHeight, flyerLift(this.x, this.z, this.d, this.baseHeight, dt))

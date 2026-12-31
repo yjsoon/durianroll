@@ -583,7 +583,9 @@ async function launch() {
     Object.assign(game, state, { moving: false })
     if (carriage !== undefined) joinRoad(game, carriage)
     if (params.has('pace')) {
-      game.countdown = preference === 'countdown' && game.elapsed < rollLimit
+      // A launch pace can't start a countdown on a roll past the limit. A
+      // countdown that already ran out there must still end on reload.
+      game.countdown = preference === 'countdown' && (game.countdown || game.elapsed < rollLimit)
       game.quick = game.countdown || preference === 'quick'
     }
     if (game.countdown && !game.remaining) game.result = 'Time’s up!'

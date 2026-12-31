@@ -60,6 +60,7 @@ import { Waterline } from './waterline'
 import { Wake } from './wake'
 import { WetWheels } from './swarm/wet-wheels'
 import { WetFootprints } from './swarm/wet-footprints'
+import { VoidWindows } from './swarm/void-windows'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
@@ -149,6 +150,7 @@ export class View {
   private wetWheels?: WetWheels
   private wetFootprints?: WetFootprints
   private railGlow?: RailGlow
+  private voidWindows?: VoidWindows
   ferryTour = false
   private coast = new Coast()
   archipelago(t: number) {
@@ -922,6 +924,13 @@ export class View {
           break
         }
       }
+    }
+    // Every block has its final visibility for this frame by now.
+    if ((g as Game & { night?: boolean }).night)
+      (this.voidWindows ??= new VoidWindows(this.scene)).update(g, this.map, cut ? this.sightline : undefined)
+    else if (this.voidWindows) {
+      this.voidWindows.dispose()
+      this.voidWindows = undefined
     }
     this.gleam.update(g, cam, t)
     this.map.harbour?.update(
