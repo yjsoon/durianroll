@@ -30,6 +30,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
+| `/?play=kueh` | Pick up four kinds of kueh on Joo Chiat Road and bring them back to the takeaway box |
+| `/?row=Koon+Seng+Road` | Face the pastel houses in Katong. Turn around to see the other row |
+| `/?row=Joo+Chiat+Road` | Roll freely along a five-foot way, one of 75 kueh trails |
 | `/?play=hoops` | Shoot a basket at Tiong Bahru. A 98 cm durian can take the ball |
 | `/?play=football` | Play at Toa Payoh. Keep the shot under the bar and collect the ball at 88 cm |
 | `/?play=slide` | Climb the steps behind Tiong Bahru Market and ride the slide |
@@ -76,11 +79,13 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 - Tap an **exit** or press **Z** in Cruise to take the next signed turn. Tap again to cancel before the fork. The durian follows the turn and either joins another carriageway or returns control at the local street. Steer around slower traffic or wait behind it.
 - Countdown suggests a route on the small map. Follow the dashed line, turn towards each compass prompt and boost up low roofs. A pin you choose takes priority. Pause and choose **Hide route hints** to find your own way.
 - Try **Flats** in the map. Search `Blk 71 Seng Poh Rd`, `174 Lor 1 TPY` or a six-digit postal code. Pick a result for its completion year, number of storeys and pickup size. **Jump** moves your current durian. Opening a postal link starts a separate 85 cm durian and keeps your main save intact.
+- Choose **Shophouses** on the map. Try Emerald Hill Road for a view of the street, or Arab Street for a sheltered kueh trail. Jump onto a trail at 1.6 m or smaller. **Route link** lets a friend start on the same tiles with a fresh durian.
 - Choose **Void decks** on the map to find a shortcut under a block. Jump there at 2.5 m or smaller and head for the tissue packets, drinks and snacks by the lift. Extra growth waits until you clear the opposite wall or roll back out. Try `/?postal=570308` in Bishan.
 - Search the map for a street sign, shop, monument or heritage tree. **Share my view** makes a link with coordinates, bearing and diameter up to 1,600 m. A shared view has its own Free Play session. It leaves the main save alone.
 - The Bus stops directory accepts names, codes and numbers together. Try `33 10141` for Kent Ridge at Blk 18 or `106 03509` for Shenton Way at Bayfront. Green service numbers start a simulated arrival. Grey numbers are directory entries. Send a particular departure with the share button or try `?bus=86&stop=54247`. The link starts a 1.15 m Free Play outing and keeps your main save. With just a bus number, the game selects a stop. The hawker directory searches 122 NEA centres by name.
 - Choose **Cable car** from Pause or Time trials. Tap either side of the screen or press ← and → to change wires. Gold goes left, jade goes right. You roll on your own once you start. Hold ↑ to go faster, ↓ to brake or Space to boost. Try to beat your best bell count on each line. The bells join your collection and your regular roll stays saved.
 - **After school** in the pause menu starts a separate, untimed outing. Roll straight ahead to shoot. Collect the ringed drinks and snacks until the ball fits. Score once for **500 points** and roll up your match ball for **500 more**. On the slide, roll straight up the steps and release at the top. Use **Back to my roll** to return to your saved game.
+- In **Kueh run**, boost along the covered walkway on Joo Chiat Road. After all four flavours, tap T or double-tap on the right to turn back for the pink box. You need a diameter of 72 cm to take it. The full box scores **500 points**, with **250 extra** for finishing within 20 seconds.
 - Out exploring, you can kick loose basketballs and footballs before you are big enough to collect them. Line up behind the ball. Glancing contacts make angled shots, and the posts, rim, backboard and nearby buildings can send the ball back. The first score per ball is worth **500 points**.
 - Clip a bolted seat or a table while small. A drink flies off. Turn toward its landing ring to catch it for **180 points** before the first bounce. If you miss, you can still pick it up on the floor. Each table serves one drink this way.
 - A loose red stool sticks out into the first aisle. It skids in the direction you hit it. The fixed seats stay put. Trolleys and tray carts roll farther along their wheels. Let the stool catch your side, collect drinks until you reach **1.84 m**, then follow the green arrow back. The same stool is worth **250 extra points** for 12 seconds after it becomes collectible. This works on other nearby obstacles too. If you want to keep going, hold forward to climb a low obstacle or boost to get over it sooner.
@@ -104,6 +109,9 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 | **Over Keppel Harbour** | **Sentosa Line** |
 | ![Crossing the harbour with a fast ferry directly below](docs/images/faber.webp) | ![Gondolas among the trees on the way to Siloso](docs/images/siloso.webp) |
 | `?cable=faber` | `?cable=sentosa` |
+| **Koon Seng Road** | **Joo Chiat Road** |
+| ![The pastel terraces on both sides of Koon Seng Road have their own colours](docs/images/koon-seng.webp) | ![A row of kueh in the shade of a five-foot way](docs/images/kueh.webp) |
+| `?row=Koon+Seng+Road` | `?play=kueh` |
 | **Tampines Street 61** | **Inside the void deck** |
 | ![A durian facing the number plate at Block 619A](docs/images/tampines.webp) | ![A resident and a cat passing between the lift and the letterboxes](docs/images/void-deck.webp) |
 | Look for the block number and the postal code above the opening. | Hold Shift and W to reach the far side. Look back with Q or E. |
@@ -158,6 +166,9 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
 | `npm run test-bundle` | Start the built site with local tiles and a software renderer, roll and open the outing picker after `npm run build` |
+| `npm run test-rows` | Check the facade meshes, playable gaps, columns, blocked walls and stops along the five-foot ways |
+| `npm run test-tea` | Roll down each of 75 kueh trails at two speeds, turn back for the box on Joo Chiat Road and check scores at three frame rates |
+| `npm run paint-rows` | Regenerate the painted shophouse panels and signs. See [font requirements](public/map/ROWS.txt) |
 | `npm run test-courts` | Check 951 hoops, 269 goals, rebound directions, scores, saves and all three outing starts at five update rates |
 | `npm run test-grounds -- --all` | Check estate tiles, geometry, labels, court directions, pickup sizes, slides and nets |
 | `npm run test-visibility` | Test prop and ground rendering during turns, resizing and off-screen motion |
@@ -195,6 +206,8 @@ For the BKE underpass try `npm run capture -- --road "Eco Link" --clock 1 --metr
 The game adapts the MIT geometry and collision work in [Fly Around SG](https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d). The data pipeline combines 3,621 source tiles of 512 m into 279 streaming chunks of 2,048 m. The sky index contains 129,861 building records. The market, conserved flats, 19 original landmarks, 16 civic sites, four Changi terminals and 46 downtown towers use custom geometry. The Skytrain, elevated MRT, aircraft and street vehicles run on simulated schedules. The four terminals use mapped footprints. Terminal 5 is shown under construction. The market footprint and courtyard follow [OpenStreetMap relation 21297472](https://www.openstreetmap.org/relation/21297472). The cutaway has 83 cooked-food stalls upstairs and 259 market stalls below, matching [NEA’s stall counts](https://data.gov.sg/datasets/d_68a42f09f350881996d83f9cd73ab02f/view). Ten food stalls face the playable aisle. The layout, menus, prices, furniture, bridge across the light well and exit ramp are artistic interpretations. Other hawker centres have mapped outdoor arrivals.
 
 Coordinates are metres east and south of 1.285° N, 103.856° E. Mapped footprints, recorded or estimated heights and artist corrections inform the buildings. Broad views use simplified rectangles and GEDTM30 relief. Local streets stay level. The expressway renderer uses estimated vertical profiles based on bridge layers and tunnel tags. The LTA street layer adds kerbs, markings, footpaths, signs, crossings and furniture. Bus service numbers and terminals are snapshot data. Vehicles and pedestrians follow local paths. Arrival times, stops along those paths, vehicle types and boarding animations are simulated. The game is unsuitable for navigation or survey work.
+
+The [shophouse survey](public/map/ROWS.txt) compares the city with URA’s 2025 conserved buildings, conservation areas and land use, with additional height estimates from SingaRide. The game draws 7,175 buildings in these styles. Of those, 4,538 overlap the conservation outlines. We recessed the ground floor of 2,922 buildings on 199 streets for playable five-foot ways. This is an interpretation. Colours, signs, columns and entrances can differ from the actual street. The named businesses use a separate shopfront survey.
 
 The [HDB directory](public/map/HDB.txt) connects 10,239 blocks on 604 streets to game buildings. It uses HDB Existing Building, HDB Property Information and OpenStreetMap addresses. The storey counts inform window rows and 112 height corrections. The illustrated number plates face useful viewing spots, which can differ from the actual entrances.
 
@@ -305,6 +318,10 @@ node --import tsx deck-approach-test.ts --apply
 python -B public/map/build_grounds.py "$BASE" "$TRANSIT/carpark-outlines.geojson" "$TRANSIT/carparks.csv" "$TRANSIT/parking-lot.geojson" "$TRANSIT/parks.geojson" "$TRANSIT/recycling.geojson"
 npm run test-grounds -- --all
 npm run test-courts
+# See public/map/ROWS.txt for the three URA files and the SingaRide extract.
+python -B public/map/build_rows.py "$URA/conserved.geojson" "$URA/areas.geojson" "$URA/landuse.geojson" "$RIDE"
+npm run test-rows
+npm run test-tea
 npm run test-junctions
 npm run test-ecolinks
 npm run test-greenery
