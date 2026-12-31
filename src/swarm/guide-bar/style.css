@@ -1,0 +1,48 @@
+.figures:has(#guideNext:not([hidden])) #size {
+  display: block;
+  font-size: 27px;
+  line-height: 26px;
+}
+.figures:has(#guideNext:not([hidden])) #size small {
+  font-size: 18px;
+}
+#guideLimit,
+#guideNext {
+  display: block;
+  font: 700 16px/16px Nunito, sans-serif;
+  white-space: nowrap;
+}
+.guide-scale {
+  display: contents;
+}
+.guide-scale:has(#guideNext:not([hidden])) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+.guide-scale:has(#guideNext:not([hidden])) .bar {
+  flex: 1;
+  height: 9px;
+  margin: 0;
+}
+
+@media (max-width: 640px), (max-height: 500px) {
+  /* The score is already scaled down on phones. Keep the small lines legible. */
+  #guideLimit,
+  #guideNext {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 375px) {
+  .plate:has(#guideNext:not([hidden])) {
+    gap: 4px;
+    padding-right: 9px;
+    border-radius: 23px;
+  }
+  .plate:has(#guideNext:not([hidden])) .durian {
+    width: 39px;
+    height: 39px;
+  }
+}

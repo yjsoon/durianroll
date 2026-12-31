@@ -1,0 +1,78 @@
+--- a/src/guide.ts
++++ b/src/guide.ts
+@@ -51,6 +51,9 @@
+ export const stages = [
+   0.42, 1, 2, 4, 8, 16, 35, 48, 100, 250, 500, 1000, 1600, 4000, 10000, 20000, 38560, 51176, 203024, 210000,
+ ]
++export function nextStage(d: number) {
++  return stages.find((s) => s > d)
++}
+ export function progress(d: number) {
+   const next = stages.findIndex((s) => s > d)
+   return next < 1 ? 1 : (d - stages[next - 1]) / (stages[next] - stages[next - 1])
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -52,8 +52,10 @@
+   pickupTone,
+   caption,
+   objective as getObjective,
++  nextStage,
+   progress,
+ } from './guide'
++import { sizeGuide, sizeGuideMarkup } from './swarm/guide-bar'
+ import { tables } from './stock'
+ import '@fontsource/fredoka/latin-700.css'
+ import '@fontsource/nunito/latin-900.css'
+@@ -61,6 +63,7 @@
+ import './style.css'
+ import './swarm/touch-launch/style.css'
+ import './swarm/keepsakes/style.css'
++import './swarm/guide-bar/style.css'
+ const paths: Record<string, string> = {
+   pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
+   sound: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
+@@ -114,7 +117,7 @@
+ const fruit = '<img src="/durian.svg" class="durian" alt="">'
+ export function setup() {
+   el('root').innerHTML = `<div id="hud" hidden>
+- <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
++ <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
+  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
+  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
+  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
+@@ -166,6 +169,7 @@
+   lastMessage = 0
+   lastMap = -1
+   private inStrait = false
++  private updateSize = sizeGuide(el('size'), el('progress'), el('guideLimit'), el('guideNext'))
+   private mealTarget?: Item
+   private apronPanel?: (available: boolean) => void
+   lastHint = 0
+@@ -546,13 +550,14 @@
+     }
+     this.apronPanel?.(nearby)
+     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
++    const nextSize = !this.watching && !g.outing && !g.trial && !g.spotting && !g.sea && !g.won && !g.cableRide
++      ? nextStage(g.d)
++      : undefined
++    this.updateSize(g.d, g.cableRide?.ratio ?? progress(g.d), nextSize)
+     if (g.cableRide) {
+       const ride = g.cableRide,
+         next = ride.next,
+         miss = ride.missed > ride.last && g.elapsed - ride.missed < 0.54
+-      const [n, unit] = format(g.d).split(' ')
+-      el('size').innerHTML = n + ' <small>' + unit + '</small>'
+-      el('progress').style.width = 100 * ride.ratio + '%'
+       el('count').textContent = g.count + ' / ' + ride.rings.length + ' bells'
+       el('district').textContent = ride.stage
+       el('timer').textContent =
+@@ -589,9 +594,6 @@
+       this.flickScore = times.scored
+       this.beep(1394)
+     }
+-    const [n, unit] = format(g.d).split(' ')
+-    el('size').innerHTML = n + ' <small>' + unit + '</small>'
+-    el('progress').style.width = 100 * progress(g.d) + '%'
+     el('count').textContent = g.sea
+       ? g.collectedIslands +
+         '/' +
