@@ -1,0 +1,108 @@
+diff --git a/src/lite.ts b/src/lite.ts
+index 1d64462..026881f 100644
+--- a/src/lite.ts
++++ b/src/lite.ts
+@@ -94,13 +94,17 @@ export class LiteRenderer {
+   }
+   setSize(width: number, height: number) {
+     const c = this.domElement
+-    c.width = this.w = Math.max(1, Math.round(width * this.ratio))
+-    c.height = this.h = Math.max(1, Math.round(height * this.ratio))
+     c.style.width = width + 'px'
+     c.style.height = height + 'px'
++    const w = Math.max(1, Math.round(width * this.ratio))
++    const h = Math.max(1, Math.round(height * this.ratio))
++    // Even assigning the same canvas dimensions erases a paused frame.
++    if (w === this.w && h === this.h) return
++    c.width = this.w = w
++    c.height = this.h = h
+     this.image = this.ctx.createImageData(this.w, this.h)
+     this.buf = new Uint32Array(this.image.data.buffer)
+-    this.depth = new Float32Array(this.buf.length)
++    if (this.depth?.length !== this.buf.length) this.depth = new Float32Array(this.buf.length)
+   }
+   render(scene: T.Scene, camera: T.PerspectiveCamera) {
+     camera.updateMatrixWorld()
+diff --git a/src/relief.ts b/src/relief.ts
+index 59c23ed..9d85208 100644
+--- a/src/relief.ts
++++ b/src/relief.ts
+@@ -96,6 +96,9 @@ export class Relief {
+     }
+     uv.needsUpdate = true
+   }
++  private distance(s: Patch) {
++    return Math.hypot(this.nextX - ox - span * (s.i + 0.5), this.nextZ - oz - span * (s.j + 0.5))
++  }
+   private ensure(x: number, z: number, sea: boolean) {
+     if (!this.requested && performance.now() >= this.retryAt) {
+       this.requested = true
+@@ -111,21 +114,28 @@ export class Relief {
+           this.requested = false
+         })
+     }
+-    if (sea || Math.hypot(x - this.nextX, z - this.nextZ) < 450) return
+-    this.nextX = x
+-    this.nextZ = z
++    // Offshore, only the shared overview is drawn. Evict once through
++    // the normal distance check and invalidate any outstanding decodes.
++    if (sea ? this.nextX === Infinity : Math.hypot(x - this.nextX, z - this.nextZ) < 450) return
++    this.nextX = sea ? Infinity : x
++    this.nextZ = sea ? Infinity : z
+     for (const s of this.patches) {
+-      const dist = Math.hypot(x - ox - span * (s.i + 0.5), z - oz - span * (s.j + 0.5))
++      const dist = this.distance(s)
+       if (dist < 6100 && !s.detail && !s.pending) {
+         s.pending = true
+         void tileReader
+           .read(s.id)
+-          .then((img) => this.apply(s, tile(img)))
++          .then((img) => {
++            if (this.distance(s) <= 7550) this.apply(s, tile(img))
++          })
+           .catch(() => {})
+           .finally(() => {
+             s.pending = false
+           })
+       } else if (dist > 7550 && s.detail) {
++        // The last uploaded map also lives in this patch's material uniforms.
++        // A hidden patch won't draw again to replace that reference.
++        s.mesh.material.dispose()
+         s.detail.dispose()
+         this.apply(s)
+       }
+diff --git a/src/view.ts b/src/view.ts
+index 64061d2..1178320 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -1,4 +1,5 @@
+ import { lionCopy } from './merlion'
++import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
+ import { pocketLandmark } from './landmarks'
+ import { LoadContact } from './load-contact'
+ import { Pile } from './cargo-draw'
+@@ -187,6 +188,7 @@ export class View {
+     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
+     this.renderer = renderer
+     if (renderer instanceof T.WebGLRenderer) {
++      renderer.domElement.addEventListener('webglcontextlost', () => releaseBuffers(renderer, this.scene, this.shell))
+       this.pile = new Pile((sheet) => this.waterline.use(sheet))
+       this.shell.add(this.pile.root)
+     }
+@@ -224,10 +226,12 @@ export class View {
+   private boostFov = 0
+   resize() {
+     this.pendingRatio = 0
+-    this.renderer.setPixelRatio(
+-      Math.min(devicePixelRatio, this.ratioCap, Math.sqrt(2500000 / (innerWidth * innerHeight))),
+-    )
+-    this.renderer.setSize(innerWidth, innerHeight)
++    const ratio = Math.min(devicePixelRatio, this.ratioCap, Math.sqrt(2500000 / (innerWidth * innerHeight)))
++    if (this.renderer instanceof T.WebGLRenderer) sizeCanvas(this.renderer, innerWidth, innerHeight, ratio)
++    else {
++      this.renderer.setPixelRatio(ratio)
++      this.renderer.setSize(innerWidth, innerHeight)
++    }
+     this.camera.aspect = innerWidth / innerHeight
+     this.camera.fov = this.baseFov = this.camera.aspect < 0.9 ? clamp(52 / this.camera.aspect, 69, 98) : 62
+     this.camera.updateProjectionMatrix()
