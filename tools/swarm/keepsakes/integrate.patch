@@ -1,0 +1,103 @@
+diff --git a/src/hud.ts b/src/hud.ts
+index 629167a..90dc6b6 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -29,6 +29,8 @@ import { saves } from './saves'
+ import { Controller } from './controller'
+ import { Game, rollLimit, requirement, canTake, format, spots, trials, type Item } from './game'
+ import { collection, ticket, Turntable } from './collection'
++import { Keepsakes } from './swarm/keepsakes/history'
++import { directions, shelf } from './swarm/keepsakes/shelf'
+ import { haul } from './haul'
+ import { postcard, savePostcard } from './postcard'
+ import type { View } from './view'
+@@ -52,6 +54,7 @@ import '@fontsource/fredoka/latin-700.css'
+ import '@fontsource/nunito/latin-900.css'
+ import '@fontsource/nunito/latin-700.css'
+ import './style.css'
++import './swarm/keepsakes/style.css'
+ const paths: Record<string, string> = {
+   pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
+   sound: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
+@@ -147,6 +150,7 @@ export class Hud {
+   directions = new Directions()
+   showRoute = saves.getItem('sgDirections') !== 'off'
+   museum?: Turntable
++  keepsakes?: Keepsakes
+   lastModel = 'hero'
+   lastGrowth = 0
+   lastMessage = 0
+@@ -451,6 +455,8 @@ export class Hud {
+     if (!this.watching && (t.k !== -1 || isSite(t))) {
+       const code = ticket(t)
+       if (code) this.guide[code] = true
++      this.keepsakes ??= new Keepsakes(this.guide)
++      this.keepsakes.record(g, t, code)
+       this.lastModel = code ?? t.name
+     }
+     if (this.course?.kind === 'block' && t.id === this.course.id) this.notify('Got ' + this.course.name + '!')
+@@ -1360,6 +1366,7 @@ export class Hud {
+       if (result) {
+         if (cable.newBest) saves.setItem(cable.key, String(cable.best))
+         saves.setItem('sgGuide', JSON.stringify(this.guide))
++        this.keepsakes?.flush()
+       }
+       title = result ? g.result : cable.line.title
+       body =
+@@ -1876,7 +1883,8 @@ export class Hud {
+           '</b><span>View</span></button>'
+         )
+       }
+-      body = `<section class="displayCase">
++      body = `<section id="keepsakes" aria-label="My keepsakes"></section>
++        <section class="displayCase">
+         <div id="exhibit"></div>
+         <div class="turnBtns">
+           <button id="previous" aria-label="Previous model">‹</button>
+@@ -1924,6 +1932,11 @@ export class Hud {
+         const islandNames = new Set(g.islands.map((t) => t.name))
+         let section = 'all'
+         const entries = [...open, ...all.filter((a) => !a.known).map((a) => a.exhibit)]
++        directions(g, entries, list, (target) => {
++          this.course = target
++          this.lastMap = -1
++          this.close()
++        })
+         const filter = () => {
+           let count = 0
+           const words = (search.value || '').trim().toLowerCase().split(/\s+/)
+@@ -1958,11 +1971,14 @@ export class Hud {
+           next = el('following')
+         const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('[data-exhibit]')
+         el('exhibit').appendChild(table.canvas)
++        this.keepsakes ??= new Keepsakes(this.guide)
++        const updateShelf = shelf(el('keepsakes'), this.keepsakes, open, (i) => select(i))
+         let index = 0
+         const select = (i: number) => {
+           index = (i + open.length) % open.length
+           const model = open[index]
+           this.lastModel = model.key
++          updateShelf(model)
+           table.select(model)
+           el('displayName').textContent = model.name
+           el('displaySize').textContent = model.measure
+diff --git a/src/main.ts b/src/main.ts
+index 6cc1b4d..961d2a3 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -298,6 +298,7 @@ async function launch() {
+   const save = () => {
+     if (watching) return
+     saves.setItem('sgGuide', JSON.stringify(guide))
++    hud.keepsakes?.flush()
+     if (game.spotting || game.outing) return
+     if (game.won) {
+       saves.removeItem(slot)
+@@ -352,6 +353,7 @@ async function launch() {
+     if (mode === undefined) {
+       // A reset can follow a discovery before the six-second autosave.
+       saves.setItem('sgGuide', JSON.stringify(guide))
++      hud.keepsakes?.flush()
+       if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
+       session.removeItem('sgTrial')
+     } else {
