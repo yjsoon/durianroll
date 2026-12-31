@@ -4,6 +4,7 @@ import { MerlionPark } from './merlion'
 import { schemes } from './row-palette'
 import { rowBuilding } from './row-art'
 import { RowHouses, type RowHouse, type Streetscape } from './rows'
+import { paintRow } from './swarm/mural-walls'
 import { CableView } from './cable-view'
 import { cableArea } from './ropeway'
 import { obscuresStop } from './platform'
@@ -177,7 +178,11 @@ function architecture(
 ) {
   const mall = malls.get(id)
   if (mall) return mallFacade(mall, passage)
-  if (house) return rowBuilding(house, height, r, x, z, passage)
+  if (house) {
+    const row = rowBuilding(house, height, r, x, z, passage)
+    if (!passage) paintRow(row, house, height, r)
+    return row
+  }
   if (passage?.kind === 'shelter') {
     const shade = sunShelter(passage, ring(r), x, z, height)
     if (shade) return shade

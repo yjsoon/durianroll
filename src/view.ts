@@ -55,6 +55,7 @@ import { surfaceHeight } from './buoyancy'
 import { Waterline } from './waterline'
 import { Wake } from './wake'
 import { WetWheels } from './swarm/wet-wheels'
+import { WetFootprints } from './swarm/wet-footprints'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
@@ -131,6 +132,7 @@ export class View {
   waves = new T.Group()
   wake?: Wake
   private wetWheels?: WetWheels
+  private wetFootprints?: WetFootprints
   ferryTour = false
   private coast = new Coast()
   archipelago(t: number) {
@@ -263,6 +265,7 @@ export class View {
   arrive() {
     this.wake?.clear(this.game)
     this.wetWheels?.clear()
+    this.wetFootprints?.clear()
     this.homeYaw = this.game.yaw
     this.centreCamera()
     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
@@ -744,6 +747,8 @@ export class View {
     if (wet && !g.portRun && !this.ferryTour)
       this.wetWheels ??= new WetWheels(this.scene, this.renderer instanceof LiteRenderer)
     this.wetWheels?.update(g, this.shell, this.stickers, d, terrain + surfaceHeight(d), this.grounding.floor)
+    if (wet && d <= 14 && !g.portRun && !this.ferryTour) this.wetFootprints ??= new WetFootprints(this)
+    this.wetFootprints?.update(wet)
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
     this.pile?.update()
     const cut = !(this.renderer instanceof LiteRenderer)
