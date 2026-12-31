@@ -1,3 +1,5 @@
+import { MarketBoards } from './market-boards'
+import { menus } from './menus'
 import { marketWings, sengPoh } from './market-wings'
 import * as T from 'three'
 import { Art, cream, gold, red, teal, ink, mat, gem, white, label } from './art'
@@ -12,19 +14,6 @@ const sage = 0x81cdb7,
   steel = 0x97acb1,
   slate = 0x284349,
   yellow = 0xffbf46
-type Menu = [string, string, string, string, number]
-const menus: Menu[] = [
-  ['Chwee Kueh', '水粿', '#b73822', '$3.00', 42],
-  ['Kopi & Teh', '咖啡茶室', '#04796f', '$1.50', 2],
-  ['Chicken Rice', '海南鸡饭', '#ba3328', '$4.50', 22],
-  ['Fresh Juice', '鲜果汁', '#188952', '$2.50', 27],
-  ['Laksa', '叻沙', '#cc4525', '$4.00', 23],
-  ['Nasi Lemak', '椰浆饭', '#156e68', '$4.50', 43],
-  ['Dim Sum', '点心', '#be383a', '$3.00', 26],
-  ['Kaya Toast', '咖椰烤面包', '#2a628b', '$2.00', 25],
-  ['Bandung', '玫瑰奶水', '#cc4a60', '$1.80', 24],
-  ['Prawn Mee', '虾面', '#bd4523', '$4.50', 44],
-]
 function poster(
   g: T.Object3D,
   w: number,
@@ -48,40 +37,6 @@ function poster(
   g.add(m)
   return m
 }
-function menuBoard(group: T.Group, i: number) {
-  const [name, chinese, bg, price] = menus[i]
-  poster(group, 3.85, 0.83, 0, 2.365, 0.14, 0, (p, w, h) => {
-    p.fillStyle = '#fff2ce'
-    p.fillRect(0, 0, w, h)
-    p.fillStyle = bg
-    p.fillRect(6, 6, w - 12, h - 12)
-    p.strokeStyle = '#ffdd94'
-    p.lineWidth = 3
-    p.strokeRect(15, 15, w - 30, h - 30)
-    p.textBaseline = 'middle'
-    p.textAlign = 'center'
-    p.fillStyle = '#fff5d1'
-    p.font = '900 69px "Noto Sans CJK SC",sans-serif'
-    p.fillText(chinese.split('').join(' '), w * 0.493, h * 0.327, w * 0.56)
-    p.fillStyle = '#fffdf1'
-    p.font = '900 87px "Nunito",sans-serif'
-    p.fillText(name.toUpperCase(), w * 0.493, h * 0.739, w * 0.59)
-    p.fillStyle = '#fff2cc'
-    p.fillRect(34, 34, 152, h - 68)
-    p.fillStyle = bg
-    p.font = '900 35px "Nunito",sans-serif'
-    p.fillText('STALL', 110, h * 0.331, 138)
-    p.font = '900 49px "Nunito",sans-serif'
-    p.fillText('#02-' + (i + 12), 110, h * 0.64, 138)
-    p.fillStyle = '#ffdf70'
-    p.beginPath()
-    p.arc(w - 109, h * 0.5, 75, 0, 2 * Math.PI)
-    p.fill()
-    p.fillStyle = '#653f28'
-    p.font = '900 51px "Nunito",sans-serif'
-    p.fillText(price, w - 109, h * 0.53, 129)
-  })
-}
 function displayFood(a: Art, k: number, x: number, y: number, z: number, scale = 1) {
   const s = specs[k][1] * scale
   a.add(model(k), 0xffffff, x, y, z, s, s, s)
@@ -90,8 +45,7 @@ const palette = [
   0x23967b, 0x238d87, 0xde6244, 0x16945d, 0xd25339, 0x409b87, 0xc53c3d, 0x307aa0, 0xe45b7e, 0xe07935,
 ]
 function stall(i: number, servers: T.BufferGeometry[]) {
-  // Local +Z faces the aisle. Separate sign textures are legible up close
-  // and all the fixtures in one bay share a single vertex-colour batch.
+  // Local +Z faces the aisle. The fixtures share one vertex-colour batch.
   const g = new T.Group(),
     a = new Art(),
     c = palette[i]
@@ -125,7 +79,6 @@ function stall(i: number, servers: T.BufferGeometry[]) {
   a.box(0x283334, 0, 2.841, -0.22, 3.88, 0.112, 0.72)
   for (let j = 0; j < 5; j++) a.box(steel, 0, 2.978 + j * 0.104, -0.056, 3.88, 0.052, 0.19)
   a.box(0xfff7d7, 0, 1.926, -0.175, 3.734, 0.059, 0.098)
-  menuBoard(g, i)
   // Working side of the stall.
   const cook = new T.Mesh(servers[i % 4], mat)
   cook.name = 'cook'
@@ -456,6 +409,7 @@ export class Hall {
   bays: T.Group[] = []
   interior = floor()
   wall = ramp()
+  boards = new MarketBoards()
   wings = marketWings(deck)
   approach = sengPoh(deck)
   constructor() {
@@ -464,7 +418,8 @@ export class Hall {
     this.root.rotation.y = hallYaw
     this.root.add(this.roof, this.interior, this.wall, this.wings, this.approach)
     this.vapour.frustumCulled = false
-    this.root.add(this.vapour)
+    this.wings.add(this.boards.outer)
+    this.root.add(this.vapour, this.boards.inner)
     const servers = Array.from({ length: 4 }, (_, i) => eating(4 + i, 0))
     for (let i = 0; i < 10; i++) {
       const bay = stall(i, servers)
@@ -521,6 +476,7 @@ export class Hall {
   }
   cover(g: Game, cam: T.Vector3) {
     if (!this.root.visible) return
+    if (g.indoors) this.boards.prepare()
     const eye = hallLocal(cam.x, cam.z),
       p = hallLocal(g.x, g.z)
     const h = cam.y - deck,
@@ -553,6 +509,7 @@ export class Hall {
         if (b.position.x > Math.min(start, end) - 3.11 && b.position.x < Math.max(start, end) + 3.11)
           b.visible = false
     }
+    this.boards.cover(this.bays)
     for (const { group } of this.meals) {
       if (!group.visible) continue
       const x = group.position.x - p.u,

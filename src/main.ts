@@ -502,6 +502,7 @@ async function launch() {
       }
     hud.notify('Welcome back to ' + (game.sea ? 'the islands!' : 'Singapore!'))
   }
+  if (game.indoors && !game.cableRide) map.hall.boards.prepare()
   if (game.cableRide) hud.notify(game.cableRide.intro)
   else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')
   else if (game.walk) hud.notify(game.walk.site.intro)

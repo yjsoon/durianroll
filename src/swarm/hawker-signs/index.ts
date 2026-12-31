@@ -19,7 +19,7 @@ const cream = '#fff5d8', gold = '#ffcf4b', ink = '#34212a'
 const width = 976, height = 224, pad = 8
 
 // Coordinates relative to the centre of the enamel plate.
-function dish(c: CanvasRenderingContext2D, name: typeof menu[number][0]) {
+export function dish(c: CanvasRenderingContext2D, name: typeof menu[number][0]) {
   const red = '#ef4224', leaf = '#288448', mint = '#b8ea7a', toast = '#d3772a', brown = '#843924'
   function oval(color: string, x: number, y: number, w: number, h: number, angle = 0) {
     c.beginPath()

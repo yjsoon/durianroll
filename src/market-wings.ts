@@ -12,24 +12,6 @@ const shade = 0x314d50,
   stone = 0xbeb39e,
   rail = 0x6ab5a3,
   soot = 0x808285
-const food = [
-  '鱼丸面  FISHBALL NOODLES',
-  '炒粿条  CHAR KWAY TEOW',
-  'NASI PADANG',
-  '咖啡  KOPI & TEH',
-  '酿豆腐  YONG TAU FOO',
-  'SATAY',
-  '牛肉面  BEEF NOODLES',
-  'ROTI PRATA',
-  '豆花  SOYA BEAN',
-  'FRIED CARROT CAKE',
-  '云吞面  WANTON MEE',
-  '叻沙  LAKSA',
-  'MEE REBUS',
-  '鸭饭  DUCK RICE',
-  'ROJAK',
-  '豆浆  SOYA MILK',
-]
 function plates(a: Art, polygons: number[][][][], y: number, color: number, thickness: number) {
   const path = (p: number[][]) => p.map(([x, z]) => new T.Vector2(x, -z))
   for (const [outer, ...holes] of polygons) {
@@ -39,50 +21,6 @@ function plates(a: Art, polygons: number[][][][], y: number, color: number, thic
     a.add(geo, color, 0, y - thickness, 0)
     geo.dispose()
   }
-}
-function signs() {
-  const p = document.createElement('canvas')
-  p.width = p.height = 1024
-  const c = p.getContext('2d')!
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  for (let i = 0; i < food.length; i++) {
-    const u = (i % 2) * 512,
-      y = Math.floor(i / 2) * 128
-    c.fillStyle = '#fff3cd'
-    c.fillRect(u, y, 512, 128)
-    c.fillStyle = '#' + colours[i % 8].toString(16).padStart(6, '0')
-    c.fillRect(u + 6, y + 6, 500, 116)
-    c.fillStyle = '#ffcd55'
-    c.fillRect(u + 16, y + 18, 480, 4)
-    c.fillRect(u + 16, y + 106, 480, 4)
-    c.fillStyle = '#fff9e3'
-    c.font = '900 43px "Nunito","Noto Sans CJK SC",sans-serif'
-    c.fillText(food[i], u + 256, y + 66, 448)
-  }
-  const positions: number[] = [],
-    uv: number[] = [],
-    ix: number[] = []
-  for (const [i, [x, z, s]] of wings.food.entries()) {
-    const j = (i * 7) % 16
-    const u = (j % 2) * 0.5,
-      v = 1 - Math.floor(j / 2) / 8,
-      base = positions.length / 3
-    for (const k of [-1, 1])
-      for (const side of [-1, 1]) {
-        positions.push(x + side * 1.736 * s, 2.49 - k * 0.377, z + 1.485 * s)
-        uv.push(u + (side > 0 ? 0.495 : 0.005), v - (k > 0 ? 0.121 : 0.004))
-      }
-    ix.push(base, base + 2, base + 1, base + 1, base + 2, base + 3)
-  }
-  const map = new T.CanvasTexture(p)
-  map.colorSpace = T.SRGBColorSpace
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setIndex(ix)
-  geo.computeVertexNormals()
-  return new T.Mesh(geo, new T.MeshBasicMaterial({ map, side: T.DoubleSide }))
 }
 const tube = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
 const disc = new T.CircleGeometry(0.5, 8).rotateX(-Math.PI / 2)
@@ -234,7 +172,7 @@ export function marketWings(deck: number) {
     for (let j = 0; j < 6; j++)
       side.box(cream, 35.2 + j * 2.35, -1.88, direction * 2.744, 0.155, 4.433, 0.231)
   }
-  g.add(a.mesh(false), signs())
+  g.add(a.mesh(false))
   const left = sides[1].mesh(false),
     right = sides[0].mesh(false),
     canopy = trees.mesh(false)
