@@ -1,6 +1,7 @@
 import type * as T from 'three'
 import type { Forest } from '../../aerial'
 import type { Game } from '../../game'
+import { limit } from '../light-load'
 
 // One live slot per survey ID. Zero means absent; slots move when the last
 // live instance fills a hole. The footprint and its shadow move together.
@@ -10,7 +11,7 @@ class Slots {
   private changed = false
   constructor(count: number, private meshes: T.InstancedMesh[]) {
     this.slot = new Uint16Array(count)
-    this.ids = new Uint32Array(meshes[0].instanceMatrix.count)
+    this.ids = new Uint32Array(limit(meshes[0]))
   }
   reset() {
     this.slot.fill(0)

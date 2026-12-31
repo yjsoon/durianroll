@@ -46,9 +46,8 @@ Pool sizes are from the fixed tour in `test.ts`; a denser spot grows the crowns 
 ## Verification
 
 ```sh
-node --import tsx tools/swarm/light-load/test.ts --measure          # prints "aerial tour <digest>"
-git apply tools/swarm/light-load/integrate.patch
-node --import tsx tools/swarm/light-load/test.ts --integrated --measure --tour=<digest>
+npm run test-light-load
+npm run test-light-load -- --measure
 ```
 
 The standalone test covers pool growth and its ceiling, slicing, the survey in pieces against the original loop, the gate with a fake clock (nothing below 16 m, one download, survey pacing, arrival in view, retries, the fastest roll) and the worker protocol. `--integrated` checks that lean pools hold byte-for-byte what full pools hold through 22 views (land growth, strait arrival, pickups, an island, zoom-out, restored saves at three sizes) and that the real `IslandMap` asks for no canopy at start, asks once at 16 m and has the city after a jump to 300 m. `--tour` compares that digest with the unpatched build.
@@ -71,4 +70,4 @@ Not verified: a phone, a slow or failing network, the save restore through the m
 - The survey now always runs after the corrected building heights have loaded. At startup it used to race them.
 - Pools are not released when a large roll is reset to a small one.
 - The frame-pacing `road` request list (and any other route that stays small) no longer includes `canopy`, so `compare.mjs` against its checked-in traces will report a request difference.
-- The patch context in `IslandMap.jump()` sits next to landing code and may need a manual re-apply after #102.
+- The npm script runs the integrated checks in addition to the pool and worker checks.

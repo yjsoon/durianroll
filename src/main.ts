@@ -609,6 +609,7 @@ async function launch() {
     hud.lastGrowth = game.elapsed
     view.homeYaw = game.yaw
     view.d = game.visual
+    await map.canopy?.settle()
     await map.request(Math.floor(game.x / 2048) + '_' + Math.floor(game.z / 2048))
     if (!game.indoors && game.d <= deckLimit) {
       await map.prepareAddress(game.x, game.z)

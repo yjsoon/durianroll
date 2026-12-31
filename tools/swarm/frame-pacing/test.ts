@@ -134,7 +134,7 @@ measure(game, 'streets')
 measure(game, 'refresh')
 measure(map, 'update', 'map')
 for (const key of ['prepare', 'skyline', 'updateProps', 'cover', 'landmark']) measure(map, key)
-for (const key of ['aerial', 'survey', 'railway', 'actors', 'central', 'airport', 'harbour', 'highway', 'districtRoads'])
+for (const key of ['survey', 'railway', 'actors', 'central', 'airport', 'harbour', 'highway', 'districtRoads'])
   measure((map as any)[key], 'update', key)
 measure(map.districtRoads, 'prepare', 'roadPrep')
 // Count cold work, not machine-specific milliseconds. Compare the first
@@ -145,9 +145,15 @@ for (const site of civicByName.values()) {
   site.makeFar = () => { civic++; return make() }
   measure(site, 'makeFar', 'civic')
 }
-const blocks = map.aerial!.blocks
-const paint = blocks.setColorAt.bind(blocks)
-blocks.setColorAt = (id, color) => { colours++; return paint(id, color) }
+// The aerial city arrives once the roll nears the size that shows it.
+let blocks!: T.InstancedMesh
+function watchAerial() {
+  if (blocks || !map.aerial) return
+  blocks = map.aerial.blocks
+  const paint = blocks.setColorAt.bind(blocks)
+  blocks.setColorAt = (id, color) => { colours++; return paint(id, color) }
+  measure(map.aerial, 'update', 'aerial')
+}
 const budget: Record<string, number> = {}
 const scene: number[][] = []
 const sea = createHash('sha256')
@@ -157,6 +163,7 @@ const times = route === 'full' ? [3, 6, 12.5, 16, 19, 24, 44, 75, 120, 124, 180,
 const frames = times.map(t => Math.round(t * hz))
 while (!driver.done && frame < hz * (route === 'full' ? 240 : 12)) {
   frame++
+  watchAerial()
   cost = {}
   civic = colours = 0
   const beforeCells = cells(), inside = !map.survey.root.visible, atSea = game.sea

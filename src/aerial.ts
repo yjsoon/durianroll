@@ -3,11 +3,10 @@ import type { Game } from './game'
 import { Art } from './art'
 import { standingBox } from './skyline'
 import { smooth } from './geo'
-import { malls } from './malls'
-import { cbd } from './cbd'
 import { Peel } from './swarm/peel-island/peel'
 import { routes } from './swarm/peel-island/routes'
 import { coarseFrom, fineShare } from './swarm/scale-bridge'
+import { Survey, lean, reserve, room } from './swarm/light-load'
 
 type Grove = [number, number, number, number, number, number]
 export type Forest = { canopy: Grove[]; street: Grove[]; coast: Record<string, number[]> }
@@ -48,7 +47,8 @@ function geometry() {
   return g
 }
 function batch(geo: T.BufferGeometry, mat: T.Material, count: number) {
-  const result = new T.InstancedMesh(geo, mat, count)
+  // Storage follows what the view needs, up to the original pool size.
+  const result = lean(new T.InstancedMesh(geo, mat, 0), count)
   result.frustumCulled = false
   result.instanceMatrix.setUsage(T.DynamicDrawUsage)
   result.count = 0
@@ -85,7 +85,7 @@ function instance(
   b: number,
   c?: number,
 ) {
-  if (mesh.count >= mesh.instanceMatrix.count) return
+  if (!room(mesh)) return
   // Rotation is always about the Y axis. Avoid allocating a transform
   // or composing quaternions for tens of thousands of far-away rooftops.
   const a = Math.cos(yaw),
@@ -107,7 +107,6 @@ export class AerialCity {
   root = new T.Group()
   private peel?: Peel
   private roads?: T.Mesh
-  skyline: number[] = []
   coast: Uint8Array
   trees = batch(crownGeo(), new T.MeshLambertMaterial({ vertexColors: true }), 31000)
   blocks = batch(geometry(), new T.MeshBasicMaterial({ vertexColors: true }), 24000)
@@ -126,30 +125,11 @@ export class AerialCity {
     scene: T.Scene,
     readonly game: Game,
     private source: Forest,
+    readonly skyline = new Survey(game).list(),
   ) {
     this.coast = new Uint8Array(game.sky.length)
     for (const [idx, list] of Object.entries(source.coast))
       for (const id of list) this.coast[id] = Number(idx)
-    // Keep each estate slab, even when two share the same map cell.
-    // Sample the rest more sparsely to stay within the original pool.
-    const winners = new Map<number, number>()
-    const size = (i: number) => {
-      const a = game.sky[i]
-      return a[4] + Math.sqrt(Math.min(a[5] * a[6], 39000)) * 0.38
-    }
-    for (let i = 0; i < game.sky.length; i++) {
-      const [x, z, w, b, h, , , , style = 0] = game.sky[i]
-      if (game.omitted.has(i) || cbd.has(i) || malls.has(i)) continue
-      if (style >= 4 && style <= 6) {
-        this.skyline.push(i)
-        continue
-      }
-      if (h < 9 && w < 36 && b < 36) continue
-      const cell = Math.floor(x / 160) * 10000 + Math.floor(z / 160)
-      const other = winners.get(cell)
-      if (other === undefined || size(i) > size(other)) winners.set(cell, i)
-    }
-    this.skyline.push(...winners.values())
     this.root.visible = false
     this.root.add(this.trees, this.shade, this.blocks)
     scene.add(this.root)
@@ -192,6 +172,7 @@ export class AerialCity {
     // These two buffers are idle until sea entry. Stage a small slice
     // at the entry scale without drawing or uploading any of it yet.
     if (!g.sea && d > 1100 && !this.lastSea) {
+      reserve(this.blocks, this.shade)
       const end = Math.min(this.primed + 256, this.skyline.length, this.blocks.instanceMatrix.count)
       this.blocks.count = this.shade.count = this.primed
       while (this.primed < end) this.roof(this.skyline[this.primed++], entryScale)
@@ -233,6 +214,7 @@ export class AerialCity {
     const alive = (i: number) => !(this.coast[i] && gone[this.coast[i]]) && !g.taken.buildings[i]
     this.blocks.count = this.shade.count = 0
     if (g.sea) {
+      reserve(this.blocks, this.shade)
       // Apply the current removal mask and window, not the ones on the
       // approach. Compaction only moves left, preserving the unread suffix.
       const prepared = scale === entryScale ? this.primed : 0
@@ -282,7 +264,7 @@ export class AerialCity {
             w * fade * (far ? (green ? 0.76 : 0.53) : 0.54 + smooth(120, 390, d) * 0.23) * (1 + 0.78 * scale)
           const height = (h * (green ? 1.4 : 1.08) + scale * (green ? 92 : 52)) * fade
           const tint = (green ? forestColours : streetColours)[Math.abs(u * 7 + v) % 7]
-          if (m.count >= m.instanceMatrix.count) break
+          if (!room(m)) break
           peel.trees.record(index, m.count)
           instance(m, u, g.sea ? 0 : floor(u, v), v, (v % 22) * 0.14, width, height, width * 0.91, tint)
         }

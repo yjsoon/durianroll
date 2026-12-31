@@ -38,7 +38,8 @@ import { Strait } from './strait'
 import { Beaches, nearBeach, type BeachData } from './beaches'
 import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
-import { AerialCity, type Forest } from './aerial'
+import { AerialCity } from './aerial'
+import { LightLoad } from './swarm/light-load'
 import { scaleBridge } from './swarm/scale-bridge'
 import { home, type Landing } from './swarm/landing'
 import * as T from 'three'
@@ -369,6 +370,7 @@ export class IslandMap {
   private beachLoad?: Promise<void>
   harbour?: HarbourView
   aerial?: AerialCity
+  canopy?: LightLoad
   woodland?: Woodland
   highway?: ExpressView
   housing?: Housing
@@ -931,13 +933,12 @@ export class IslandMap {
       .catch(() => {
         /* Low flowers and grasses have no collisions. */
       })
-    void load<Forest>('canopy')
-      .then((data) => {
-        this.aerial = new AerialCity(this.scene, this.game, data)
-      })
-      .catch(() => {
-        /* Individual trees are still part of each street tile. */
-      })
+    // Individual trees are still part of each street tile. The far canopy
+    // and roofs wait until the roll is on its way to the size that shows them.
+    this.canopy = new LightLoad(this.game, (data, skyline) => {
+      this.aerial = new AerialCity(this.scene, this.game, data, skyline)
+    })
+    this.canopy.tick()
     // Soundwalk times its door cue to the original repeating local service.
     this.game.traffic = new Traffic(life, turns, () => !this.game.soundwalk)
     if (highways) {
@@ -978,7 +979,7 @@ export class IslandMap {
     let bx = landing?.x ?? x,
       bz = landing?.z ?? z
     const key = Math.floor(bx / 2048) + '_' + Math.floor(bz / 2048)
-    await this.request(key, true, bx, bz)
+    await Promise.all([this.request(key, true, bx, bz), this.canopy?.settle()])
     if (exact && g.d < 10) await this.prepareAddress(bx, bz)
     let best = Infinity
     if (!exact && !home && !landing && g.d < 10)
@@ -1078,6 +1079,7 @@ export class IslandMap {
     this.districtRoads.update(g)
     this.terrain.visible = !this.indoor && !bridge.covers(this.relief, g) && !g.won
     if (d > 55) void g.trail.texture
+    this.canopy?.tick(d)
     this.aerial?.update(this.floor)
     bridge.aerial(this.aerial, g, this.floor)
     this.central.update(g, this.floor, this.details)

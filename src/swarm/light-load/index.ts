@@ -116,7 +116,7 @@ export function fetchForest() {
       gather(forest, data)
       if (!more) end()
     }
-    worker.onerror = () => end('worker stopped')
+    worker.onerror = worker.onmessageerror = () => end('worker stopped')
     worker.postMessage('canopy')
   })
 }
@@ -128,7 +128,7 @@ export class LightLoad {
   private forest?: Forest
   private survey?: Survey
   private retryAt = 0
-  private waiting: (() => void)[] = []
+  private waiting = new Set<() => void>()
   constructor(
     private game: Game,
     private build: (forest: Forest, skyline: number[]) => void,
@@ -163,16 +163,22 @@ export class LightLoad {
     this.build(this.forest, survey.list())
     this.state = 'ready'
     this.forest = this.survey = undefined
-    for (const done of this.waiting.splice(0)) done()
+    for (const done of this.waiting) done()
   }
   /** Lets a roll that arrives already in view wait for its canopy, for at
    * most `patience` ms. Smaller rolls don't wait. */
   settle(d = this.game.visual, patience = 3500) {
     this.tick(d)
     if (this.state === 'ready' || d <= showAt) return Promise.resolve()
-    return new Promise<void>((done) => {
-      this.waiting.push(done)
-      setTimeout(done, patience)
+    return new Promise<void>((resolve) => {
+      // Release timed-out callers even if a network outage lasts the whole run.
+      const done = () => {
+        clearTimeout(timer)
+        this.waiting.delete(done)
+        resolve()
+      }
+      const timer = setTimeout(done, patience)
+      this.waiting.add(done)
     })
   }
 }

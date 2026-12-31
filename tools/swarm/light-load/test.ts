@@ -261,6 +261,7 @@ function gate(g = { visual: 0.6, sky: game.sky, omitted: game.omitted }) {
   }
   assert.deepEqual(delays, [1500, 3000, 6000, 12000, 24000, 30000, 30000])
   await waiting
+  assert.equal((w.load as any).waiting.size, 0, 'expired canopy waiter must be released')
   assert(performance.now() - start >= 25 && !w.built.length)
   w.answer!(forest)
   await turns()
