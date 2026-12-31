@@ -1,0 +1,139 @@
+diff --git a/src/map.ts b/src/map.ts
+index 2719609..c762d7b 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -1083,7 +1083,8 @@ export class IslandMap {
+     this.overpasses.update(g, this.floor)
+     this.gantries.update(g, this.floor)
+     this.railway.root.visible = !this.inAisle && !g.won && d < 2500
+-    if (this.railway.root.visible) this.railway.update(x, z, d, g.streetTime, g.taken, this.floor)
++    if (this.railway.root.visible)
++      this.railway.update(x, z, d, g.streetTime, g.taken, this.floor, !!(g as Game & { night?: boolean }).night)
+     if (g.sea && this.relief?.overview && !this.land[0].userData.atlas) {
+       // The coastline polygons are individually removable in the finale.
+       for (const m of this.land) {
+diff --git a/src/mrt.ts b/src/mrt.ts
+index fa1f030..737d518 100644
+--- a/src/mrt.ts
++++ b/src/mrt.ts
+@@ -3,12 +3,15 @@ import { mat } from './art'
+ import { beamGeo, beamScale, endGeo, pierGeo, stationGeo, trainGeo, wayfinding } from './mrt-art'
+ import { type RailItem, MRT, mrtBounds, mrtConcourse, trainCar } from './mrt-data'
+ import { destination, display, gangway, tailPin } from './swarm/mrt-snake/coach'
++import { RailGlow, reach } from './swarm/rail-glow'
+ export * from './mrt-data'
+ export { mrtModel, type RailLod } from './mrt-art'
+ 
+ type Plate = NonNullable<ReturnType<typeof wayfinding>>
+ type Copy = { mesh: T.InstancedMesh; slot: number }
+-type Cut = { a: RailItem; copy: Copy; base: number; sign?: Plate; pier?: Copy; portal?: Copy; joint?: Copy }
++type Cut = { a: RailItem; copy: Copy; base: number; sign?: Plate; pier?: Copy; portal?: Copy; joint?: Copy } & {
++  glow?: ReturnType<RailGlow['car']>
++}
+ const hidden = new T.Matrix4().makeScale(0, 0, 0)
+ const ob = new T.Object3D()
+ const atZero = () => 0
+@@ -21,6 +24,7 @@ export class MRTView {
+   private active = new Set<T.InstancedMesh>()
+   private signs = new Map<string, Plate>()
+   private cuts: Cut[] = []
++  private glow?: RailGlow
+   constructor(
+     scene: T.Scene,
+     public network: MRT,
+@@ -55,7 +59,11 @@ export class MRTView {
+     time: number,
+     taken: ReadonlySet<string>,
+     ground: (x: number, z: number) => number = atZero,
++    night = false,
+   ) {
++    if (night && !this.glow) this.root.add((this.glow = new RailGlow()).mesh)
++    this.glow?.begin(x, z)
++    const lit = night ? reach(d) : 0
+     this.cuts.length = 0
+     for (const m of this.active) {
+       m.visible = false
+@@ -80,7 +88,7 @@ export class MRTView {
+       const lod = near ? 'detail' : 'far'
+       const y = scaled ? ground(a.x, a.z) : 0
+       let plate: Plate | undefined, pier: Copy | undefined, portal: Copy | undefined, copy: Copy
+-      let joint: Copy | undefined
++      let joint: Copy | undefined, glow: Cut['glow']
+       ob.position.set(a.x, y, a.z)
+       ob.rotation.set(0, a.yaw, 0, 'YXZ')
+       ob.scale.set(1, 1, 1)
+@@ -113,6 +121,11 @@ export class MRTView {
+         copy = this.instance(stationGeo(a, lod), station ? 1 : 185, near)
+       } else if (train) {
+         copy = this.instance(trainGeo(a, lod), near ? 96 : 420, near)
++        if (radius2 < lit * lit) {
++          // Dim over the last quarter of the range, never in one frame.
++          const fade = Math.min(1, 4 - (4 * Math.sqrt(radius2)) / lit)
++          glow = this.glow!.car(a, ob.matrix, (n === 5) !== a.reversed, !near, fade)
++        }
+         if (near && ob.scale.x === 1) {
+           const neighbour = this.network.trains[a.set!].cars[n - 1]
+           if (neighbour?.active && neighbour.visibleLength === 1)
+@@ -160,8 +173,9 @@ export class MRTView {
+         }
+       }
+       if (d < 82 && radius2 < (a.r + Math.max(9, d * 7)) ** 2)
+-        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal, joint })
++        this.cuts.push({ a, base: y, copy, sign: plate, pier, portal, joint, glow })
+     }
++    this.glow?.end()
+     for (const [id, m] of this.signs) {
+       if (m.visible) continue
+       m.material.map!.dispose()
+@@ -228,6 +242,7 @@ export class MRTView {
+       if (blocked) {
+         copy.mesh.setMatrixAt(copy.slot, hidden)
+         if (sign) sign.visible = false
++        if (cut.glow) this.glow!.hide(cut.glow)
+         if (cut.portal) cut.portal.mesh.setMatrixAt(cut.portal.slot, hidden)
+         if (cut.joint) cut.joint.mesh.setMatrixAt(cut.joint.slot, hidden)
+       }
+diff --git a/src/view.ts b/src/view.ts
+index 9a7f967..3bac210 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -44,6 +44,7 @@ import { portModel } from './ships'
+ import { isAir } from './aviation'
+ import { airModel } from './jets'
+ import { isMrt, mrtModel } from './mrt'
++import { glowHaul, RailGlow } from './swarm/rail-glow'
+ import { animateRiders, joinRide } from './riders'
+ import { isLiving } from './neighbours'
+ import { homeModel, initialSize, landing, positionCargo, trimCargo } from './cargo'
+@@ -135,6 +136,7 @@ export class View {
+   wake?: Wake
+   private wetWheels?: WetWheels
+   private wetFootprints?: WetFootprints
++  private railGlow?: RailGlow
+   ferryTour = false
+   private coast = new Coast()
+   archipelago(t: number) {
+@@ -941,6 +943,14 @@ export class View {
+       this.map.actors.root.renderOrder = opening ? 3 : 0
+       this.scene.userData.opening = opening
+     }
++    if ((g as Game & { night?: boolean }).night) {
++      if (!this.railGlow) {
++        this.railGlow = new RailGlow(128, 3)
++        this.waterline.use(this.railGlow.mesh)
++        this.shell.add(this.railGlow.mesh)
++      }
++      glowHaul(this.railGlow, this.stickers)
++    }
+     if (inTube && this.map.highway) {
+       const surface: T.Object3D[] = []
+       const keep = new Set<T.Object3D>([
+@@ -968,6 +978,8 @@ export class View {
+         for (const m of surface) m.visible = true
+       }
+     } else this.renderer.render(this.scene, cam)
++    // Trips and postcards borrow the shell between frames.
++    if (this.railGlow) this.railGlow.mesh.visible = false
+     this.observeFrame(frameTime, d)
+   }
+   private observeFrame(frameTime: number, d: number) {
