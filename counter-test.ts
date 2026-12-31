@@ -60,10 +60,15 @@ cam.position.set(g.x, 7.9, g.z + 3.4)
 cam.lookAt(box.x, 4.7, box.z)
 run()
 g.vx = 1.78
+// The cook already has a dish and a lime in motion. Only count fruit
+// added by this impact and still check every one through both arcs.
+const previous = new Set(g.stock)
 g.delivery.strike(g, box, 0.27, -1, 0)
 assert(g.delivery.moving)
-const loose = g.stock.filter((t) => t.toss)
+const loose = g.stock.filter((t) => !previous.has(t))
 assert.equal(loose.length, 4)
+assert(loose.every((t) => t.toss?.airborne))
+assert.equal(g.delivery.moving, loose.length)
 let lower = 0,
   upper = 0
 for (let i = 0; i < 74; i++) {
