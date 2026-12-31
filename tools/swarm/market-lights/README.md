@@ -32,11 +32,11 @@ A stall cut away for the camera takes its light with it. Distant stalls switch t
 | Draws by day, or outside the hall | 0 |
 | Triangles, five positions along the aisle | 1,544 at most |
 | Textures, downloads, lights, shadow passes | 0 |
-| Per frame while the same stalls are in view | 0.4 µs |
-| When a stall appears, hides or changes detail | 33 µs |
+| Per frame while the same stalls are in view | 0.4 to 3 µs |
+| When a stall appears, hides or changes detail | 33 to 132 µs |
 | Lite raster p50, 40 paired draws, off / on | 71.4 / 70.8 ms |
 
-These are Node timings on a Linux orb. The raster difference is noise.
+These are Node timings on a shared Linux orb, over two test runs. The raster difference is noise.
 
 ## Check
 
