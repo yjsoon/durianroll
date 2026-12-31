@@ -226,7 +226,10 @@ export class HarbourView {
       const float = it.k === buoy,
         ferry = it.k === ship,
         row = it.k === stack
-      const limit = Math.min(fog + it.r + extra, it.s * (float ? 85 : row ? 132 : it.moving ? 515 : 247))
+      // Keep the long booms and hulls legible against the lifted sea skyline.
+      // Reuse their far pools, berth positions and original pickup IDs.
+      const chart = g.sea && (it.idx === 12 || it.idx === 14 || (ferry && it.length >= 140))
+      const limit = Math.min(fog + it.r + extra, it.s * (float ? 85 : row ? 132 : it.moving || chart ? 515 : 247))
       if (q > limit * limit || g.taken.has(it.id) || (it.coast && g.taken.has(it.coast))) return
       const half = it.height * 0.5
       const dist = Math.sqrt(q)
@@ -261,8 +264,8 @@ export class HarbourView {
       p.put(
         it,
         it.length / profile.length,
-        it.raised ? 1 : it.height / profile.height,
-        it.width / profile.width,
+        (it.raised ? 1 : it.height / profile.height) * (chart ? 2.2 : 1),
+        (it.width / profile.width) * (chart ? 1.65 : 1),
         tints[it.paint % tints.length],
         swell?.roll,
         swell?.pitch,
