@@ -45,29 +45,44 @@ export function nightSky() {
   ceiling.name = 'Twilight'
   root.add(ceiling)
   const points: number[] = [],
-    tones: number[] = []
+    tones: number[] = [],
+    indices: number[] = []
   const n = new T.Vector3(),
     across = new T.Vector3(),
     up = new T.Vector3()
   const moon = new T.Vector3(0.734, 0.349, -0.58).normalize()
-  const at = (x: number, y: number, c: number) => {
-    points.push(n.x + across.x * x + up.x * y, n.y + across.y * x + up.y * y, n.z + across.z * x + up.z * y)
-    colour.setHex(c)
-    tones.push(colour.r, colour.g, colour.b)
-  }
+  // Keep the whole sky behind the furthest cloud bank (radius < .970).
+  // Lite writes reciprocal depth even on opaque sky meshes, while WebGL
+  // paints in index order. Separate planes give both the same result.
+  const distance = 0.982
   function place() {
     across.set(-n.z, 0, n.x).normalize()
     up.crossVectors(across, n).normalize()
   }
+  const at = (x: number, y: number, d: number) => {
+    points.push(
+      (n.x + across.x * x + up.x * y) * d,
+      (n.y + across.y * x + up.y * y) * d,
+      (n.z + across.z * x + up.z * y) * d,
+    )
+    tones.push(colour.r, colour.g, colour.b)
+  }
+  // Scale each layer about the eye to keep the old angular radii. The
+  // smallest craters need fewer wedges so Lite keeps them on phone screens.
+  let layer = 0
   function disk(x: number, y: number, a: number, b: number, c: number) {
-    const step = (2 * Math.PI) / 48
-    for (let j = 0; j < 48; j++) {
-      at(x, y, c)
-      at(x + a * Math.cos(j * step), y + b * Math.sin(j * step), c)
-      at(x + a * Math.cos((j + 1) * step), y + b * Math.sin((j + 1) * step), c)
+    const steps = a >= 0.04 ? 56 : a >= 0.008 ? 24 : 16
+    const centre = points.length / 3
+    const d = distance - 0.0005 * layer++
+    colour.setHex(c)
+    at(x / 0.87, y / 0.87, d)
+    for (let j = 0; j < steps; j++) {
+      const angle = (j / steps) * 2 * Math.PI
+      at((x + a * Math.cos(angle)) / 0.87, (y + b * Math.sin(angle)) / 0.87, d)
+      indices.push(centre, centre + 1 + j, centre + 1 + ((j + 1) % steps))
     }
   }
-  n.copy(moon).multiplyScalar(0.87)
+  n.copy(moon)
   place()
   disk(0, 0, 0.079, 0.079, 0x253c80)
   disk(0, 0, 0.059, 0.059, 0x345397)
@@ -83,25 +98,25 @@ export function nightSky() {
       w = Math.sqrt(1 - h * h)
     n.set(w * Math.cos(angle), h, w * Math.sin(angle))
     if (n.dot(moon) > 0.994) continue
-    n.multiplyScalar(0.91)
     place()
     const big = i % 13 === 0
-    const r = big ? 0.0042 : 0.0007 + rand() * 0.00124
-    const c = big ? (i % 2 ? 0xffdf9d : 0xe5efff) : i % 3 ? 0x9fb8df : 0x7393ca
+    const r = (big ? 0.0042 : 0.0007 + rand() * 0.00124) / 0.91
+    colour.setHex(big ? (i % 2 ? 0xffdf9d : 0xe5efff) : i % 3 ? 0x9fb8df : 0x7393ca)
     for (let j = 0; j < (big ? 2 : 1); j++) {
       const a = big && j ? r * 0.21 : r,
         b = big && !j ? r * 0.25 : r
-      at(-a, 0, c)
-      at(0, b, c)
-      at(a, 0, c)
-      at(a, 0, c)
-      at(0, -b, c)
-      at(-a, 0, c)
+      const k = points.length / 3
+      at(-a, 0, distance)
+      at(0, b, distance)
+      at(a, 0, distance)
+      at(0, -b, distance)
+      indices.push(k, k + 1, k + 2, k + 2, k + 3, k)
     }
   }
   const glints = new T.BufferGeometry()
   glints.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   glints.setAttribute('color', new T.Float32BufferAttribute(tones, 3))
+  glints.setIndex(indices)
   const lights = new T.Mesh(glints, material)
   lights.name = 'Moon and stars'
   lights.renderOrder = -18

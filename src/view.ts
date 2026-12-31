@@ -744,7 +744,6 @@ export class View {
     // Distant jets project into the skyline several kilometres before
     // they fly overhead. Buildings retain their normal fog distance.
     cam.far = Math.max(g.indoors ? 2300 : 11100, d * 23)
-    cam.updateProjectionMatrix()
     this.fog.near = Math.max(155, Math.min(1030, d * 12), d * 5)
     this.fog.far = Math.max(1080, Math.min(2250, d * 23 + 810), d * 13.5)
     if (route) {
@@ -762,7 +761,10 @@ export class View {
       const bridge = scaleBridge(g)
       this.fog.near = bridge.mist(this.fog.near, Math.max(22000, radius * 1.38))
       this.fog.far = bridge.mist(this.fog.far, Math.max(48000, radius * 2.65))
+      // Let the strait fade all the way out before the far plane clips it.
+      cam.far = Math.max(cam.far, this.fog.far)
     }
+    cam.updateProjectionMatrix()
     if (this.shot) {
       if (g.showcase > 0) {
         this.shot.pose(g.showcase)
@@ -818,9 +820,10 @@ export class View {
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)
     drift(this.sky, t, g.steady)
-    const offshore = !g.won && scaleBridge(g).offshore(g)
-    this.sky.visible = !offshore
-    this.scene.background = offshore ? this.strait : null
+    const overhead = !g.won && scaleBridge(g).offshore(g) && this.map.strait.coversSky(cam)
+    this.sky.visible = !overhead
+    this.scene.background = overhead ? this.strait : null
+    if (!overhead) this.map.strait.extend(cam, this.fog.far)
     const sun = this.sunlight,
       r = Math.max(27, d * 6)
     const finale = g.won ? smooth(0.24, 2.2, g.winTime) : 0

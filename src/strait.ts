@@ -44,6 +44,7 @@ export class Strait {
   readonly wind = new WindWater()
   private uv: T.BufferAttribute
   private original: Float32Array
+  private pitch = 1
   readonly plane: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
   constructor() {
     const sea = (this.plane = new T.Mesh(
@@ -55,6 +56,48 @@ export class Strait {
     this.uv.setUsage(T.DynamicDrawUsage)
     this.original = Float32Array.from(this.uv.array)
   }
+  // Offshore the sky can be culled only if the whole frame is covered.
+  // Intersect the four frustum corners with the finite plane, using view
+  // depth along each ray. Sightline.update has already updated matrixWorld.
+  coversSky(camera: T.PerspectiveCamera) {
+    const sea = this.plane
+    const eye = camera.position
+    const above = eye.y - sea.position.y
+    const half = sea.scale.x * 0.499
+    const p = camera.projectionMatrix.elements
+    const m = camera.matrixWorld.elements
+    for (let i = 0; i < 4; i++) {
+      const u = ((i & 1 ? 1 : -1) + p[8]) / p[0]
+      const v = ((i & 2 ? 1 : -1) + p[9]) / p[5]
+      const down = m[9] - u * m[1] - v * m[5]
+      if (down * camera.far <= above) return false
+      const depth = above / down
+      if (
+        depth <= camera.near ||
+        Math.abs(eye.x - sea.position.x + depth * (u * m[0] + v * m[4] - m[8])) > half ||
+        Math.abs(eye.z - sea.position.z + depth * (u * m[2] + v * m[6] - m[10])) > half
+      )
+        return false
+    }
+    return true
+  }
+  // Keep the open edge beyond the fog on ultra-wide displays. Each ray
+  // extended to the end of the fog fits in this ball about the camera.
+  extend(camera: T.PerspectiveCamera, far: number) {
+    const p = camera.projectionMatrix.elements
+    const plane = this.plane
+    const dx = camera.position.x - plane.position.x
+    const dz = camera.position.z - plane.position.z
+    const half = far * Math.hypot(1, 1 / p[0], 1 / p[5]) + Math.hypot(dx, dz)
+    const extra = half - plane.scale.x * 0.5
+    if (extra <= 0) return
+    // Preserve the pitch and phase of highlights in survey coordinates.
+    plane.scale.setScalar(half * 2)
+    const grow = (extra * 2) / this.pitch
+    const coords = this.uv.array
+    for (let i = 0; i < coords.length; i++) coords[i] += (this.original[i] - 0.5) * grow
+    this.uv.needsUpdate = true
+  }
   update(x: number, z: number, d: number, time: number) {
     this.wind.update(x, z, d, time)
     const sea = this.plane
@@ -64,6 +107,7 @@ export class Strait {
     // Increase motif size in broad steps. In a moving view keep the
     // texture anchored and let the smallest glints fade through mipmaps.
     const pitch = d < 5 ? 30 : d < 32 ? 111 : d < 145 ? 358 : d < 540 ? 1330 : d < 2700 ? 4960 : 15850
+    this.pitch = pitch
     const du = ((x - side * 0.5) / pitch - time * 0.0045) % 1,
       dv = ((-z - side * 0.5) / pitch + time * 0.0018) % 1
     const coords = this.uv.array

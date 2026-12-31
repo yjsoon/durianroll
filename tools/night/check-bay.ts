@@ -248,3 +248,7 @@ console.log('BayLights OK', {
   distantMs: distant,
   disposed,
 })
+
+// Exercise the ordinary day/night scene at street scale and offshore.
+await import('./check-moon')
+await import('./check-shore')

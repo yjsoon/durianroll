@@ -59,12 +59,13 @@ vec3 ripples(vec3 colour) {
   if(moonlit > .5) {
     // Reflected pools are broken into short strips by the wave field.
     vec2 sight = normalize(cameraPosition.xz-p + vec2(.0001));
+    // As the crests get subpixel, keep the glow and drop aliased stripes.
     float glare = pow(max(0.,dot(sight,vec2(-.784,.620))),19.);
     float shimmer = smoothstep(.58,.98,field*.49+.5*longCrest);
     vec3 glow = mix(vec3(.032,.35,.55), vec3(.99,.66,.33), smoothstep(.45,.92,slow));
     base = mix(vec3(.012,.121,.23),vec3(.009,.033,.121),farSide)
-        + vec3(.014,.042,.075)*field + glow*(.22+.76*glare)*shimmer*wide
-        + vec3(.45,.79,1.)*(foam*.8 + mirror*.44 + glare*max(field,0.)*.37);
+        + vec3(.014,.042,.075)*field*wide + glow*(.22+.76*glare)*shimmer*wide
+        + vec3(.45,.79,1.)*(foam*.8 + mirror*.44 + glare*mix(.024,max(field,0.)*.37,wide));
     // Nothing outside Marina Bay pays for the local reflection field.
     if (max(abs(p.x),abs(p.y)) < 760.) {
       float depth = dot(p - cameraPosition.xz, -sight);
@@ -83,7 +84,7 @@ vec3 ripples(vec3 colour) {
         + glint(-sight,vec2(-443.,195.),79.,220.,wobble)*vec3(.4,.59,1.)*harbour.y
         + glint(-sight,vec2(-370.,300.),69.,161.,wobble)*vec3(.83,.63,.44)*harbour.z
         + glint(-sight,vec2(793.,-488.),55.,139.,wobble)*vec3(.97,.28,.46)*harbour.w;
-      base += bay*(.12+.34*broken+.28*broken*broken+.14*field);
+      base += bay*mix(.24,.12+.34*broken+.28*broken*broken+.14*field,wide);
     }
   }
   return base * clamp(colour.g * 1.47, .34, 1.08);
@@ -117,9 +118,15 @@ export class WindWater {
         main +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
-          // Vegetation and water share one draw on the island surface.
-          (inland ? 'if (vColor.b > vColor.r + .35)' : 'if (tide.z > .022 || (moonlit > .5 && tide.z > .005))') +
-            ' { outgoingLight = ripples(outgoingLight); }\n#include <opaque_fragment>',
+          // Inland polygons share a draw with vegetation. On the strait,
+          // blend to the painted highlights just before the existing cutoff.
+          (inland
+            ? 'if (vColor.b > vColor.r + .35) outgoingLight = ripples(outgoingLight);'
+            : `
+            float limit = moonlit > .5 ? .005 : .022;
+            if (tide.z > limit)
+              outgoingLight = mix(outgoingLight, ripples(outgoingLight), smoothstep(limit, limit * 1.375, tide.z));
+          `) + '\n#include <opaque_fragment>',
         )
     }
   }

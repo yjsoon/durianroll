@@ -75,25 +75,37 @@ export class Trail {
       }
       return this.memory?.[Math.floor(a * w) + w * Math.floor(b * h)] ?? 0
     }
+    // Only the square relief patches carry an ocean background. Let the
+    // continuous moving strait show through at sea level. Geometry alone
+    // would cut reclaimed land and piers, colour alone would cut reservoirs.
+    // The shader samples linear light. Lite tests the original sRGB texel.
+    if (cell) {
+      material.userData.shoreAtlas = true
+      material.customProgramCacheKey = () => 'shore-atlas'
+    }
     const getMask = () => this.texture
     material.onBeforeCompile = (shader) => {
       shader.uniforms.landNight = this.night
       shader.uniforms.rolledLand = { value: getMask() }
       shader.vertexShader =
+        (cell ? 'varying float seaLevel;\n' : '') +
         'varying vec2 rollUV;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
         #include <begin_vertex>
+        ${cell ? 'seaLevel = step(position.y, 0.);' : ''}
         rollUV=((modelMatrix*vec4(position,1.)).xz+vec2(28170.,20940.))/vec2(57600.,38400.);
       `,
         )
       shader.fragmentShader =
+        (cell ? 'varying float seaLevel;\n' : '') +
         'uniform float landNight; uniform sampler2D rolledLand; varying vec2 rollUV;\n' +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
           `
         #include <map_fragment>
+        ${cell ? 'if (seaLevel > 0. && diffuseColor.b > diffuseColor.r + .30 && diffuseColor.b > diffuseColor.g + .035) discard;' : ''}
         float cleared = texture2D(rolledLand,rollUV).r;
         if(cleared>.002 && diffuseColor.g>diffuseColor.b*.923){
           vec3 original = diffuseColor.rgb;

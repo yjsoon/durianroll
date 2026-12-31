@@ -55,6 +55,7 @@ export class LiteRenderer {
   backdrop?: number
   private cleared?: (x: number, z: number) => number
   private streetMask = false
+  private shoreAtlas = 0 // 0 outside atlas, 1 touches sea level, 2 uphill
   private writeDepth = true
   private eyeY = 0
   private depthScale = 1
@@ -155,7 +156,7 @@ export class LiteRenderer {
               : 0xff000000 | ((73 + 63 * a) << 16) | ((23 + 66 * a) << 8) | (13 + 68 * a)
             : scene.background
               ? 0xffd2be39
-              : 0xff000000 | ((255 - 9 * a) << 16) | ((169 + 56 * a) << 8) | (46 + 137 * a)),
+              : 0xff000000 | ((255 - 9 * a) << 16) | ((169 + 69 * a) << 8) | (46 + 147 * a)),
         y * w,
         y * w + w,
       )
@@ -271,6 +272,8 @@ export class LiteRenderer {
           )
         : 0
     this.depthScale = 1 + bias
+    const shoreAtlas = !!material.userData.shoreAtlas
+    this.shoreAtlas = 0
     const tex = texture(material.map || undefined),
       toon = !!(material as unknown as T.MeshToonMaterial).isMeshToonMaterial,
       lit = !!material.isMeshLambertMaterial || toon,
@@ -397,7 +400,9 @@ export class LiteRenderer {
             (((1 - f) * r * 0.76 + 39 * f) | 0)
         } else if (h > -0.013) color = 0xfff4fff2
       }
-      if (az < near || bz < near || cz < near) {
+      // Match the low-lying atlas triangles in Trail.paint before tinting.
+      if (shoreAtlas) this.shoreAtlas = P[j + 1] === 0 || P[k + 1] === 0 || P[l + 1] === 0 ? 1 : 2
+      if (clipped) {
         // Clip in homogeneous space before projecting triangles crossing the eye.
         const points: number[][] = []
         const clippedUV: number[] = []
@@ -564,10 +569,15 @@ export class LiteRenderer {
         if (tex && uv) {
           const A = (U * a * uv[i] + V * b * uv[j] + W * c * uv[k]) / iz,
             B = 1 - (U * a * uv[i + 1] + V * b * uv[j + 1] + W * c * uv[k + 1]) / iz
-          const n =
-            (Math.floor((A - Math.floor(A)) * tex.w) + Math.floor((B - Math.floor(B)) * tex.h) * tex.w) * 4
+          // Clamp atlas edges. Exactly 1 on the last row would otherwise
+          // repeat the opposite coast in a thin line across the sea.
+          const n = this.shoreAtlas
+            ? (Math.min(tex.w - 1, Math.max(0, Math.floor(A * tex.w))) +
+                Math.min(tex.h - 1, Math.max(0, Math.floor(B * tex.h))) * tex.w) * 4
+            : (Math.floor((A - Math.floor(A)) * tex.w) + Math.floor((B - Math.floor(B)) * tex.h) * tex.w) * 4
           const rgba = tex.bytes
           if (rgba[n + 3] < 110) continue
+          if (this.shoreAtlas === 1 && rgba[n + 2] > rgba[n] + 74 && rgba[n + 2] > rgba[n + 1] + 6) continue
           const under = pixels[off]
           pixels[off] =
             0xff000000 |
