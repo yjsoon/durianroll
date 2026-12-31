@@ -229,16 +229,10 @@ export function opening() {
   for (let i = 0; i < 4; i++) {
     // Mynas and pigeons forage opposite the market. Otter families
     // now follow the waterfront near mapped rivers and reservoirs.
-    const pet = put(i < 2 ? mynah : pigeon, i < 2 ? 66 : 28, 9.55)
-    const first = i < 2 ? 78 : 36
-    pet.motion = motor(
-      pathFor([world(first, 9.43), world(first - 17, 9.13)], i % 2 ? -0.25 : 0.25),
-      0.55,
-      4 + (i % 2) * 0.63,
-      0.58 * pet.s,
-      true,
-    )
-    pet.motion.foraging = i < 2 ? 2.6 : 4.8
+    const first = i % 2 ? 25 : 67.35
+    const pet = put(i < 2 ? mynah : pigeon, first, 9.35)
+    pet.pavingY = 0.094
+    pet.motion = motor(pathFor([world(first, 9.35), world(first + 3.3, 9.35)]), 0, 0, 0.58 * pet.s, true)
   }
   for (let i = 0; i < 12; i++) {
     const side = i % 2 ? -5.22 : 9.69

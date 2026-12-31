@@ -1752,6 +1752,7 @@ export class IslandMap {
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
       if (
         s.afloat !== undefined ||
+        s === g.wild.fruit ||
         s.skid ||
         s.toss ||
         (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)
@@ -1786,7 +1787,7 @@ export class IslandMap {
         s.k !== crossing &&
         s.k !== beacon &&
         !coarse &&
-        !s.lift &&
+        (!s.lift || s === g.wild.fruit) &&
         blobs.count < 1600 &&
         d < 95
       ) {
@@ -1804,7 +1805,7 @@ export class IslandMap {
           s.s * (vehicle ? 0.53 : shade ? 0.621 : 0.77),
         )
         ob.updateMatrix()
-        if (s.skid) this.movingProps.at(-1)!.shadow = blobs.count
+        if (s.skid || s === g.wild.fruit) this.movingProps.at(-1)!.shadow = blobs.count
         blobs.setMatrixAt(blobs.count++, ob.matrix)
       }
     }

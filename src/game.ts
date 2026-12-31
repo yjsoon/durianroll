@@ -1,4 +1,5 @@
 import { walkingLimit, type RowHouses } from './rows'
+import { Encounters } from './swarm/wild-encounters/encounters'
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
@@ -258,6 +259,7 @@ export class Game {
   walk?: Walk
   readonly queues = new Queues()
   actors: Item[] = []
+  readonly wild = new Encounters()
   stock: Item[] = opening()
   readonly service = new Service(this.stock)
   private objects: Item[] = []
@@ -267,6 +269,7 @@ export class Game {
     this.queues.refresh(items)
     this.afterSchool?.refresh(items)
     this.actors = items.filter((it) => it.motion)
+    this.wild.bind(this)
     this.moveActors(0)
   }
   get items() {
@@ -316,6 +319,7 @@ export class Game {
       if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
       else moveTraffic(it, this.streetTime, dt, this)
     }
+    this.wild.update(this, dt)
     this.queues.advance(this)
   }
   refresh(chunks: Chunk[]) {
@@ -923,9 +927,9 @@ export class Game {
       if (dist <= this.reach(t) && canTake(this.d, t.s)) this.take(t)
       return
     }
-    if (t.motion?.flight !== undefined && t.lift) {
-      const y = t.lift + t.s * 0.41 - this.baseHeight - d * 0.5
-      if (canTake(this.d, t.s) && Math.hypot(dist, y) <= d * 0.53 + t.r) this.take(t)
+    if (t.lift && (t.motion?.flight !== undefined || t === this.wild.scout || t === this.wild.fruit)) {
+      const y = (t.pavingY ?? 0.039) + t.lift + t.s * 0.41 - this.baseHeight - d * 0.5
+      if (canTake(this.d, t.s) && Math.hypot(dist, y) <= d * 0.5 + t.r) this.take(t)
       return
     }
     if (t.k === gondola) {

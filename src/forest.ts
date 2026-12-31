@@ -8,6 +8,7 @@ import type { VergeMove } from './grounds'
 import { macaque, mynah } from './neighbours'
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 
+export const windfall = 'wild-encounters/windfall'
 export const macRitchieStart = { x: -2163.7, z: -6714.75, yaw: -0.88, d: 3.45, hall: false }
 export type ForestData = {
   banks?: [x: number, z: number, u: number, v: number][]
@@ -96,6 +97,8 @@ function trailhead() {
     animal.motion = motor(pathFor([a, b]), speed, offset, 0.76, true)
     out.push(animal)
   }
+  const lunch = local(4.51, 3.15)
+  out.push(makeProp(windfall, 6, lunch.x, lunch.z))
   return out
 }
 

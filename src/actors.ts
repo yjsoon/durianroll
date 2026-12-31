@@ -1,4 +1,5 @@
 import { sandCrab, scuttleFrames } from './sand-crab'
+import { WildlifeArt } from './swarm/wild-encounters/art'
 import * as T from 'three'
 import { growInstances, uploadInstances } from './instance-storage'
 import { stacked } from './road-level'
@@ -94,6 +95,7 @@ const vehicles = vehicleInk()
 const tint = new T.Color()
 export class Actors {
   root = new T.Group()
+  private wildlife = new WildlifeArt(this.root)
   passengers = new Passengers()
   doors = new BusDoors()
   groups = new Map<string, T.InstancedMesh>()
@@ -126,6 +128,7 @@ export class Actors {
       len = Math.hypot(dx, dz) || 0.01
     const cx = dx / len,
       cz = dz / len
+    let dog = false, walker = false
     for (const it of g.actors) {
       const m = it.motion!,
         person = it.k === -4,
@@ -229,6 +232,8 @@ export class Actors {
         mesh.setColorAt(mesh.count, tint.setRGB(m.fade, 1, 1))
       }
       mesh.setMatrixAt(mesh.count++, ob.matrix)
+      if (it === g.wild.dog) dog = true
+      if (it === g.wild.walker) walker = true
       if (atStop) this.doors.place(ob.matrix, it.route!, m.boarding!)
       if (this.shades.count >= 1024 || m.fade < 0.56) continue
       ob.rotation.x = 0
@@ -253,6 +258,7 @@ export class Actors {
         this.routes.delete(key)
         if (this.routes.size <= 14) break
       }
+    this.wildlife.draw(g, dog, walker)
     this.doors.end()
     this.passengers.update(g, cam)
     this.shades.visible = this.shades.count > 0

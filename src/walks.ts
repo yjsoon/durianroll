@@ -40,7 +40,7 @@ export const walks = {
   macritchie: {
     title: 'Monkey trail',
     area: 'MacRitchie',
-    intro: 'Gather the fallen fruit, then roll up three macaques.',
+    intro: 'Watch the branch on the right! Catch the durian and roll up three macaques.',
     task: '3 macaques',
     cheers: 'The whole troop!',
     start: macRitchieStart,
