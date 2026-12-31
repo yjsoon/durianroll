@@ -9,18 +9,27 @@ import { mat, cube, Art, white } from './src/art'
 import { model } from './src/props'
 import { mulberry } from './src/geo'
 
-let lighter = 0
+const lighter = new Set<string>()
 for (const l of landmarks) {
   const item = pocketLandmark(l.name)
   if (!item) continue
-  lighter++
+  lighter.add(l.name)
   const span = (o: T.Object3D) => new T.Box3().setFromObject(o, true).getSize(new T.Vector3())
   const ratio = span(item).divide(span(l.make()))
   for (const dim of ratio.toArray()) assert(dim >= 0.92 && dim <= 1.08)
   const mesh = item.children[0] as T.Mesh
   assert(mesh.geometry.attributes.position.count / 3 < 2400)
 }
-assert.equal(lighter, 4)
+assert.deepEqual(
+  lighter,
+  new Set([
+    'ArtScience Museum',
+    'Supertree Grove',
+    'Jewel Changi Airport',
+    'Marina Bay Sands',
+    'ION Orchard',
+  ]),
+)
 const pile = new Pile(),
   on: T.Group[] = []
 const r = mulberry(9212)
