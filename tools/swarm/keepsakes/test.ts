@@ -145,4 +145,12 @@ for (const [i, slot] of ['sgSave', 'sgMarketSave'].entries()) {
   assert.deepEqual(new Keepsakes(guide).pins, [bus, cat])
   assert.equal(saves.getItem(slot), original)
 }
+// A rolling lime is added after the original checklist. It must survive
+// the same allowlist as legacy pins, even with storage disabled.
+const lime = game.service.lime
+shelf.record(game, lime)
+shelf.edit([lime.name, cat, bus])
+const back = new Keepsakes({ ...guide, [lime.name]: true })
+assert.deepEqual(back.pins, ['Lime', cat, bus])
+assert.equal(back.location(lime.name), 'Tiong Bahru Market')
 console.log('Three scales, denied storage, old saves and stale pins passed')

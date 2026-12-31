@@ -12,7 +12,6 @@ const cells: Record<string, number> = ids
 const sheetRows = Math.ceil((1 + Math.max(...Object.values(cells))) / 20)
 export const badge = (name: string) => cells[name] ?? 0
 export function badgeStyle(name: string) {
-  if (name === 'Lime') return 'background-image:radial-gradient(circle at 47% 51%,#d9ef40 8%,#83ba19 34%,#447c12 44%,transparent 46%)'
   const n = badge(name)
   return (
     'background-size:2000% ' +
@@ -182,10 +181,7 @@ export function filmRail(p: CanvasRenderingContext2D, g: Game, sheet: CanvasImag
     chartBox(p, 0, y, 164, 44, 24, '#103146eb')
     chartBox(p, 3, y + 3, 38, 38, 20, badgeTint(t))
     const n = badge(t.name)
-    if (t.name === 'Lime') {
-      chartBox(p, 8, y + 9, 27, 27, 14, '#83ba19')
-      chartBox(p, 14, y + 13, 8, 5, 3, '#d9ef40')
-    } else p.drawImage(sheet, (n % 20) * 96, Math.floor(n / 20) * 96, 96, 96, 2, y + 2, 40, 40)
+    p.drawImage(sheet, (n % 20) * 96, Math.floor(n / 20) * 96, 96, 96, 2, y + 2, 40, 40)
     p.fillStyle = i === 0 ? gold : cream
     p.font = '900 14px Nunito'
     p.fillText(badgeTitle(t), 48, y + 14, 106)

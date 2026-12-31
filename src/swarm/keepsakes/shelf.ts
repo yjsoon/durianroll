@@ -18,6 +18,11 @@ export function directions(
     g.result ||
     g.cableRide ||
     g.orchard?.inside ||
+    g.counter ||
+    g.tekka ||
+    g.rally ||
+    g.soundwalk ||
+    g.grove ||
     g.cruise ||
     g.tricks ||
     g.portRun ||

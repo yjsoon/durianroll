@@ -252,8 +252,6 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
     })
   }
   for (const [k, [name, size, caption]] of specs.entries()) {
-    // The loose lime is a bonus discovery outside the printed checklist.
-    if (k === g.service.lime.k && !history[name]) continue
     add(
       name,
       k === 39 ? postHeight(2) : size,
