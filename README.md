@@ -357,6 +357,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 
 Run `node --import tsx ui-test.ts freeRoll /tmp/maps` to retain minimap snapshots along the input test route. It simulates the thumbstick and camera at uneven intervals, pauses, resumes and verifies that winning retains the collection and clears the free roll. It never sets the player's position or size.
 
+For touch layout changes, build first, then run `node tools/check-touch.mjs`. This optional check starts a local preview and measures the controls at 12 viewport sizes in Chromium. Set `PLAYWRIGHT` to a local Playwright module and `CHROME` to an installed Chromium executable if needed. Pass an output directory to save screenshots of the narrow layouts.
+
 Tests substitute disk access, a software renderer or a DOM without page layout where needed. They cannot measure a device’s browser frame rate. The centreline audit excludes vehicles, props, bridges, grade separation and access restrictions. The surface checks exclude individually placed market props and surveyed fixtures.
 
 `npm run capture -- --out /tmp/roll --hud --frames 0,3,15,21,45,78,133,136,139` saves sample frames with the portable renderer. With FFmpeg available, `--video --step 2` records at 30 fps. Add `--full` for the island stage. The capture writes a simplified scoreboard, a raw 48 kHz mono track of pickup effects, timing data for environmental effects and a route and pickup log. Use `--measure --frames none --end 150` for CPU update timings without rasterisation.

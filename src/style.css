@@ -638,8 +638,11 @@ article {
   #score {
     transform: scale(0.66);
   }
+  #hud {
+    --district-top: 70px;
+  }
   #center {
-    top: 70px;
+    top: var(--district-top);
     right: 14px;
     left: auto;
     transform: none;
@@ -660,10 +663,6 @@ article {
   #challenge {
     padding: 9px 12px;
     bottom: 36px;
-  }
-  #tips {
-    bottom: 148px;
-    transform: translateX(-50%) scale(0.87);
   }
   #pickup {
     bottom: 156px;
@@ -731,8 +730,8 @@ article {
   #score {
     transform: scale(0.59);
   }
-  #center {
-    top: 61px;
+  #hud {
+    --district-top: 61px;
   }
 }
 .places {
@@ -885,9 +884,6 @@ article {
 @media (max-width: 640px) and (min-height: 501px) {
   #pickup {
     bottom: 118px;
-  }
-  #tips {
-    bottom: 127px;
   }
 }
 
@@ -1813,6 +1809,42 @@ button.geocard {
 @media (max-width: 375px) and (min-height: 511px) {
   #hud:not(.watching):has(#pace:not([hidden])) #impact {
     margin-top: 36px;
+  }
+}
+/* Small screens have two rows of controls. Put the arrival label below
+   the district and keep the steering help above the trial button. */
+@media (max-width: 640px) and (min-height: 511px) {
+  #hud:has(#cruise:not([hidden])) {
+    --arrival-offset: 84px;
+  }
+  #hud:has(#tips:not([hidden])) #toasts {
+    bottom: max(24%, 154px);
+  }
+  #hud:not(.watching, .listening, :has(#kopiOrder, #tekka, #finds:not([hidden]), #slip:not([hidden]))) #toasts {
+    top: calc(var(--district-top) + var(--arrival-offset, 46px));
+    bottom: auto;
+    left: auto;
+    right: var(--gap);
+    transform: none;
+    max-width: min(60vw, 100% - 166px);
+    border-radius: 18px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 640px) and (min-height: 436px) {
+  #tips {
+    left: auto;
+    right: var(--gap);
+    bottom: 94px;
+    transform: scale(0.87);
+    transform-origin: right bottom;
+    width: max-content;
+    max-width: calc(100% - 115px);
+    white-space: normal;
+    text-align: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-radius: 20px;
   }
 }
 @media (max-height: 330px) {
