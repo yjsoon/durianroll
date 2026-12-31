@@ -159,6 +159,7 @@ export class Hud {
   lastMessage = 0
   lastMap = -1
   private inStrait = false
+  private apronPanel?: (available: boolean) => void
   lastHint = 0
   dialog = el('menu') as HTMLDialogElement
   dist = ''
@@ -192,6 +193,7 @@ export class Hud {
     }
     this.setSound()
     this.setPace()
+    if (new URLSearchParams(location.search).get('radar') === 'off') el('radar').hidden = true
     if (g.tricks || g.counter || g.tekka || g.soundwalk) {
       el('challenge').hidden = true
       el('location').title = 'Day trip · How to play'
@@ -493,6 +495,15 @@ export class Hud {
     }
     this.inStrait = g.sea
     this.lastMap = t
+    const nearby = !!g.air?.open && !g.indoors && !g.won && !g.trial && !this.watching &&
+      g.air.apron.nearby(g.x, g.z, g.d)
+    if (nearby && !this.apronPanel) {
+      this.apronPanel = () => {}
+      void import('./swarm/apron-life/spotter').then(({ spotter }) => {
+        this.apronPanel = spotter(el('hud'), g)
+      })
+    }
+    this.apronPanel?.(nearby)
     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
     if (g.cableRide) {
       const ride = g.cableRide,
@@ -727,7 +738,7 @@ export class Hud {
       }
     }
     g.tricks?.panel(g, el('timer'), target)
-    if (!this.watching && !closeup && !g.won) this.paintRadar(el('mini') as HTMLCanvasElement)
+    if (!this.watching && !closeup && !g.won && !el('radar').hidden) this.paintRadar(el('mini') as HTMLCanvasElement)
   }
   paintRadar(canvas: HTMLCanvasElement) {
     const p = canvas.getContext('2d')!,

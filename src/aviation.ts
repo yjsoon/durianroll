@@ -2,6 +2,7 @@ import { airportAngle, changi, terminalName } from './changi'
 import { clamp, hash, smooth, type Pt } from './geo'
 import type { Item } from './items'
 import airport from './changi.json'
+import { Apron } from './swarm/apron-life/schedule'
 
 export const aircraft = [
   {
@@ -184,7 +185,8 @@ function curve(k: Knot[], time: number) {
 // Evaluate the same curved track behind the jet even after a camera
 // jump. A short painted wake makes distant aircraft visible over town.
 export function previousPosition(a: Aircraft, seconds: number) {
-  const p = curve(a.id.startsWith('air/depart/') ? takeoff : landing, Math.max(0, a.age - seconds))
+  if (a.age < 0) return { x: a.x - 76 * seconds * Math.cos(a.yaw), z: a.z + 76 * seconds * Math.sin(a.yaw), h: a.lift + 3.8 * seconds }
+  const p = curve(a.id.startsWith('air/arrive/') ? landing : takeoff, Math.max(0, a.age - seconds))
   const [x, z] = changi(p.x, p.z)
   return { x, z, h: p.h }
 }
@@ -277,6 +279,7 @@ const terminalIds = [1, 2, 3, 4].map((n) => 'L' + terminalName(n))
 export class AirTraffic {
   focus?: string
   open = true
+  readonly apron = new Apron(item, 2 * frequency)
   readonly byId = new Map<string, Aircraft>()
   readonly parked: Aircraft[] = []
   readonly moving: Aircraft[] = []
@@ -319,11 +322,13 @@ export class AirTraffic {
       })
       this.moving.push(a)
     }
+    this.moving.push(...this.apron.flights, this.apron.train)
     for (const a of [...this.parked, ...this.moving]) this.byId.set(a.id, a)
     this.update(0, new Set())
   }
   update(time: number, taken: Taken) {
     this.open = !terminalIds.every((id) => taken.has(id))
+    this.apron.update(time, taken, this.open, pattern)
     // Removing one terminal must not ground every flight at Changi.
     for (const a of this.parked) a.active = this.open && !taken.has(a.id)
     for (const { a, dep, offset, cycle } of this.flight) {

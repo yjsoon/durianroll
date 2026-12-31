@@ -597,6 +597,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 18:
       return [circle(dx, dz, reach < l * 0.54 ? Math.min(0.32, l * 0.043) : l * 0.24, l)]
     case 63: {
+      if (t.trailFace !== undefined && reach >= 1.58) return fixed(3.12, 0.14, l)
       const { width, post, upper } = blade(t.stop, t.idx)
       if (reach >= upper) return fixed(width, 0.084, l)
       if (post) {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { WalkingPanels } from './swarm/sign-trail/art'
 import { markerPlate, trailMarker } from './forest-art'
 import { blade } from './street-name'
 import type { Item } from './items'
@@ -29,7 +30,11 @@ export class StreetPlates {
   private xyz = new T.BufferAttribute(new Float32Array(capacity * 24), 3)
   private uv = new T.BufferAttribute(new Float32Array(capacity * 16), 2)
   private refresh = false
-  begin() {
+  private walking?: WalkingPanels
+  private diameter = 0
+  begin(d = 0) {
+    this.diameter = d
+    this.walking?.begin()
     this.labels.length = 0
     this.levels.clear()
     this.visible.clear()
@@ -97,6 +102,10 @@ export class StreetPlates {
   }
   private placeLabel(i: number, matrix?: T.Matrix4) {
     const t = this.labels[i]
+    if (t.trailFace !== undefined) {
+      this.walking ??= new WalkingPanels(this.root)
+      this.walking.place(t.trailFace, matrix, this.diameter)
+    }
     const b = label(t)
     const y = b.y,
       dx = b.halfText,

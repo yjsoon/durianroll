@@ -1619,7 +1619,7 @@ export class IslandMap {
       d = g.visual,
       ob = this.sample
     for (const m of this.props.values()) m.count = 0
-    this.plates.begin()
+    this.plates.begin(d)
     this.woodland?.begin()
     if (!this.indoor) this.woodland?.grass(g.x, g.z, d)
     this.stopSigns.begin()

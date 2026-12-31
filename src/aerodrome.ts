@@ -10,6 +10,8 @@ import { Batch } from './landmarks'
 import { mat } from './art'
 import { stencil } from './stencil'
 import type { Game } from './game'
+import { Crew } from './swarm/apron-life/crew'
+import { serviceLanes } from './swarm/apron-life/schedule'
 
 const light = 0xfefcef,
   ink = 0x35485f,
@@ -97,6 +99,10 @@ function pavement(close: boolean, g: Game) {
   const b = new Batch()
   for (const poly of airport.aprons) polygon(b, poly, 0.024, 0xbcc7c9)
   for (const a of airport.taxi) path(b, a, 26, 0.042, 0x8a96a3)
+  for (const lane of serviceLanes()) {
+    path(b, lane, 26, 0.045, 0x8a96a3)
+    if (close) path(b, lane, 0.65, 0.06, 0xffd43c)
+  }
   if (close) {
     for (const p of airport.parking) path(b, p, 0.66, 0.052, 0xe9b42c)
     for (const a of airport.taxi) path(b, a, 0.65, 0.058, 0xffd43c)
@@ -264,6 +270,7 @@ type Actor = { body: T.Mesh; shadow?: T.Mesh<T.BufferGeometry, T.MeshBasicMateri
 export class Aerodrome {
   root = new T.Group()
   private land = new T.Group()
+  private crew?: Crew
   private high?: T.Mesh
   private close?: T.Mesh
   private detail?: T.Group
@@ -283,6 +290,7 @@ export class Aerodrome {
   // Both are depth tested, so a building can still occlude them.
   private pointTo(g: Game, floor: (x: number, z: number) => number) {
     this.marker.hide()
+    if (g.air?.apron.watching) return
     const a = g.air?.focus ? g.air.byId.get(g.air.focus) : undefined
     if (!g.spotting || !a?.active || !g.eligible(a) || g.sea) return
     this.marker.point(this.root, g, a.x, a.z, floor(a.x, a.z) + a.lift + a.s * 0.27)
@@ -349,6 +357,12 @@ export class Aerodrome {
       if (this.close) this.close.visible = near
       if (this.detail) this.detail.visible = near
     }
+    const apron = g.air?.apron
+    if (this.land.visible && apron?.nearby(g.x, g.z, d)) {
+      if (!this.crew) this.land.add((this.crew = new Crew()))
+      this.crew.visible = true
+      this.crew.update(apron, g.streetTime)
+    } else if (this.crew) this.crew.visible = false
     for (const entry of this.visible.values()) {
       entry.body.visible = false
       if (entry.shadow) entry.shadow.visible = false
@@ -360,8 +374,9 @@ export class Aerodrome {
       if (!t.active || g.taken.has(t.id)) return
       const range = Math.hypot(t.x - g.x, t.z - g.z)
       const flying = t.lift > 68
-      if (range > Math.max(flying ? 8200 : t.idx === 4 ? 530 : 2100, d * 5) || t.s < d * 0.013) return
-      const detail = range < Math.max(180, t.s * 10.3) && d < 280
+      const tracked = t === apron?.watching
+      if (!tracked && (range > Math.max(flying ? 8200 : t.idx === 4 ? 530 : 2100, d * 5) || t.s < d * 0.013)) return
+      const detail = tracked || (range < Math.max(180, t.s * 10.3) && d < 280)
       const geom = airGeo(t.idx, t.livery, t.gear, !detail)
       let entry = this.visible.get(t.id)
       if (!entry) {
@@ -383,6 +398,8 @@ export class Aerodrome {
       // Once climbing, keep aircraft level relative to the runways.
       // Terrain below should not lift the flight path.
       body.position.set(t.x, h * (1 - smooth(1, 79, t.lift)) + t.lift + 0.112, t.z)
+      // Pitch about the main wheels until the gear retracts.
+      if (t.gear && t.pitch) body.position.y += t.s * 0.061 * Math.sin(t.pitch)
       if (flying && t.k === -9 && t.lift > 180 && d < 1450) {
         if (!entry.trail) {
           entry.trail = new JetWake()

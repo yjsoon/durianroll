@@ -1,5 +1,6 @@
 import { addNeighbours } from './habitats'
 import { lunchRush } from './swarm/lunch-rush'
+import { walkingSigns } from './swarm/sign-trail'
 import { Forest } from './forest'
 import { FootpathFinds } from './crumbs'
 import { flyerItems } from './flyer-plan'
@@ -90,6 +91,7 @@ export class Pavements {
     if (key === '-1_-1') merlionItems(add)
     if (key === '-2_-1') lunchRush(add)
     beachProps(key, add)
+    walkingSigns(key, add, makeProp)
     if (forest) this.forest.add(key, forest, add)
     if (grounds) addFixtures(key, grounds, add, forest?.verge)
     for (const p of poles(key)) add(p.x, p.z, () => [p])

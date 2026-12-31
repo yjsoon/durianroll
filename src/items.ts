@@ -76,6 +76,7 @@ export type Item = {
   address?: string
   platform?: import('./platform').Platform
   placard?: [string, string, string]
+  trailFace?: number
 }
 export function makeProp(
   id: string,

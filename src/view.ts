@@ -1,6 +1,7 @@
 import { lionCopy } from './merlion'
 import { boat } from './swarm/wok-hei/food'
 import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
+import { trackJet } from './swarm/apron-life/crew'
 import { pocketLandmark } from './landmarks'
 import { LoadContact } from './load-contact'
 import { feetOut } from './swarm/cargo-tumble/trophies'
@@ -747,7 +748,9 @@ export class View {
     this.pile?.update()
     const cut = !(this.renderer instanceof LiteRenderer)
     this.map.highway?.prepareLens(g)
-    this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
+    const watching = g.air?.apron.watching
+    if (watching) trackJet(cam, watching)
+    this.sightline.update(cam, this.shell.position, watching || g.sea || g.showcase > 0 ? 0 : d)
     const { street } = this.map
     if (street.visible && street.bunting) {
       street.bunting.lift(50 - hallV, u - 55, this.shell.position.y, d)
