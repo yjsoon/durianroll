@@ -1,0 +1,54 @@
+diff --git a/src/actors.ts b/src/actors.ts
+index 0ab6e89..7210e2a 100644
+--- a/src/actors.ts
++++ b/src/actors.ts
+@@ -21,6 +21,7 @@ import { tileLevel } from './rows'
+ import type { Item } from './items'
+ import { crossesBox } from './geo'
+ import type { Sightline } from './sightline'
++import { Headlamps, isNight, reach } from './swarm/headlamps'
+ export function floorAt(it: Item) {
+   if (it.pavingY !== undefined) return it.pavingY
+   if (it.motion?.highway) return it.motion.highway.y + 0.022
+@@ -104,6 +105,7 @@ export class Actors {
+   sightline?: Sightline
+   passengers = new Passengers()
+   doors = new BusDoors()
++  headlamps?: Headlamps
+   groups = new Map<string, T.InstancedMesh>()
+   private routes = new Map<string, T.InstancedMesh>()
+   private frustum = new T.Frustum()
+@@ -130,6 +132,8 @@ export class Actors {
+     }
+     this.active.clear()
+     this.shades.count = 0
++    if (isNight(g)) this.headlamps ??= new Headlamps(this.root)
++    const lamps = this.headlamps?.begin(g, this.sightline)
+     const indoors = g.indoors,
+       ob = this.dummy,
+       exiting = indoors && hallLocal(g.x, g.z).u >= 23
+@@ -178,7 +182,7 @@ export class Actors {
+       if (cull && !pet && r > (car ? 2 * it.s : 5)) {
+         const y = m.highway?.y ?? 0
+         this.bounds.center.set(it.x, y + (it.k === 19 ? 2 : 1), it.z)
+-        this.bounds.radius = car ? 0.83 * it.s + 0.8 : 3
++        this.bounds.radius = car ? 0.83 * it.s + 0.8 + (lamps && !m.highway ? reach : 0) : 3
+         if (!this.frustum.intersectsSphere(this.bounds)) continue
+       }
+       if (person && Math.hypot(rx - dx, rz - dz) < 1.58) continue
+@@ -263,6 +267,7 @@ export class Actors {
+       ob.updateMatrix()
+       if (car) {
+         mesh.setColorAt(mesh.count, tint.setRGB(m.fade, 1, 1))
++        lamps?.place(it, ob.matrix)
+       }
+       mesh.setMatrixAt(mesh.count++, ob.matrix)
+       if (it === g.wild.dog) dog = true
+@@ -293,6 +298,7 @@ export class Actors {
+       }
+     this.wildlife.draw(g, dog, walker)
+     this.doors.end()
++    lamps?.end()
+     this.passengers.update(g, cam)
+     this.shades.visible = this.shades.count > 0
+     uploadInstances(this.shades)
