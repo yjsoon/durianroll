@@ -85,13 +85,14 @@ vec4 tidePool() {
 export const sandSurface = -0.063
 export const sandFloor = sandSurface + 0.005
 const stride = 32
-type Patch = { p: number[]; f: number[]; index: number }
+type Patch = { cell: BeachData[number]; index: number }
 
 export class Beaches {
   // Dry triangles are binned only when their display cell is built. Use
   // the actual coast in the loaded survey, not the broad download gate.
   private readonly sand = new Map<number, Patch[]>()
-  private indexSand([x, z, p, f]: BeachData[number]) {
+  private indexSand(cell: BeachData[number]) {
+    const [x, z, p, f] = cell
     for (let i = 0; i < f.length; i += 3) {
       const a = f[i] * 3,
         b = f[i + 1] * 3,
@@ -101,7 +102,7 @@ export class Beaches {
       const v = Math.floor((z + 0.01 * Math.min(p[a + 1], p[b + 1], p[c + 1])) / stride)
       const r = Math.floor((x + 0.01 * Math.max(p[a], p[b], p[c])) / stride)
       const t = Math.floor((z + 0.01 * Math.max(p[a + 1], p[b + 1], p[c + 1])) / stride)
-      const patch = { p, f, index: i }
+      const patch = { cell, index: i }
       for (let j = v; j <= t; j++)
         for (let k = u; k <= r; k++) {
           const key = j * 4096 + k
@@ -116,9 +117,13 @@ export class Beaches {
     if (!this.root.visible) return false
     const row = this.sand.get(4096 * Math.floor(z / stride) + Math.floor(x / stride))
     if (!row) return false
-    const u = (x - Math.floor(x / 1024) * 1024) * 100,
-      v = (z - Math.floor(z / 1024) * 1024) * 100
-    for (const { p, f, index } of row) {
+    // An inclusive edge can sit in a bin shared by two cells. Use the
+    // triangle's own origin so its last centimetre stays on the coast.
+    for (const { cell, index } of row) {
+      const u = (x - cell[0]) * 100,
+        v = (z - cell[1]) * 100
+      const p = cell[2],
+        f = cell[3]
       const a = f[index] * 3,
         b = f[index + 1] * 3,
         c = f[index + 2] * 3
@@ -154,8 +159,9 @@ export class Beaches {
     this.finish.customProgramCacheKey = () => 'tropical-beach'
   }
 
-  private build([x, z, p, f]: BeachData[number]) {
-    this.indexSand([x, z, p, f])
+  private build(cell: BeachData[number]) {
+    const [x, z, p, f] = cell
+    this.indexSand(cell)
     const geo = new T.BufferGeometry()
     const position = new Float32Array(p.length)
     const normal = new Float32Array(p.length)

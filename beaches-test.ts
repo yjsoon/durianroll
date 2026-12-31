@@ -12,6 +12,20 @@ import { inPoly, type Pt } from './src/geo'
 
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
 const data: BeachData = read('beaches')
+// Each beach cell owns its right and lower edge as well. Query exactly
+// on the seam even when the adjoining cell contains no sand.
+const edges = new Beaches([
+  [-1024, 0, [101400, 0, 1, 102400, 1000, 1, 102400, 0, 1], [0, 1, 2]],
+  [0, -1024, [0, 101400, 1, 0, 102400, 1, 1000, 102400, 1], [0, 1, 2]],
+])
+edges.update(0, 0, 0.6, 0)
+for (const [x, z] of [
+  [0, 5],
+  [5, 0],
+]) {
+  assert(edges.onSand(x, z), 'Dry beach ends on the grid line')
+  assert(!edges.onSand(x + 0.01, z + 0.01), 'One centimetre beyond is clear')
+}
 const shore = new Shore(read('overview'))
 const taken = new Set<string>()
 const probes: [number, number, 'sand' | 'shoal' | 'clear'][] = [
