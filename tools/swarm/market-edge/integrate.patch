@@ -1,0 +1,13 @@
+diff --git a/src/actors.ts b/src/actors.ts
+--- a/src/actors.ts
++++ b/src/actors.ts
+@@ -34,7 +34,8 @@ export function floorAt(it: Item) {
+   const { f, r } = local(it.x, it.z)
+   if (f > -16 && f < 100) {
+     if (r > 1.18 && r < 3.1 && (f < 43 || f > 51)) return 0.221
+-    if ((r > 8.2 && r < 13) || (r < -3.58 && (f < 35 || f > 65 || r < -6.04))) return 0.094
++    // The market-side paving boxes in market.road end at r = -7.65.
++    if ((r > 8.2 && r < 13) || (r >= -7.65 && r < -3.58 && (f < 35 || f > 65 || r < -6.04))) return 0.094
+   }
+   return it.k === -4 ? 0.086 : 0.039
+ }
