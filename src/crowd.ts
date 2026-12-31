@@ -3,6 +3,7 @@ import * as T from 'three'
 import { Art, cream, white, ink, red } from './art'
 import { hash } from './geo'
 import { outfits, walker } from './people'
+import { distantCityBird } from './swarm/birdwatch/birds'
 import {
   calico,
   corgi,
@@ -148,6 +149,7 @@ const coats: Record<number, number> = {
 // tall. Keep the identifying shapes and colours in a single tiny instance.
 export function distantAnimal(k: number) {
   if (k === sandCrab) return crabModel(undefined, false, true)
+  if (k === mynah || k === pigeon) return distantCityBird(k)
   const a = new Art()
   const coat = coats[k] ?? 0xb17343
   if (isBird(k)) {

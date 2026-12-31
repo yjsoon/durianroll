@@ -17,6 +17,7 @@ import { rainCanopy } from './park-canopy'
 import { heritageTree, heritageHeight } from './heritage'
 import { poleModel, bridgeModel, streetSpecs } from './crossings'
 import { beacon, crossing, signal, overhead } from './wayfinding'
+import { iceCreamCart } from './swarm/roadside-kiosk/cart'
 import { household, householdModel } from './estate'
 import { signGeometry } from './signs'
 import { hawkerFood } from './kopitiam'
@@ -379,6 +380,10 @@ export function smallModel(k: number) {
   }
   if (pavementItem(k)) {
     if (!coarse.has(k)) coarse.set(k, pavementModel(k, true))
+    return coarse.get(k)!
+  }
+  if (k === 48) {
+    if (!coarse.has(k)) coarse.set(k, iceCreamCart(true))
     return coarse.get(k)!
   }
   if (k >= tuxedo || isRider(k)) return model(k)

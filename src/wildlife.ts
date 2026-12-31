@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Art, white } from './art'
-import { corgi, hen, mynah, rooster } from './neighbours'
+import { corgi, hen, mynah, pigeon, rooster } from './neighbours'
+import { cityBird } from './swarm/birdwatch/birds'
 import { flightFeathers } from './swarm/hitchhikers/wing'
 
 // One metre in the model is one nominal item span. Right is +X and
@@ -200,6 +201,7 @@ export function pet(kind: number, phase?: number, riding = false) {
 }
 
 export function bird(kind: number, phase?: number, riding = false, peck = 0, fanOut?: number) {
+  if (kind === mynah || kind === pigeon) return cityBird(kind, phase, riding, peck, fanOut)
   const a = new Art(),
     t = phase ?? 0.31
   const chicken = kind === hen || kind === rooster,

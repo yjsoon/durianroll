@@ -1,6 +1,7 @@
 import { keruing, trailMarker, giantTaro } from './forest-art'
 import { isRider, isBird, tuxedo, isAnimal } from './neighbours'
 import * as T from 'three'
+import { iceCreamCart } from './swarm/roadside-kiosk/cart'
 import { Art, cream, white, ink, gold, teal, red, cone } from './art'
 // Collectibles that belong to a particular part of the estate. Geometry
 // is normalised to one metre and reused for world, badges and turntable.
@@ -126,48 +127,7 @@ export function householdModel(k: number) {
       a.box(teal, x, 0.021, 0, 0.066, 0.04, 0.418)
     }
   } else if (k === 48) {
-    // The familiar rainbow loaf and pink ice cream stick up from the lid.
-    a.box(ink, 0, 0.16, 0, 0.734, 0.057, 0.32)
-    a.box(0xec403b, 0, 0.306, 0, 0.758, 0.244, 0.35)
-    a.box(white, 0, 0.432, 0, 0.774, 0.03, 0.36)
-    a.box(steel, -0.186, 0.456, 0, 0.36, 0.016, 0.343)
-    a.box(0x73caef, 0.19, 0.456, 0, 0.347, 0.016, 0.343)
-    a.box(cream, 0.032, 0.307, 0.18, 0.571, 0.161, 0.012)
-    for (let j = 0; j < 6; j++) {
-      const x = -0.189 + 0.088 * j
-      a.add(cone, 0xd78131, x, 0.285, 0.195, 0.061, 0.085, 0.025, 0, Math.PI)
-      a.sphere(
-        [red, 0xb2ce5b, 0x8b4326, 0xf6b6bf, 0xffb439, 0xde4d7c][j],
-        x,
-        0.342,
-        0.192,
-        0.073,
-        0.071,
-        0.023,
-      )
-    }
-    for (const d of [-1, 1]) {
-      a.cyl(ink, -0.193, 0.129, d * 0.195, 0.248, 0.042, 0.248, Math.PI / 2)
-      a.cyl(cream, -0.193, 0.129, d * 0.218, 0.181, 0.023, 0.181, Math.PI / 2)
-      a.cyl(teal, -0.193, 0.129, d * 0.236, 0.071, 0.026, 0.071, Math.PI / 2)
-      a.cyl(shadow, 0.251, 0.075, d * 0.125, 0.149, 0.032, 0.149, Math.PI / 2)
-      a.box(steel, 0.394, 0.341, d * 0.127, 0.036, 0.33, 0.019, 0, 0.33)
-    }
-    a.box(ink, 0.444, 0.481, 0, 0.032, 0.027, 0.314)
-    a.cyl(steel, -0.037, 0.698, -0.12, 0.022, 0.523)
-    for (let j = 0; j < 12; j++) {
-      const t = (Math.PI * j) / 6
-      const hue = [red, white, 0xffc650, teal][j % 4]
-      a.add(new T.CylinderGeometry(0.008, 0.438, 0.176, 2, 1, true, t, Math.PI / 6), hue, -0.037, 0.88, -0.12)
-      a.add(new T.CylinderGeometry(0.438, 0.438, 0.05, 2, 1, true, t, Math.PI / 6), hue, -0.037, 0.766, -0.12)
-    }
-    a.sphere(cream, -0.037, 0.97, -0.12, 0.043)
-    for (let i = 0; i < 5; i++) {
-      const hue = [0xfaa3bc, cream, 0xccf18d][i % 3]
-      a.box(hue, -0.29 + i * 0.029, 0.503, 0.05, 0.028, 0.093, 0.118)
-      a.box(0xd37f48, -0.29 + i * 0.029, 0.55, 0.05, 0.029, 0.011, 0.118)
-    }
-    a.box(0xff7d9f, 0.072, 0.498, 0.039, 0.145, 0.066, 0.117)
+    return iceCreamCart()
   } else if (k === 49) {
     a.cyl(0xafaaa5, 0, 0.061, 0, 0.42, 0.112)
     a.cyl(0xc3beb3, 0, 0.347, 0, 0.275, 0.532)
