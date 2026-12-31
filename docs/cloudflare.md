@@ -54,8 +54,9 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) on 31 Decem
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [9871f22](https://github.com/yjsoon/durianroll/commit/9871f226502e507f1a6f2366c1d69cdc121d3b6b) | `339e0477-aa8b-467e-b4c5-1a1982e543ac` | Clearer bridge approaches, fewer camera rays on turns and a playable gallery in the README |
 | [3034d2c](https://github.com/yjsoon/durianroll/commit/3034d2c468abf57452c6c85b6bde4b5767c195c3) | `d392fde3-6968-443a-a84a-b8a32684eb44` | Smaller map downloads, a retry button at startup and consistent pickup sizes in Pause |
 | [56215be](https://github.com/yjsoon/durianroll/commit/56215bedf637dc29c2f416a85c39fb1a4d44eed5) | `0545d0c5-f35b-4cd6-a5aa-2f5d82d358d1` | Home screen shortcuts, illustrated guide and smoother junctions |
 | [45f49db](https://github.com/yjsoon/durianroll/commit/45f49db38cb1f0c9b79e2668e510e37b48fe5e01) | `fa0ad91d-9b75-4747-801c-1670d04c0661` | Public launch on Cloudflare with the Marina Bay night race |
 
-For `3034d2c`, two independent checks passed all 1,106 URL and file comparisons, including all sixteen trip links and 767 compressed map files. A missing map returned 404. The [playtest log](playtest-checklist.md#release-checks) records checks that require a running game.
+For `9871f22`, Amp and a second connection each passed 1,108 URL and file comparisons, including sixteen trip links, two bridge links and 767 compressed maps. A missing map returned 404. Requests with a matching ETag returned 304 for the manifest, the map overview and the fingerprinted entry script. The root page and Helix link sent identical, revalidated HTML on repeat visits. The [playtest log](playtest-checklist.md#release-checks) records checks that require a running game.
