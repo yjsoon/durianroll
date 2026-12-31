@@ -68,7 +68,7 @@ export class Buoyancy {
     this.submerged = clamp(water[5], 0, 0.464)
     this.resistance = smooth(0, 0.24, this.submerged) * smooth(110, 16, g.visual)
   }
-  update(g: Game) {
+  update(g: Game, floatHeight = 0) {
     const t = g.streetTime,
       d = g.visual
     const dt = t - this.advance
@@ -121,7 +121,10 @@ export class Buoyancy {
     const scale = smooth(12, 600, d)
     const skim = smooth(0.16, 1.4, speed)
     const surface = 0.024 * Math.sin(t * 4.53 + g.x * 0.023) + 0.012 * Math.sin(t * 2.57 + g.z * 0.031)
-    const target = 0.311 - 0.067 * skim - 0.087 * scale + this.cargo
+    // Share the lift with a yielding float through the same damped motion
+    // as a wave. Even a small fruit on a beach ball stays partly immersed.
+    const rise = Math.min(0.15, (0.6 * floatHeight) / d)
+    const target = 0.311 - 0.067 * skim - 0.087 * scale + this.cargo - rise
     // A moving body rises on its bow wave. Idle chop is in world space,
     // not tied to camera heading or frame count.
     const chop = surface * (1 - 0.72 * skim)

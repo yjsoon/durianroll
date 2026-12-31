@@ -155,15 +155,12 @@ try {
         splashFrames: splashFrames.map(metrics), peakBank: max('bank'), peakImmersion: max('immersion'),
         peakDrops: max('drops'), furthestWetSide: Math.max(...trace.map(distance)), final: metrics(final) }))
 
-      const extra = changes.slice(1, -1)
-      const floatContact = name === 'siloso-float' && extra.length === 2 && !extra[0].wet && extra[1].wet &&
-        extra.every((f) => distance(f) > 1 && distance(f) < 2.1 && !f.sand) && extra[0].roof > 0.034
-      assert(changes.length === 2 || floatContact, 'unexpected wet/dry transitions')
+      assert(changes.length === 2, 'unexpected wet/dry transitions')
       assert(entry.wet && !exit.wet, 'expected dry → wet → dry')
       assert([entry, exit].every((f) => Math.abs(distance(f)) < 0.4), 'water contact missed the mapped edge')
       assert(trace.every((f) => Math.abs(f.x - x) < 0.45 && Number.isFinite(f.base)), 'left the test lane or lost a finite height')
       assert(wet.some((f) => distance(f) > 1.4 && f.immersion > 0.2 && f.drag > 0.4 && f.wake), 'no sustained floating')
-      assert.deepEqual(splashFrames.map((f) => f.t), floatContact ? [entry.t, extra[1].t] : [entry.t],
+      assert.deepEqual(splashFrames.map((f) => f.t), [entry.t],
         'splash should fire on water entry only')
       assert(entry.splashPower > 0.28 && max('drops') >= 14, 'entry did not emit a splash burst')
       assert(max('bank') > 0.18 && wet.at(-1)!.base > Math.min(...wet.map((f) => f.base)) + 0.035, 'no rise onto bank')
@@ -177,10 +174,7 @@ try {
       // Remove that measured lift when checking the settled ground anchor.
       assert(Math.abs(final.base - final.lift - final.floor) < 0.035, 'shell did not settle on its dry support plane')
       assert(!final.wake && final.drops === 0, 'wake persisted on dry land')
-      if (floatContact) {
-        console.log(`KNOWN ${name}: extra dry contact and splash over open water near the first float`)
-        if (process.env.SHORE_STRICT === '1') failures++
-      } else console.log(`PASS ${name}`)
+      console.log(`PASS ${name}`)
     } catch (error) {
       failures++
       console.error(`FAIL ${name}: ${error instanceof Error ? error.message : error}`)

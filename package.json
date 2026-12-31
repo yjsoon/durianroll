@@ -84,6 +84,7 @@
     "test-crab": "node --import tsx sand-crab-test.ts",
     "test-floats": "node --import tsx float-ripples-test.ts",
     "test-buoyancy": "node --import tsx buoyancy-test.ts",
+    "test-shoreline": "node --import tsx tools/play-route/shoreline.ts",
     "test-shore": "node --import tsx marina-shore-test.ts",
     "test-water": "node --import tsx water-test.ts",
     "test-harbour": "node --import tsx harbour-test.ts",

@@ -639,6 +639,7 @@ export class Game {
   private tick = 0
   private baseHeight = 0
   private stepHeight = 0
+  private floatHeight = 0
   private maxStep = Infinity
   private climb = 0
   get visual() {
@@ -818,6 +819,13 @@ export class Game {
       r = d * 0.49,
       { distance, nx, nz, top } = hit
     if (distance > r * 1.58 || this.baseHeight + d <= (hit.bottom || 0)) return
+    // A floating toy gives under load. Its exposed rim can lift the fruit,
+    // but it cannot supply the rigid floor that switches off swimming.
+    if (t.afloat !== undefined && this.buoyancy) {
+      const rim = Math.max(0, top + (t.lift ?? 0))
+      this.floatHeight = Math.max(this.floatHeight, support(distance, r, rim))
+      return
+    }
     if (t.k === 30) this.delivery.strike(this, t, distance, nx, nz)
     if (t.k === 12 || t.k === 36) this.delivery.cast(this, t, nx, nz, distance)
     const step = top - this.baseHeight
@@ -1293,6 +1301,7 @@ export class Game {
     this.baseHeight = this.roof
     this.maxStep = this.baseHeight + dt * d * (this.boosting ? 3.85 : 2.16)
     this.stepHeight = 0
+    this.floatHeight = 0
     const { u, v } = hallLocal(this.x, this.z)
     if (!this.onDeck && !this.taken.has('market') && this.d < 5 && u < 48.6 && u > 45 && Math.abs(v) < 2.34)
       this.onDeck = true
@@ -1354,7 +1363,7 @@ export class Game {
     if (dt > 0 && !this.cruise && !flick.running && !flick.drawing) {
       load.run(dt, aimX, aimZ, this.x - oldX, this.z - oldZ, speed)
     }
-    if (!hall || this.buoyancy?.wet) this.buoyancy?.update(this)
+    if (!hall || this.buoyancy?.wet) this.buoyancy?.update(this, this.floatHeight)
     this.traction.sample(
       this.elapsed,
       dt,
