@@ -75,6 +75,9 @@ export class RiverView {
     readonly renderer: LiteRenderer | T.WebGLRenderer,
   ) {
     const scene = this.scene
+    // At a 200 m camera boom the street-level near plane wastes the depth
+    // range. Distant lane paint and even the bank flickered through water.
+    if (g.giant) this.camera.near = 2
     scene.fog = new T.Fog(0xafe6fa, 72, g.giant ? 580 : 305)
     this.banks = waterfront(g, scene, renderer instanceof LiteRenderer)
     for (const boat of g.fleet) {

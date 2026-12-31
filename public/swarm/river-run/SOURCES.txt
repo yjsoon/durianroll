@@ -69,3 +69,18 @@ are original game interpretations. The low river lip, all six jetty sites,
 stairs, sloping pontoons, Read Bridge approach ramps and Ord sprint gate
 are for play. No live boat or tide information. Do not use for navigation,
 clearance decisions or accessibility planning.
+
+Scenery past the turn points and on the giant return
+
+The same map sources supply the two short bank extensions (overview.bin
+water ring 25), simplified road traces, Pulau Saigon Bridge on Saiboo
+Street, and Esplanade Drive (-1_-1.bin). Anderson Bridge uses an estimated
+axis between two LTA footpaths. These distant spans are scenery only.
+The Asian Civilisations Museum and Fullerton Waterboat House are original
+miniatures based on building records 74436 and 74442 in sky.bin. The old
+Hill Street Police Station, National Gallery and Victoria Theatre reuse
+the game's civic models. See /map/CIVIC.txt for their sources. The road
+and approach points in src/swarm/river-run/quays.ts are simplified map
+data under ODbL 1.0, available with the source at
+https://github.com/yjsoon/durianroll/blob/main/src/swarm/river-run/quays.ts
+Road widths, architecture, trees and colours are illustrative.

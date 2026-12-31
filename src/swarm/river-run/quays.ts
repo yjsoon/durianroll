@@ -5,8 +5,9 @@ import { facadeAtlas, paintBox, standingBox } from '../../skyline'
 import { featuredSpan } from '../../bridge-art'
 import { Batch, landmarks } from '../../landmarks'
 import { stencil } from '../../stencil'
-import { clamp, mulberry } from '../../geo'
-import { cavenagh, gap, paving, shift, type Path, type Pose } from './river'
+import { clamp, mulberry, type Pt } from '../../geo'
+import { civic } from '../../civic'
+import { cavenagh, gap, paving, shift, Path, type Pose } from './river'
 import type { Run } from './run'
 import { fleetNames, kinds } from './boats'
 
@@ -177,12 +178,14 @@ function street(
   const section = Math.min(2, river.district(river.course.project(bank.at((start + end) / 2)).s))
   const floor = [0xe7b787, 0xf2d9aa, 0xe6b69f][section]
   const edge = [0xd18761, 0x478f97, 0xcb7153][section]
-  for (let at = start; at < end; at += 2) {
+  const step = g.giant ? 4 : 2
+  for (let at = start; at < end; at += step) {
     const a = bank.at(at),
-      c = bank.at(Math.min(end, at + 2))
+      c = bank.at(Math.min(end, at + step))
     band(path, a, c, 0, sign * 1.8, 0, paving, edge)
     band(path, a, c, sign * 1.8, sign * 13, paving, paving, floor)
     band(path, a, c, sign * 13, sign * 58, 0.4, 0.4, 0x8ebf68)
+    if (g.giant) continue
     band(path, a, c, sign * 1.8, sign * 2.04, paving + 0.008, paving + 0.008, cream)
     band(path, a, c, sign * 4.65, sign * 4.74, paving + 0.006, paving + 0.006, edge)
     band(path, a, bank.at(at + 0.035), sign * 1.8, sign * 9, paving + 0.005, paving + 0.005, edge)
@@ -208,7 +211,10 @@ function street(
     ) {
       box(0, 0, 10, w + 0.4, 0.71, 2, cream, true)
       const [x, , z] = xyz(0, 0, 10)
-      trees.box(timber, x, 2, z, 0.5, 4, 0.5).add(gem, 0x58ab64, x, 4.9, z, 7.7, 5, 6)
+      const h = 4.6 + ((i * 7) % 5) * 0.54
+      trees.box(timber, x, h / 2, z, 0.48, h, 0.48)
+      trees.add(gem, [0x2e8559, 0x439461, 0x339064][i % 3], x, h, z, 7 + i % 3, h * 0.68, 6.1)
+      if (!g.giant) trees.add(gem, i % 2 ? 0x82bb42 : 0x62a755, x + 0.86, h + 1.16, z, 5.2, 3.3, 4.8)
       continue
     }
     const id = section * 8 + (i % 8),
@@ -258,7 +264,7 @@ function street(
       bay = (w - 0.53) / bays
     for (let level = 0; level < levels; level++) {
       const floor = 4.38 + lift * level
-      box(0, floor + lift * 0.12, 8.9, w - 0.12, 0.15, 0.4, cream, true)
+      if (!g.giant) box(0, floor + lift * 0.12, 8.9, w - 0.12, 0.15, 0.4, cream, true)
       for (let j = 0; j < bays; j++)
         panel(32 + section * 8 + (i % 8), (j - (bays - 1) / 2) * bay, floor + lift * 0.15,
           8.967, bay * (section === 0 ? 0.68 : 0.79), lift * 0.7)
@@ -267,16 +273,17 @@ function street(
     for (let j = 0; j < bays; j++) {
       const x = (j - (bays - 1) / 2) * shop
       panel(56 + (i + j) % 8, x, 0.04, 8.96, shop + 0.01, 3.54)
-      if ((j + i) % 3 !== 1) box(x, 1.38, 8.8, shop * 0.89, 0.081, 0.42, cream)
+      if (((j + i) % 8) % 3 !== 1) box(x, 1.38, 8.8, shop * 0.89, 0.081, 0.42, cream)
     }
+    box(0, 3.51, 8.87, w - 0.24, 1.09, 0.5, signboard, true)
+    panel(id, 0, 3.56, 8.58, Math.min(w - 0.41, 5.7), 0.98)
+    if (g.giant) continue
     for (const s of [-1, 1]) {
       const x = s * (w / 2 - 0.18)
       box(x, 0, 8.95, 0.35, h, 0.29, cream)
       box(x, 0, 8.94, 0.46, 0.68, 0.49, signboard)
       box(x, 3.27, 8.89, 0.44, 0.28, 0.38, cream)
     }
-    box(0, 3.51, 8.87, w - 0.24, 1.09, 0.5, signboard, true)
-    panel(id, 0, 3.56, 8.58, Math.min(w - 0.41, 5.7), 0.98)
     const depth = 7.03 + (i % 4) * 0.29
     if (section !== 1 && i % 5 !== 1) {
       const n = i % 3 === 1 ? 1 : section === 0 ? 11 : 7
@@ -301,15 +308,16 @@ function street(
     detail.quad(xyz(-w / 2, 0.009, 9.05), xyz(w / 2, 0.009, 9.05),
       xyz(w / 2, 0.009, depth - 0.4), xyz(-w / 2, 0.009, depth - 0.4), shade)
   }
+  const midpoint = bank.at((start + end) * 0.5)
   for (const o of g.obstacles) {
-    if (gap(bank.at((start + end) / 2), o) > 31) continue
+    if ((g.giant && o.name !== 'Tree') || gap(midpoint, o) > 31) continue
     const near = bank.project(o)
     if (near.distance > 8 || near.s < start || near.s >= end) continue
     if (o.name === 'Tree') {
       trees
         .add(gem, 0x23895f, o.x, 4.7, o.z, 6, 4.6, 5)
         .add(gem, 0x87c742, o.x + 0.65, 6.18, o.z, 4.6, 3.8, 4)
-      trees.add(gem, 0x489d44, o.x - 1.7, 5.32, o.z + 1.3, 4, 3.4, 4)
+      if (!g.giant) trees.add(gem, 0x489d44, o.x - 1.7, 5.32, o.z + 1.3, 4, 3.4, 4)
       coarse.drum(o.x, paving, o.z, 0.35, 4.36, timber, 6, 0.24)
     } else if (o.name === 'Bench') {
       const yaw = o.yaw - Math.PI / 2
@@ -333,6 +341,9 @@ function skyline(g: Run) {
     const near = g.river.nearest({ x, z })
     if (near.right * near.path.side < Math.hypot(w, d) * 0.5 + 18 || gap({ x, z }, { x: -326, z: -134 }) < 75)
       continue
+    // These exact survey centres have purpose-built civic miniatures.
+    if ((x === -510 && z === -270) || (x === -887 && z === -636) || (x === -491 && z === -370) ||
+        (x === -530 && z === -529) || (x === -479 && z === -621)) continue
     const k = h > 72 ? 8 + (i % 3) : [0, 4, 6, 7, 11, 12, 13][i % 7],
       n = Math.ceil(h / 78), lift = h / n
     for (let j = 0; j < n; j++) {
@@ -349,6 +360,172 @@ function skyline(g: Run) {
   const geometry = bases.geo()
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   return new T.Mesh(geometry, new T.MeshLambertMaterial({ map: facadeAtlas() }))
+}
+
+// Continue the promenades past each turn point, using the adjacent bank
+// segments in overview.bin. This is scenery outside the playable cut.
+const east: Pt[][] = [
+  [[-347, -279], [-336, -295], [-337, -307], [-295, -384], [-255, -433], [-204, -439], [-87, -428]],
+  [[-354, -198], [-304, -244], [-297, -270], [-284, -271], [-261, -294], [-271, -254], [-209, -208], [-148, -230]],
+]
+const west: Pt[][] = [
+  [[-2069, -526], [-2148, -563], [-2203, -574], [-2236, -589]],
+  [[-1974, -459], [-2018, -475], [-2108, -492], [-2146, -517], [-2236, -549]],
+]
+function approaches(banks: Path[], downstream: boolean) {
+  const scene = new T.Group(), b = new Batch(), park = new Art()
+  const rand = mulberry(downstream ? 1728 : 9218)
+  for (const [i, bank] of banks.entries()) {
+    const at = downstream ? bank.length : 0
+    const edge = bank.at(at)
+    const points = (downstream ? east : west)[i]
+    const path = new Path([[edge.x, edge.z], ...points], downstream ? bank.side : -bank.side)
+    const s = path.side
+    for (let j = 0; j < path.length; j += 4) {
+      // The first joint shares its actual tangent with the existing walk.
+      const a = j ? path.at(j) : { ...edge, yaw: edge.yaw + (downstream ? 0 : Math.PI) },
+        c = path.at(Math.min(path.length, j + 4))
+      band(b, a, c, 0, 1.8 * s, 0, paving, downstream ? 0xcb7153 : 0xd18761)
+      band(b, a, c, 1.8 * s, 10 * s, paving, paving, downstream ? 0xe6b69f : 0xe7b787)
+      band(b, a, c, 1.8 * s, 2.04 * s, paving + 0.008, paving + 0.008, cream)
+      if (j % 12 === 0) {
+        const { x, z } = path.at(j + 4, (9 + 4 * rand()) * s)
+        park.box(timber, x, 2.9, z, 0.47, 5.8, 0.47)
+        park.add(gem, rand() > 0.5 ? 0x2b9561 : 0x568e42, x, 5.9, z, 8, 6.2, 7)
+        park.add(gem, 0x87bd43, x - 1.5, 7.1, z + 0.6, 6.6, 4.5, 6.5)
+      }
+      if (j < 56 && j % 8 === 0) {
+        const p = path.at(j + 2, 2.35 * s)
+        b.drum(p.x, paving, p.z, 0.092, 3.8, ink, 5)
+        b.drum(p.x, 4.36, p.z, 0.23, 0.61, 0xffdc8a, 5, 0.37)
+        b.drum(p.x, 4.95, p.z, 0.41, 0.28, ink, 5, 0.05)
+      }
+    }
+  }
+  scene.add(park.mesh(false))
+  // Simplified Pulau Saigon and Esplanade Drive decks. Their axes follow
+  // the Saiboo Street and Esplanade Drive centre lines from -1_-1.bin.
+  const [x, z, yaw, length] = downstream ? [-209, -322, 1.758, 244] : [-1999, -481, 1.984, 88]
+  b.box(x, 4.9, z, length, 1.6, 21, 0xa5bbbc, yaw)
+  for (const s of [-1, 1]) {
+    const deck = { x, z, yaw: yaw + Math.PI / 2 }
+    b.box(...point(deck, 0, 6.45, 10.53 * s), length, 0.85, 0.27, cream, yaw)
+    for (let j = 15; j < length; j += 30)
+      b.box(...point(deck, j - length * 0.5, 0, 8.3 * s), 2.4, 5.12, 3, 0xacb3a8, yaw)
+  }
+  if (downstream) {
+    // Anderson's three steel bowstrings, tall end pylons and diagonal ties.
+    // The two LTA pedestrian paths give the deck axis just beyond our turn.
+    const centre = { x: -336, z: -256, yaw: 2.245 }
+    const p = (x: number, h: number, z: number) => point(centre, x, h, z)
+    const angle = centre.yaw - Math.PI / 2
+    b.box(...p(0, 4.1, 0), 82, 1.1, 18.4, 0x789594, angle)
+    for (const z of [-8.5, 0, 8.5]) {
+      for (const s of [-1, 1]) {
+        b.box(...p(s * 34, 0, z), 4.3, 9.1, 3.3, cream, angle)
+        b.box(...p(s * 34, 8.3, z), 4.7, 0.81, 3.7, white, angle)
+        b.box(...p(s * 34, 9.1, z), 2.3, 2.5, 2.55, cream, angle)
+        b.box(...p(s * 34, 11.6, z), 2.65, 0.3, 2.75, white, angle)
+      }
+      const arc = (j: number, dy: number) => p(j * 4, 7.2 + 9.3 * (1 - (j / 8) ** 2) + dy, z)
+      for (let j = -8; j < 8; j++) {
+        b.rod(arc(j, 0), arc(j + 1, 0), 0.46, white)
+        b.rod(arc(j, -1.44), arc(j + 1, -1.44), 0.21, cream)
+        b.rod(arc(j, 0), p(j * 4, 5, z), 0.17, white)
+        b.rod(arc(j, -1.44), p((j + 1) * 4, 5, z), 0.12, 0x8eafac)
+      }
+      b.box(...p(0, 5, z), 75, 1.02, 0.24, cream, angle)
+    }
+    // White Waterboat House with a round-ended upper deck and nautical rail.
+    b.box(-274, 0, -228, 21, 9, 24, cream, 0.89)
+    for (const y of [4.4, 8.9]) {
+      b.box(-274, y, -228, 22.5, 0.75, 26, white, 0.89)
+      b.box(-274, y - 2.17, -228, 21.1, 1.95, 24.1, 0x427486, 0.89)
+    }
+    b.drum(-280, 9.63, -235, 4.61, 2.18, white, 10)
+    b.drum(-280, 11.81, -235, 4.8, 1.82, 0x779d92, 10, 0.47)
+  }
+  scene.add(b.build(downstream ? 'Anderson Bridge' : 'Pulau Saigon Bridge'))
+  return scene
+}
+
+// Asian Civilisations Museum. A simplified 15 m Empress Place frontage
+// on the survey's 95 m axis, with side wings set forward into the lawn.
+function empressPlace() {
+  const building = new Batch(), pose = { x: 0, z: 0, yaw: Math.PI / 2 + 0.61 }
+  const p = (u: number, y: number, v: number) => point(pose, u, y, v)
+  for (const [x, z, w, d, bays] of [[0, 0, 55, 29, 11], [-37, 0, 19, 41, 4], [37, 2, 19, 46, 4]]) {
+    const v = z + d / 2
+    const box = (y: number, gap: number, h: number, color: number) =>
+      building.box(...p(x, y, z), w + gap, h, d + gap, color, 0.61)
+    box(0, 0, 12.5, 0xf2dfae)
+    box(0, 1.4, 1.06, 0xb8cabb)
+    box(6, 1, 0.58, white)
+    box(12.5, 1.6, 0.86, cream)
+    building.skin(
+      [p(x-w/2,13.36,z-d/2),p(x+w/2,13.36,z-d/2),p(x+w/2,13.36,v),p(x-w/2,13.36,v)],
+      [p(x-w/3,15.5,z-d/5),p(x+w/3,15.5,z-d/5),p(x+w/3,15.5,z+d/5),p(x-w/3,15.5,z+d/5)], brick,
+    )
+    building.box(...p(x, 15.37, z), 2*w/3, 0.23, 2*d/5, 0xc56142, 0.61)
+    for (let j = 0; j < bays; j++) {
+      const u = x + (j - 0.5 * (bays - 1)) * (w / bays)
+      for (const y of [1.3, 7.14]) {
+        const window = (a: number, b: number) => p(u + a, y + b, v + 0.12)
+        building.quad(window(-1.31,0),window(-1.31,3.5),window(1.31,3.5),window(1.31,0), navy)
+        for (const s of [-1, 1])
+          building.tri(window(0,3.5),window(s*1.31,3.5),window(0,4.16), navy)
+        building.rod(window(0,0),window(0,3.8),0.09,white,3)
+        building.rod(window(-1.6,0),window(1.6,0),0.17,white,3)
+      }
+      building.box(...p(u-w/bays/2,0.95,v),0.7,11.8,0.65,cream,0.61)
+    }
+    if (x !== 0) building.tri(p(x-w/2,13.36,v),p(x+w/2,13.36,v),p(x,16.3,v),cream)
+  }
+  return building.build('Asian Civilisations Museum')
+}
+
+// Reduced road traces from the map tile, seen from the giant return.
+// Stay below the promenade and avoid projecting asphalt over open water.
+const roads: Pt[][] = [
+  [[-2011,-415],[-1922,-417],[-1781,-452],[-1714,-441],[-1602,-380],[-1498,-331],[-1351,-261],[-1201,-172]],
+  [[-1925,-660],[-1851,-682],[-1794,-714],[-1697,-787],[-1610,-912]],
+  [[-1571,-524],[-1536,-569],[-1524,-593]],
+  [[-1536,-569],[-1494,-525],[-1425,-485],[-1296,-390],[-1168,-296],[-1121,-265]],
+  [[-1436,-923],[-1278,-815],[-1079,-672],[-922,-576],[-850,-562]],
+  [[-1342,-700],[-1278,-815]],
+  [[-1349,0],[-1121,-265],[-1008,-395],[-926,-496]],
+  [[-1113,-274],[-1040,-232],[-912,-167],[-715,-70]],
+  [[-861,-575],[-806,-658],[-720,-833]],
+  [[-897,-442],[-796,-361]],
+  [[-768,-414],[-818,-331],[-917,-157],[-1023,16]],
+  [[-720,-490],[-666,-575],[-560,-748],[-440,-950]],
+  [[-666,-575],[-578,-504],[-530,-469],[-496,-480]],
+  [[-506,-452],[-474,-516],[-397,-653],[-319,-793]],
+  [[-525,-466],[-485,-437],[-436,-402],[-402,-387]],
+  [[-543,-343],[-488,-304],[-434,-266],[-495,-181]],
+  [[-319,16],[-275,-87],[-255,-154],[-249,-177]],
+]
+function roadscape(g: Run) {
+  const city = new Art(), rand = mulberry(414), tree = new T.IcosahedronGeometry(0.5)
+  for (const line of roads)
+    for (let j = 1; j < line.length; j++) {
+      const [x, z] = line[j - 1], [u, v] = line[j]
+      const road = { x, z, yaw: Math.atan2(u - x, z - v) }
+      const d = Math.hypot(u - x, v - z)
+      const yaw = Math.PI / 2 - road.yaw
+      city.ground(0xd7c9a7, (x + u) * 0.5, 0.41, (z + v) * 0.5, d + 3, 17, yaw)
+      city.ground(0x667985, (x + u) * 0.5, 0.44, (z + v) * 0.5, d + 3, 12, yaw)
+      for (let at = 5; at < d - 4; at += 12)
+        city.ground(0xffdd82, ...point(road, at, 0.47, 0), 5.5, 0.35, yaw)
+      for (let at = 7; at < d; at += 19 + rand() * 9) {
+        const p = shift(road, at, (rand() > 0.5 ? -1 : 1) * 11)
+        const near = g.river.nearest(p)
+        if (near.path.side * near.right < 23) continue
+        city.box(timber, p.x, 2.82, p.z, 0.79, 5.7, 0.79)
+        city.add(tree, rand() > 0.5 ? 0x288752 : 0x63a744, p.x, 6.5, p.z, 13, 10, 13)
+      }
+    }
+  return city.mesh(false)
 }
 
 export function waterfront(g: Run, scene: T.Scene, lite = false) {
@@ -373,15 +550,15 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     }
   const town = new Art()
   for (let x = -2640; x < 380; x += 80)
-    for (let z = -1400; z < 620; z += 80) town.ground(0x91c875, x, -0.09, z, 80, 80)
+    for (let z = -1400; z < 620; z += 80) town.ground(0x91c875, x, -0.16, z, 80, 80)
   const [left, right] = river.banks
   const banks = [
     ...left.points,
-    [-214, -350],
-    [-182, -256],
+    ...east[0],
+    ...east[1].slice().reverse(),
     ...right.points.slice().reverse(),
-    [-2220, -478],
-    [-2220, -534],
+    ...west[1],
+    ...west[0].slice().reverse(),
   ]
   const surface = new Batch()
   const xyz = (i: number): Vertex => [banks[i][0], 0, banks[i][1]]
@@ -411,10 +588,27 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
       ripples.push(waves.mesh(false))
     }
   if (ripples.length) scene.add(...ripples)
-  const hotel = landmarks.find((l) => l.name === 'The Fullerton Hotel')!,
-    post = hotel.make()
-  post.position.set(hotel.x, 0, hotel.z)
-  scene.add(post)
+  const sights: { mesh: T.Object3D; x: number; z: number; radius: number }[] = []
+  const sight = (mesh: T.Object3D, x: number, z: number, radius: number) => {
+    scene.add(mesh)
+    sights.push({ mesh, x, z, radius })
+  }
+  for (const spot of landmarks.filter((l) => l.name === 'The Fullerton Hotel' || l.name === 'Esplanade')) {
+    const mesh = spot.make()
+    mesh.position.set(spot.x, 0, spot.z)
+    sight(mesh, spot.x, spot.z, spot.radius)
+  }
+  for (const spot of civic.filter((l) => ['Victoria Theatre', 'Rainbow Windows', 'National Gallery'].includes(l.short))) {
+    const mesh = spot.makeFar()
+    mesh.position.set(spot.x, 0, spot.z)
+    sight(mesh, spot.x, spot.z, spot.radius)
+  }
+  const museum = empressPlace()
+  museum.position.set(-510, 0, -270)
+  sight(museum, -510, -270, 56)
+  sight(approaches(river.banks, true), -307, -241, 120)
+  sight(approaches(river.banks, false), -1985, -472, 110)
+  if (g.giant) scene.add(roadscape(g))
   for (const d of river.docks) {
     const jetty = new Batch(),
       s = d.bank.side
@@ -449,7 +643,7 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     if (b.name === 'Cavenagh') {
       const mesh = new T.Mesh(featuredSpan(cavenagh), mat)
       mesh.position.set(b.x, 0, b.z)
-      scene.add(mesh)
+      sight(mesh, b.x, b.z, b.length / 2)
       continue
     }
     const span = new Batch(),
@@ -487,15 +681,17 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     const mesh = span.build(b.name)
     mesh.position.set(b.x, 0, b.z)
     mesh.rotation.y = Math.PI / 2 - b.yaw
-    scene.add(mesh)
+    sight(mesh, b.x, b.z, b.length / 2)
   }
   scene.add(fronts.mesh(atlas))
   const road = new Batch()
-  for (let s = river.ramps[0]; s < river.ramps[1]; s += 0.5) {
+  const segment = g.giant ? 2 : 0.5
+  for (let s = river.ramps[0]; s < river.ramps[1]; s += segment) {
+    const end = Math.min(s + segment, river.ramps[1])
     const a = river.trade.at(s),
-      c = river.trade.at(s + 0.5),
+      c = river.trade.at(end),
       h = river.tradeHeight(s),
-      v = river.tradeHeight(s + 0.5)
+      v = river.tradeHeight(end)
     road.quad(
       point(a, 0, h + 0.015, -2.65),
       point(a, 0, h + 0.015, 2.65),
@@ -520,13 +716,14 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     road.drum(...point(gate, 0, 0.55, j * 2.1), 0.07, 1.23, white, 5)
     road.tri(point(gate, 0, 1.8, j * 2.1), point(gate, 0, 1.4, j * 2.1), point(gate, 0, 1.6, j * 1.57), red)
   }
-  scene.add(road.build('Read crossing and Ord sprint'))
+  sight(road.build('Read crossing and Ord sprint'), river.read.x, river.read.z, 225)
   return () => {
     for (const { p, far, near } of blocks) {
       const distance = gap(p, g)
       far.visible = distance < (g.giant ? 570 : 285)
       near.visible = distance < (g.giant ? 0 : 88)
     }
+    for (const s of sights) s.mesh.visible = gap(s, g) < (g.giant ? 580 : 305) + s.radius
     wind.update(g.x, g.z, g.d, g.streetTime)
     for (const [j, m] of ripples.entries()) {
       m.position.x = Math.sin(g.streetTime * (j ? 0.66 : 0.47)) * 0.58
