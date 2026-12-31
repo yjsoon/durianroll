@@ -1,0 +1,40 @@
+diff --git a/src/hud.ts b/src/hud.ts
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -1434,6 +1434,7 @@ export class Hud {
+        : school() +
+          cableMenu() +
+          planeHunt() +
++         action('Jewel after landing', () => this.switchMode('jewel-interior')) +
+          portHunt() +
+          (g.port ? action('Follow a ferry · 24s', () => this.switchMode('ferry')) : '') +
+          action('Watch the whole roll', () => this.switchMode('full')) +
+diff --git a/src/main.ts b/src/main.ts
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -27,6 +27,8 @@ import { Watch } from './watch'
+ setup()
+ async function launch() {
+   const game = new Game()
++  const jewel = new URLSearchParams(location.search).get('trip') === 'jewel-interior' ? new View(game) : undefined
++  if (jewel) await (await import('./swarm/jewel-interior')).play(jewel)
+   const requested = new URLSearchParams(location.search)
+   const film = requested.get('watch')
+   let tour: StreetName | undefined =
+@@ -127,7 +129,7 @@ async function launch() {
+     game.cableRide ? undefined : load<Network>('life'),
+     document.fonts.ready,
+   ])
+-  const view = new View(game)
++  const view = jewel ?? new View(game)
+   const [data, { sky }, network] = await dataLoading
+   el('loadtext').textContent = 'Loading buildings and streets…'
+   const map = new IslandMap(view.scene, game, data, sky)
+@@ -329,6 +331,7 @@ async function launch() {
+     if (changing) return
+     save()
+     changing = true
++    if (mode === 'jewel-interior') return location.replace('?trip=jewel-interior')
+     const url = new URL(location.href)
+     url.searchParams.delete('pace')
+     for (const k of [
