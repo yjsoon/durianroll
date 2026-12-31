@@ -25,9 +25,14 @@ function roll(hz: number, portrait = false, stamped = false) {
     view = new Aviary(g, renderer)
   const n = Math.ceil(90 / hz)
   let peak = 0
+  let previousPitch: number | undefined
   function input(side = 0, forward = 0, boost = false) {
     for (let i = 0; i < n; i++) view.step(1 / (hz * n), side, forward, boost)
     view.update(1 / hz)
+    const pitch = view.camera.rotation.x
+    if (previousPitch !== undefined)
+      assert(Math.abs(pitch - previousPitch) < 1.4 / hz, 'camera snapped at gust entry or landing')
+    previousPitch = pitch
     peak = Math.max(peak, g.roof)
     assert(g.streetTime < 240, `stalled at ${g.x},${g.z}`)
   }
@@ -114,6 +119,14 @@ for (const hz of [20, 30, 60]) {
   while (h.z > -10.8) high.input(0, 1)
   assert.equal(h.wind, -1)
   high.proof('gust')
+  const peakPitch = high.view.camera.rotation.x
+  high.view.update(0)
+  assert.equal(high.view.camera.rotation.x, peakPitch, 'paused draw keeps the camera angle')
+  h.steady = true
+  high.view.update(0)
+  assert(Math.abs(high.view.camera.rotation.x - peakPitch - 0.21) < 0.001, 'steady skips the gust tilt')
+  h.steady = false
+  high.view.update(0)
   high.to(6, -23.6)
   assert.equal(h.glides, 1)
   assert(high.peak() > 6.19 && !h.upper)

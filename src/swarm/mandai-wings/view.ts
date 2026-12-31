@@ -4,6 +4,7 @@ import { initialSize, landing, positionCargo } from '../../cargo'
 import { durian, Expression } from '../../durian'
 import { makeFlight, placeFlights, type Flight } from '../../flight'
 import { keruing } from '../../forest-art'
+import { smooth } from '../../geo'
 import { Grounding } from '../../grounding'
 import { LoadContact } from '../../load-contact'
 import { model } from '../../props'
@@ -125,8 +126,11 @@ export class Aviary {
     shell.scale.setScalar(d)
     this.face.update(g, t, dt)
     centre.set(x, g.roof + d * 0.62, z)
+    // Ease the camera with lift above the deck, so the gust cannot snap
+    // the lens at either end, even when resuming or resizing in flight.
+    const lift = g.wind && !g.steady ? smooth(0, 1.4, g.roof - floor) : 0
     const dist = d * 3.1 + 0.56,
-      pitch = 0.41 + this.tilt + (g.wind && !g.steady ? 0.21 : 0)
+      pitch = 0.41 + this.tilt + 0.21 * lift
     camera.position
       .set(-Math.sin(g.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(g.yaw) * Math.cos(pitch))
       .multiplyScalar(dist)
