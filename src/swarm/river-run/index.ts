@@ -40,10 +40,11 @@ export async function launchRiver() {
   const view = new RiverView(g, renderer),
     canvas = renderer.domElement
   canvas.id = 'view'
+  canvas.tabIndex = -1
   document.body.prepend(canvas)
   const touch = !!window.matchMedia?.('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
   root.innerHTML = `<main id="river" class="${touch ? 'phone' : ''}">
-    <button id="rr-route" aria-label="Route and cargo (M)"><b id="rr-place"></b><span id="rr-score"></span><i><em id="rr-progress"></em></i></button>
+    <button id="rr-route" aria-keyshortcuts="M" aria-haspopup="dialog" title="Route and cargo (M)"><b id="rr-place"></b><span id="rr-score"></span><i><em id="rr-progress"></em></i></button>
     <div class="rr-buttons"><button id="rr-audio" aria-label="Toggle sound"></button><button id="rr-pause" aria-label="Pause (Esc)">${icon('pause')}</button></div>
     <div id="rr-tip" role="status"></div>
     <div id="rr-stick"><i></i></div><button id="rr-boost">Boost</button>
@@ -59,7 +60,7 @@ export async function launchRiver() {
         <g fill="#173748" font-size="63"><text x="-1965" y="-342">Robertson</text><text x="-1365" y="-332">Clarke</text><text x="-1110" y="-177">Boat Quay</text><text x="-694" y="-6">Fullerton</text></g>
         <circle id="rr-pin" r="34" fill="#f34b46" stroke="white" stroke-width="11"/>
       </svg>
-      <strong id="rr-total"></strong><div id="rr-goods"></div>
+      <strong id="rr-total" aria-live="polite"></strong><div id="rr-goods"></div>
       <p>${g.giant ? 'Roll upstream over the bridges. Let the first boat come clear of Cavenagh before you boost. Bring all eight home for 2,000 points.' : 'Follow the gold line over Read Bridge for four deliveries. Roll down the bank or use a jetty (white dot). Tail a wake for two seconds before delivery for a bonus. Boost between the flags under Ord.'}</p>
       <p>${touch ? 'Push the stick to steer. Drag the view to look around. Hold still on the view, then release to flick.' : 'WASD or arrows to roll · Shift or Space to boost · Drag or Q/E to look · B to flick · T to turn · R for guide · Wheel to zoom'}</p>
       <div class="rr-row"><button id="rr-new">Start over</button><button id="rr-giant">${g.giant ? 'Trade trail' : 'Giant return'}</button><button id="rr-steady"></button></div>
@@ -157,14 +158,17 @@ export async function launchRiver() {
     thumb.style.transform = ''
   }
   function pause() {
-    if (dialog.open) return
+    const fresh = !dialog.open
     reset()
     ambient?.quiet()
     void ctx?.suspend().catch(() => {})
     el('pin').setAttribute('cx', String(g.x))
     el('pin').setAttribute('cy', String(g.z))
-    el('total').textContent =
-      `${g.count} pickups · ${g.points} points · ${g.d.toFixed(2)} m across · take\u00a0up\u00a0to\u00a0${(g.d / 4).toFixed(2)}\u00a0m`
+    const resumeButton = el('resume') as HTMLButtonElement
+    resumeButton.disabled = lost
+    el('total').textContent = lost
+      ? 'Waiting for graphics to recover. Your trip is paused.'
+      : `${g.count} pickups · ${g.points} points · ${g.d.toFixed(2)} m across · take\u00a0up\u00a0to\u00a0${(g.d / 4).toFixed(2)}\u00a0m`
     el('goods').textContent = g.giant
       ? `${g.fleet.filter((b) => g.taken.has(b.item.id)).length}/8 bumboats · ${g.returned ? 'Home!' : 'Return to Robertson'}`
       : [
@@ -174,13 +178,15 @@ export async function launchRiver() {
         ]
           .map((goal) => goal.replaceAll(' ', '\u00a0'))
           .join('   ')
-    dialog.showModal()
+    if (fresh) dialog.showModal()
     dialog.scrollTop = 0
   }
   function resume() {
     if (lost) return
     dialog.close()
+    pad.leaveMenu()
     reset()
+    canvas.focus({ preventScroll: true })
     last = performance.now()
     audio()
   }
@@ -217,7 +223,7 @@ export async function launchRiver() {
       dialog.open ? resume() : pause()
       return
     }
-    if (dialog.open) return
+    if (dialog.open || (e.code === 'Space' && e.target instanceof HTMLButtonElement)) return
     audio()
     keys.add(e.code)
     if (e.code === 'KeyT') turn()
@@ -382,6 +388,9 @@ export async function launchRiver() {
   })
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false
+    pause()
+    pad.leaveMenu()
+    el('resume').focus({ preventScroll: true })
     last = performance.now()
     view.resize()
     view.draw(0)

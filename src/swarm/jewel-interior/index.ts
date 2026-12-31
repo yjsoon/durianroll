@@ -43,6 +43,7 @@ function guidance(trip: Jewel): [string, number, number] {
 export async function play(view: View) {
   const { game: g, renderer } = view,
     canvas = renderer.domElement
+  canvas.tabIndex = -1
   const splash = document.getElementById('splash')!,
     tip = document.getElementById('firstTip')!
   document.getElementById('loadtext')!.textContent = 'Jewel after landing'
@@ -100,6 +101,8 @@ export async function play(view: View) {
     boost = false
   let press = -1,
     tap = -1,
+    tapX = 0,
+    tapY = 0,
     lost = false,
     last = 0,
     slow = 0,
@@ -265,6 +268,8 @@ export async function play(view: View) {
     () => {
       lost = false
       pause(true)
+      pad.leaveMenu()
+      find('.primary').focus({ preventScroll: true })
       scene.draw(0)
     },
     { signal },
@@ -292,6 +297,7 @@ export async function play(view: View) {
       canvas.setPointerCapture(e.pointerId)
       if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.55) {
         if (move >= 0) return
+        tap = -1
         move = e.pointerId
         ox = e.clientX
         oy = e.clientY
@@ -336,7 +342,7 @@ export async function play(view: View) {
   canvas.addEventListener(
     'pointercancel',
     () => {
-      press = -1
+      tap = press = -1
       g.flick.cancel()
     },
     { signal },
@@ -351,10 +357,16 @@ export async function play(view: View) {
         thumb.hidden = true
       }
       if (e.pointerId === look) {
-        if (press >= 0 && press < 0.19) {
-          if (g.streetTime - tap < 0.33) turn.start()
-          tap = g.streetTime
-        }
+        if (press >= 0 && press < 0.19 && move === -1 && !trip.paused) {
+          if (g.streetTime - tap <= 0.33 && Math.hypot(lx - tapX, ly - tapY) < 42) {
+            turn.start()
+            tap = -1
+          } else {
+            tap = g.streetTime
+            tapX = lx
+            tapY = ly
+          }
+        } else tap = -1
         look = press = -1
       }
     },

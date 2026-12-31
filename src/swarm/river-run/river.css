@@ -182,6 +182,10 @@
   margin-top: 7px;
   white-space: pre-wrap;
 }
+#rr-resume:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
 #river :is(#rr-resume, #rr-boost) {
   background: var(--gold);
 }

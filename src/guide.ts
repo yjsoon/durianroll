@@ -70,6 +70,12 @@ const localNames: [string, number, number, number][] = [
 ]
 export function place(g: Game) {
   if (g.won) return 'Singapore'
+  // Local station coordinates share an origin with the city centre.
+  if (g.orchard?.inside) {
+    const { ride, away } = g.orchard
+    if (ride) return 'MRT to ' + (away ? 'Orchard' : ride.stop.next)
+    return (away?.stop.next ?? 'Orchard') + ' MRT'
+  }
   if (!g.sea && g.underLink?.source.startsWith('five/')) {
     const home = g.rows?.byIndex.get(Number(g.underLink.source.slice(5)))
     if (home?.street) return home.street

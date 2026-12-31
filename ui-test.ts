@@ -351,7 +351,7 @@ const gp = {
   },
 }
 let pulses: GamepadEffectParameters[] = []
-if (mode === 'controller') {
+if (mode === 'controller' || mode === 'jewel') {
   Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
   Object.assign(window.HTMLElement.prototype, {
     getClientRects() {
@@ -478,6 +478,12 @@ const jump = async () => {
 if (riverMode) {
   assert($('river') && $('rr-score').textContent.includes('0/4 cargo'))
   assert.equal(document.querySelectorAll('#view').length, 1)
+  const space = Object.assign(new window.Event('keydown', { bubbles: true, cancelable: true }), {
+    code: 'Space',
+    repeat: false,
+  })
+  $('rr-pause').dispatchEvent(space)
+  assert.equal(space.defaultPrevented, false)
   const start = $('rr-score').textContent
   key('keydown', 'KeyW')
   key('keydown', 'ShiftLeft')
@@ -498,8 +504,11 @@ if (riverMode) {
   await step(5)
   assert(dialog.open)
   $('rr-resume').click()
-  assert(dialog.open)
+  assert(dialog.open && $('rr-resume').disabled)
+  assert.match($('rr-total').textContent, /graphics/i)
   $('view').dispatchEvent(new window.Event('webglcontextrestored'))
+  assert(!$('rr-resume').disabled)
+  assert.match($('rr-total').textContent, /pickups/)
   $('rr-resume').click()
   assert(!dialog.open)
   key('keydown', 'KeyW')
@@ -573,12 +582,50 @@ if (tripMode) {
     assert($j('dialog').open && !$j('.primary').disabled && !$j('.exit').disabled)
     assert.deepEqual([game.streetTime, game.x, game.z, game.yaw], before)
     assert.match($j('dialog p').textContent, /0\/3 stamps/)
-    $j('.primary').click()
+    // Restoring the display must reselect Resume, not abandon the trip
+    // via the only enabled button during the interruption.
+    assert($j('dialog .pad-focus') === $j('.primary'))
+    gp.buttons[0].pressed = true
+    await step(1)
+    gp.buttons[0].pressed = false
     await step(3)
     assert(!$j('dialog').open)
     assert.deepEqual([game.x, game.z, game.yaw], before.slice(1))
     key('keyup', 'KeyW')
     key('keyup', 'KeyE')
+    const tap = async (x: number, cancel = false) => {
+      const fire = (type: string) =>
+        canvas.dispatchEvent(
+          Object.assign(new window.Event(type), {
+            pointerId: 60,
+            pointerType: 'touch',
+            clientX: x,
+            clientY: 420,
+          }),
+        )
+      fire('pointerdown')
+      await step(1)
+      if (cancel) fire('pointercancel')
+      fire('lostpointercapture')
+      await step(2)
+    }
+    await tap(242)
+    await tap(385)
+    await step(20)
+    assert.equal(game.yaw, before[3])
+    await tap(301)
+    await tap(301, true)
+    await tap(308)
+    await step(20)
+    assert.equal(game.yaw, before[3])
+    await tap(300)
+    await tap(321)
+    await step(20)
+    assert(Math.cos(game.yaw - before[3]) < -0.999)
+    await tap(321)
+    await tap(300)
+    await step(20)
+    assert(Math.cos(game.yaw - before[3]) > 0.999)
     $j('.audio').click()
     assert.equal(data.get('sgSound'), 'off')
     key('keydown', 'KeyW')
@@ -637,6 +684,10 @@ if (tripMode) {
     window.dispatchEvent(new window.Event('resize'))
     await step(35)
     assert.equal(game.streetTime, paused)
+    action('On my durian')
+    assert.match($('notes').textContent, /Orchard MRT/)
+    close()
+    $('pause').click()
     action('Lift to street')
     await step(12)
     assert(!game.orchard?.inside && game.x < -2600)
