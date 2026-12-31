@@ -1437,6 +1437,7 @@ export class IslandMap {
       const pad = s.platform?.[0] ?? 9
       const board = s.k === 63 ? blade(s.stop, s.idx) : undefined
       const trim = car ? bodyVariant(s.k, s.id) : 0
+      // Keep distant models separate from full-resolution kinds above 99.
       const key =
         s.openedAt !== undefined
           ? -5100
@@ -1450,7 +1451,7 @@ export class IslandMap {
                   ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
                   : s.sign !== undefined
                     ? 200 + s.sign
-                    : s.k + (coarse ? 100 : 0)
+                    : s.k + (coarse ? 3000 : 0)
       let m = this.props.get(key)
       if (!m) {
         m =
