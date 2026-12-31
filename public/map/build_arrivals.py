@@ -79,6 +79,19 @@ def choose(name, x, z, kind):
             local.extend(nearby.geometries[n] for n in nearby.query(where))
             paths.extend(p for p in walk if p.intersects(where))
     index = STRtree(local)
+    if kind == 3:
+        # Inside the reserve there are no streets. Use the same NParks
+        # centreline and precision as the playable path in forest.ts.
+        paths = []
+        i, j = math.floor(x / 2048), math.floor(z / 2048)
+        for trail, _, _, *flat in read(f"forest/{i}_{j}")["paths"]:
+            if trail == "Sime Track":
+                paths.append(
+                    LineString(
+                        (i * 2048 + u * 0.1, j * 2048 + v * 0.1)
+                        for u, v in pts(flat)
+                    )
+                )
     grounds = [p for p in land if p.intersects(where)]
     maybe = []
 
@@ -92,12 +105,12 @@ def choose(name, x, z, kind):
                 continue
             angle = math.atan2(a, -b)
             score = distance + bias
-            if kind in (1, 2):
+            if kind in (1, 2, 3):
                 aim = sights.get(name, (x, z))
                 # Looking towards the attraction beats looking away from it.
                 vx, vz = aim[0] - u, aim[1] - v
                 score += (1 - (a * vx + b * vz) / max(0.1, math.hypot(vx, vz))) * (
-                    24 if kind == 1 else 6
+                    24 if kind != 2 else 6
                 )
             maybe.append((score, u, v, a, b, angle, bias))
 
@@ -139,6 +152,8 @@ def choose(name, x, z, kind):
             ]
 
     result = best()
+    if kind == 3:
+        assert result and math.hypot(x - result[2], z - result[3]) < 45, name
     if not result or math.hypot(x - result[2], z - result[3]) > 110:
         # Parks, islands and pedestrian precincts with no nearby surveyed path.
         for r in range(0, 171, 4):

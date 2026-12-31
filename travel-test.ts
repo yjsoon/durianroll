@@ -94,6 +94,7 @@ expected.push(
 )
 expected.push(...trips.slice(19))
 assert.equal(sites.length, expected.length)
+assert.equal(expected[485][2], 'Jelutong Tower', 'reserve visits must preserve every earlier save ID')
 assert.equal(expected[468][2], 'Faber Peak', 'cable visits must follow the first 468 picnic IDs')
 assert.equal(expected[461][2], 'Afro Asia Building', 'Shenton trips must follow the first 461 picnic IDs')
 assert.equal(new Set(sites.map(([u, v]) => u + ',' + v)).size, expected.length, 'distinct destinations')
@@ -105,6 +106,10 @@ for (const [n, [x, z, name]] of expected.entries()) {
   assert(g.x === bx && g.z === bz && g.yaw === yaw, name + ' spawn')
   const items = g.items.filter((t) => t.id.startsWith('visit' + n + '/'))
   assert(items.length >= 6, name + ' supplies')
+  if (name === 'Jelutong Tower') {
+    assert.equal(g.pavements.forest.place(bx, bz), 'Sime Track')
+    assert(items.every((it) => it.k >= 115 && it.k <= 117 && g.pavements.forest.onPath(it.x, it.z)))
+  }
   for (const it of items) assert(g.traffic!.verge.allows(it), 'road overlap ' + name + ' ' + it.name)
   for (let i = 0; i < 145; i++) g.step(1 / 60, 0, 1)
   const snacks = items.filter((t) => g.taken.has(t.id))

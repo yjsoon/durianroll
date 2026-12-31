@@ -206,7 +206,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
-| `npm run test-travel` | District and landmark arrivals, food directory, transit jumps, pickups and map cache eviction |
+| `npm run test-travel` | All 486 walking arrivals, food directory, transit jumps, first pickups on Sime Track and map cache eviction |
 | `npm run test-motorways` | Drive 20 through routes, 210 turns and 143 additional crossings, check clearances, block and release a lane and verify bus assignments |
 | `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |
 | `npm run test-expressways` | Check 4,434 route links, all ten alignments in both directions, exit targets, shared endpoints and street taps |
@@ -250,7 +250,7 @@ The [neighbourhood map](public/map/HABITATS.txt) gives walkers and animals 131,2
 
 The [pavement pickups](public/map/CRUMBS.txt) sit on walking routes. Look for five stones and chapteh near flats, drinks and waffles at food stops, and transit cards on the way to the MRT. The game builds small groups from 1,001,167 locations on demand. They fit between the bigger targets on the radar, and stop loading when you grow past 36 metres.
 
-The [reserve trails](public/map/FOREST.txt) add 26.13 km of footpaths and boardwalks, 63 signs, eight huts and 6,628 tree locations across MacRitchie, Windsor and Bukit Timah. At the Prunus fork, follow the seeds to the macaques, or head out on the boardwalk and roll off into the water. At **Jelutong Tower** on Sime Track, try rolling under the spiral staircase and return when you reach 86.8 m. The tower uses the mapped NParks location and seven levels. Its dimensions, the paths and the shoreline are approximate.
+The [reserve trails](public/map/FOREST.txt) add 26.13 km of footpaths and boardwalks, 63 signs, eight huts and 6,628 tree locations across MacRitchie, Windsor and Bukit Timah. At the Prunus fork, follow the seeds to the macaques, or head out on the boardwalk and roll off into the water. Search for **Jelutong Tower** on the map. Jump to Sime Track, follow the fallen keruing fruit under the spiral staircase and return when you reach 86.8 m. The tower uses the mapped NParks location and seven levels. Its dimensions, the paths and the shoreline are approximate.
 
 The [roof survey](public/map/SKYLINE.txt) matches 15,727 footprints to roof or building-use details from OpenStreetMap and the URA Master Plan 2025 Building layer. Roof colours, terrain and small fixtures are approximations.
 

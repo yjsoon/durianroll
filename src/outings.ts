@@ -1,3 +1,4 @@
+import { keruing, petai, rhododendron } from './forest-art'
 import sites from './arrivals.json'
 import { streetFind } from './crumbs'
 import { makeProp, type Item } from './items'
@@ -20,6 +21,17 @@ export function outings() {
     const put = (k: number, u: number, v: number, a: number) => {
       const q = pt(u, v)
       items.push(makeProp(id + items.length, k, q.x, q.z, yaw + a))
+    }
+    if (kind === 3) {
+      // Windfalls on Sime Track. No picnic litter or urban bike in the reserve.
+      put(keruing, 1.03, 0.08, -0.29)
+      put(keruing, 1.74, -0.16, 0.71)
+      put(rhododendron, 2.07, 0.59, -0.55)
+      put(keruing, 2.93, 0.035, -0.38)
+      put(petai, 3.81, -0.72, 0.63)
+      put(keruing, 4.4, 0.18, 0.25)
+      put(rhododendron, 5.67, -0.49, 0.92)
+      return { x, z, items, clear: () => true }
     }
     const hawker = kind === 2
     const treat = [24, 27, 2, 4][i % 4]

@@ -1,4 +1,5 @@
 // Build the place list from the same data as the in-game picker.
+import { jelutongTower } from './src/forest-tower'
 import { overpasses } from './src/wayfinding'
 import { ionOrigin, ionPosts } from './src/orchard'
 import { spots } from './src/game'
@@ -67,7 +68,7 @@ console.log(
       ...spots.slice(1).map(([s, x, z]) => [s, x, z, 0]),
       ...collection.slice(0, 19).map((t) => [t.name, ...landingPlace(t), 1]),
       ...centres.filter((p) => p[2] !== 'Tiong Bahru Market').map(([x, z, s]) => [s, x, z, 2]),
-      ...collection.slice(19).map((t) => [t.name, ...landingPlace(t), 1]),
+      ...collection.slice(19).map((t) => [t.name, ...landingPlace(t), t.name === jelutongTower.name ? 3 : 1]),
     ],
   }),
 )
