@@ -1,0 +1,110 @@
+diff --git a/src/contact.ts b/src/contact.ts
+index 4bc754c..40d1fe1 100644
+--- a/src/contact.ts
++++ b/src/contact.ts
+@@ -597,6 +597,7 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
+     case 18:
+       return [circle(dx, dz, reach < l * 0.54 ? Math.min(0.32, l * 0.043) : l * 0.24, l)]
+     case 63: {
++      if (t.trailFace !== undefined && reach >= 1.58) return fixed(3.12, 0.14, l)
+       const { width, post, upper } = blade(t.stop, t.idx)
+       if (reach >= upper) return fixed(width, 0.084, l)
+       if (post) {
+diff --git a/src/hud.ts b/src/hud.ts
+index 629167a..1f762ba 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -185,6 +185,7 @@ export class Hud {
+     }
+     this.setSound()
+     this.setPace()
++    if (new URLSearchParams(location.search).get('radar') === 'off') el('radar').hidden = true
+     if (g.tricks || g.counter || g.tekka || g.soundwalk) {
+       el('challenge').hidden = true
+       el('location').title = 'Day trip · How to play'
+@@ -717,7 +718,7 @@ export class Hud {
+       }
+     }
+     g.tricks?.panel(g, el('timer'), target)
+-    if (!this.watching && !closeup && !g.won) this.paintRadar(el('mini') as HTMLCanvasElement)
++    if (!this.watching && !closeup && !g.won && !el('radar').hidden) this.paintRadar(el('mini') as HTMLCanvasElement)
+   }
+   paintRadar(canvas: HTMLCanvasElement) {
+     const p = canvas.getContext('2d')!,
+diff --git a/src/items.ts b/src/items.ts
+index 6e47ae4..0208424 100644
+--- a/src/items.ts
++++ b/src/items.ts
+@@ -74,6 +74,7 @@ export type Item = {
+   address?: string
+   platform?: import('./platform').Platform
+   placard?: [string, string, string]
++  trailFace?: number
+ }
+ export function makeProp(
+   id: string,
+diff --git a/src/map.ts b/src/map.ts
+index 3b3e2ad..cc32a8d 100644
+--- a/src/map.ts
++++ b/src/map.ts
+@@ -1618,7 +1618,7 @@ export class IslandMap {
+       d = g.visual,
+       ob = this.sample
+     for (const m of this.props.values()) m.count = 0
+-    this.plates.begin()
++    this.plates.begin(d)
+     this.woodland?.begin()
+     if (!this.indoor) this.woodland?.grass(g.x, g.z, d)
+     this.stopSigns.begin()
+diff --git a/src/pavements.ts b/src/pavements.ts
+index b3d49d4..068a62f 100644
+--- a/src/pavements.ts
++++ b/src/pavements.ts
+@@ -1,4 +1,5 @@
+ import { addNeighbours } from './habitats'
++import { walkingSigns } from './swarm/sign-trail'
+ import { Forest } from './forest'
+ import { FootpathFinds } from './crumbs'
+ import { flyerItems } from './flyer-plan'
+@@ -88,6 +89,7 @@ export class Pavements {
+     }
+     if (key === '-1_-1') merlionItems(add)
+     beachProps(key, add)
++    walkingSigns(key, add, makeProp)
+     if (forest) this.forest.add(key, forest, add)
+     if (grounds) addFixtures(key, grounds, add, forest?.verge)
+     for (const p of poles(key)) add(p.x, p.z, () => [p])
+diff --git a/src/plates.ts b/src/plates.ts
+index 969b48c..1241c23 100644
+--- a/src/plates.ts
++++ b/src/plates.ts
+@@ -1,4 +1,5 @@
+ import * as T from 'three'
++import { WalkingPanels } from './swarm/sign-trail/art'
+ import { markerPlate, trailMarker } from './forest-art'
+ import { blade } from './street-name'
+ import type { Item } from './items'
+@@ -29,7 +30,11 @@ export class StreetPlates {
+   private xyz = new T.BufferAttribute(new Float32Array(capacity * 24), 3)
+   private uv = new T.BufferAttribute(new Float32Array(capacity * 16), 2)
+   private refresh = false
+-  begin() {
++  private walking?: WalkingPanels
++  private diameter = 0
++  begin(d = 0) {
++    this.diameter = d
++    this.walking?.begin()
+     this.labels.length = 0
+     this.levels.clear()
+     this.visible.clear()
+@@ -97,6 +102,10 @@ export class StreetPlates {
+   }
+   private placeLabel(i: number, matrix?: T.Matrix4) {
+     const t = this.labels[i]
++    if (t.trailFace !== undefined) {
++      this.walking ??= new WalkingPanels(this.root)
++      this.walking.place(t.trailFace, matrix, this.diameter)
++    }
+     const b = label(t)
+     const y = b.y,
+       dx = b.halfText,
