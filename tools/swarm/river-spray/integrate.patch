@@ -1,0 +1,66 @@
+diff --git a/src/swarm/river-run/view.ts b/src/swarm/river-run/view.ts
+index 6d09df8..2fb67a3 100644
+--- a/src/swarm/river-run/view.ts
++++ b/src/swarm/river-run/view.ts
+@@ -22,6 +22,7 @@ import { bumboat, parcel, waterfront } from './quays'
+ import { gap, local, paving, shift } from './river'
+ import { kinds, crestRadius, type Launch } from './boats'
+ import type { Run } from './run'
++import { RiverSpray } from '../river-spray'
+ 
+ // A pair of broken curling shoulders following the same expanding fronts
+ // that lift the durian. The whole visible fleet shares one foam buffer.
+@@ -75,6 +76,7 @@ export class RiverView {
+   private boom = new Boom()
+   private sight = new Sightline()
+   private wake: Wake
++  private spray: RiverSpray
+   private banks: () => void
+   private pieces: T.Object3D[] = []
+   private props = new Map<Item, T.Mesh>()
+@@ -133,6 +135,7 @@ export class RiverView {
+       }
+     }
+     this.wake = new Wake(g.river.water, [], g.buoyancy)
++    this.spray = new RiverSpray(scene, renderer instanceof LiteRenderer)
+     const sun = new T.DirectionalLight(0xfff1d2, 2.05)
+     sun.position.set(44, 76, 25)
+     this.shell.rotation.set(-0.243, -g.yaw, 0.039, 'YXZ')
+@@ -234,6 +237,7 @@ export class RiverView {
+     if (this.shadows.visible) this.shadows.instanceMatrix.needsUpdate = true
+     this.foam.end()
+     const wet = this.wake.update(g, 0, d)
++    this.spray.update(g, d, surfaceHeight(d), g.heave)
+     this.waterline.update(x, surfaceHeight(d), z, d, wet ? this.wake.immersion : 0, t)
+     this.grounding.update(g, d, 0, wet)
+     this.grounding.shadow.position.y = g.roof + 0.032
+diff --git a/src/view.ts b/src/view.ts
+index 6026dcf..a5a51cf 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -61,6 +61,7 @@ import { Waterline } from './waterline'
+ import { Wake } from './wake'
+ import { WetWheels } from './swarm/wet-wheels'
+ import { WetFootprints } from './swarm/wet-footprints'
++import { RiverSpray } from './swarm/river-spray'
+ import { VoidWindows } from './swarm/void-windows'
+ import { lightMarket, type MarketLights } from './swarm/market-lights'
+ import { JalanLamps } from './swarm/jalan-lamps'
+@@ -153,6 +154,7 @@ export class View {
+   wake?: Wake
+   private wetWheels?: WetWheels
+   private wetFootprints?: WetFootprints
++  private riverSpray?: RiverSpray
+   private railGlow?: RailGlow
+   private voidWindows?: VoidWindows
+   private marketLights?: MarketLights
+@@ -778,6 +780,9 @@ export class View {
+     this.wetWheels?.update(g, this.shell, this.stickers, d, terrain + surfaceHeight(d), this.grounding.floor)
+     if (wet && d <= 14 && !g.portRun && !this.ferryTour) this.wetFootprints ??= new WetFootprints(this)
+     this.wetFootprints?.update(wet)
++    if (wet && !g.steady && !g.portRun && !this.ferryTour)
++      this.riverSpray ??= new RiverSpray(this.scene, this.renderer instanceof LiteRenderer)
++    this.riverSpray?.update(g, d, terrain + surfaceHeight(d))
+     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
+     this.pile?.update()
+     const cut = !(this.renderer instanceof LiteRenderer)
