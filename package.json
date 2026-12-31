@@ -175,6 +175,10 @@
     "test-sign-audit": "node --import tsx tools/swarm/sign-audit/test.ts",
     "test-race-snacks": "node --import tsx tools/swarm/race-snacks/test.ts",
     "test-finish-flag": "node --import tsx tools/swarm/finish-flag/test.ts",
+    "test-runway-stars": "node --import tsx tools/swarm/runway-stars/test.ts",
+    "test-jet-lamps": "node --import tsx tools/swarm/jet-lamps/test.ts",
+    "test-rail-glow": "node --import tsx tools/swarm/rail-glow/test.ts",
+    "test-quay-lights": "node --import tsx tools/swarm/quay-lights/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

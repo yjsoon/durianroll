@@ -45,6 +45,7 @@ import { portModel } from './ships'
 import { isAir } from './aviation'
 import { airModel } from './jets'
 import { isMrt, mrtModel } from './mrt'
+import { glowHaul, RailGlow } from './swarm/rail-glow'
 import { animateRiders, joinRide } from './riders'
 import { isLiving } from './neighbours'
 import { homeModel, initialSize, landing, positionCargo, trimCargo } from './cargo'
@@ -146,6 +147,7 @@ export class View {
   wake?: Wake
   private wetWheels?: WetWheels
   private wetFootprints?: WetFootprints
+  private railGlow?: RailGlow
   ferryTour = false
   private coast = new Coast()
   archipelago(t: number) {
@@ -936,6 +938,7 @@ export class View {
     this.map.rows.select(cam, shadows)
     this.map.actors.sightline = this.sightline
     this.map.actors.update(g, cam.position, this.crest, cam)
+    this.map.airport.lamps.update(g, cam, this.fog)
     if (g.kampong.active.length) this.flockArt ??= new FlockArt()
     this.flockArt?.draw(g.kampong, this.scene, (x, z) => this.map.relief?.at(x, z) ?? 0)
     this.timeOfDay(finale)
@@ -955,6 +958,14 @@ export class View {
       })
       this.map.actors.root.renderOrder = opening ? 3 : 0
       this.scene.userData.opening = opening
+    }
+    if (g.night) {
+      if (!this.railGlow) {
+        this.railGlow = new RailGlow(128, 3)
+        this.waterline.use(this.railGlow.mesh)
+        this.shell.add(this.railGlow.mesh)
+      }
+      glowHaul(this.railGlow, this.stickers)
     }
     if (inTube && this.map.highway) {
       const surface: T.Object3D[] = []
@@ -983,6 +994,8 @@ export class View {
         for (const m of surface) m.visible = true
       }
     } else this.renderer.render(this.scene, cam)
+    // Trips and postcards borrow the shell between frames.
+    if (this.railGlow) this.railGlow.mesh.visible = false
     this.observeFrame(frameTime, d)
   }
   private observeFrame(frameTime: number, d: number) {

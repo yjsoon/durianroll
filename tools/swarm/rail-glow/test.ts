@@ -234,6 +234,7 @@ assert(start.active)
 async function roll(night: boolean) {
   const poses: number[][] = []
   const extra: number[] = []
+  const draws: number[] = []
   let world!: World
   const result = await play({
     start: { x: start.x - 60, z: start.z + 90, yaw: 0.6, d: 100, pitch: -0.05 },
@@ -245,6 +246,14 @@ async function roll(night: boolean) {
       world = w
       w.game.steady = true
       Object.assign(w.game, { night })
+      // Isolate the two rail batches. A night scene also draws the sky,
+      // the surrounding windows and lights on nearby cars and vessels.
+      const renderer = w.view.renderer as InstanceType<typeof LiteRenderer>
+      const mesh = renderer.mesh.bind(renderer)
+      renderer.mesh = (g, m, material, pane) => {
+        if (material.name === 'rail-glow') draws[draws.length-1]++
+        mesh(g, m, material, pane)
+      }
     },
     capture: ({ frame, game, view, map }) => {
       if (frame === 10) game.take(map.railway.network.trains[start.set!].cars[5])
@@ -254,7 +263,9 @@ async function roll(night: boolean) {
         ...view.stickers.flatMap((o) => o.matrix.toArray()),
         ...map.railway.network.trains[start.set!].cars.flatMap((a) => [a.x, a.lift!, a.z, a.yaw]),
       ])
-      return [9, 20, 80].includes(frame)
+      const shot = [9, 20, 80].includes(frame)
+      if (shot) draws.push(0)
+      return shot
     },
     png: ({ frame }, image) => out && writeFileSync(join(out, `${night ? 'night' : 'day'}-${frame}.png`), image),
   })
@@ -266,7 +277,7 @@ async function roll(night: boolean) {
   Object.assign(world.game, { night: false })
   view.draw(0.05, 4.05)
   assert(!map.railway.root.getObjectByName('Rail glow')?.visible)
-  return { result, poses, extra }
+  return { result, poses, extra, draws }
 }
 const a = await roll(false),
   b = await roll(true)
@@ -275,7 +286,8 @@ assert.deepEqual(b.result.pickups, a.result.pickups)
 assert.deepEqual(a.extra, [])
 assert.equal(b.extra.length, 2)
 assert(b.extra.every((n) => n >= 20), 'both sets lit ' + b.extra)
-const calls = b.result.captures.map((c, i) => c.calls - a.result.captures[i].calls)
+assert.deepEqual(a.draws, [0,0,0])
+const calls = b.draws
 assert.deepEqual(calls, [1, 2, 2], 'extra draws ' + calls)
 
 // Lite draws the lit colours unshaded and culls panes on the far side.

@@ -1084,7 +1084,8 @@ export class IslandMap {
     this.overpasses.update(g, this.floor)
     this.gantries.update(g, this.floor)
     this.railway.root.visible = !this.inAisle && !g.won && d < 2500
-    if (this.railway.root.visible) this.railway.update(x, z, d, g.streetTime, g.taken, this.floor)
+    if (this.railway.root.visible)
+      this.railway.update(x, z, d, g.streetTime, g.taken, this.floor, g.night)
     if (g.sea && this.relief?.overview && !this.land[0].userData.atlas) {
       // The coastline polygons are individually removable in the finale.
       for (const m of this.land) {
