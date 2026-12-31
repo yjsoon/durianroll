@@ -39,6 +39,8 @@ import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
 import grounds from './grounds.json'
 import type { Grounds } from './grounds'
+import type { Habitat } from './habitats'
+import { Regions } from './regions'
 import { passengerCar, bodyVariant } from './fleet'
 import { isMatchBall } from './kick'
 import { yardModel, slideSection } from './playground'
@@ -553,15 +555,18 @@ export class IslandMap {
   private delay(key: string) {
     this.defer.set(key, performance.now() + 15000)
   }
+  private habitats = new Regions<Habitat>('habitats')
   private async surveyTile(key: string) {
     try {
-      const [data, paths, yard] = await Promise.all([
+      const [data, paths, yard, habitat] = await Promise.all([
         load<SurveyData>('streets/' + key),
         walkKeys.has(key) ? load<Walkway[]>('footways/' + key).catch(() => undefined) : undefined,
         groundKeys.has(key) ? load<Grounds>('grounds/' + key).catch(() => undefined) : undefined,
+        this.habitats.get(key),
       ])
       if (paths) data.walks = paths
       if (yard) data.grounds = yard
+      if (habitat) data.habitat = habitat
       this.survey.add(key, data)
       this.oldx = Infinity
       this.dirty = true

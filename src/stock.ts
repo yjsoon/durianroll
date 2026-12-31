@@ -1,4 +1,4 @@
-import { communityCats } from './neighbours'
+import { communityCats, mynah, pigeon } from './neighbours'
 import { mandarin, pomelo, melon, pineapple } from './fruit'
 import { aisle, world, hallYaw, theta } from './market'
 import { makeProp, type Item } from './items'
@@ -222,8 +222,18 @@ export function opening() {
     )
   }
   for (let i = 0; i < 4; i++) {
-    const pet = put(10, 59, 9.55)
-    pet.motion = motor(pathFor([world(78, 9.27), world(45, 9.07)]), 1.19, i * 1.1, 0.39 * pet.s, true)
+    // Mynas and pigeons forage opposite the market. Otter families
+    // now follow the waterfront near mapped rivers and reservoirs.
+    const pet = put(i < 2 ? mynah : pigeon, i < 2 ? 66 : 28, 9.55)
+    const first = i < 2 ? 78 : 36
+    pet.motion = motor(
+      pathFor([world(first, 9.43), world(first - 17, 9.13)], i % 2 ? -0.25 : 0.25),
+      0.55,
+      4 + (i % 2) * 0.63,
+      0.58 * pet.s,
+      true,
+    )
+    pet.motion.foraging = i < 2 ? 2.6 : 4.8
   }
   for (let i = 0; i < 12; i++) {
     const side = i % 2 ? -5.22 : 9.69

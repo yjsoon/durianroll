@@ -380,7 +380,11 @@ export class Game {
       this.corners?.around(x, z, d) ?? [],
       this.shops?.goods(this) ?? [],
       this.rows?.goods(this) ?? [],
-      traffic.filter((it) => it.k !== -4 || !it.id.startsWith('edge') || !this.pavements.has(it.x, it.z)),
+      traffic.filter((it) => {
+        if (!it.motion || !it.id.startsWith('edge')) return true
+        if (it.k === -4) return !this.pavements.has(it.x, it.z)
+        return !isAnimal(it.k) || !this.pavements.hasNeighbours(it.x, it.z)
+      }),
     )
   }
   constrainHall() {
@@ -888,6 +892,11 @@ export class Game {
       // Before the four-times threshold they make room on the path.
       // Afterwards the same centre and physical body radius drive the catch.
       if (dist <= this.reach(t) && canTake(this.d, t.s)) this.take(t)
+      return
+    }
+    if (t.motion?.flight !== undefined && t.lift) {
+      const y = t.lift + t.s * 0.41 - this.baseHeight - d * 0.5
+      if (canTake(this.d, t.s) && Math.hypot(dist, y) <= d * 0.53 + t.r) this.take(t)
       return
     }
     if (t.k === gondola) {

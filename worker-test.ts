@@ -20,6 +20,8 @@ import streets from './src/street-files.json'
 import walks from './src/footways.json'
 import type { Walkway } from './src/survey'
 import atlas from './src/atlas-files.json'
+import { region, Regions } from './src/regions'
+import type { Habitat } from './src/habitats'
 
 const assets = 'dist/assets'
 const filename = readdirSync(assets).find((f) => /^load\.worker-.*\.js$/.test(f))
@@ -140,6 +142,30 @@ try {
     const sites = await load<Grounds>('grounds/' + key)
     assert(Object.values(sites).some((a) => Array.isArray(a) && a.length))
   }
+  const regions = Array.from(new Set(streets.map(region)))
+  async function verifyRegions<T>(folder: string, validate: (data: T, key: string) => void) {
+    const cache = new Regions<T>(folder)
+    assert.deepEqual(
+      readdirSync('dist/map/' + folder)
+        .filter((name) => name.endsWith('.bin'))
+        .sort(),
+      regions.map((key) => key + '.bin').sort(),
+    )
+    for (const id of regions) {
+      const keys = streets.filter((key) => region(key) === id)
+      const batch = await Promise.all(keys.map((key) => cache.get(key)))
+      assert.equal(counts.get(folder + '/' + id), 1)
+      for (const [i, key] of keys.entries()) {
+        const data = batch[i]
+        assert(data, folder + '/' + key)
+        validate(data, key)
+        assert.equal(await cache.get(key), data)
+      }
+    }
+  }
+  await verifyRegions<Habitat>('habitats', (page) => {
+    assert(page.c.length % 5 === 0 && Array.isArray(page.p))
+  })
   for (const key of walks) {
     assert(streets.includes(key))
     const patches = await load<Walkway[]>('footways/' + key)
@@ -171,7 +197,9 @@ try {
     walks.length,
     'paving tiles,',
     grounds.length,
-    'estate tiles and',
+    'estate tiles,',
+    regions.length,
+    'neighbourhood packs and',
     ids.size,
     'buildings. Plain and compressed responses, duplicate requests, 404, 503, corrupt data and asset inventory passed.',
   )

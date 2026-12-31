@@ -4,7 +4,8 @@ import { batteryBus, bodyVariant, singleDeck, roadVehicle, vehicleDimensions } f
 import { roadModel } from './vehicles'
 import { BusDoors, doorFraction } from './bus-body'
 import { Passengers } from './passengers'
-import { walker } from './people'
+import { distantAnimal, wardrobe, walkerPose } from './crowd'
+import { bird } from './wildlife'
 import { isAnimal } from './neighbours'
 import { animal } from './animals'
 import { mat } from './art'
@@ -161,19 +162,21 @@ export class Actors {
       )
         continue
       const simple = r > (it.k === 19 ? 69 : car ? it.s * 10 : pet ? 12 : 21)
-      if (person && simple) continue
-      const frames = person ? 16 : 12
-      const frame = Math.floor(((m.phase / tau) % 1) * frames + 0.5) % frames
+      const choice = person ? wardrobe(it.id) : 0
+      const frames = person ? (simple ? 4 : 16) : 12
+      const flap = pet && !!it.lift && m.flight !== undefined
+      const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
+      const frame = peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
       const trim = car ? bodyVariant(it.k, it.id) : 0
       const single = it.k === 19 && it.route && singleDeck(it.route)
       const electric = single && batteryBus(it.route!)
       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
-      const key = simple
-        ? 'far' + it.k + '/' + (electric ? 'electric' : single ? 'single' : trim)
-        : person
-          ? 'p' + m.walk + '/' + frame
+      const key = person
+        ? (simple ? 'farP' : 'p') + m.walk + '/' + choice + '/' + frame
+        : simple
+          ? 'far' + it.k + '/' + (electric ? 'electric' : single ? 'single' : trim)
           : pet
-            ? 'a' + it.k + '/' + frame
+            ? 'a' + it.k + '/' + (flap ? 'w' + frame : peck ? 'f' + peck : frame)
             : it.route
               ? it.route + '/' + it.dest + (atStop ? '*' : '')
               : 'v' + it.k + '/' + trim
@@ -182,12 +185,16 @@ export class Actors {
         const geo =
           roadVehicle(it.k) && (!it.route || simple)
             ? roadModel(it.k, trim, simple, !!single, !!electric)
-            : simple
-              ? smallModel(it.k)
-              : person
-                ? walker(m.walk!, (frame * tau) / frames)
+            : person
+              ? walkerPose(m.walk!, frame, simple, choice)
+              : simple
+                ? pet
+                  ? distantAnimal(it.k)
+                  : smallModel(it.k)
                 : pet
-                  ? animal(it.k, (frame * tau) / frames)
+                  ? peck
+                    ? bird(it.k, 0, false, peck * 0.25)
+                    : animal(it.k, (frame * tau) / frames, flap)
                   : it.route
                     ? bus(it.route, it.dest!, atStop)
                     : model(it.k)
@@ -208,7 +215,7 @@ export class Actors {
       }
       const y = floorAt(it),
         s = it.s
-      ob.position.set(it.x, y, it.z)
+      ob.position.set(it.x, y + (pet ? (it.lift ?? 0) : 0), it.z)
       ob.rotation.set(0, it.yaw, m.highway?.angle ?? 0, 'YXZ')
       if (atStop) {
         // Let the air suspension dip slightly towards the kerb.
@@ -224,7 +231,7 @@ export class Actors {
       if (atStop) this.doors.place(ob.matrix, it.route!, m.boarding!)
       if (this.shades.count >= 1024 || m.fade < 0.56) continue
       ob.rotation.x = 0
-      ob.position.y += 0.012
+      ob.position.y = y + 0.012
       ob.position.x += 0.031 * s
       ob.scale.set(
         s * (car ? 1.035 : pet ? 0.83 : 0.372),

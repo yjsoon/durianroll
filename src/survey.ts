@@ -1,3 +1,4 @@
+import { paintHabitat, type Habitat } from './habitats'
 import { groundsPaint, type Grounds } from './grounds'
 import { paintUnderpasses } from './covered-roads'
 import * as T from 'three'
@@ -16,6 +17,7 @@ export type Walkway = [3 | 4 | 5 | 8, ...number[][]]
 export type SurveyData = {
   walks?: Walkway[]
   grounds?: Grounds
+  habitat?: Habitat
   rd: number[][][]
   foot: number[][]
   kerb: number[][]
@@ -334,6 +336,10 @@ class SurveyTile {
     if (data.grounds) {
       this.paved = true
       groundsPaint(key, data.grounds, group, span, fill)
+    }
+    if (data.habitat?.p.length) {
+      this.paved = true
+      paintHabitat(key, data.habitat, span)
     }
     if (data.walks?.length) {
       this.paved = true

@@ -1,0 +1,77 @@
+Durian Roll | Walkers and wildlife
+
+Contains information from the following National Parks Board, Urban
+Redevelopment Authority and Land Transport Authority datasets accessed
+on 31 December 2026 at data.gov.sg and made available under the terms of
+the Singapore Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+Park Facilities
+https://data.gov.sg/datasets/d_14d807e20158338fd578c2913953516e/view
+Save as park_facilities.geojson
+
+Master Plan 2025 Nature Reserve and National Park Boundary Layer
+https://data.gov.sg/datasets/d_2adb77a24a0bf1a51f026ba6633e2480/view
+Save as nature_plan.geojson
+
+NParks Tracks_New
+https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view
+Save as public_tracks.geojson
+
+NParks Parks and Nature Reserves
+https://data.gov.sg/datasets/d_77d7ec97be83d44f61b85454f844382f/view
+Save as nparks_reserves.geojson
+
+NParks Business Outlets
+https://data.gov.sg/datasets/d_e59e4d90622fd5415d1af7e86d879a89/view
+Save as park_shops.geojson
+
+Master Plan 2025 SDCP Mall, Promenade and Thru-Block Link layer
+https://data.gov.sg/datasets/d_65a0bf22c15ef49e9a21b8bcf8c04c87/view
+Save as mall_links.geojson
+
+LTA MRT Station Exit
+https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view
+Save as all_exits.geojson
+
+Contains information from the URA Master Plan 2025 Land Use layer,
+accessed on 30 December 2026 under the same licence.
+https://data.gov.sg/datasets/d_a8c3546b26712e35021f3a681d0353ae/view
+Save as URA-landuse-2025.geojson
+
+Map © OpenStreetMap contributors, Open Database Licence 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Singapore extract via BBBike for mall, food and dog park hints
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+See CREDITS.txt, RIDE.txt, GROUNDS.txt and ROWS.txt for the base map,
+paths, planning boundaries, surfaces and obstacle layers. Sources include
+Fly Around SG, SingaRide and OpenStreetMap, plus LTA, NEA, HDB and URA.
+See the in-game credits for the hawker and bus stop sources.
+
+The adapted database and generator are available under ODbL 1.0
+https://github.com/yjsoon/durianroll/tree/main/public/map/habitats
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_habitats.py
+
+From the project root run npm ci. Put the eight named files in an inputs
+folder. Use Python 3.11+, pyproj, Shapely 2.1+, NumPy and osmium.
+python3 -B public/map/build_habitats.py inputs Singapore.osm.pbf
+npm run test-habitats
+
+The script uses walk-bounds.ts and the existing map tiles. The optional
+--cache directory stores intermediate spatial data. Start a fresh cache
+after changing any input. Output is gzip-compressed JSON with 193 street
+tiles in 18 regional packs. Each corridor records two endpoints in local
+decimetres and a packed group, context and source number. The client
+uses this to create only the nearest characters. Colours, direction and
+pace are deterministic. The paths also fill about 257 km of gaps in
+park pavements, park connectors and boardwalks.
+
+These are invented encounters for a game. No individual journeys,
+footfall measurements, wildlife counts or sighting data are used. The
+game screens short walks against mapped roads, water, building outlines
+and street furniture. Some details are missing or simplified. The park
+symbols, paths and animal groups are unsuitable for navigation. Check
+NParks for current access and observe wildlife from a safe distance.
+No agency endorses this game.

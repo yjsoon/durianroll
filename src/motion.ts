@@ -1,4 +1,4 @@
-import { walkerHeight } from './neighbours'
+import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
 import { axlePosition } from './steering'
 import type { Pavements } from './pavements'
 import { lightLimit } from './wayfinding'
@@ -58,6 +58,25 @@ export function patrol(
   motion.walk = style
   return { ...a, id, k: -4, s, yaw: 0, r: 0.232, name: 'Pedestrian', motion, indoor }
 }
+// Use a continuously differentiable walking clock instead of a timer
+// attached to a tile. A paused animal is still in place when we return.
+// The first and last 0.32 s of a walking burst are acceleration ramps.
+function walkingClock(t: number, cycle: number, run: number) {
+  const round = Math.floor(t / cycle),
+    u = t - cycle * round
+  const ramp = 0.32,
+    duration = run - ramp
+  const travel =
+    u >= run
+      ? duration
+      : u < ramp
+        ? (u * u) / (2 * ramp)
+        : u > duration
+          ? duration - (run - u) ** 2 / (2 * ramp)
+          : u - ramp * 0.5
+  return round * duration + travel
+}
+
 export function advance(
   it: Item,
   t: number,
@@ -68,18 +87,70 @@ export function advance(
     p = m.path,
     len = p.length
   if (m.turn) {
+    // Each animal alternates short bursts with looking around. Small
+    // birds flush along the same clear corridor if approached by a
+    // tiny durian. The time-based clock catches up during the landing.
+    const forage = m.foraging ?? (it.k === macaque ? m.offset % 5 : undefined)
+    const bird = isBird(it.k)
+    let distance = m.speed * t,
+      idle = 0
+    if (forage !== undefined) {
+      const cycle = (bird ? 3.66 : 6.17) + forage * 0.19
+      const run = cycle * (bird ? 0.59 : it.k === macaque ? 0.63 : 0.7)
+      const u = (t + forage) % cycle
+      idle = smooth(run - 0.32, run, u) * (1 - smooth(cycle - 0.24, cycle, u))
+      distance = m.speed * walkingClock(t + forage, cycle, run)
+      if (bird) {
+        const flier = it.k === pigeon || it.k === mynah
+        const duration = flier ? 0.88 : 0.51
+        if (
+          dt > 0 &&
+          (m.flight === undefined || t - m.flight > 7) &&
+          player.d < it.s * 4 &&
+          Math.hypot(player.x - it.x, player.z - it.z) < (flier ? 1.74 : 1.29) + player.d * 0.55
+        )
+          m.flight = t
+        const since = t - (m.flight ?? -100)
+        const flying = since >= 0 && since < duration
+        if (m.flight !== undefined && since >= 0 && since < 7) {
+          const escape =
+            m.speed * walkingClock(m.flight + forage, cycle, run) +
+            (flier ? 1.36 : 0.86) * smooth(0, duration, since)
+          if (escape > distance) {
+            distance = escape
+            idle = flying ? 0 : 1
+          }
+        }
+        if (flying) {
+          const f = since / duration
+          it.lift = (flier ? 0.79 : 0.244) * 4 * f * (1 - f)
+        } else it.lift = 0
+        m.peck = idle * (0.5 + 0.5 * Math.cos((u - run) * 8.8 + m.offset * 2.212))
+      }
+    }
     // A smooth deceleration and turn at either end of a footpath.
-    const phase = (m.offset + m.speed * t) % (2 * len)
+    const phase = (m.offset + distance) % (2 * len)
     const going = phase < len,
       along = going ? phase : len * 2 - phase
-    const easing = Math.min(0.49, len * 0.22),
+    const easing = Math.min(m.passLeft ? 0.83 : 0.49, len * 0.22),
       edge = Math.min(along, len - along)
     const corner = clamp(edge / easing, 0, 1)
-    const f = along + (along < len * 0.5 ? 1 : -1) * 0.5 * easing * (1 - corner) ** 2
-    position(p, f, it, p.offset + Math.sin(t * 0.94 + m.offset) * 0.072)
-    it.yaw += (going ? 0 : Math.PI) + (going ? 1 : -1) * (1 - corner) ** 2 * Math.PI * 0.5
-    m.phase = ((going ? f : 2 * len - f) * tau) / m.pace
-    m.velocity = m.speed * corner
+    const angle = (1 - corner) * Math.PI * 0.5
+    const arc = m.passLeft ? 1 - corner - (2 / Math.PI) * Math.sin(angle) : 0.5 * (1 - corner) ** 2
+    const f = along + (along < len * 0.5 ? 1 : -1) * easing * arc
+    // Keep left and blend across during the turn. A dog and its walker
+    // remain side by side with fixed offsets in the shared path frame.
+    const lane = m.passLeft ? (going ? -1 : 1) * m.passLeft * Math.cos(angle) : p.offset
+    position(p, f, it, lane + Math.sin(t * 0.94 + m.offset) * (forage === undefined ? 0.055 : 0.029))
+    const curving = m.passLeft ? (along < len * 0.5 ? angle : -angle) : (1 - corner) * angle
+    it.yaw += (going ? 0 : Math.PI) + (going ? 1 : -1) * curving
+    m.phase = ((m.offset + distance) * tau) / m.pace
+    m.velocity = m.speed * corner * (1 - idle)
+    if (idle > 0) {
+      it.yaw += idle * Math.sin(t * 3.26 + m.offset) * (bird ? 0.26 : 0.41)
+      m.phase += idle * 0.2 * Math.cos(t * 4.1)
+    }
+    if (bird && it.lift) m.phase = (t - m.flight!) * tau * 3
     if (it.k === -4 && it.s * 4 <= player.d + 1e-7) m.fade = 1
     else if (it.k === -4) {
       const radius = player.d * 0.6 + 0.62,
@@ -88,8 +159,20 @@ export function advance(
         l = Math.hypot(dx, dz)
       if (l < radius && l > 1e-5) {
         const repel = Math.min(0.72, radius - l) / l
-        it.x += dx * repel
-        it.z += dz * repel
+        if (m.passLeft || it.id.startsWith('walk/')) {
+          // Room for the shoulders is checked in the converter. Do not
+          // move a yielding pedestrian out into a traffic lane.
+          const u = (p.line[2] - p.line[0]) / len,
+            v = (p.line[3] - p.line[1]) / len
+          const forward = (u * dx + v * dz) * repel,
+            side = (u * dz - v * dx) * repel
+          const heading = it.yaw
+          position(p, clamp(f + forward, 0.24, len - 0.24), it, clamp(lane + side, -0.42, 0.42))
+          it.yaw = heading
+        } else {
+          it.x += dx * repel
+          it.z += dz * repel
+        }
       }
       m.fade = clamp((l + 0.9 - player.d * 0.52) / 0.52, 0, 1)
     }

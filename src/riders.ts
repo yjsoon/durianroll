@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { hash } from './geo'
+import { dress, wardrobe } from './crowd'
 import { animal } from './animals'
 import { walker } from './people'
 import { isRider, isBird, firstRider, macaque, corgi } from './neighbours'
@@ -25,6 +26,7 @@ export function joinRide(piece: T.Group, id: string, k: number) {
   const speed = isRider(k) ? 1.09 : isBird(k) ? 1.48 : k === macaque ? 1.17 : k === corgi ? 0.96 : 0.79
   piece.userData.rider = {
     k,
+    clothes: isRider(k) ? wardrobe(id) : 0,
     phase: (seed % 997) / 997,
     rate: speed * (0.86 + ((seed >>> 12) % 57) / 184),
     frame: -1,
@@ -38,6 +40,6 @@ export function animateRiders(pieces: T.Object3D[], time: number) {
     if (frame === ride.frame) continue
     ride.frame = frame
     const mesh = piece.children[0] as T.Mesh
-    mesh.geometry = riderPose(ride.k, frame)
+    mesh.geometry = dress(riderPose(ride.k, frame), ride.k - firstRider, ride.clothes)
   }
 }

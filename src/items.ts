@@ -10,6 +10,10 @@ export type Motion = {
   speed: number
   pace: number
   walk?: number
+  passLeft?: number
+  foraging?: number
+  peck?: number
+  flight?: number
   turn?: boolean
   closed?: boolean
   stop?: number

@@ -1,3 +1,4 @@
+import { addNeighbours } from './habitats'
 import { addFixtures } from './grounds'
 import { Junctions, type JunctionData } from './junctions'
 import { poles } from './wayfinding'
@@ -19,6 +20,10 @@ type Bucket = { features: Feature[]; items?: Item[] }
 export class Pavements {
   readonly junctions = new Junctions()
   tiles = new Map<string, Map<number, Bucket>>()
+  private mapped = new Set<string>()
+  hasNeighbours(x: number, z: number) {
+    return this.mapped.has(tileAt(x, z))
+  }
   // Make roadside objects available as soon as either layer arrives.
   // A slow or missing supplement never delays the kerb and road paint.
   loadHeads(poles: JunctionData['poles']) {
@@ -43,12 +48,19 @@ export class Pavements {
     return this.tiles.has(tileAt(x, z))
   }
   remove(id: string) {
+    this.mapped.delete(id)
     this.tiles.delete(id)
     this.junctions.remove(id)
   }
   add(
     key: string,
-    { bollard, rail, foot, grounds }: Pick<SurveyData, 'bollard' | 'rail' | 'foot' | 'grounds'>,
+    {
+      bollard,
+      rail,
+      foot,
+      grounds,
+      habitat,
+    }: Pick<SurveyData, 'bollard' | 'rail' | 'foot' | 'grounds' | 'habitat'>,
   ) {
     const cells = new Map<number, Bucket>()
     this.tiles.set(key, cells)
@@ -96,6 +108,13 @@ export class Pavements {
           })
         }
       }
+    if (habitat) {
+      this.mapped.add(key)
+      addNeighbours(key, habitat, add)
+      return
+    }
+    this.mapped.delete(key)
+    // Fallback for a missing or older optional region.
     // Follow the actual vertices, not a straight line across the corner.
     for (const [i, p] of foot.entries()) {
       const seed = hash(key + ':' + i)
@@ -145,7 +164,7 @@ export class Pavements {
           for (const item of b.items) {
             if (item.motion) {
               const line = item.motion.path.line
-              if (d <= 14 && Math.abs(line[0] - x) < 69 && Math.abs(line[1] - z) < 69) items.push(item)
+              if (d <= 22 && Math.abs(line[0] - x) < 69 && Math.abs(line[1] - z) < 69) items.push(item)
             } else if (Math.abs(item.x - x) < r && Math.abs(item.z - z) < r && item.s >= 0.02 * d)
               items.push(item)
           }

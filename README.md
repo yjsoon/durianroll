@@ -155,6 +155,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
+| `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |
 | `npm run test-load` | Follow the face, stem and attached models through full rolls and check their vertices against the floor and travelator |
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
@@ -219,7 +220,11 @@ Compare `/?postal=460090` in Bedok with `/?postal=141078` on Dawson Road. Early 
 
 In 3,272 of those footprints a small durian can roll through an illustrated void deck. The game generates the floor plans, lifts, tables and residents. A clearance test keeps 12 additional candidates closed where street fixtures would block the approach. The address search still includes them.
 
-The [estate layer](public/map/GROUNDS.txt) adds 5,522 outdoor play, sports and fitness surfaces, 2,054 HDB car park codes and 129,476 trees near homes. Try rolling a 60 cm durian up the steps of a slide. At 70 cm you can also roll under a badminton net. Cars keep their paint colours as you approach. A collected sign keeps its car park code. The 502 models in the gallery include 17 new finds for the park, court and playground.
+The [estate layer](public/map/GROUNDS.txt) adds 5,522 outdoor play, sports and fitness surfaces, 2,054 HDB car park codes and 129,476 trees near homes. Try rolling a 60 cm durian up the steps of a slide. At 70 cm you can also roll under a badminton net. Cars keep their paint colours as you approach. A collected sign keeps its car park code. The gallery includes 17 new finds for the park, court and playground.
+
+The [neighbourhood map](public/map/HABITATS.txt) gives walkers and animals 131,200 short routes, including plaza crossings. Around Orchard Road you’ll see shoppers passing the malls. Look for dogs with their walkers on footpaths, pigeons and mynas by food centres, cats and junglefowl around the estates, and otters along the water. Smaller durians can startle the birds into flight. The map includes 257 km of additional park paths. People, pets and wildlife are simulated. Only nearby pavement cells create characters.
+
+The [roof survey](public/map/SKYLINE.txt) matches 15,727 footprints to roof or building-use details from OpenStreetMap and the URA Master Plan 2025 Building layer. Roof colours, terrain and small fixtures are approximations.
 
 The [ground-floor plans](public/map/PASSAGES.txt) cover road links, shelters and driveways, including ten custom CBD towers. A road ending at a wall stays blocked there. In a passage the durian can hit either wall or a pier. Growth in excess of the clearance is stored until it rolls out. Basement access roads are represented at street level.
 

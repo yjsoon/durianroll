@@ -192,7 +192,7 @@ export function pet(kind: number, phase?: number, riding = false) {
   return a.geo()
 }
 
-export function bird(kind: number, phase?: number, riding = false) {
+export function bird(kind: number, phase?: number, riding = false, peck = 0) {
   const a = new Art(),
     t = phase ?? 0.31
   const chicken = kind === hen || kind === rooster,
@@ -217,6 +217,7 @@ export function bird(kind: number, phase?: number, riding = false) {
     for (const f of [-1, 0, 1])
       link(a, feet, toe, [toe[0] + (f ? 0.079 : 0.106), toe[1] - 0.01, toe[2] + 0.035 * f], 0.022)
   }
+  const breast = a.p.length
   a.add(sphere, body, -0.01, h, 0, 0.683, 0.412, 0.394, 0, 0.064)
   a.add(soft, chicken ? body : myna ? 0x403a4a : 0xb7c1cf, 0.039, h - 0.066, 0, 0.456, 0.309, 0.338)
   a.add(soft, neck, 0.172, h + 0.086, 0, 0.323, stem + 0.225, 0.366, 0, -0.218)
@@ -352,6 +353,13 @@ export function bird(kind: number, phase?: number, riding = false) {
     0.13 * cos(2 * t + 0.85) + (riding ? 0.19 : 0),
     0.048 * sin(t),
   )
+  // Bend from the ankles and hinge the head independently, bringing the
+  // bill down to the crumbs without rotating the feet through the ground.
+  if (peck) {
+    peck *= chicken ? 0.89 : myna ? 0.83 : 0.86
+    rot(a, head, [X, h + 0.124, 0], 0, -peck * 0.91)
+    rot(a, breast, [0, h - 0.12, 0], 0, -peck * (chicken ? 0.97 : 0.73))
+  }
   return a.geo()
 }
 
