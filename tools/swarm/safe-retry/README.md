@@ -2,22 +2,22 @@
 
 **Try another 4 minutes** now opens a confirmation before replacing a normal roll. **Back to results** is the default and keeps the option to continue the same roll in Free Play. From pause, **Start over** still opens the existing confirmation; the warning now names what **Restart roll** deletes and what it keeps.
 
-## Integrate and test
+## Test the integrated HUD
 
-Based on `a58632fa6e58153f1d39d2b016a7c37ffe1a2e40`. Run the focused test on the unpatched branch; it loads the patched HUD into memory. `--baseline` runs the same test against the original HUD and fails when opening retry calls restart.
+The focused test imports the current HUD and controller directly. The original branch patch is already integrated.
 
 ```sh
-node --import tsx tools/swarm/safe-retry/test.ts
-git apply --check tools/swarm/safe-retry/integrate.patch
-git apply tools/swarm/safe-retry/integrate.patch
-npm run build
+npm run test-safe-retry
+npm run test-held-pad
 ```
+
+On a controller, press Down, release it, then press A. A press in the same frame as releasing Down is ignored, even when held. Release A before pressing it again. The test exercises these inputs on both dialogs and checks that cancelling still allows the original run to continue in Free Play.
 
 The browser and gamepad use the safe primary action when the confirmation opens. Escape, the close button, the backdrop, and controller back close the prompt without restarting. The result prompt returns to the result screen; the pause prompt resumes the roll. A rapid second pointer click can hit the new button at the same coordinates, so the destructive button rejects multi-clicks and pointer clicks in the first 500 ms. This does not delay keyboard or controller activation of a deliberately selected action.
 
 ## Save audit and source notes
 
-The source is Durian Roll at the pinned base. No third-party assets, code or data were added.
+The original audit used Durian Roll at `a58632fa6e58153f1d39d2b016a7c37ffe1a2e40`. No third-party assets, code or data were added.
 
 | Surface | What the base does | Decision |
 | --- | --- | --- |

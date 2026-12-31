@@ -79,7 +79,8 @@ assert.equal(resets, 0)
 assert.equal(game.count, 15)
 assert.equal(data.get('sgPace'), 'free')
 
-// Drive the real controller through a held A, then a deliberate D-pad/A choice.
+// A rising on the same sample as a direction falls is discarded. Verify
+// the guard on both prompts, then release and deliberately press A again.
 const controller = hud.controller
 const pad = {
   index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
@@ -91,16 +92,45 @@ function frame(...pressed: number[]) {
   controller.menu(hud.dialog, 1 / 60)
 }
 frame()
+assert.equal(document.activeElement?.textContent, 'Continue in Free Play')
 frame(13)
+assert.equal(document.activeElement?.textContent, 'Try another 4 minutes')
+frame(0)
+assert.equal(title(), 'Time’s up!', 'D-pad release must not open retry')
+frame()
 frame(0)
 assert.equal(title(), 'Start a new countdown?')
+assert.equal(document.activeElement?.textContent, 'Back to results')
 for (let i = 0; i < 40; i++) frame(0)
+assert.equal(title(), 'Start a new countdown?', 'held A must not activate Back to results')
 assert.equal(resets, 0)
 frame()
 frame(13)
+assert.equal(document.activeElement?.textContent, 'Start new countdown')
 frame(0)
+for (let i = 0; i < 40; i++) frame(0)
+assert.equal(title(), 'Start a new countdown?')
+assert.equal(resets, 0, 'neither D-pad release nor a held A may discard the roll')
+assert.equal(data.get('sgPace'), 'free')
+assert.equal(game.count, 15)
+frame()
+frame(0)
+for (let i = 0; i < 40; i++) frame(0)
 assert.equal(resets, 1)
 assert.equal(data.get('sgPace'), 'countdown')
+
+// Cancelling a retry must leave the very same run available to continue.
+const saved = timeout()
+const back = start(saved, 'result')
+click('Try another 4 minutes')
+click('Back to results')
+click('Continue in Free Play')
+assert(!back.dialog.open)
+assert.equal(saved.result, '')
+assert.equal(saved.countdown, false)
+assert.equal(saved.count, 15)
+assert.equal(saved.elapsed, rollLimit)
+assert.equal(resets, 0)
 
 const pause = start(Object.assign(new Game(), { elapsed: 12 }), 'pause')
 click('Start over')
@@ -123,4 +153,4 @@ for (const [g, label] of [
   click(label)
   assert.equal(resets, 1, `${label} in a non-destructive mode should stay one tap`)
 }
-console.log('Safe restart: timeout cancel/confirm, double-click, held A, pause cancel/confirm, outing/trial/win controls')
+console.log('Safe restart: timeout cancel/confirm, double-click, D-pad release, held A, Free Play, pause and one-tap modes')
