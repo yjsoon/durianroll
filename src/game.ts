@@ -19,6 +19,7 @@ import type { AfterSchool } from './after-school'
 import { SlideRide } from './slide-ride'
 import { Scramble } from './scramble'
 import { Squeeze } from './swarm/street-stalls/squeeze'
+import { beneath, lofted, pressed } from './swarm/lofted'
 import { SecondHelping, returnBonus } from './second-helping'
 import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
@@ -922,6 +923,7 @@ export class Game {
       if (!mobile) {
         this.squeeze.push(this.elapsed, nx, nz)
         if (!t.motion && !pier && force > 0) this.wallHold.contact(nx, nz)
+        pressed(this)
       }
       this.x += nx * shift
       this.z += nz * shift
@@ -967,7 +969,7 @@ export class Game {
     if (t.k === -4) {
       // Before the four-times threshold they make room on the path.
       // Afterwards the same centre and physical body radius drive the catch.
-      if (dist <= this.reach(t) && canTake(this.d, t.s)) this.take(t)
+      if (dist <= this.reach(t) && canTake(this.d, t.s) && !beneath(this, t, this.baseHeight)) this.take(t)
       return
     }
     if (t.lift && (t.motion?.flight !== undefined || t === this.wild.scout || t === this.wild.fruit)) {
@@ -995,7 +997,7 @@ export class Game {
         if (Math.hypot(dist, height) <= 0.53 * d + t.s * 0.51) this.take(t)
         return
       }
-      if (dist <= this.reach(t) || canPull(this, t, dist)) this.take(t)
+      if ((dist <= this.reach(t) || canPull(this, t, dist)) && !beneath(this, t, this.baseHeight)) this.take(t)
       return
     }
     if (t.table) return
@@ -1034,7 +1036,7 @@ export class Game {
         hits.some((h) =>
           spherical
             ? Math.hypot(Math.max(0, h.distance), Math.max(0, (h.bottom || 0) - y, y - h.top - fringe)) <= r
-            : h.distance <= r,
+            : h.distance <= r && !lofted(this, this.baseHeight, h.top),
         )
       )
         this.take(t)
@@ -1111,8 +1113,10 @@ export class Game {
     if (dx > r + d * 0.78 || dz > r + d * 0.78) return
     if (dx * dx + dz * dz > (r + d * 0.78) ** 2) return
     const size = this.buildingSize(i)
+    // A block far beneath a durian on the rooftops is neither food nor floor.
+    const under = lofted(this, this.baseHeight, block[4])
     if (canTake(this.d, size) && dx * dx + dz * dz < (d * 0.545) ** 2) {
-      this.take(this.building(i))
+      if (!under) this.take(this.building(i))
       return
     }
     const t = this.building(i)
@@ -1125,7 +1129,7 @@ export class Game {
         ? polygon(this.x, this.z, t.points, tower?.podiumHeight || mall?.podium || top)
         : box(this.x, this.z, t.x, t.z, t.yaw, block[5] || block[2], block[6] || block[3], top)
     if (canTake(this.d, size)) {
-      if (body.distance <= d * 0.545) this.take(t)
+      if (body.distance <= d * 0.545 && !under) this.take(t)
       return
     }
     this.resolve(t, body)
