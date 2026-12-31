@@ -4,8 +4,11 @@
 // bridges on and with ScaleBridge.enabled = false, which restores the
 // original hard switches, and compares what each one drew frame by frame.
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { mkdirSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import type { Game } from '../../../src/game'
@@ -23,7 +26,7 @@ import {
 
 const args = process.argv.slice(2)
 const quick = args.includes('--quick')
-const out = args.find((a) => !a.startsWith('--')) ?? '.amp/in/orb-backup/scale-bridge'
+const out = args.find((a) => !a.startsWith('--')) ?? mkdtempSync(join(tmpdir(), 'durian-scale-'))
 const here = 'tools/swarm/scale-bridge/'
 mkdirSync(out, { recursive: true })
 
@@ -138,17 +141,19 @@ console.log('curves and landfall clock: ok')
   console.log(`handover pool: fullest window on the island holds ${fullest} of ${poolSize} clumps`)
 }
 
-function run(script: string, ...rest: string[]) {
-  const child = spawnSync(process.execPath, ['--import', 'tsx', here + script, ...rest], {
+const exec = promisify(execFile)
+async function run(script: string, ...rest: string[]) {
+  const child = await exec(process.execPath, ['--import', 'tsx', here + script, ...rest], {
     encoding: 'utf8',
     maxBuffer: 1 << 26,
   })
-  if (child.status !== 0) throw new Error(`${script} ${rest.join(' ')}\n${child.stderr.slice(-3000)}`)
-  return JSON.parse(child.stdout.trim().split('\n').pop()!)
+  const last = child.stdout.trim().split('\n').pop()
+  assert(last, script + ' exited without a report: ' + child.stderr.slice(-1600))
+  return JSON.parse(last)
 }
 
 // 3. Twenty trips through each band: one batch at a time, buffers released.
-console.log('lifetime fixture:', JSON.stringify(run('fixture.ts')))
+console.log('lifetime fixture:', JSON.stringify(await run('fixture.ts')))
 
 // 4. Real play. Frame numbers are 20 Hz frames of the winning route.
 const frames = {
@@ -173,10 +178,10 @@ type Run = {
   errorCount: number
   rows: Row[]
 }
-function roll(hz: number, on: boolean) {
+async function roll(hz: number, on: boolean) {
   const dir = `${out}/${on ? 'on' : 'off'}-${hz}`
   const shots = hz === 20 ? ['--shots=' + Object.values(frames).flat().join(',')] : []
-  const summary = run('play.ts', dir, String(hz), ...(on ? [] : ['--off']), ...shots)
+  const summary = await run('play.ts', dir, String(hz), ...(on ? [] : ['--off']), ...shots)
   return { ...summary, rows: JSON.parse(readFileSync(dir + '/run.json', 'utf8')).rows } as Run
 }
 const peak = (rows: Row[], pick: (now: Row, before: Row) => number, lo = 0, hi = Infinity) => {
@@ -215,8 +220,8 @@ function measure(r: Run, hz: number) {
 const table: Record<string, unknown>[] = []
 const report: Record<string, unknown> = {}
 for (const hz of quick ? [20] : [20, 30, 60]) {
-  const off = roll(hz, false),
-    on = roll(hz, true)
+  const off = await roll(hz, false),
+    on = await roll(hz, true)
   assert(on.rows.some((row) => row.hooks > 0), 'integrate.patch is not applied: no bridge hook ran')
   for (const r of [off, on]) assert(r.won && r.islands === 22, 'the route wins with all 22 islands')
   // The same roll, to the pickup: order, bumps and one-second checkpoints.

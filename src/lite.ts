@@ -568,6 +568,7 @@ export class LiteRenderer {
             (Math.floor((A - Math.floor(A)) * tex.w) + Math.floor((B - Math.floor(B)) * tex.h) * tex.w) * 4
           const rgba = tex.bytes
           if (rgba[n + 3] < 110) continue
+          const under = pixels[off]
           pixels[off] =
             0xff000000 |
             (((rgba[n + 2] * blue + fog * this.mistB * 256) >>> 16) << 16) |
@@ -592,6 +593,16 @@ export class LiteRenderer {
                 ((((org >> 8) & 255) * mix + (this.night ? 105 : 208) * gain) << 8) |
                 (((org & 255) * mix + (this.night ? 126 : 251) * gain) | 0)
             }
+          }
+          // A dissolving land atlas shows the vector ground through it.
+          if (opacity < 1) {
+            const over = pixels[off],
+              keep = 1 - opacity
+            pixels[off] =
+              0xff000000 |
+              ((((under >> 16) & 255) * keep + ((over >> 16) & 255) * opacity) << 16) |
+              ((((under >> 8) & 255) * keep + ((over >> 8) & 255) * opacity) << 8) |
+              ((under & 255) * keep + (over & 255) * opacity)
           }
         } else if (opacity < 1) {
           const base = pixels[off]

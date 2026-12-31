@@ -1,5 +1,6 @@
 import { AfterDark } from './night/lights'
 import { lionCopy } from './merlion'
+import { scaleBridge } from './swarm/scale-bridge'
 import { boat } from './swarm/wok-hei/food'
 import { FlockArt } from './swarm/kampong-flock/art'
 import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
@@ -740,8 +741,9 @@ export class View {
       this.fog.far = T.MathUtils.lerp(this.fog.far, 285, factor)
     }
     if (g.sea) {
-      this.fog.near = Math.max(22000, radius * 1.38)
-      this.fog.far = Math.max(48000, radius * 2.65)
+      const bridge = scaleBridge(g)
+      this.fog.near = bridge.mist(this.fog.near, Math.max(22000, radius * 1.38))
+      this.fog.far = bridge.mist(this.fog.far, Math.max(48000, radius * 2.65))
     }
     if (this.shot) {
       if (g.showcase > 0) {
@@ -793,8 +795,9 @@ export class View {
     this.sky.scale.setScalar(cam.far)
     this.sky.position.copy(cam.position)
     drift(this.sky, t, g.steady)
-    this.sky.visible = !g.sea || g.won
-    this.scene.background = g.sea && !g.won ? this.strait : null
+    const offshore = !g.won && scaleBridge(g).offshore(g)
+    this.sky.visible = !offshore
+    this.scene.background = offshore ? this.strait : null
     const sun = this.sunlight,
       r = Math.max(27, d * 6)
     const finale = g.won ? smooth(0.24, 2.2, g.winTime) : 0

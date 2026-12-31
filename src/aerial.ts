@@ -7,6 +7,7 @@ import { malls } from './malls'
 import { cbd } from './cbd'
 import { Peel } from './swarm/peel-island/peel'
 import { routes } from './swarm/peel-island/routes'
+import { coarseFrom, fineShare } from './swarm/scale-bridge'
 
 type Grove = [number, number, number, number, number, number]
 export type Forest = { canopy: Grove[]; street: Grove[]; coast: Record<string, number[]> }
@@ -183,7 +184,7 @@ export class AerialCity {
     if (!this.root.visible) return
     if (g.sea && g.express && !this.roads) this.root.add((this.roads = routes(g.express)))
     if (this.roads) this.roads.visible = g.sea
-    const far = d > 385
+    const far = d > coarseFrom()
     const rows = far ? this.source.canopy : this.source.street
     const changed = this.peel?.rows !== rows || this.peel.restored !== g.taken.restored
     if (changed) this.peel = new Peel(g, this.source, rows, this.trees, this.blocks, this.shade)
@@ -275,7 +276,7 @@ export class AerialCity {
           const [u, v, w, h, green, id] = rows[index]
           if (gone[id] || Math.abs(u - x) > window || Math.abs(v - z) > window) continue
           const distance = d > 175 ? 0 : Math.hypot(u - x, v - z)
-          const fade = smooth(46, 93, d) * smooth(72, 175, d + distance * 0.13)
+          const fade = smooth(46, 93, d) * smooth(72, 175, d + distance * 0.13) * (far ? 1 : fineShare(d))
           if (fade < 0.08) continue
           const width =
             w * fade * (far ? (green ? 0.76 : 0.53) : 0.54 + smooth(120, 390, d) * 0.23) * (1 + 0.78 * scale)

@@ -39,6 +39,7 @@ import { Beaches, nearBeach, type BeachData } from './beaches'
 import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
 import { AerialCity, type Forest } from './aerial'
+import { scaleBridge } from './swarm/scale-bridge'
 import * as T from 'three'
 import { signGeometry, streetPlates, warmSignAtlas } from './signs'
 import { lettering } from './road-paint'
@@ -1026,6 +1027,8 @@ export class IslandMap {
     const g = this.game,
       { x, z } = g,
       d = g.visual
+    const bridge = scaleBridge(g)
+    bridge.tick(g)
     this.prepare()
     if (!g.sea && d > 14) {
       this.horizonData.sync(this.relief, this.roofsByBlock)
@@ -1065,11 +1068,12 @@ export class IslandMap {
     this.strait.update(x, z, d, g.streetTime)
     if (!this.indoor && !this.beachLoad && !this.beaches) void this.prepareBeach(x, z)
     this.beaches?.update(x, z, d, g.streetTime)
-    this.relief?.setScale(d, g.sea, x, z)
+    this.relief?.setScale(d, bridge.offshore(g), x, z)
     this.districtRoads.update(g)
-    this.terrain.visible = !this.indoor && !this.relief?.mesh.visible && !g.won
+    this.terrain.visible = !this.indoor && !bridge.covers(this.relief, g) && !g.won
     if (d > 55) void g.trail.texture
     this.aerial?.update(this.floor)
+    bridge.aerial(this.aerial, g, this.floor)
     this.central.update(g, this.floor, this.details)
     this.airport.update(g, this.floor)
     const onLine = !g.indoors && !g.won && d < 960 && cableArea(x, z, d < 40 ? 620 : 1290)
@@ -1159,6 +1163,8 @@ export class IslandMap {
       this.terrain.visible = !g.won
       this.groundPaint.mesh.visible = false
     }
+    bridge.shoreline(this.horizon, g)
+    if (!g.sea && bridge.sunk(this.relief, d)) this.skyline([])
     this.terrain.scale.y = g.sea ? 1 : Math.max(1, d * 0.02)
     if (
       this.indoor &&
@@ -1341,6 +1347,7 @@ export class IslandMap {
     cache.sync(this.relief, this.roofsByBlock)
     const { plan, y, finish } = cache
     const scale = this.relief?.mesh.visible ? this.relief.mesh.scale.y : 0
+    scaleBridge(g).level(this.relief)
     g.nearby(x, z, this.inAisle ? 420 : Math.max(860, Math.min(1900, d * 27 + 680), d * 9), (i) => {
       if (taken[i] || occupied[i] || (local && this.details.has(i)) || (exact && this.roofline.owns(i)))
         return
@@ -1582,7 +1589,7 @@ export class IslandMap {
   }
   removeBuilding(i: number) {
     if (malls.has(i)) this.central.hideMall(i)
-    if (this.game.sea) return
+    if (scaleBridge(this.game).offshore(this.game)) return
     this.roofline.remove(i)
     this.hideBox(i)
   }
