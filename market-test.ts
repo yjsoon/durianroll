@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import wings from './src/market-wings.json'
 import { finishTiles } from './tiles-test'
 import { createCanvas } from '@napi-rs/canvas'
-import { Game } from './src/game'
+import { Game, marketSites } from './src/game'
 import { LiteRenderer } from './src/lite'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { aisle, heading } from './src/market'
+import { aisle, heading, local, world } from './src/market'
 
 import * as T from 'three'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
@@ -134,3 +134,94 @@ for (const [width, height] of [
 }
 console.log(count, 'food centre and ramp views,', failures.length, 'obstructions')
 assert.equal(failures.length, 0, failures.slice(0, 4).join('\n'))
+
+// Representative loaded heights from the cat walk and the normal exit.
+// Check the actual triangles, before the camera's sightline shader cuts
+// away any occluders. A tooth can brush a wall but the husk must clear it.
+const frontage = map.specials.get('market')!
+const flags = map.street.bunting!
+const rest = flags.mesh.geometry.attributes.position.array.slice()
+const triangle = new T.Triangle(),
+  centre = new T.Vector3(),
+  closest = new T.Vector3()
+function clearance(root: T.Object3D, f: number, r: number, y: number) {
+  root.updateWorldMatrix(true, true)
+  let best = Infinity
+  const { x, z } = world(f, r)
+  centre.set(x, y, z)
+  root.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    const {
+      index,
+      attributes: { position },
+    } = o.geometry
+    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+      triangle.setFromAttributeAndIndices(
+        position,
+        index?.getX(i) ?? i,
+        index?.getX(i + 1) ?? i + 1,
+        index?.getX(i + 2) ?? i + 2,
+      )
+      triangle.a.applyMatrix4(o.matrixWorld)
+      triangle.b.applyMatrix4(o.matrixWorld)
+      triangle.c.applyMatrix4(o.matrixWorld)
+      triangle.closestPointToPoint(centre, closest)
+      best = Math.min(best, closest.distanceToSquared(centre))
+    }
+  })
+  return Math.sqrt(best)
+}
+for (const [f, r, y, d] of [
+  [-1.4, -4.9, 1.59, 2.71],
+  [11.11, -4.9, 3.05, 3.29],
+  [28.95, -4.9, 2.45, 4.02],
+  [58.48, -4.73, 3.5, 5.1],
+  [72.51, -4.37, 5.13, 6.29],
+  [72.27, -4.13, 6.17, 6.31],
+]) {
+  assert(clearance(frontage, f, r, y) > 0.43 * d, 'market at ' + f)
+  flags.lift(f, r, y, d)
+  assert(flags.mesh.visible && clearance(flags.mesh, f, r, y) > 0.68 * d, 'pennants at ' + f)
+}
+// Neither the solid billboard nor its lettering should cross the centre
+// ray as the camera follows a three-metre fruit past the fruit counter.
+for (const [eyeF, eyeY, fruitF, fruitY] of [
+  [1.28, 9.33, 11.11, 3.05],
+  [7.09, 9.21, 17.57, 2.71],
+]) {
+  const eye = world(eyeF, -4.9),
+    fruit = world(fruitF, -4.9)
+  const at = new T.Vector3(eye.x, eyeY, eye.z)
+  const along = new T.Vector3(fruit.x, fruitY, fruit.z).sub(at)
+  ray.far = along.length()
+  ray.set(at, along.normalize())
+  assert(!ray.intersectObject(frontage, true).length, 'market sign obscures the cats')
+}
+assert.notDeepEqual(rest, flags.mesh.geometry.attributes.position.array)
+flags.lift(100, -4, 4, 7)
+assert.deepEqual(rest, flags.mesh.geometry.attributes.position.array, 'cord settles to its original height')
+
+// Approach the freestanding fruit counter from the pavement. It sits
+// outside the main building footprint, across the former open notch.
+const market = marketSites()[0],
+  cart = new Game()
+cart.onDeck = false
+for (const f of [1, 3.5, 6.5]) {
+  Object.assign(cart, world(f, -7.05), { d: 1.2 })
+  cart.contact(market)
+  const front = local(cart.x, cart.z).r
+  assert(front > -6.65 && front < -6.22, 'fruit counter at ' + f)
+}
+const pots = cart.stock.filter((t) => t.id.startsWith('marketpot/'))
+assert.equal(new Set(pots.map((t) => t.id)).size, 6)
+for (const pot of pots) {
+  Object.assign(cart, { x: pot.x, z: pot.z, d: pot.s * 4 - 0.01 })
+  cart.contact(pot)
+  assert(!cart.taken.has(pot.id))
+  cart.d = pot.s * 4
+  cart.contact(pot)
+  cart.contact(pot)
+  assert(cart.taken.has(pot.id))
+}
+assert.equal(cart.count, 6)
+console.log('Seng Poh stalls, sign, pennants and collectible pots clear')

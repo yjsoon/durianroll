@@ -52,7 +52,7 @@ function valance(a: Art, x: number, y: number, z: number, n: number, tint: numbe
 // and signs in this section are illustrative rather than vendor records.
 export function stalls(parent: T.Group, a: Art) {
   const group = new T.Group()
-  group.position.set(3.16, 0, -8.21)
+  group.position.set(3.16, 0, -8.365)
   group.rotation.y = 0.055
   const b = new Art(),
     r = mulberry(293)
@@ -99,7 +99,6 @@ export function stalls(parent: T.Group, a: Art) {
   for (const x of [-3.66, 3.66]) lantern(b, x, 2.43, 1.17)
   group.add(b.mesh())
   parent.add(group)
-  for (const x of [-1.45, 7.52, 13.78, 30.2, 51.84, 76.35]) planter(a, x, 0.06, -6.489, Math.round(x * 112))
   // Rounded kiosk, horizontal sunshades and fluted Art Deco pilasters
   const drum = new T.CylinderGeometry(0.5, 0.5, 1, 64)
   for (const y of [0.38, 0.575, 3.61, 3.73, 4.853, 5.18, 8.39, 8.56, 10.45]) {
@@ -225,4 +224,73 @@ export function curb(a: Art) {
   a.cyl(0x848b8c, 1.5, 0.025, -2.319, 0.628, 0.005)
   for (let i = -3; i <= 3; i++)
     a.box(0x515f67, 1.5 + i * 0.072, 0.029, -2.319, 0.034, 0.003, 0.47 - Math.abs(i) * 0.055)
+}
+
+// Lines strung from the market parapet to Blocks 71 and 58. A growing
+// roller lifts a stretch of cord and the flags drop back into place behind
+// it. Only this small mesh ever changes, not the surrounding street.
+export function pennants() {
+  const lines = [21, 72],
+    n = 30,
+    start = -8.72,
+    step = 0.708
+  const a = new Art()
+  const cloth = new T.BufferGeometry().setFromPoints([
+    new T.Vector3(0, 0, -0.32),
+    new T.Vector3(0, 0, 0.32),
+    new T.Vector3(0, -0.72, 0),
+  ])
+  cloth.computeVertexNormals()
+  const rest = Array.from({ length: n + 1 }, (_, i) => 9.68 - 3.41 * Math.sin((Math.PI * i) / n))
+  for (const f of lines) {
+    for (let j = 0; j < n; j++) {
+      const z = start + step * (j + 0.5)
+      a.box(ink, f, 0, z, 0.031, 0.032, step)
+      a.add(cloth, [0xff6154, 0xffc82a, 0x1ebcac, cream][j % 4], f, 0, z)
+    }
+  }
+  const mesh = a.mesh(false)
+  mesh.name = 'Seng Poh pennants'
+  const p = mesh.geometry.attributes.position as T.BufferAttribute
+  p.setUsage(T.DynamicDrawUsage)
+  const original = p.array.slice()
+  const previous = new Float64Array(rest.length * lines.length).fill(-1)
+  const count = p.count / (lines.length * n)
+  function lift(f: number, r: number, y: number, d: number) {
+    mesh.visible = d < 12
+    if (!mesh.visible) return
+    let changed = false
+    // A shallow parabola sits just outside the sphere and has no sharp
+    // edge at first contact. Allow room for spikes, cargo and the flag tips.
+    const radius = d * 0.73
+    for (let row = 0; row < lines.length; row++) {
+      const dx = f - lines[row]
+      let left = rest[0]
+      for (let i = 1; i <= n; i++) {
+        const index = row * rest.length + i
+        const dz = start + step * i - r
+        const right =
+          i === n || radius < 1 || Math.abs(dx) > 2 * radius
+            ? rest[i]
+            : Math.max(rest[i], y + 0.78 + radius - (dx * dx + dz * dz) / (2 * radius))
+        if (left !== previous[index - 1] || right !== previous[index]) {
+          changed = true
+          const at = (row * n + i - 1) * count,
+            z = start + (i - 1) * step
+          for (let k = at; k < at + count; k++) {
+            const fraction = (p.getZ(k) - z) / step
+            p.setY(k, original[k * 3 + 1] + left + fraction * (right - left))
+          }
+        }
+        previous[index - 1] = left
+        left = right
+      }
+      previous[(row + 1) * rest.length - 1] = left
+    }
+    if (changed) p.needsUpdate = true
+  }
+  lift(0, 0, 0, 0)
+  mesh.geometry.computeBoundingSphere()
+  mesh.geometry.boundingSphere!.radius += 5
+  return { mesh, lift }
 }

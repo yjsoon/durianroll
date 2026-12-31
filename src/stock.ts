@@ -395,5 +395,20 @@ export function opening() {
   const cat = makeProp('marketcat/seal', communityCats[4], seal.x, seal.z)
   patrolCat(cat, 13.11, 19.87, -5.68, 2.16)
   p.push(cat)
+  // The pots beside the wet market can be bumped and collected. Keep a
+  // clear strip for the cats, and both edges of the travelator landing open.
+  for (const [f, r] of [
+    [-1.58, -6.49],
+    [7.44, -6.82],
+    [13.78, -6.96],
+    [30.2, -6.96],
+    [42.63, -6.88],
+    [76.35, -6.96],
+  ]) {
+    const q = world(f, r)
+    const pot = makeProp('marketpot/' + Math.round(f), 46, q.x, q.z, theta + f)
+    pot.pavingY = 0.068
+    p.push(pot)
+  }
   return p
 }

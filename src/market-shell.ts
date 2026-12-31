@@ -6,7 +6,16 @@ import { outer, court } from './market-shape.json'
 
 // OSM relation 21297472 in Seng Poh Road coordinates (OSM contributors,
 // ODbL 1.0). The interior bays, roof parking and planting are interpretive.
-export const marketOutline = outer
+// The freestanding fruit counter bridges the recess between the round
+// pavilion and the straight arcade. Follow its angled front for contact,
+// leaving the real roof and floor outlines intact.
+export const marketOutline = [
+  ...outer.slice(0, 12),
+  [-0.7, -6.8],
+  [7.18, -7.23],
+  [7.5, -7.69],
+  ...outer.slice(16),
+]
 const stone = 0xe9d8b7,
   grille = 0x93bfad,
   rail = 0x67b7a4,

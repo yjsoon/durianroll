@@ -691,6 +691,11 @@ export class View {
     const cut = !(this.renderer instanceof LiteRenderer)
     this.map.highway?.prepareLens(g)
     this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
+    const { street } = this.map
+    if (street.visible && street.bunting) {
+      street.bunting.lift(50 - hallV, u - 55, this.shell.position.y, d)
+      this.sightline.use(street.bunting.mesh)
+    }
     this.sightline.use(this.map.roofline.mesh)
     for (const frame of this.map.openFrames) this.sightline.use(frame)
     if (cut) {

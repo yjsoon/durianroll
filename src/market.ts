@@ -1,7 +1,7 @@
 import { arcade } from './market-shell'
-import { stalls, lantern, balconies, curb } from './streetscape'
+import { stalls, lantern, balconies, curb, pennants } from './streetscape'
 import * as T from 'three'
-import { Art, red, teal, gold, white, cream, ink, gem, cone, label } from './art'
+import { Art, red, teal, gold, white, cream, gem, label } from './art'
 import { mulberry } from './geo'
 export const theta = 0.662,
   cs = Math.cos(theta),
@@ -96,29 +96,11 @@ export function road(far = false) {
         s = 0.014 + r() * 0.047
       a.ground([0xa1a5aa, 0x858c92, 0x9a9fa1][j % 3], f, 0.0215, z, s, s * 0.52, j)
     }
-  // Coloured pennants
-  for (let f of [21, 72]) {
-    for (let i = 0; i < 27; i++) {
-      const z = -7 + i * 0.704,
-        y = 6.9 - 0.98 * Math.sin((i / 26) * Math.PI)
-      a.box(ink, f, y, z, 0.028, 0.028, 0.735, 0, 0, -0.17 * Math.cos((i / 26) * Math.PI))
-      a.add(
-        cone,
-        [0xff6154, 0xffc82a, 0x1ebcac, cream][i % 4],
-        f,
-        y - 0.38,
-        z,
-        0.052,
-        0.768,
-        0.651,
-        0,
-        Math.PI,
-      )
-    }
-  }
   if (!far) curb(a)
   g.add(a.mesh(false))
-  return g
+  const bunting = far ? undefined : pennants()
+  if (bunting) g.add(bunting.mesh)
+  return Object.assign(g, { bunting })
 }
 export function market(far = false) {
   const g = streetGroup(),
@@ -129,8 +111,8 @@ export function market(far = false) {
   a.box(0x31575b, 46, 6.47, -12, 77, 4.61, 4.2)
   for (const [y, w, h, c] of [
     [0.165, 7, 0.25, concrete],
-    [4, 7.8, 0.45, cream],
-    [4.45, 7.46, 0.6, coral],
+    [4, 7.26, 0.45, cream],
+    [4.45, 7.12, 0.6, coral],
     [8.86, 7.83, 0.68, coral],
     [9.54, 7.68, 0.69, cream],
     [10.08, 7.24, 0.46, 0x7eb7aa],
@@ -144,16 +126,17 @@ export function market(far = false) {
     a.box(0x86cdb0, x, 1.22, -8.08, 0.49, 2.43, 0.56)
     a.box(0x73b7aa, x + 2.1, 5.15, -8.11, 4.2, 0.85, 0.16)
     if (far) {
-      a.box([red, teal, 0xff9527, 0xe56247][i % 4], x + 2.1, 3.19, -7.91, 4.18, 0.27, 2, 0, 0, 0.34)
+      a.box([red, teal, 0xff9527, 0xe56247][i % 4], x + 2.1, 3.19, -8.64, 4.18, 0.27, 2, 0, 0, 0.34)
       continue
     }
     for (let j = 1; j < 8; j++) a.box(cream, x + j * 0.525, 7, -8.35, 0.065, 2.94, 0.12)
     a.box(cream, x + 2.1, 7.65, -8.33, 4.2, 0.093, 0.11)
-    // Hawker bays with striped valances, display cases and produce
+    // Hang lanterns between columns under the striped valances. Keep both
+    // inside the edge of the arcade so a tall roller clears the fringe.
     const c = [red, teal, 0xff9527, 0xe56247][i % 4]
     for (let j = 0; j < 10; j++) {
-      a.box(j % 2 ? cream : c, x + 0.21 + j * 0.42, 3.24, -7.91, 0.42, 0.105, 2, 0, 0, 0.34)
-      a.box(j % 2 ? cream : c, x + 0.21 + j * 0.42, 2.825, -6.99, 0.42, 0.263, 0.11)
+      a.box(j % 2 ? cream : c, x + 0.21 + j * 0.42, 3.24, -8.64, 0.42, 0.105, 2, 0, 0, 0.34)
+      a.box(j % 2 ? cream : c, x + 0.21 + j * 0.42, 2.825, -7.72, 0.42, 0.263, 0.11)
     }
     a.box(c, x + 2.1, 0.68, -8.9, 3.56, 1.26, 1.7)
     a.box(cream, x + 2.1, 1.29, -8.89, 3.74, 0.15, 1.82)
@@ -168,11 +151,14 @@ export function market(far = false) {
         0.373,
         0.329,
       )
-    lantern(a, x, 2.68, -6.86)
+    lantern(a, x + 0.64, 2.53, -7.98)
   }
   a.box(0x244951, 50, 1.928, -8.36, 5.22, 3.744, 0.182)
   for (let i = 0; i < 9; i++) a.box(0x8aa4aa, 50, 0.12 + i * 0.145, -7.642 - i * 0.08, 4.18, 0.166, 0.173)
-  if (!far) label(g, '↑  FOOD CENTRE  •  02', 50, 3.32, -7.384, 5.936, 0.694, '#127568', '#fff7dd')
+  if (!far) {
+    a.box(cream, 50, 3.32, -8.016, 6.03, 0.8, 0.54)
+    label(g, '↑  FOOD CENTRE  •  02', 50, 3.32, -7.733, 5.936, 0.694, '#127568', '#fff7dd')
+  }
   if (!far) stalls(g, a)
   // Round west pavilion
   const drum = new T.CylinderGeometry(0.5, 0.5, 1, 44)
@@ -195,17 +181,21 @@ export function market(far = false) {
     g.add(a.mesh(false))
     return g
   }
-  // Sign angled along the approach to the market
+  // Frame the sign inside the recess over the fruit stall. Both its
+  // lettering and the approaching cats stay in view along Seng Poh.
   const sign = new T.Group()
-  sign.position.set(9.27, 5.72, -5.74)
-  sign.rotation.y = -0.64
-  sign.scale.x = 0.78
+  sign.position.set(6.8, 6.84, -8.34)
+  sign.rotation.y = -0.423
+  sign.scale.set(0.525, 0.716, 1)
   const b = new Art().box(cream, 0, 0, 0, 11.78, 2.391, 0.45).box(0xcb4631, 0, 0, 0.24, 11.57, 2.2, 0.16)
   label(sign, 'TIONG BAHRU MARKET', 0, 0.34, 0.346, 11.38, 1.262, '#d7442b', '#fff8de')
   label(sign, '中 峇 鲁 巴 刹', 0, -0.637, 0.348, 11.38, 0.742, '#d7442b', '#fff8de')
   sign.add(b.mesh())
   g.add(sign)
-  for (const y of [5.12, 6.35]) a.box(navy, 11, y, -6.7, 0.13, 0.14, 4.25)
+  for (const y of [6.36, 7.46]) {
+    a.box(navy, 4.62, y, -10.77, 0.13, 0.14, 2.73)
+    a.box(navy, 8.1, y, -8.014, 0.13, 0.14, 0.326)
+  }
   g.add(a.mesh())
   return g
 }
