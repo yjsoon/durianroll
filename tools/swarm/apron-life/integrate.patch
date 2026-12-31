@@ -1,0 +1,167 @@
+diff --git a/src/aerodrome.ts b/src/aerodrome.ts
+index c23ffc5..8a8b4c4 100644
+--- a/src/aerodrome.ts
++++ b/src/aerodrome.ts
+@@ -10,6 +10,8 @@ import { Batch } from './landmarks'
+ import { mat } from './art'
+ import { stencil } from './stencil'
+ import type { Game } from './game'
++import { Crew } from './swarm/apron-life/crew'
++import { serviceLanes } from './swarm/apron-life/schedule'
+ 
+ const light = 0xfefcef,
+   ink = 0x35485f,
+@@ -97,6 +99,10 @@ function pavement(close: boolean, g: Game) {
+   const b = new Batch()
+   for (const poly of airport.aprons) polygon(b, poly, 0.024, 0xbcc7c9)
+   for (const a of airport.taxi) path(b, a, 26, 0.042, 0x8a96a3)
++  for (const lane of serviceLanes()) {
++    path(b, lane, 26, 0.045, 0x8a96a3)
++    if (close) path(b, lane, 0.65, 0.06, 0xffd43c)
++  }
+   if (close) {
+     for (const p of airport.parking) path(b, p, 0.66, 0.052, 0xe9b42c)
+     for (const a of airport.taxi) path(b, a, 0.65, 0.058, 0xffd43c)
+@@ -264,6 +270,7 @@ type Actor = { body: T.Mesh; shadow?: T.Mesh<T.BufferGeometry, T.MeshBasicMateri
+ export class Aerodrome {
+   root = new T.Group()
+   private land = new T.Group()
++  private crew?: Crew
+   private high?: T.Mesh
+   private close?: T.Mesh
+   private detail?: T.Group
+@@ -283,6 +290,7 @@ export class Aerodrome {
+   // Both are depth tested, so a building can still occlude them.
+   private pointTo(g: Game, floor: (x: number, z: number) => number) {
+     this.marker.hide()
++    if (g.air?.apron.watching) return
+     const a = g.air?.focus ? g.air.byId.get(g.air.focus) : undefined
+     if (!g.spotting || !a?.active || !g.eligible(a) || g.sea) return
+     this.marker.point(this.root, g, a.x, a.z, floor(a.x, a.z) + a.lift + a.s * 0.27)
+@@ -349,6 +357,12 @@ export class Aerodrome {
+       if (this.close) this.close.visible = near
+       if (this.detail) this.detail.visible = near
+     }
++    const apron = g.air?.apron
++    if (this.land.visible && apron?.nearby(g.x, g.z, d)) {
++      if (!this.crew) this.land.add((this.crew = new Crew()))
++      this.crew.visible = true
++      this.crew.update(apron, g.streetTime)
++    } else if (this.crew) this.crew.visible = false
+     for (const entry of this.visible.values()) {
+       entry.body.visible = false
+       if (entry.shadow) entry.shadow.visible = false
+@@ -360,8 +374,9 @@ export class Aerodrome {
+       if (!t.active || g.taken.has(t.id)) return
+       const range = Math.hypot(t.x - g.x, t.z - g.z)
+       const flying = t.lift > 68
+-      if (range > Math.max(flying ? 8200 : t.idx === 4 ? 530 : 2100, d * 5) || t.s < d * 0.013) return
+-      const detail = range < Math.max(180, t.s * 10.3) && d < 280
++      const tracked = t === apron?.watching
++      if (!tracked && (range > Math.max(flying ? 8200 : t.idx === 4 ? 530 : 2100, d * 5) || t.s < d * 0.013)) return
++      const detail = tracked || (range < Math.max(180, t.s * 10.3) && d < 280)
+       const geom = airGeo(t.idx, t.livery, t.gear, !detail)
+       let entry = this.visible.get(t.id)
+       if (!entry) {
+@@ -383,6 +398,8 @@ export class Aerodrome {
+       // Once climbing, keep aircraft level relative to the runways.
+       // Terrain below should not lift the flight path.
+       body.position.set(t.x, h * (1 - smooth(1, 79, t.lift)) + t.lift + 0.112, t.z)
++      // Pitch about the main wheels until the gear retracts.
++      if (t.gear && t.pitch) body.position.y += t.s * 0.061 * Math.sin(t.pitch)
+       if (flying && t.k === -9 && t.lift > 180 && d < 1450) {
+         if (!entry.trail) {
+           entry.trail = new JetWake()
+diff --git a/src/aviation.ts b/src/aviation.ts
+index ad16156..941a74f 100644
+--- a/src/aviation.ts
++++ b/src/aviation.ts
+@@ -2,6 +2,7 @@ import { airportAngle, changi, terminalName } from './changi'
+ import { clamp, hash, smooth, type Pt } from './geo'
+ import type { Item } from './items'
+ import airport from './changi.json'
++import { Apron } from './swarm/apron-life/schedule'
+ 
+ export const aircraft = [
+   {
+@@ -184,7 +185,8 @@ function curve(k: Knot[], time: number) {
+ // Evaluate the same curved track behind the jet even after a camera
+ // jump. A short painted wake makes distant aircraft visible over town.
+ export function previousPosition(a: Aircraft, seconds: number) {
+-  const p = curve(a.id.startsWith('air/depart/') ? takeoff : landing, Math.max(0, a.age - seconds))
++  if (a.age < 0) return { x: a.x - 76 * seconds * Math.cos(a.yaw), z: a.z + 76 * seconds * Math.sin(a.yaw), h: a.lift + 3.8 * seconds }
++  const p = curve(a.id.startsWith('air/arrive/') ? landing : takeoff, Math.max(0, a.age - seconds))
+   const [x, z] = changi(p.x, p.z)
+   return { x, z, h: p.h }
+ }
+@@ -277,6 +279,7 @@ const terminalIds = [1, 2, 3, 4].map((n) => 'L' + terminalName(n))
+ export class AirTraffic {
+   focus?: string
+   open = true
++  readonly apron = new Apron(item, 2 * frequency)
+   readonly byId = new Map<string, Aircraft>()
+   readonly parked: Aircraft[] = []
+   readonly moving: Aircraft[] = []
+@@ -319,11 +322,13 @@ export class AirTraffic {
+       })
+       this.moving.push(a)
+     }
++    this.moving.push(...this.apron.flights, this.apron.train)
+     for (const a of [...this.parked, ...this.moving]) this.byId.set(a.id, a)
+     this.update(0, new Set())
+   }
+   update(time: number, taken: Taken) {
+     this.open = !terminalIds.every((id) => taken.has(id))
++    this.apron.update(time, taken, this.open, pattern)
+     // Removing one terminal must not ground every flight at Changi.
+     for (const a of this.parked) a.active = this.open && !taken.has(a.id)
+     for (const { a, dep, offset, cycle } of this.flight) {
+diff --git a/src/hud.ts b/src/hud.ts
+index 629167a..02ba6da 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -152,6 +152,7 @@ export class Hud {
+   lastMessage = 0
+   lastMap = -1
+   private inStrait = false
++  private apronPanel?: (available: boolean) => void
+   lastHint = 0
+   dialog = el('menu') as HTMLDialogElement
+   dist = ''
+@@ -484,6 +485,15 @@ export class Hud {
+     }
+     this.inStrait = g.sea
+     this.lastMap = t
++    const nearby = !!g.air?.open && !g.indoors && !g.won && !g.trial && !this.watching &&
++      g.air.apron.nearby(g.x, g.z, g.d)
++    if (nearby && !this.apronPanel) {
++      this.apronPanel = () => {}
++      void import('./swarm/apron-life/spotter').then(({ spotter }) => {
++        this.apronPanel = spotter(el('hud'), g)
++      })
++    }
++    this.apronPanel?.(nearby)
+     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
+     if (g.cableRide) {
+       const ride = g.cableRide,
+diff --git a/src/view.ts b/src/view.ts
+index 64061d2..496c226 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -1,4 +1,5 @@
+ import { lionCopy } from './merlion'
++import { trackJet } from './swarm/apron-life/crew'
+ import { pocketLandmark } from './landmarks'
+ import { LoadContact } from './load-contact'
+ import { Pile } from './cargo-draw'
+@@ -724,7 +725,9 @@ export class View {
+     this.pile?.update()
+     const cut = !(this.renderer instanceof LiteRenderer)
+     this.map.highway?.prepareLens(g)
+-    this.sightline.update(cam, this.shell.position, g.sea || g.showcase > 0 ? 0 : d)
++    const watching = g.air?.apron.watching
++    if (watching) trackJet(cam, watching)
++    this.sightline.update(cam, this.shell.position, watching || g.sea || g.showcase > 0 ? 0 : d)
+     const { street } = this.map
+     if (street.visible && street.bunting) {
+       street.bunting.lift(50 - hallV, u - 55, this.shell.position.y, d)

@@ -1,0 +1,36 @@
+#apron-life { position: absolute; inset: 0; font-size: 15px }
+#apron-life button { min-height: 44px; padding: 5px 14px; white-space: nowrap }
+#apron-open { position: absolute; right: var(--gap); top: calc(var(--gap) + 64px); background: var(--gold) }
+#apron-open:hover, #apron-life button[aria-pressed=true] { background: #77efc7 }
+#hud:not(.apron-view) :is(#apron-desk,#apron-live),
+#hud.apron-view :is(#apron-open,#radar,#center,#tips,#score,#challenge,#toasts,#finds) { display: none }
+#apron-live, #apron-desk { position: absolute; background: #133448f5; color: white; border-radius: 20px; box-shadow: 0 4px 12px #1234 }
+#apron-live { left: var(--gap); top: var(--gap); padding: 9px 16px; display: grid }
+#apron-live b { color: var(--gold); font: 600 22px Fredoka }
+#apron-live span { font-variant-numeric: tabular-nums }
+#apron-desk { left: 50%; transform: translateX(-50%); bottom: max(34px, env(safe-area-inset-bottom)); padding: 7px }
+#apron-desk div { display: flex; align-items: center; justify-content: center; gap: 4px }
+#apron-desk button { color: var(--navy); box-shadow: none }
+#apron-lenses button:last-child { background: #ffb29b; width: 44px }
+#apron-life button:disabled { opacity: .45; cursor: default }
+#apron-quiz { margin-top: 4px; min-height: 44px }
+#apron-quiz button { background: var(--gold) }
+#apron-quiz span { flex: 1; text-align: center; line-height: 1.1 }
+@media (min-width: 641px) {
+  #apron-desk { display: flex; gap: 16px }
+  #apron-quiz { margin: 0; min-width: 310px }
+}
+@media (max-width: 759px), (max-height: 480px) {
+  #apron-life { font-size: 13px }
+  #apron-life button { padding: 4px 8px }
+  #apron-live { padding: 7px 12px }
+  #apron-live b { font-size: 16px }
+  #apron-desk { padding: 4px }
+  #apron-desk div { gap: 1px }
+}
+@media (max-width: 640px) {
+  #apron-open { top: auto; bottom: 97px }
+}
+@media (max-width: 640px) and (min-height: 436px) {
+  #hud:has(#apron-life:not([hidden])) #tips { bottom: 176px }
+}
