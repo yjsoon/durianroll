@@ -1264,6 +1264,7 @@ export class Hud {
     this.museum = undefined
     let mount = () => {}
     this.dialog.classList.toggle('map-open', which === 'map')
+    this.dialog.classList.toggle('trips-open', which === 'trips')
     if (which === 'trips') this.tripsFrom = this.panel || 'pause'
     if (which === 'walks') this.walksFrom = this.panel || 'pause'
     this.panel = which
@@ -1545,8 +1546,27 @@ export class Hud {
     } else if (which === 'trips') {
       const from = this.tripsFrom
       title = 'Day trips'
+      const stamped = trips.filter((t) => visited(t.id)).length
+      const filter = (id: string, label: string, count: number) =>
+        '<button data-trips="' +
+        id +
+        '" aria-pressed="' +
+        (id === 'all') +
+        '"' +
+        (count ? '' : ' disabled') +
+        '>' +
+        label +
+        ' <b>' +
+        count +
+        '</b></button>'
       body =
-        '<p>Earn a stamp on each outing. Take your time. Your main roll stays saved.</p>' +
+        '<p class="trip-tally">' +
+        (stamped === trips.length ? 'All stamps collected!' : 'Earn a stamp on each trip.') +
+        ' Your main roll stays saved.</p><div class="trip-filters" role="group" aria-label="Show trips">' +
+        filter('all', 'All', trips.length) +
+        filter('new', 'To try', trips.length - stamped) +
+        filter('done', 'Stamped', stamped) +
+        '</div><div class="trip-grid">' +
         trips
           .map(({ id, title, area, caption }) => {
             const done = visited(id)
@@ -1567,7 +1587,22 @@ export class Hud {
             )
           })
           .join('') +
+        '</div>' +
         action('Back', () => this.show(from), 'plain')
+      mount = () => {
+        const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('[data-trips]')
+        const cards = this.dialog.querySelectorAll<HTMLButtonElement>('.trip-card')
+        buttons.forEach((b) => {
+          b.onclick = () => {
+            const value = b.dataset.trips
+            buttons.forEach((item) => item.setAttribute('aria-pressed', String(b === item)))
+            cards.forEach((card) => {
+              card.hidden = value !== 'all' && card.classList.contains('explored') !== (value === 'done')
+            })
+            this.dialog.scrollTop = 0
+          }
+        })
+      }
     } else if (which === 'walks') {
       const from = this.walksFrom
       title = 'Neighbourhood walks'

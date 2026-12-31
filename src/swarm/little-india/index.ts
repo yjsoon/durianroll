@@ -151,7 +151,7 @@ export function mount(view: View, market: Market, hud?: Hud) {
       #tekka small{display:block;color:#ffcf65;font:800 13px/1.4 Nunito,sans-serif}
       #hud:has(#tekka) #toasts{top:auto;bottom:34px;max-width:84vw}
       #hud:has(#tekka):has(#pickup:not([hidden])) #toasts{display:none}
-      @media(max-width:760px){#tekka{top:auto;bottom:calc(26px + env(safe-area-inset-bottom));font-size:16px}#hud:has(#tekka) :is(#toasts,#pickup){display:none}}
+      @media(max-width:760px){#tekka{top:auto;bottom:calc(26px + env(safe-area-inset-bottom));width:max-content;max-width:94%;white-space:normal;font-size:clamp(14px,4.2vw,16px)}#tekka i{flex-shrink:0}#hud:has(#tekka) :is(#toasts,#pickup){display:none}}
     </style><i>↑</i><div><b></b><small></small></div>`
     document.getElementById('hud')!.append(panel)
   }
