@@ -11,6 +11,7 @@ import { Traffic } from './src/traffic'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { Driver } from './src/drive'
+import { aisle } from './src/market'
 import { inventory, readRoll, saves } from './src/saves'
 import { Directions } from './src/directions'
 import { turns } from './src/drive'
@@ -205,7 +206,7 @@ function fullRoll(quick: boolean) {
   const g = setup(),
     route = new Directions()
   g.countdown = true
-  assert.equal(route.read(g)?.name, 'Food stalls')
+  assert.deepEqual(route.read(g), { name: 'Market exit', ...aisle(49.48, 0) })
   Object.assign(g, { onDeck: false, x: -2594, z: 30, d: 5, elapsed: 18 })
   assert.equal(route.read(g)?.name, 'Seng Poh Rd')
   g.elapsed += 5
