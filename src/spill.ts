@@ -6,6 +6,7 @@ import type { Game } from './game'
 
 export const catchBonus = 180
 export const firstLanding = 0.814
+export const floorCue = 1.5
 export function cupDrop(stock: Item[], table: Item, angle: number) {
   // Fit the fall between the bolted stools and tables. Always include
   // the original fixed footprints so loading a save can't reroll the shot.
@@ -47,6 +48,20 @@ export class Delivery {
   lastCatch = -Infinity
   caught?: Item
   up?: Item
+  private lastDrop?: Item
+  landed = -Infinity
+  // The catch bonus expires at the first bounce. The same drink remains
+  // on the floor as an ordinary pickup, even after its toss is retired.
+  dropped(g: Game) {
+    if (
+      this.lastDrop &&
+      g.elapsed >= this.landed &&
+      g.elapsed < this.landed + floorCue &&
+      !g.taken.has(this.lastDrop.id) &&
+      g.indoors
+    )
+      return this.lastDrop
+  }
   glasses = 0
   spray = (_it: Item) => {}
   cast(g: Game, t: Item, nx: number, nz: number, distance: number) {
@@ -96,6 +111,7 @@ export class Delivery {
     }
     this.served = g.elapsed
     this.up = cup
+    this.lastDrop = cup
     this.spray(cup)
     cup.toss = {
       ox: cup.x,
@@ -108,6 +124,7 @@ export class Delivery {
       airborne: true,
       spin: 0,
     }
+    this.landed = cup.toss.start + cup.toss.duration * firstLanding
     this.flying.push(cup)
   }
   saveDrinks() {

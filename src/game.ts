@@ -417,6 +417,9 @@ export class Game {
       }),
     )
   }
+  // Give a held reverse input a clear way back into the aisle. The camera
+  // normally faces away from the rear wall, so the obstruction is off screen.
+  rearSince = Infinity
   constrainHall() {
     let { u, v } = hallLocal(this.x, this.z)
     if (u > 49.48 || this.d >= 9) {
@@ -433,7 +436,10 @@ export class Game {
     // The travelator has 4.76 m between the inside faces of its rails.
     const r = Math.min(2.23, this.d * 0.49)
     const approach = clamp((u - 30) / 5, 0, 1)
-    u = Math.max(-6.84 + r, u)
+    const back = -6.84 + r
+    if (u < back) this.rearSince = Math.min(this.rearSince, this.elapsed)
+    else if (u > back + 0.18) this.rearSince = Infinity
+    u = Math.max(back, u)
     if (u < 45) v = clamp(v, -3.32 + r + (3.32 - 2.381) * approach, 6.62 - r - (6.62 - 2.381) * approach)
     const p = aisle(u, v)
     this.x = p.x

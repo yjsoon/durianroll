@@ -1,4 +1,4 @@
-import { catchBonus, firstLanding } from './spill'
+import { catchBonus, firstLanding, floorCue } from './spill'
 import { holdDelay } from './scramble'
 import { returnBonus } from './second-helping'
 import { neighbourhood, treeName } from './heritage'
@@ -259,6 +259,15 @@ export function notice(g: Game): HitNotice | undefined {
       age: g.elapsed - lastCatch,
       duration: 1.59,
     }
+  const held = g.elapsed - g.rearSince
+  if (held > 0.35 && g.indoors)
+    return {
+      text: 'Back wall · Roll down the aisle',
+      turn: Math.atan2(aisle(6, 0).x - g.x, g.z - aisle(6, 0).z) - g.yaw,
+      age: held - 0.35,
+      duration: 8,
+      kind: 'ready',
+    }
   const cup = g.delivery.up
   if (cup && cup.toss && !g.taken.has(cup.id)) {
     const age = g.elapsed - cup.toss.start
@@ -271,6 +280,17 @@ export function notice(g: Game): HitNotice | undefined {
         age,
         duration,
       }
+  }
+  const dropped = g.delivery.dropped(g)
+  if (dropped) {
+    const landing = dropped.toss ?? dropped
+    return {
+      text: shortName(dropped) + ' landed · Roll over it!',
+      turn: Math.atan2(landing.x - g.x, g.z - landing.z) - g.yaw,
+      kind: 'ready',
+      age: g.elapsed - g.delivery.landed,
+      duration: floorCue,
+    }
   }
   const ledge = g.scramble.ledge
   const hold = g.elapsed - g.scramble.since
@@ -286,7 +306,11 @@ export function notice(g: Game): HitNotice | undefined {
     return { text: hit, kind: 'hit', age: g.elapsed - g.lastHit, duration: 1.35 }
   if (target && g.elapsed - ready < 2.8)
     return {
-      text: shortName(target) + ' · Can take now!',
+      text:
+        shortName(target) +
+        ((target.x - g.x) * Math.sin(g.yaw) - (target.z - g.z) * Math.cos(g.yaw) < 0
+          ? ' · Double back!'
+          : ' · Can take now!'),
       kind: 'ready',
       age: g.elapsed - ready,
       duration: 2.8,

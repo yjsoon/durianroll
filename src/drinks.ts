@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Item } from './items'
 import type { Game } from './game'
-import { firstLanding } from './spill'
+import { firstLanding, floorCue } from './spill'
 import { floorAt } from './actors'
 import { clamp, hash, mulberry, smooth } from './geo'
 
@@ -109,7 +109,16 @@ export class Drinks {
       m = this.drops
     this.ring.visible = false
     m.count = 0
-    if (item) {
+    const dropped = g.delivery.dropped(g)
+    if (dropped) {
+      const end = dropped.toss ?? dropped
+      const f = (age - g.delivery.landed) / floorCue
+      this.ring.visible = true
+      this.ring.position.set(end.x, floorAt(dropped) + 0.012, end.z)
+      this.ring.scale.setScalar((1.24 + 0.16 * Math.sin(4 * Math.PI * f)) * (1 - smooth(0.86, 1, f)))
+      this.ring.material.color.setHex(0xffca29)
+    }
+    if (item && !dropped) {
       const toss = item.toss
       if (!toss || g.taken.has(item.id)) this.focus = undefined
       else {

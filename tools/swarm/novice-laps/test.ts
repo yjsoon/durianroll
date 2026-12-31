@@ -16,10 +16,16 @@ for (const l of laps) {
     assert.deepEqual(stool.map((h) => h.kind), ['hit', 'ready', 'bonus'], tag)
     assert.match(stool[2].text, /\+250/, tag)
   }
-  if (l.id === 'wrong-way') assert(l.stalls.some((s) => s.u < -5), `${tag}: rear wall control did not stall`)
+  if (l.id === 'wrong-way') {
+    assert(l.stalls.some((s) => s.u < -5), tag)
+    const nudges = l.hud.filter((h) => /Back wall/.test(h.text))
+    assert.equal(nudges.length, 1, tag)
+    assert(nudges[0].time > 3 && nudges[0].time < 5, tag)
+  } else assert(!l.hud.some((h) => /Back wall/.test(h.text)), tag)
   if (l.id === 'counter-overshoot') assert(l.openingV[0] < -2, `${tag}: did not approach the counters`)
   if (l.id === 'seats-overshoot') {
     assert(l.openingV[1] > 2 && l.tosses.length, `${tag}: did not reach a table and trigger a toss`)
+    assert(l.hud.some((h) => /landed/.test(h.text)), tag)
     assert(l.tosses.every((t) => ids.includes(t.id)), `${tag}: tossed cup was not recoverable`)
   }
   if (l.id === 'late-ramp-turn') {

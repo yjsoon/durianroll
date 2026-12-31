@@ -131,10 +131,14 @@ assert(cup && !miss.eligible(cup))
 miss.elapsed = 1.32
 miss.delivery.advance(miss)
 assert(!cup.toss && miss.eligible(cup) && !cup.lift && !cup.table)
+assert.equal(miss.delivery.dropped(miss), cup)
+assert.match(notice(miss)!.text, /landed/)
+assert(Number.isFinite(notice(miss)!.turn))
 restore(miss, cup.id)
 miss.x = cup.x
 miss.z = cup.z
 miss.contact(cup)
+assert.equal(miss.delivery.dropped(miss), undefined)
 assert.equal(miss.delivery.glasses, 0)
 assert(miss.taken.has(cup.id) && miss.points < catchBonus)
 console.log(
