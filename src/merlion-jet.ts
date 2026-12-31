@@ -1,4 +1,5 @@
 import type { Game } from './game'
+import { surfaceHeight } from './buoyancy'
 
 // All lengths are metres. The player can swim through the landing point
 // or pass under the arch. Use the same parabola for the water and hit test.
@@ -46,5 +47,6 @@ export function streamEnd(g: Game) {
     g.taken.has('LMerlion')
   )
     return 1
-  return jetHit(g.x, g.z, g.visual, g.roof)
+  const base = g.waterContact ? surfaceHeight(g.visual) - (g.buoyancy?.submerged ?? 0) * g.visual : 0
+  return jetHit(g.x, g.z, g.visual, g.roof + base)
 }

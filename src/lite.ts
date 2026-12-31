@@ -55,6 +55,9 @@ export class LiteRenderer {
   backdrop?: number
   private cleared?: (x: number, z: number) => number
   private streetMask = false
+  private writeDepth = true
+  private eyeY = 0
+  private depthScale = 1
   private streetX = new T.Vector4()
   private streetZ = new T.Vector4()
   pane = new Float32Array(48)
@@ -105,6 +108,7 @@ export class LiteRenderer {
     this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.view)
     this.focal = 0.5 * this.h * camera.projectionMatrix.elements[5]
+    this.eyeY = camera.position.y
     this.near = camera.near
     this.far = camera.far
     const f = scene.fog as T.Fog
@@ -163,6 +167,8 @@ export class LiteRenderer {
           this.draw(o)
           this.clearing = false
         }
+    // Draw the shallow water first and the white crests on top, as in WebGL.
+    transparent.sort((a, b) => a.renderOrder - b.renderOrder)
     for (const obj of transparent) this.draw(obj)
     this.ctx.putImageData(this.image, 0, 0)
   }
@@ -233,6 +239,19 @@ export class LiteRenderer {
     }
     this.cleared = material.userData.cleared
     this.streetMask = !!material.userData.streetMask
+    this.writeDepth = !material.transparent || material.depthWrite
+    // Same reciprocal-depth window as the GPU. Reuse the surface tint on
+    // the player, including the original unbatched meshes in this renderer.
+    const level = material.userData.waterline as T.Vector4 | undefined
+    const diameter = level?.w ?? 0
+    const bias =
+      diameter && level
+        ? Math.min(
+            0.58,
+            (diameter * material.userData.shallow.x) / Math.max(this.eyeY - level.y, diameter * 0.57),
+          )
+        : 0
+    this.depthScale = 1 + bias
     const tex = texture(material.map || undefined),
       toon = !!(material as unknown as T.MeshToonMaterial).isMeshToonMaterial,
       lit = !!material.isMeshLambertMaterial || toon,
@@ -318,7 +337,25 @@ export class LiteRenderer {
         gamma[Math.min(1023, ((C ? C[ci + 1] * cf : 1) * fac * this.tint.g) | 0)] * (1 - mix) + mix * 238
       const blue =
         gamma[Math.min(1023, ((C ? C[ci + 2] * cf : 1) * fac * this.tint.b) | 0)] * (1 - mix) + mix * 246
-      const color = 0xff000000 | (blue << 16) | (green << 8) | r
+      let color = 0xff000000 | (blue << 16) | (green << 8) | r
+      if (diameter && level) {
+        const w = m.elements
+        const y =
+          w[13] +
+          (w[1] * (P[j] + P[k] + P[l]) +
+            w[5] * (P[j + 1] + P[k + 1] + P[l + 1]) +
+            w[9] * (P[j + 2] + P[k + 2] + P[l + 2])) /
+            3
+        const h = (level.y - y) / diameter
+        if (h > 0) {
+          const f = Math.min(0.93, 0.4 + 1.6 * h)
+          color =
+            0xff000000 |
+            (((1 - f) * blue + 189 * f) << 16) |
+            (((1 - f) * green + 177 * f) << 8) |
+            (((1 - f) * r * 0.76 + 39 * f) | 0)
+        } else if (h > -0.013) color = 0xfff4fff2
+      }
       if (az < near || bz < near || cz < near) {
         // Clip in homogeneous space before projecting triangles crossing the eye.
         const points: number[][] = []
@@ -479,7 +516,8 @@ export class LiteRenderer {
           depth[off] = 0
           continue
         }
-        if (iz <= depth[off]) continue
+        const zTest = iz * this.depthScale
+        if (zTest <= depth[off]) continue
         if (iz > this.focusReach && (col - this.focusX) ** 2 + (row - this.focusY) ** 2 < this.focusRadius)
           continue
         if (tex && uv) {
@@ -523,7 +561,7 @@ export class LiteRenderer {
             ((((base >> 8) & 255) * r + ((color >> 8) & 255) * opacity) << 8) |
             ((base & 255) * r + (color & 255) * opacity)
         } else pixels[off] = color
-        depth[off] = iz
+        if (this.writeDepth) depth[off] = zTest
         if (mist < 0 && iz < 1 / this.fogStart) {
           const f = Math.min(1, (1 / iz - this.fogStart) / (this.fogEnd - this.fogStart))
           const fog = f * f * (3 - 2 * f)

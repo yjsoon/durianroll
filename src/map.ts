@@ -633,6 +633,7 @@ export class IslandMap {
       this.terrain.add(m)
     }
     this.groundPaint = new GroundPaint(data.green, data.water)
+    this.strait.wind.use(this.groundPaint.mesh.material as T.Material, true)
     this.terrain.add(this.groundPaint.mesh)
     const sea = this.seaPlane
     sea.geometry.userData.ground = true
@@ -930,6 +931,9 @@ export class IslandMap {
     g.slide.clear()
     g.play.clear()
     g.traction.reset()
+    g.buoyancy?.reset()
+    g.waterContact = false
+    g.waterSpeed = 0
     g.flick.clear()
     g.lastImpact = undefined
     g.lastHit = -10

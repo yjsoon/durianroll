@@ -42,6 +42,8 @@ import { signGeometry, signMaterial } from './signs'
 import { Finale, souvenir } from './finale'
 import { Coast } from './coast'
 import { lotusPools } from './lotus-pools'
+import { surfaceHeight } from './buoyancy'
+import { Waterline } from './waterline'
 import { Wake } from './wake'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
@@ -84,6 +86,7 @@ export class View {
   expression = new Expression(this.shell)
   stickers: T.Object3D[] = []
   private pile?: Pile
+  private waterline = new Waterline()
   shot?: SandsShot
   victory?: Finale
   // Only the closest few pickups need an airborne transition.
@@ -176,10 +179,11 @@ export class View {
     renderer = makeRenderer(),
   ) {
     this.settleFruit()
+    this.waterline.use(this.shell)
     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
     if (renderer instanceof T.WebGLRenderer) {
-      this.pile = new Pile()
+      this.pile = new Pile((sheet) => this.waterline.use(sheet))
       this.shell.add(this.pile.root)
     }
     const r = this.renderer
@@ -374,6 +378,7 @@ export class View {
     landing(obj, this.shell, this.stickers, t, g.yaw, g.vx, g.vz, this.d, duration)
     if (isLiving(t.k)) joinRide(obj, t.id, t.k)
     else this.pile?.add(obj)
+    this.waterline.use(obj)
     this.shell.add(obj)
     this.stickers.push(obj)
     if (restoring) return
@@ -490,12 +495,17 @@ export class View {
     else this.crest += (ground - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)
     if (!this.wake) {
-      this.wake = new Wake(this.map.data, lotusPools)
+      this.wake = new Wake(this.map.data, lotusPools, g.buoyancy)
       this.scene.add(this.wake.root)
     }
-    const wet = this.wake.update(g, terrain)
+    const wet = this.wake.update(g, terrain, d)
+    this.waterline.update(x, terrain + surfaceHeight(d), z, d, wet ? this.wake.immersion : 0, g.streetTime)
     const offset = this.grounding.update(g, d, terrain, wet)
-    this.shell.position.set(x, this.crest + offset + d * ((wet ? 0.537 : 0.511) - this.wake.immersion), z)
+    this.shell.position.set(
+      x,
+      this.crest + offset + (wet ? surfaceHeight(d) : 0) + d * (0.511 - this.wake.immersion),
+      z,
+    )
     this.ride.shape(g, this.shell, d, this.pop, this.camera)
     this.skip.update(g, d, ground + offset, t, wet)
     this.sparks.update(dt, d)

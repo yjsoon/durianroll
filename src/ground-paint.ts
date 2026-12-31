@@ -39,6 +39,7 @@ export class GroundPaint {
       this.cells.push({ start, end: a.i.length, bounds, active: true })
     }
     this.mesh = a.mesh(false)
+    this.mesh.material = (this.mesh.material as T.Material).clone()
     this.mesh.name = 'Park and water outlines'
     this.mesh.geometry.userData.ground = true
     const index = this.mesh.geometry.index!

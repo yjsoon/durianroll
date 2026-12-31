@@ -198,7 +198,7 @@ export class Pile {
   private unlit?: Sheet
   private buffer = new Float32Array(16 * rows)
   private texture = new T.DataTexture(this.buffer, 4, rows, T.RGBAFormat, T.FloatType)
-  constructor() {
+  constructor(private readonly onSheet?: (sheet: T.Mesh) => void) {
     // A sampled data texture only. There is no floating point render
     // target and no need to request EXT_color_buffer_float.
     this.texture.internalFormat = 'RGBA32F'
@@ -246,6 +246,7 @@ export class Pile {
         sheet = new Sheet(unlit ? 46100 : 62000, this.texture, unlit)
         if (unlit) this.unlit = sheet
         else this.planes.push(sheet)
+        this.onSheet?.(sheet.mesh)
         this.root.add(sheet.mesh)
       }
       if (sheet.fits(v, n)) sheet.add(part)

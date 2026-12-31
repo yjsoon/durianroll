@@ -89,10 +89,10 @@ export class Grounding {
     const lift = d * 0.0021
     const shadowY = hall ? 0.077 + 0.027 * relief : g.underBlock ? 0.089 : g.carriage ? 0.052 : 0.086
     const obstruction = g.roof / d
-    m.position.set(x, terrain + arch + Math.max(shadowY, lift), z)
+    m.position.set(x, terrain + arch + (wet ? 0.001 : Math.max(shadowY, lift)), z)
     m.scale.setScalar(d * radius)
     m.material.opacity = wet
-      ? 0.2
+      ? 0.13
       : (0.57 - 0.34 * smooth(0.008, 0.51, obstruction)) * (1 - g.traction.falling * 0.35)
     if (slope || this.wasRamp) {
       const p = m.geometry.getAttribute('position') as T.BufferAttribute

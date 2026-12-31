@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { WindWater } from './wind-water'
 import { mulberry } from './geo'
 import { Art, polygon } from './art'
 import type { HarbourData } from './harbour'
@@ -40,6 +41,7 @@ function glitter() {
   return map
 }
 export class Strait {
+  readonly wind = new WindWater()
   private uv: T.BufferAttribute
   private original: Float32Array
   readonly plane: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
@@ -48,11 +50,13 @@ export class Strait {
       new T.PlaneGeometry(1, 1, 16, 16),
       new T.MeshBasicMaterial({ map: glitter(), depthWrite: false }),
     ))
+    this.wind.use(sea.material, false)
     this.uv = sea.geometry.getAttribute('uv') as T.BufferAttribute
     this.uv.setUsage(T.DynamicDrawUsage)
     this.original = Float32Array.from(this.uv.array)
   }
   update(x: number, z: number, d: number, time: number) {
+    this.wind.update(x, z, d, time)
     const sea = this.plane
     const side = Math.max(6900, d * 69)
     sea.position.set(x, -Math.max(0.26, Math.min(15, d * 0.018)), z)

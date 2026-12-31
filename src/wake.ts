@@ -4,8 +4,10 @@ import { clamp, mulberry } from './geo'
 import type { Item } from './items'
 import { ship, buoy } from './harbour'
 import { streamEnd } from './merlion-jet'
+import { WaterSheet } from './water-sheet'
 import { Foam } from './foam'
 import { Shore } from './water'
+import { Buoyancy, surfaceHeight } from './buoyancy'
 
 const yAxis = new T.Vector3(0, 1, 0)
 const nDrops = 156,
@@ -23,6 +25,7 @@ export class Wake {
   readonly shore: Shore
   readonly root = new T.Group()
   private foam = new Foam()
+  readonly surface = new WaterSheet()
   readonly drops = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), nDrops)
   private water = Array.from({ length: nDrops }, () => ({ ...point(), dx: 0, dz: 0, height: 0, life: 0 }))
   private trail = Array.from({ length: nTrail }, sample)
@@ -44,19 +47,20 @@ export class Wake {
   private wet = false
   private shower = false
   immersion = 0
-  private entered = -100
+  private float: Buoyancy
   private front = sample()
   private turn = 0
 
-  constructor(data: Pick<Overview, 'land' | 'water'>, pools?: number[][]) {
-    this.shore = new Shore(data, pools)
+  constructor(data: Pick<Overview, 'land' | 'water'>, pools?: number[][], sim?: Buoyancy) {
+    this.float = sim ?? new Buoyancy(new Shore(data, pools))
+    this.shore = this.float.shore
     this.root.visible = false
     this.drops.frustumCulled = false
     this.drops.instanceMatrix.setUsage(T.DynamicDrawUsage)
     const shades = [0xfbfefa, 0xb4fcf7, 0x7de8f7, 0xe2fdff].map((v) => new T.Color(v))
     for (let i = 0; i < nDrops; i++) this.drops.setColorAt(i, shades[i % 4])
     this.drops.count = 0
-    this.root.add(this.foam.mesh, this.drops)
+    this.root.add(this.foam.mesh, this.drops, this.surface.mesh)
   }
 
   clear(g: Game) {
@@ -64,8 +68,9 @@ export class Wake {
     g.waterSpeed = 0
     g.lastSplash = g.lastShower = -100
     this.shower = false
+    this.surface.mesh.visible = false
     this.immersion = 0
-    this.entered = -100
+    if (g.buoyancy !== this.float) this.float.reset()
     this.wet = this.root.visible = false
     this.time = this.lastRing = this.stop = -100
     this.lastHit = g.lastHit
@@ -185,10 +190,14 @@ export class Wake {
     }
   }
 
-  private foamLine(t: number, moving: boolean) {
+  private foamLine(t: number, moving: boolean, d: number, y: number) {
     const foam = this.foam,
       life = 1.43
     foam.begin()
+    if (this.wet && this.immersion > 0.06) {
+      const radius = Math.sqrt(Math.max(0, 0.469 ** 2 - (0.511 - this.immersion) ** 2))
+      foam.ring(this.x, y + 0.009 * d, this.z, radius * d, d * 0.037, 0.89, t * 2.6, true)
+    }
     for (const r of this.rings) {
       const f = (t - r.start) / r.life
       if (f < 0 || f >= 1) continue
@@ -265,11 +274,11 @@ export class Wake {
       const { x, y, z, dx, dz, d, speed } = this.front
       const heading = Math.atan2(dz, dx)
       let a = heading - Math.PI * 0.5
-      let r = d * 0.29,
+      let r = d * 0.36,
         rise = y
       for (let i = 0; i < 20; i++) {
         const b = a + Math.PI / 20
-        const nextR = d * (0.29 + 0.021 * Math.sin(t * 10 + i * 0.74))
+        const nextR = d * (0.36 + 0.021 * Math.sin(t * 10 + i * 0.74))
         const width = d * (0.121 + 0.088 * speed)
         const nextRise =
           y + d * (0.081 + speed * 0.05) * Math.cos(b - heading) * (0.82 + 0.18 * Math.cos(b * 5 + t * 8))
@@ -344,7 +353,7 @@ export class Wake {
     }
   }
 
-  update(g: Game, floor: number) {
+  update(g: Game, floor: number, diameter = g.visual) {
     const t = g.streetTime,
       { x, z, visual: d } = g
     if (g.won || g.indoors || g.showcase > 0 || g.carriage) {
@@ -359,30 +368,28 @@ export class Wake {
           Math.max(5, 3 * d + Math.hypot(g.vx, g.vz) * (t - this.time) * 1.5))
     )
       this.clear(g)
-    const wet = this.shore.contact(g)
+    const sim = this.float
+    // Standalone effect previews can advance without the Game loop.
+    // Normal play consumes the physics result. Drawing a paused frame or
+    // growing after a tick must never change the steering force.
+    if (sim !== g.buoyancy || sim.advance !== g.streetTime || sim.advance < 0) sim.update(g)
+    const wet = sim.wet
     const dt = clamp(t - this.time, 0, 0.16)
-    const y = floor + Math.max(0.024, 0.0033 * d)
-    const v = Math.hypot(g.vx, g.vz)
+    const y = floor + surfaceHeight(d)
+    const vx = sim === g.buoyancy ? sim.vx : g.vx,
+      vz = sim === g.buoyancy ? sim.vz : g.vz
+    const v = Math.hypot(vx, vz)
     const top = g.sea ? 3275 : Math.max(1.85, 2.1 * d ** 0.77)
     const speed = wet ? clamp(v / (top * 1.29), 0, 1) : 0
-    const moving = speed > 0.075
+    const moving = wet && speed > 0.075
     g.waterContact = wet
     g.waterSpeed = speed
-    const age = t - this.entered
-    // Sit in the water and heave gently, with one damped dip after a jump.
-    // This is a presentation offset. It cannot vault the collision cylinder.
-    const wave = wet
-      ? 0.135 -
-        speed * 0.036 +
-        0.017 * Math.sin(t * (3.4 + 0.12 * (d < 50 ? 1 : 0))) +
-        (age < 1.4 ? Math.sin(age * 11) * Math.exp(-age * 3.2) * 0.113 : 0)
-      : 0
-    this.immersion += (wave - this.immersion) * (this.time < 0 || !wet ? 1 : 1 - Math.exp(-dt * 23))
+    this.immersion = sim.submerged
+    this.surface.update(sim, g, floor, diameter)
     if (wet !== this.wet) {
       this.pen++
       this.turn = this.carry = 0
       if (wet && this.time >= 0 && speed > 0.09) {
-        this.entered = t
         this.splash(g, x, y, z, d, 0.28 + speed * 0.79)
         this.lastRing = t
       }
@@ -398,8 +405,8 @@ export class Wake {
         this.splash(g, x, y, z, d, Math.max(0.27, g.hitPower))
       if (moving) {
         const f = this.front,
-          dx = g.vx / v,
-          dz = g.vz / v
+          dx = vx / v,
+          dz = vz / v
         if (t - f.start > 0.23 || f.pen !== this.pen) {
           this.pen++
           this.turn = 0
@@ -435,7 +442,7 @@ export class Wake {
     this.wet = wet
     this.root.visible = wet || t < this.stop
     if (this.root.visible) {
-      this.foamLine(t, moving)
+      this.foamLine(t, moving, d, y)
       this.drawDrops(t)
     } else this.drops.count = 0
     return wet

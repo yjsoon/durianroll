@@ -4,6 +4,9 @@ import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
 import { Delivery } from './spill'
 import { Flick } from './flick'
+import { Shore } from './water'
+import { Buoyancy } from './buoyancy'
+import { lotusPools } from './lotus-pools'
 import { Traction } from './traction'
 import { Play, isMatchBall } from './kick'
 import type { Walk } from './walks'
@@ -257,6 +260,7 @@ export class Game {
     return this.objects
   }
   streetTime = 0
+  buoyancy?: Buoyancy
   waterContact = false
   waterSpeed = 0
   lastSplash = -100
@@ -619,6 +623,7 @@ export class Game {
     return this.islands.find((i) => !this.taken.has(i.id))
   }
   configure(data: Overview, sky: Sky[], special: Item[]) {
+    if (data.land.length) this.buoyancy = new Buoyancy(new Shore(data, lotusPools))
     setCbdHeights(sky)
     setMallHeights(sky)
     setFlatHeights(sky)
@@ -1139,7 +1144,10 @@ export class Game {
     if (flick.held || flick.drawing || flick.running || flick.blocked) flick.advance(this, dt, side, forward)
     this.boosting = flick.running || (!flick.drawing && !!(boost && (side || forward || this.cruise)))
     if (side || forward || flick.drawing || flick.running) this.moving = true
-    if (!this.moving) return
+    if (!this.moving) {
+      if (!this.indoors) this.buoyancy?.update(this)
+      return
+    }
     this.elapsed += dt
     this.streak.expire(this.elapsed)
     if (this.countdown && !this.trial && this.elapsed >= rollLimit) {
@@ -1177,9 +1185,15 @@ export class Game {
     const load = this.traction
     const reversing = aimX * this.vx + aimZ * this.vz < -0.1 * speed
     if (flick.running || flick.drawing || this.cruise || reversing) load.momentum = 0
-    const sp = (speed * load.pace(this.indoors, this.sea, boost, input)) / Math.max(1, input)
-    // Coast on release. Reversing direction is a deliberate brake.
-    const response = reversing ? 11.5 : input > 0.08 ? 8 : 8 - 2.26 * load.momentum
+    const immersed = this.buoyancy?.resistance ?? 0
+    const drag = 1 - immersed * (boost ? 0.053 : 0.102)
+    const sp = (speed * drag * load.pace(this.indoors, this.sea, boost, input)) / Math.max(1, input)
+    // Carry through a turn on water. Reversing remains a deliberate brake.
+    const response = reversing
+      ? 11.5
+      : input > 0.08
+        ? 8 - immersed * 2.79
+        : (8 - 2.26 * load.momentum) * (1 - 0.579 * immersed)
     const f = 1 - Math.exp(-dt * response)
     if (this.cruise && this.carriage) drive(this, side, boost, dt)
     else {
@@ -1259,6 +1273,7 @@ export class Game {
     if (dt > 0 && !this.cruise && !flick.running && !flick.drawing) {
       load.run(dt, aimX, aimZ, this.x - oldX, this.z - oldZ, speed)
     }
+    if (!hall || this.buoyancy?.wet) this.buoyancy?.update(this)
     this.traction.sample(
       this.elapsed,
       dt,
