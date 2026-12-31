@@ -293,6 +293,29 @@ function ferry(b: Batch, l: number, w: number, h: number, lod: number) {
   b.box(l * 0.19, 6.91, 0, l * 0.16, 0.33, w * 0.72, cream)
   b.rod([4, 7.22, 0], [3, h, 0], 0.134, white)
   b.box(3.2, h - 0.64, 0, 0.51, 0.26, 2.5, white)
+  if (lod === 0) {
+    // Boarding steps, a gated landing and the large aft cabin windows
+    // are the first things visible when catching up with the fast ferry.
+    b.box(-l * 0.342, 3.35, 0, 0.18, 1.36, w * 0.88, pilot)
+    b.box(-l * 0.343, 2.89, 0, 0.19, 2.06, 1.4, cream)
+    b.box(-l * 0.344, 3.51, 0, 0.2, 1.19, 1.12, blue)
+    b.box(-l * 0.296, 5.85, 0, 0.14, 1.17, w * 0.68, pilot)
+    b.box(-l * 0.453, 2.29, 0, 0.22, 0.46, w * 0.86, dark)
+    for (const x of [-8.6, -5.2]) {
+      b.box(x, 7.58, 0, 2.88, 0.46, 2.17, silver)
+      for (const z of [-0.51, 0.51]) b.drum(x, 7.99, z, 0.47, 0.092, steel, 7)
+    }
+    b.orb(-1, 7.64, 0, 0.64, 0.81, 0.64, cream, 8, 4)
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 4; j++) b.box(-18.6 + j * 1.35, 2.86, side * 4.07, 0.089, 0.97, 0.089, white)
+      b.box(-16.58, 3.81, side * 4.07, 4.17, 0.102, 0.104, white)
+      b.box(-18.6, 3.81, side * 2.69, 0.1, 0.102, 2.77, white)
+      b.box(-18.6, 2.86, side * 1.32, 0.1, 1.04, 0.11, white)
+      b.box(-19.62, 1.77, side * 3.31, 1.36, 0.442, 1.83, dark)
+      b.box(-16.31, 3.03, side * 4.13, 1.4, 0.59, 0.19, signal)
+      b.box(7.3, 7.235, side * 2.88, 0.73, 0.26, 0.45, side < 0 ? redPaint : sea)
+    }
+  }
   for (const s of [-1, 1]) {
     b.box(-l * 0.254, 5.23, s * w * 0.377, 5.9, 0.68, 0.55, signal)
     if (lod === 0) {
@@ -484,7 +507,17 @@ function marker(b: Batch, i: number, lod: number) {
   if (i === 19)
     for (const s of [-1, 1]) b.rod([-0.67, 5.06 + s * 0.68, 0], [0.67, 5.06 - s * 0.68, 0], 0.208, paint)
   if (i === 20) b.orb(0, 5, 0, 0.71, 0.71, 0.71, cream)
-  if (lod === 0) for (let j = 0; j < 5; j++) b.box(0.42, 1.72 + j * 0.391, 0, 0.161, 0.097, 0.591, white)
+  // Rub rail, reflective banding and the lantern's flanged black cap.
+  b.drum(0, 0.33, 0, 1.53, 0.146, dark, 10, 1.5)
+  b.drum(0, 2.94, 0, 0.42, 0.28, i === 18 ? dark : cream, 8, 0.4)
+  b.drum(0, 3.64, 0, 0.62, 0.115, dark, 8)
+  if (lod === 0) {
+    for (let j = 0; j < 5; j++) b.box(0.51, 1.72 + j * 0.391, 0, 0.16, 0.079, 0.62, white)
+    for (const side of [-1, 1]) {
+      b.rod([0.52, 1.52, side * 0.296], [0.46, 3.76, side * 0.296], 0.042, silver)
+      b.box(0, 1.02, side * 0.97, 0.39, 0.13, 0.24, steel)
+    }
+  }
 }
 
 // Distant chart symbols still use the actual model's length and heading.

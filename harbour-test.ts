@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import { Harbour, ship, crane, stack, type PortItem, harbourTypes } from './src/harbour'
+import { Swell } from './src/swell'
 import { Wharves } from './src/strait'
 import { HarbourView } from './src/harbour-view'
 import { portGeometry, portModel } from './src/ships'
@@ -278,3 +279,89 @@ for (const hz of [20, 30, 60]) {
   }
   console.log('Held alongside the fast ferry at sea')
 }
+
+// The wake reaches a mooring after the fruit passes. Measure against
+// identical weather without a wake to separate waves from the response.
+{
+  const it = p.byId.get('hu247')!
+  const original = { ...it }
+  const run = (hz: number, offset: number) => {
+    const g = new Game(),
+      waves = new Swell(),
+      still = new Swell()
+    Object.assign(g, { d: 3, z: it.z + offset, vx: 5, waterContact: true, waterSpeed: 0.91 })
+    let peak = 0,
+      strength = 0,
+      tail = 0
+    for (let n = 0; n <= 3 * hz; n++) {
+      const t = (g.streetTime = n / hz)
+      g.x = it.x + 5 * (t - 0.77)
+      if (t >= 1) g.waterContact = false
+      waves.begin(g, t)
+      waves.pose(it, g, 3)
+      const wet = g.waterContact
+      g.waterContact = false
+      still.begin(g, t)
+      still.pose(it, g, 3)
+      g.waterContact = wet
+      const diff = Math.abs(waves.roll - still.roll)
+      strength = Math.max(strength, waves.surge)
+      peak = Math.max(peak, diff)
+      if (t > 1.1) tail = Math.max(tail, diff)
+      assert(Math.abs(waves.roll) < 0.35 && Math.abs(waves.pitch) < 0.26 && Math.abs(waves.heave) < 0.4)
+    }
+    assert.equal(waves.surge, 0)
+    return { peak, strength, tail }
+  }
+  const near = run(30, 3),
+    far = run(30, 8)
+  assert(near.peak > 0.045 && near.tail > 0.02)
+  assert(near.strength > far.strength && far.strength > 0)
+  assert.equal(run(30, 22).peak, 0)
+  assert(Math.abs(run(60, 3).peak - near.peak) < 0.014)
+  assert(Math.abs(run(20, 3).peak - near.peak) < 0.014)
+  assert.deepEqual(it, original)
+}
+
+// A stationary camera must still show the moored hull and lamp rocking,
+// with no scale change, and immediately remove all three on collection.
+{
+  const g = new Game()
+  const data = read('harbour')
+  g.port = new Harbour(data)
+  const it = g.port.byId.get('hu247')!
+  Object.assign(g, { d: 2, x: it.x, z: it.z + 8, hall: false, onDeck: false })
+  const view = new HarbourView(new T.Scene(), g, data)
+  const cam = new T.PerspectiveCamera(75, 1.7, 0.1, 1024)
+  cam.position.set(it.x, 5, it.z + 14)
+  cam.lookAt(it.x, 1, it.z)
+  const frame = (t: number) => {
+    g.streetTime = t
+    view.update(cam, 460, -0.26, () => 0)
+    const matrices: T.Matrix4[] = []
+    view.root.traverseVisible((m) => {
+      if (!(m instanceof T.InstancedMesh)) return
+      for (let j = 0; j < m.count; j++) {
+        const a = new T.Matrix4()
+        m.getMatrixAt(j, a)
+        if (a.elements[12] === it.x && a.elements[14] === it.z) matrices.push(a)
+      }
+    })
+    return matrices
+  }
+  const before = frame(0)
+  const wash = view.root.getObjectByName('Harbour wash') as T.Mesh
+  assert(wash.visible)
+  const pos = wash.geometry.attributes.position
+  assert.equal(before.length, 3)
+  const after = frame(0.5)
+  assert.equal(pos, wash.geometry.attributes.position)
+  const moving = after.filter((m, i) => !m.equals(before[i]))
+  assert.equal(moving.length, 2)
+  assert(moving[0].equals(moving[1]), 'lens follows the slope of the marker')
+  assert(Math.abs(moving[0].determinant() - 1) < 1e-6)
+  assert.deepEqual(after, frame(0.5))
+  g.taken.add(it.id)
+  assert.equal(frame(0.5).length, 0)
+}
+console.log('Marker sway, delayed wash, lens tracking, fixed hull scale and pickup removal passed')

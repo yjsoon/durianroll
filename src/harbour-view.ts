@@ -7,43 +7,12 @@ import { harbourTypes, buoy, crane, ship, stack, type PortItem } from './harbour
 import { portGeometry } from './ships'
 import type { Game } from './game'
 import type { Sightline } from './sightline'
+import { Swell } from './swell'
 
-function wakeGeometry() {
-  const points: number[] = []
-  const colors: number[] = []
-  const add = (x: number, z: number, color: number) => {
-    points.push(x, 0, z)
-    const c = new T.Color(color)
-    colors.push(c.r, c.g, c.b)
-  }
-  const white = 0xf2ffff,
-    spray = 0x95eae9
-  function streak(x: number, z: number, u: number, v: number, w: number, s: number) {
-    add(x, z, white)
-    add(u, v, spray)
-    add(x, z + s * w, white)
-    add(x, z + s * w, white)
-    add(u, v, spray)
-    add(u, v + s * w * 0.12, spray)
-  }
-  for (const s of [-1, 1]) {
-    streak(0.37, 0.26 * s, -0.48, 0.85 * s, 0.098, s)
-    streak(-0.235, 0.602 * s, -1.53, 1.78 * s, 0.152, s)
-    streak(-0.48, 0.079 * s, -1.29, 0.34 * s, 0.195, s)
-    streak(-0.43, 0.308 * s, -0.98, 0.623 * s, 0.081, s)
-    for (let i = 0; i < 6; i++) {
-      const a = -0.431 - 0.126 * i
-      streak(a, (0.797 + 0.123 * i) * s, a - 0.102, (0.967 + 0.123 * i) * s, 0.057, s)
-    }
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  geo.computeVertexNormals()
-  return geo
-}
+const lanterns = [0xff3526, 0x00e686, 0xfffff8, 0xffd537, 0xfff2b3].map((c) => new T.Color(c))
 const tints = [0xffffff, 0xffe8d2, 0xd1eaff, 0xfaf8e6, 0xffdecb, 0xd0f4ee].map((t) => new T.Color(t))
 const plain = new T.Color(0xffffff)
+const shade = new T.Color(0x235b78)
 class Pool {
   mesh: T.InstancedMesh
   private prefix = 0
@@ -68,7 +37,7 @@ class Pool {
     this.mesh.count = rebuild ? 0 : this.prefix
     this.changed = false
   }
-  put(it: PortItem, x: number, y: number, z: number, tint = plain) {
+  put(it: PortItem, x: number, y: number, z: number, tint = plain, roll = 0, pitch = 0) {
     const m = this.mesh,
       n = m.count++
     // Column-major local +X is the bow. Reuse untouched GPU buffers on a
@@ -79,20 +48,34 @@ class Pool {
       s = Math.sin(it.yaw)
     const colors = m.instanceColor!.array,
       j = 3 * n
-    const e0 = Math.fround(c * x),
-      e2 = Math.fround(-s * x),
-      e5 = Math.fround(y)
-    const e8 = Math.fround(s * z),
-      e10 = Math.fround(c * z),
+    // Yaw stays on the surveyed course. Pitch about local Z, roll
+    // about local X, then apply the hull's three existing scale factors.
+    const cp = pitch ? Math.cos(pitch) : 1,
+      sp = pitch ? Math.sin(pitch) : 0,
+      cr = roll ? Math.cos(roll) : 1,
+      sr = roll ? Math.sin(roll) : 0
+    const e0 = Math.fround(c * cp * x),
+      e1 = Math.fround(sp * x),
+      e2 = Math.fround(-s * cp * x),
+      e4 = Math.fround((s * sr - c * sp * cr) * y),
+      e5 = Math.fround(cp * cr * y),
+      e6 = Math.fround((s * sp * cr + c * sr) * y),
+      e8 = Math.fround((c * sp * sr + s * cr) * z),
+      e9 = Math.fround(-cp * sr * z),
+      e10 = Math.fround((c * cr - s * sp * sr) * z),
       e12 = Math.fround(it.x),
       e13 = Math.fround(this.elevation),
       e14 = Math.fround(it.z)
     if (
       n < this.last &&
       a[i] === e0 &&
+      a[i + 1] === e1 &&
       a[i + 2] === e2 &&
+      a[i + 4] === e4 &&
       a[i + 5] === e5 &&
+      a[i + 6] === e6 &&
       a[i + 8] === e8 &&
+      a[i + 9] === e9 &&
       a[i + 10] === e10 &&
       a[i + 12] === e12 &&
       a[i + 13] === e13 &&
@@ -103,9 +86,13 @@ class Pool {
     )
       return
     a[i] = e0
+    a[i + 1] = e1
     a[i + 2] = e2
+    a[i + 4] = e4
     a[i + 5] = e5
+    a[i + 6] = e6
     a[i + 8] = e8
+    a[i + 9] = e9
     a[i + 10] = e10
     a[i + 12] = e12
     a[i + 13] = e13
@@ -135,7 +122,9 @@ export class HarbourView {
   private sphere = new T.Sphere()
   private wharves: Wharves
   private silhouettes?: Pool
-  private foam?: Pool
+  private swell = new Swell()
+  private lamps?: Pool
+  private lens = new T.Color()
   private marker = new Beacon()
   private capacity: number[] = []
   private cameraAt = new T.Vector3()
@@ -153,7 +142,7 @@ export class HarbourView {
     data: HarbourData,
   ) {
     this.wharves = new Wharves(data)
-    this.root.add(this.wharves.root)
+    this.root.add(this.wharves.root, this.swell.mesh)
     this.root.name = 'Harbour'
     scene.add(this.root)
     for (const it of game.port!.byId.values()) this.capacity[it.idx] = (this.capacity[it.idx] || 0) + 1
@@ -183,7 +172,9 @@ export class HarbourView {
     // Independently phase the port clock for a cable outing. The
     // ferry leaves HarbourFront on player input without a discontinuity
     // for the cabins already visible along the hillside.
-    port.update(g.cableRide?.line.id === 'faber' ? 1626 + g.elapsed : g.streetTime)
+    const clock = g.cableRide?.line.id === 'faber' ? 1626 + g.elapsed : g.streetTime
+    port.update(clock)
+    this.swell.begin(g, clock)
     this.marker.hide()
     const fix = g.portRun?.focus
     if (fix && !g.sea && g.eligible(fix))
@@ -263,7 +254,9 @@ export class HarbourView {
       const fromSea = ferry || float
       const h = fromSea ? Math.max(water, -0.65) : relief(it.x, it.z)
       const p = this.get(it, lod)
-      p.elevation = h + (float ? Math.sin(g.streetTime * 1.78 + it.paint) * 0.144 : 0)
+      const swell = fromSea && (float || ratio < (it.moving ? 6 : 5.4)) ? this.swell : undefined
+      if (swell) swell.pose(it, g, ratio)
+      p.elevation = h + (swell?.heave ?? 0)
       const profile = harbourTypes[it.idx]
       p.put(
         it,
@@ -271,40 +264,50 @@ export class HarbourView {
         it.raised ? 1 : it.height / profile.height,
         it.width / profile.width,
         tints[it.paint % tints.length],
+        swell?.roll,
+        swell?.pitch,
       )
       if (fromSea && ratio < 32) {
         const shadow = (this.silhouettes ??= new Pool(
           this.root,
           new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
           1250,
-          new T.MeshBasicMaterial({ color: 0x235b78, transparent: true, opacity: 0.31, depthWrite: false }),
+          new T.MeshBasicMaterial({ transparent: true, opacity: 0.31, depthWrite: false }),
         ))
-        shadow.elevation = Math.max(water, -0.61) + 0.048
-        shadow.put(it, it.length * 1.08, 1, it.width * (float ? 1.55 : 1.59))
+        shadow.elevation = 0.019
+        shadow.put(it, it.length * 1.08, 1, it.width * (float ? 1.55 : 1.59), shade)
       }
-      if (!it.moving || ratio > 98) return
-      const foam = (this.foam ??= new Pool(
-        this.root,
-        wakeGeometry(),
-        port.underway.length,
-        new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
-      ))
-      foam.elevation = Math.max(water, -0.59) + 0.165
-      foam.put(
-        it,
-        it.length * (1.04 + Math.sin(g.streetTime * 2.23 + it.paint) * 0.067),
-        1,
-        it.width * (1.01 + 0.065 * Math.cos(g.streetTime * 3.3 + it.paint)),
-      )
+      if (float && swell && ratio < 34) {
+        const lamps = (this.lamps ??= new Pool(
+          this.root,
+          new T.CylinderGeometry(0.535, 0.558, 0.44, 8).translate(0, 3.47, 0),
+          this.capacity.slice(16, 21).reduce((a, b) => a + b, 0),
+          new T.MeshBasicMaterial(),
+        ))
+        const flash = Math.max(0, Math.sin(clock * (it.idx === 18 ? 5.8 : 3.4) + it.paint)) ** 4
+        this.lens
+          .copy(lanterns[it.idx - 16])
+          .multiplyScalar(0.42 + flash * 0.73)
+          .lerp(plain, flash * 0.58)
+        lamps.elevation = p.elevation
+        lamps.put(it, 1, 1, 1, this.lens, swell.roll, swell.pitch)
+        swell.buoy(it, 0.042, ratio)
+      } else if (ferry) this.swell.hull(it, Math.max(0.042, Math.min(0.48, d * 0.004)), ratio)
     }
     for (const p of this.pools.values()) p.reset(dirty)
-    this.foam?.reset()
+    this.lamps?.reset()
     this.silhouettes?.reset(dirty)
     if (dirty) {
       this.floats.length = 0
       for (const c of port.cells.values()) {
         if (!close(c.x, c.z, c.r) || !sees(c.x, 34, c.z, c.r + 91 + extra)) continue
-        for (const t of c.items) paint(t)
+        for (const t of c.items) {
+          // Nearby anchored hulls move in the swell, distant ones keep
+          // their static prefix until the camera crosses this padded rim.
+          if (t.k === ship && (t.x - x) ** 2 + (t.z - z) ** 2 + y * y < (5.5 * t.s + margin) ** 2)
+            this.floats.push(t)
+          else paint(t)
+        }
         if (d < 4200 && (x - c.x) ** 2 + (z - c.z) ** 2 + y * y < (c.r + 9900) ** 2)
           for (const t of c.rows) paint(t)
         if (d < 256 && Math.abs(x - c.x) < c.r + 530 && Math.abs(z - c.z) < c.r + 530)
@@ -313,10 +316,11 @@ export class HarbourView {
       for (const p of this.pools.values()) p.retain()
       this.silhouettes?.retain()
     }
-    for (const t of this.floats) paint(t)
     for (const a of port.underway) paint(a.it)
+    for (const t of this.floats) paint(t)
     for (const p of this.pools.values()) p.finish(cut)
-    this.foam?.finish()
+    this.swell.end()
+    this.lamps?.finish(cut)
     this.silhouettes?.finish()
   }
 }
