@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Vite page: /tools/swarm/podium-confetti/gl.html?t=3,5&steady&w=390&h=844. Sets window.result. -->
+<meta charset="utf-8" />
+<title>Bay fireworks in WebGL</title>
+<style>
+  body { margin: 0; background: #000; display: flex; gap: 4px; }
+</style>
+<script type="module">
+  import * as T from 'three'
+  import { burst, fireworks } from '/src/swarm/podium-confetti/index.ts'
+  import { nightBay, rider } from './scene.ts'
+  const q = new URLSearchParams(location.search)
+  const w = +(q.get('w') ?? 960),
+    h = +(q.get('h') ?? 540)
+  const r = new T.WebGLRenderer({ antialias: true })
+  r.setSize(w, h)
+  const root = fireworks(+(q.get('seed') ?? 41))
+  const scene = nightBay(root)
+  const camera = rider(w / h, +(q.get('yaw') ?? 0), +(q.get('d') ?? 170))
+  // Render to a target first, so the picture is a true offscreen render.
+  const target = new T.WebGLRenderTarget(w, h, { samples: 4 })
+  target.texture.colorSpace = T.SRGBColorSpace
+  const bytes = new Uint8Array(w * h * 4)
+  const count = () => {
+    r.render(scene, camera)
+    return [r.info.render.calls, r.info.render.triangles]
+  }
+  root.visible = false
+  const empty = count()
+  root.visible = true
+  const frames = []
+  for (const t of (q.get('t') ?? '3').split(',')) {
+    burst(root, +t, q.has('steady'))
+    const all = count()
+    r.setRenderTarget(target)
+    r.render(scene, camera)
+    r.readRenderTargetPixels(target, 0, 0, w, h, bytes)
+    r.setRenderTarget(null)
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    const image = new ImageData(w, h)
+    for (let y = 0; y < h; y++) image.data.set(bytes.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4)
+    for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255
+    c.getContext('2d').putImageData(image, 0, 0)
+    document.body.append(c)
+    frames.push({ t, calls: all[0] - empty[0], triangles: all[1] - empty[1] })
+  }
+  window.result = { frames, glError: r.getContext().getError() }
+</script>
