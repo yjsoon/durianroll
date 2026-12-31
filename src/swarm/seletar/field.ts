@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { Art, cream, gem, gold, ink, label, pipe, red, teal, white } from '../../art'
+import { Art, cream, gem, gold, ink, pipe, red, teal, white } from '../../art'
 import { Body } from '../../coachwork'
+import { Boards, apron, deck, picnic, terraces } from './oval'
 import { benches, flights, trees } from './trail'
 
 // Nose along +X. Profiles are rings of (station, height, radius) rather
@@ -93,23 +94,19 @@ export function aircraft(i: number) {
 export function field(scene: T.Scene, giant: boolean) {
   const floor = new Body(),
     air = new Body(),
-    park = new Art()
+    park = new Body(),
+    boards = new Boards()
   floor.ground(0x95c968, 0, -0.052, 0, 630, 430)
   floor.ground(0x616b78, 0, -0.035, -34, 370, 13)
   for (let x = -170; x <= 170; x += 10) {
     floor.ground(white, x, -0.018, -34, 5, 0.4)
-    for (const z of [-40, -28]) air.box(gold, x, 0.19, z, 0.32, 0.38, 0.32)
+    for (const z of [-40, -28]) {
+      // Leave the simulated taxi curve on the far side unobstructed.
+      if (z === -40 && x >= -150 && x <= -25) continue
+      air.box(gold, x, 0.19, z, 0.32, 0.38, 0.32)
+    }
   }
-  // Repeated hangars, door shadows, trusses and distant tree line.
-  for (let i = -5; i <= 5; i++) {
-    const x = i * 31,
-      h = 8 + Math.cos(i * 4)
-    air.box(cream, x, h / 2, -87, 29, h, 24).box(0x496478, x, h * 0.42, -74.9, 23, h * 0.84, 0.2)
-    for (const s of [-1, 1])
-      air.box(i % 2 ? teal : 0x38739b, x + s * 7.5, h + 1.1, -87, 15.4, 0.55, 25, 0, -s * 0.14)
-    for (let j = -3; j <= 3; j++) air.box(0x88afbf, x + j * 3.28, h * 0.42, -74.6, 3.1, h * 0.78, 0.23)
-  }
-  air.text((u, v, e = 0) => [u, v, -74.3 + e], white, 'SELETAR', 0, 5.2, 19, 2.4)
+  apron(air, boards)
   air
     .cyl(cream, 23, 8, -71, 4.2, 16)
     .cyl(ink, 23, 16, -71, 8, 1)
@@ -117,6 +114,14 @@ export function field(scene: T.Scene, giant: boolean) {
     .cyl(white, 23, 19.6, -71, 9, 0.6)
     .cyl(red, 23, 22, -71, 0.26, 5)
     .sphere(gold, 23, 24.5, -71, 0.65)
+  // Glazed control cab, shade lip and narrow vertical mullions.
+  for (let j = 0; j < 12; j++) {
+    const t = (j * Math.PI) / 6
+    air.box(ink, 23 + 3.63 * Math.sin(t), 17.9, -71 + 3.63 * Math.cos(t), 0.21, 3.24, 0.21, t)
+  }
+  air.cyl(ink, 23, 19.19, -71, 7.89, 0.21)
+  air.cyl(cream, 23, 20.14, -71, 4.6, 0.54)
+  air.box(0x427b89, 23, 11, -68.88, 0.83, 8.93, 0.17)
   for (let j = -20; j <= 20; j++) {
     const x = j * 4
     air.add(gem, j % 2 ? 0x378267 : 0x609751, x, 1, -62 + Math.sin(j) * 4, 7, 3 + Math.cos(j), 5)
@@ -141,14 +146,14 @@ export function field(scene: T.Scene, giant: boolean) {
     floor.ground(cream, s * 1.25, 0.005, 5, 0.105, 6.1)
     for (let i = 0; i < 3; i++) floor.ground(teal, s * 0.57, 0.009, 3.35 + i * 1.15, 0.57, 0.16, -s * 0.56)
   }
-  const parkSigns = new T.Group()
-  const gates = flights.map(({ x, gate, colour }) => {
+  deck(park, floor, boards)
+  const gates = flights.map(({ x, gate, colour }, i) => {
     const w = giant ? 3.2 : 4.4,
       depth = giant ? 7.6 : 5
     const z = depth / 2 - 3
     floor.ground(white, x, 0.009, z, w, depth).ground(colour, x, 0.012, z, w - 0.18, depth - 0.18)
     floor.text((u, v, e = 0) => [u, 0.027 + e, z - v], white, gate, x, 0, 1.5, 2)
-    label(parkSigns, gate, x - 1.41, 0.51, -3.01, 0.54, 0.54, '#18394a', '#fffbe6')
+    boards.add(i, x - 1.41, 0.51, -3.015, 0.58, 0.58)
     const lit = new Art().ground(0x29e2c0, x, 0.021, z, w - 0.16, depth - 0.16).mesh(false)
     scene.add(lit)
     return lit
@@ -163,17 +168,16 @@ export function field(scene: T.Scene, giant: boolean) {
       const u = x + 3 * Math.cos(j * 2.4),
         v = 16 + 3 * Math.sin(j * 2.4)
       park.add(gem, [0x408953, 0x6bab42, 0x99c744][j % 3], u, 5 + j * 0.26, v, 5, 3.7, 5.1)
-      floor.add(gem, 0x79af56, u, -0.05, v, 4.7, 0.012, 4)
-    }
-  }
-  for (let x = -60; x <= 60; x += 15) {
-    park.box(white, x, 2.3, 33, 12, 4.6, 10)
-    for (const s of [-1, 1]) park.box(0x994937, x, 5.37, 33 + s * 3, 13.2, 0.32, 6.6, 0, 0, s * 0.32)
-    for (let k = -2; k <= 2; k++) {
-      park
-        .box(ink, x + k * 2.45, 2.1, 27.93, 1.55, 2.8, 0.22)
-        .box(0x73c2b0, x + k * 2.45, 2.1, 27.8, 1.27, 2.45, 0.1)
-      park.box(ink, x + k * 2.45, 2.1, 27.7, 0.1, 2.5, 0.1)
+      // Flatten tree shade over the lawn clear of the two paths.
+      floor.face(
+        0x79af56,
+        ...Array.from({ length: 8 }, (_, k): [number, number, number] => [
+          u + 2.16 * Math.cos((k * Math.PI) / 4),
+          -0.041,
+          v - 1.81 * Math.sin((k * Math.PI) / 4),
+        ]),
+      )
+      if (j % 3 === 1) park.tube([x, 3.67, 16], [u, 5.27, v], 0.138, 0x714637)
     }
   }
   const sock = new Art()
@@ -183,7 +187,9 @@ export function field(scene: T.Scene, giant: boolean) {
   windsock.position.set(-26, 5.5, -15)
   air.cyl(white, -26, 2.75, -15, 0.13, 5.5)
   const world = new T.Group()
-  world.add(park.mesh(false), parkSigns)
+  terraces(world, boards, giant)
+  if (!giant) picnic(world, boards)
+  world.add(park.mesh(false), boards.mesh())
   scene.add(world, floor.mesh(false), air.mesh(false), windsock)
   return { gates, windsock, world }
 }
