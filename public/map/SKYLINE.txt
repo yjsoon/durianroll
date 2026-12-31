@@ -1,0 +1,51 @@
+Durian Roll | Buildings above street level
+
+The building outlines, dimensions and bearings come from the game map
+described in CREDITS.txt. Addresses, completion years and storey counts
+use HDB.txt. Shophouse colour schemes and frontages use ROWS.txt. RIDE.txt
+covers the source of the additional wall and roof swatches.
+
+Map © OpenStreetMap contributors, Open Database Licence 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Singapore extract via BBBike, also used for the airport
+https://download.bbbike.org/osm/bbbike/Singapore/Singapore.osm.pbf
+
+Contains information from the Urban Redevelopment Authority Master Plan
+2025 Building layer (G_MP25_BLDG), accessed on 31 December 2026 via
+data.gov.sg and made available under the terms of the Singapore Open
+Data Licence version 1.0.
+https://data.gov.sg/datasets/d_255551acbbce32df735e14d62e067e4f/view
+https://data.gov.sg/open-data-licence
+
+The adapted database is available under ODbL 1.0
+https://github.com/yjsoon/durianroll/raw/main/public/map/roofline.bin
+https://github.com/yjsoon/durianroll/blob/main/public/map/build_roofline.py
+
+Run after the main map build using Python 3, NumPy, osmium and Shapely 2.1+
+python3 public/map/build_roofline.py Singapore.osm.pbf mpbuildings.geojson
+
+SHA-256 of the source snapshots
+Singapore.osm.pbf
+4ee466c2581ff8fb9680593ac2353250ca2c53a45f3daad371699e79ec68fe69
+mpbuildings.geojson
+cab747894fbe2d39ba9e8d5c0dc1616bd0fe04f6b323e37ba231df8010792462
+
+The optional gzip-compressed JSON layer has 15,727 distinct building IDs.
+Each row gives the game index, a flags field and an optional RGB colour.
+Bit meanings are in build_roofline.py and src/roof-data.ts. A match needs
+at least 75% polygon intersection over union. Small rooftop facilities
+instead need more than 70% of their own area on one building.
+
+There are 7,864 OSM roof treatments including 4,375 colours, and 158
+buildings with OSM solar power, roof pool or rooftop pitch matches. URA
+building categories contribute estate, campus and healthcare context
+for 8,630 footprints. A planning category alone cannot establish the
+purpose of a particular unit or the location of an entrance.
+
+These indicators guide the artwork. The artist's colour families,
+windows, place of the block number, roof profiles, lift shafts, water
+tanks, mechanical plant and planted or solar terraces are approximate.
+Some are invented for visual variety. A model can be simplified for
+performance, or be replaced by a dedicated landmark. This layer has no
+effect on street routing, building collision or pickup size.
