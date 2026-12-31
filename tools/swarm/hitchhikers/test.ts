@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import * as T from 'three'
 import { Game } from '../../../src/game'
-import { firstRider, corgi, mynah, macaque, isRider } from '../../../src/neighbours'
+import { sandCrab } from '../../../src/sand-crab'
+import { firstRider, corgi, mynah, macaque, isRider, pigeon, hen, rooster } from '../../../src/neighbours'
 import { animateRiders, joinRide } from '../../../src/riders'
 import { play } from '../../play-route/route'
 
 const g = new Game(), shell = new T.Group()
 const kinds = [firstRider, 9, corgi, mynah, macaque]
-const pieces = kinds.map((k, i) => {
+const pieces = [...kinds, 10, pigeon, hen, rooster, sandCrab].map((k, i) => {
   const p = new T.Group()
   p.add(new T.Mesh())
   joinRide(p, 'walk/seat/' + i, k)
@@ -23,8 +24,9 @@ function sample(time: number) {
 const upright = sample(2)
 shell.rotation.z = Math.PI
 const inverted = sample(2)
-assert(inverted.every((pose, i) => pose !== upright[i]), 'gravity should change all five poses')
+assert(inverted.every((pose, i) => pose !== upright[i]), 'gravity should change every pose')
 for (const [i, pose] of inverted.entries()) {
+  assert.notDeepEqual(pose.attributes.position.array, upright[i].attributes.position.array, 'frozen limbs')
   assert.deepEqual(pose.attributes.color.array, upright[i].attributes.color.array, 'colour flash')
   assert.deepEqual(pose.index!.array, upright[i].index!.array, 'lost faces')
 }

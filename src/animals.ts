@@ -526,7 +526,7 @@ function face(cat: boolean, k: number, motion?: Gait) {
 
 export function animal(k: number, phase?: number, carried = false): T.BufferGeometry {
   if (k === sandCrab) return crabModel(phase, carried)
-  if (k === macaque) return monkey(phase)
+  if (k === macaque) return monkey(phase, carried)
   if (isBird(k)) return bird(k, phase, carried)
   if (k === villageDog || k === corgi) return pet(k, phase, carried)
   const a = new Art(),
