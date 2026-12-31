@@ -282,7 +282,7 @@ async function launch() {
       game.d = view.d = here.d
       game.quick = game.countdown = !outing && params.get('pace') === 'countdown'
       game.yaw = here.yaw
-      await map.jump(here.x, here.z, true)
+      await map.jump(here.x, here.z, true, watching)
       game.onDeck = here.hall
       if (game.afterSchool && !game.afterSchool.bind(game)) game.afterSchool = undefined
       const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)

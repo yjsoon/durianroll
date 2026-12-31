@@ -122,6 +122,8 @@ export class CableRide {
     this.changed = true
   }
   place(g: Game) {
+    // Cable placement bypasses IslandMap.jump, even while waiting to launch.
+    if (this.s === 0) g.squeeze.reset()
     const p = spot(this.line, this.s, this.line.half * this.lane, true)
     g.x = p.x
     g.z = p.z

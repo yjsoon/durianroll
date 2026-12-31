@@ -1,18 +1,25 @@
 // node --import tsx tools/swarm/coat-check/test.ts
-//
-// Runs on this branch as it is and again after `git apply integrate.patch`.
-// Unpatched, a wade must still follow the durian across a jump and through
-// a tower, which keeps the reproduction honest. Patched, the same travel
-// must stop at the first wall, and a wade that stays put must not change.
 import assert from 'node:assert/strict'
-import { polygon } from '../../../src/contact'
-import type { Game } from '../../../src/game'
+import { box, polygon } from '../../../src/contact'
+import { Game } from '../../../src/game'
 import { Ticket, reach } from '../../../src/swarm/coat-check'
-import { Squeeze, holdSeconds, wadePace } from '../../../src/swarm/street-stalls/squeeze'
+import { Squeeze, holdSeconds } from '../../../src/swarm/street-stalls/squeeze'
 import { hz, kimTian, sky } from './world'
+import { settleLanding } from '../../../src/swarm/coat-check/landing'
+import { CableRide, chosenLine } from '../../../src/cable-ride'
+import { registerHooks } from 'node:module'
+import { readLocation } from '../../../src/location'
+import { streetStarts } from '../../../src/street-tour'
 
-const patched = 'reset' in Squeeze.prototype
-console.log(patched ? 'integrate.patch is applied' : 'Unpatched base: expecting the stale wade')
+// As in ui-test.ts, the HUD's CSS is loaded separately in the browser.
+const hooks = registerHooks({
+  resolve(spec, context, next) {
+    if (spec.endsWith('.css')) return { url: 'data:text/javascript,export default {}', shortCircuit: true }
+    return next(spec, context)
+  },
+})
+const { Hud } = await import('../../../src/hud')
+hooks.deregister()
 
 // 1. The ticket alone.
 {
@@ -125,12 +132,8 @@ function pinned() {
   const body = pinned()
   body.land(face - 0.1, 0)
   for (let i = 0; i < hz * 3; i++) body.step(dt, 1, 0)
-  if (patched) {
-    assert(!body.squeeze.wading && body.squeeze.waded < 1)
-    assert(Math.abs(body.x - face) < 1e-6, 'stopped ' + (body.x - face).toFixed(2) + ' m past the wall')
-  } else {
-    assert(body.squeeze.wading && body.x - face > body.speed * wadePace * 2.9, 'the stale wade is gone')
-  }
+  assert(!body.squeeze.wading && body.squeeze.waded < 1)
+  assert(Math.abs(body.x - face) < 1e-6, 'stopped ' + (body.x - face).toFixed(2) + ' m past the wall')
 }
 {
   // Mid-wade, three steps belong to something else. The wade is not resumed
@@ -138,7 +141,7 @@ function pinned() {
   const body = pinned()
   for (let i = 0; i < 3; i++) body.step(dt, 0, 0, false)
   body.step(dt, 1, 0)
-  assert.equal(body.squeeze.wading, !patched)
+  assert(!body.squeeze.wading)
   for (let i = 0; i < hz * holdSeconds + 2; i++) body.step(dt, 1, 0)
   assert(body.squeeze.wading)
 }
@@ -150,13 +153,12 @@ function pinned() {
   assert(!body.squeeze.wading)
   body.land(face + 10, 0)
   body.step(dt, 0, 0)
-  if (patched) assert(Math.abs(body.x - face) < 1e-9)
-  else assert(body.x - face > 9, 'the stale easing is gone')
+  assert(Math.abs(body.x - face) < 1e-9)
 }
-if (patched) {
+{
   // reset() alone, for a hop too short for the ticket to notice.
   const body = pinned()
-  ;(body.squeeze as unknown as { reset(): void }).reset()
+  body.squeeze.reset()
   assert(!body.squeeze.wading)
   body.step(dt, 1, 0)
   assert(!body.squeeze.wading)
@@ -179,11 +181,7 @@ if (patched) {
     assert(checked.squeeze.waded > holdSeconds && Math.hypot(checked.x, checked.z) > 40)
   }
 }
-console.log(
-  patched
-    ? 'Rule: a wade ends with travel, a skipped step or a clock set back, and is otherwise unchanged'
-    : 'Rule: on the base a wade and its easing survive travel and skipped steps',
-)
+console.log('Rule: travel, skipped steps and clock resets end a wade. Continuous motion is unchanged.')
 
 // 3. The cost of the check on every street step.
 {
@@ -205,65 +203,77 @@ console.log(
   console.log('Budget: ' + micros.toFixed(3) + ' µs a step')
 }
 
-// 4. Travel on the real map. Wade in the Kim Tian pocket, jump 90 m to the
-// street south of the 106.5 m tower b57284, face it and hold forward for 3 s.
+// 4. Travel via the map and its public HUD action. Both should arrive
+// with the same contact as a fresh Squeeze, even at an exact coordinate.
 const tower = 57284
+const at = (p: { x: number; z: number }) => p.x.toFixed(2) + ', ' + p.z.toFixed(2)
+const state = (g: Game) => [g.d, g.bank, g.count, g.elapsed, g.taken.size]
+assert.equal(sky[tower][4], 106.5)
+
 async function travel(fresh: boolean) {
   const world = await kimTian()
-  const { game, map } = world
+  const { game: g, map } = world
   assert(await world.pin(), 'Kim Tian no longer pins the durian')
-  await map.jump(-2828, 305, true)
-  const kept = game.squeeze.wading
-  // The control arrives with a Squeeze that has never been anywhere.
-  if (fresh) game.squeeze = new Squeeze()
-  game.yaw = Math.PI
-  const before = game.squeeze.waded
-  // Metres of the durian's radius past the tower's outline, and for how long.
-  let overlap = 0,
-    within = 0
-  for (let i = 0; i < hz * 3; i++) {
-    await world.forward()
-    overlap = game.visual * 0.49 - polygon(game.x, game.z, game.footprints.get(tower)!, 0).distance
-    if (overlap > 0) within += 1 / hz
+  g.wallHold.held = 1
+  const before = state(g)
+  const waded = fresh ? 0 : g.squeeze.waded
+  if (fresh) {
+    await map.jump(-2828, 305, true)
+    g.squeeze = new Squeeze()
+    g.yaw = Math.PI
+  } else {
+    const order: string[] = []
+    // Real Hud.jump, with a small fixture for the button panel and camera.
+    const hud = {
+      g, map, travelling: false, ticker: {}, dialog: {
+        querySelector: () => null, querySelectorAll: () => [],
+      },
+      directions: { reset() { order.push('directions') } },
+      notify: assert.fail,
+      arrive() {
+        assert(!g.squeeze.wading && !g.wallHold.held && !g.moving)
+        order.push('arrive')
+      },
+      close() { order.push('close') },
+    }
+    await Hud.prototype.jump.call(hud as unknown as InstanceType<typeof Hud>, -2828, 305, Math.PI)
+    assert(!hud.travelling)
+    assert.deepEqual(order, ['directions', 'arrive', 'close'])
   }
-  return { x: game.x, z: game.z, d: game.d, kept, overlap, within, waded: game.squeeze.waded - before }
+  assert.deepEqual(state(g), before, 'landing took a pickup or ran the clock')
+  assert.deepEqual([g.x, g.z, g.vx, g.vz, g.yaw], [-2828, 305, 0, 0, Math.PI])
+  assert(Math.abs(g.roof - 17.85) < 0.02, 'lost the supporting row of low roofs')
+  const [cx, cz, , , height, width, depth] = sky[tower]
+  const yaw = g.building(tower).yaw
+  let maxStep = 0, minWall = Infinity, minPolygon = Infinity
+  for (let i = 0; i < hz * 3; i++) {
+    const { x, z } = g
+    await world.forward()
+    const r = g.visual * 0.49
+    minWall = Math.min(minWall, box(g.x, g.z, cx, cz, yaw, width, depth, height).distance - r)
+    minPolygon = Math.min(minPolygon, polygon(g.x, g.z, g.footprints.get(tower)!, height).distance - r)
+    maxStep = Math.max(maxStep, Math.hypot(g.x - x, g.z - z))
+  }
+  assert.equal(g.squeeze.waded, waded, 'old wade resumed at the tower')
+  assert(maxStep < 0.25, 'first-frame climb displacement ' + maxStep)
+  // The game grows after contact, which can add 1 cm to the radius
+  // before the next substep. The actual footprint must always be clear.
+  assert(minWall > -0.02 && minPolygon > 0, 'overlap ' + minWall + ', ' + minPolygon)
+  console.log('Travel to b57284', at(g), 'largest step', maxStep.toFixed(3),
+    'm, minimum clearances (box, polygon)', minWall.toFixed(3), minPolygon.toFixed(3))
+  return { x: g.x, z: g.z, d: g.d, maxStep, minWall, minPolygon }
 }
-const at = (p: { x: number; z: number }) => p.x.toFixed(2) + ', ' + p.z.toFixed(2)
-assert.equal(sky[tower][4], 106.5)
 const control = await travel(true)
-// Low roofs under the landing shove a fresh durian about for its first nine
-// steps, on both builds. After that it rests clear of the tower.
-assert(control.overlap < -3 && control.within < 0.15 && control.waded === 0, at(control))
-assert(Math.abs(control.z - 303.02) < 0.01, at(control))
 const arrived = await travel(false)
-if (patched) {
-  // Cleared by the jump itself, before any step could ask the ticket.
-  assert(!arrived.kept, 'the jump kept the wade')
-  assert(arrived.x === control.x && arrived.z === control.z, at(arrived) + ' is not ' + at(control))
-  assert(arrived.within === control.within && arrived.waded === 0)
-} else {
-  assert(arrived.kept && arrived.waded > 2.99, 'the stale wade is gone')
-  assert(Math.abs(arrived.z - 339.43) < 0.01 && arrived.overlap > 30 && arrived.within > 2.5, at(arrived))
-}
-console.log(
-  'Travel: ends at ' +
-    at(arrived) +
-    ' at ' +
-    arrived.d.toFixed(2) +
-    ' m, ' +
-    Math.abs(arrived.overlap).toFixed(1) +
-    (arrived.overlap > 0 ? ' m into b57284, ' : ' m clear of b57284, ') +
-    arrived.within.toFixed(2) +
-    ' s overlapping it, waded ' +
-    arrived.waded.toFixed(2) +
-    ' s. Fresh Squeeze: ' +
-    at(control),
-)
+assert.deepEqual(arrived, control)
+assert(Math.abs(control.z - 303.02) < 0.01, at(control))
 
-// 5. Without a jump the same wade runs its course on both builds.
+// 5. Continuous movement should still escape the real pocket without
+// releasing the stick. Roof support now prevents incidental first-frame
+// pickups so compare within a small tolerance, not an exact pickup list.
 {
   const world = await kimTian()
-  const { game } = world
+  const { game, map } = world
   assert(await world.pin())
   const from = { x: game.x, z: game.z }
   let wades = 1
@@ -274,10 +284,70 @@ console.log(
   }
   const moved = Math.hypot(game.x - from.x, game.z - from.z)
   assert(wades === 1 && !game.squeeze.wading, wades + ' wades')
-  assert(Math.abs(game.squeeze.waded - 4.44) < 0.006 && Math.abs(moved - 178.4) < 0.06)
-  console.log(
-    'Stays: one wade of ' + game.squeeze.waded.toFixed(2) + ' s, then ' + moved.toFixed(1) + ' m on in 8 s',
-  )
+  assert(Math.abs(game.squeeze.waded - 4.43) < 0.02 && Math.abs(moved - 178.07) < 0.4)
+  console.log('Stays: one wade of', game.squeeze.waded.toFixed(2), 's and', moved.toFixed(1), 'm in 8 s')
+
+  // Even a zero-distance map jump expires the old pocket. Standstill
+  // under the new camera should neither collect the block nor move.
+  game.squeeze = pinned().squeeze
+  const target = [game.x, game.z] as const
+  const was = state(game)
+  await map.jump(...target, true)
+  assert(!game.squeeze.wading)
+  game.step(dt, 0, 0)
+  assert.deepEqual(state(game), was)
+  assert.deepEqual([game.x, game.z], target)
+
+  // This concrete slab on the same tile has 8.788 m to the nearest
+  // wall. A 15 m sphere is completely inside it, a 20 m sphere is not.
+  game.d = 15
+  const before = state(game)
+  await map.jump(-3001, 389, true)
+  const footprint = game.footprints.get(57223)!
+  const shift = Math.hypot(game.x + 3001, game.z - 389)
+  assert(shift > 0 && shift <= 2 * game.d)
+  assert(polygon(game.x, game.z, footprint, 0).distance > game.d * 0.49)
+  assert.deepEqual(state(game), before)
+  game.d = 20
+  await map.jump(-3001, 389, true)
+  assert.deepEqual([game.x, game.z], [-3001, 389])
+  // Never move a target that would need more than the bounded search.
+  game.d = 10
+  await map.jump(-2912, 84, true)
+  assert.deepEqual([game.x, game.z], [-2912, 84])
+  // A removed building no longer contributes walls or roof.
+  game.taken.add('b57223')
+  game.d = 15
+  await map.jump(-3001, 389, true)
+  assert.deepEqual([game.x, game.z], [-3001, 389])
+  // Queenstown's fixed start deliberately uses ground height. Free travel
+  // to the same address uses the local roofs instead.
+  const train = readLocation(new URLSearchParams(streetStarts.train))!
+  game.d = train.d
+  await map.jump(train.x, train.z, true, true)
+  assert.deepEqual([game.x, game.z, game.roof], [train.x, train.z, 0])
+  settleLanding(game)
+  assert.deepEqual([game.x, game.z], [train.x, train.z])
+  assert(game.roof > 10 && game.roof < 11)
+  console.log('Same place, buried, partial, bounded, removed and replay placements passed')
 }
+
+// 6. Cable rides normally get new Game instances. Cover a stronger
+// in-place transition too: even before the ride clock starts, a wade
+// cannot follow a player onto the wire.
+for (const id of ['faber', 'sentosa']) {
+  const g = new Game()
+  g.squeeze = pinned().squeeze
+  const ride = (g.cableRide = new CableRide(chosenLine(id)!))
+  Object.assign(g, ride.start)
+  ride.place(g)
+  assert(!g.squeeze.wading)
+  g.step(dt, 0, 0)
+  assert.equal(g.elapsed, 0)
+  const before = g.squeeze.waded
+  for (let tick = 0; tick < hz; tick++) g.step(dt, 0, 1)
+  assert(ride.s > 0 && g.roof > 0 && g.squeeze.waded === before)
+}
+console.log('Both cable departures passed')
 console.log('coat-check passed')
 process.exit(0)

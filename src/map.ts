@@ -1,3 +1,4 @@
+import { settleLanding } from './swarm/coat-check/landing'
 import { FloatRipples } from './float-ripples'
 import { Flyer } from './flyer'
 import { MerlionPark } from './merlion'
@@ -972,7 +973,9 @@ export class IslandMap {
     })
     await Promise.allSettled(Array.from(keys, (key) => this.request(key)))
   }
-  async jump(x: number, z: number, exact = false) {
+  // Scripted replays have a calibrated starting height and position. Map
+  // visits, including jumps after a player takes over, use physical support.
+  async jump(x: number, z: number, exact = false, fixedStart = false) {
     const g = this.game
     const home = x === start.x && z === start.z
     const landing = !exact && g.d < 10 ? arrival(x, z) : undefined
@@ -1008,6 +1011,8 @@ export class IslandMap {
     g.slide.clear()
     g.play.clear()
     g.traction.reset()
+    g.squeeze.reset()
+    g.wallHold.begin()
     g.buoyancy?.reset()
     g.waterContact = false
     g.waterSpeed = 0
@@ -1023,6 +1028,7 @@ export class IslandMap {
     g.vx = g.vz = 0
     g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
+    if (!fixedStart) settleLanding(g)
     joinRoad(g)
     this.dirty = true
     this.next = 0

@@ -224,6 +224,7 @@
     "test-landing": "node --import tsx tools/swarm/landing/test.ts",
     "test-beacon-decks": "node --import tsx tools/swarm/beacon-decks/test.ts",
     "test-light-load": "node --import tsx tools/swarm/light-load/test.ts --integrated",
+    "test-coat-check": "node --import tsx tools/swarm/coat-check/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

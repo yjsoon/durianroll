@@ -46,7 +46,7 @@ const start = readLocation(new URLSearchParams('at=1.2982038,103.8031658&heading
 const timetable = new MRT([])
 for (const hz of [20, 30, 60] as const) {
   const chase = await play({
-    hz, seconds: 7, start, size: hz === 20 ? [360, 640] : [960, 540],
+    hz, seconds: 7, start, fixedStart: true, size: hz === 20 ? [360, 640] : [960, 540],
     controls({ game, view, frame }) {
       if (frame === 4.5 * hz || frame === 6.8 * hz) {
         timetable.update(game.streetTime)

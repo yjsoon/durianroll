@@ -8,6 +8,7 @@
 // Squeeze spots that cycle and hands the step back to the stick: the durian
 // wades slowly through whatever pinned it until the walls stop pushing back.
 import type { Game } from '../../game'
+import { Ticket } from '../coat-check'
 
 // Pinned for this long before the walls give. A single odd step can't start it.
 export const holdSeconds = 0.2
@@ -33,7 +34,19 @@ export class Squeeze {
   private held = 0
   private clear = 0
   private easing = false
+  private ticket = new Ticket()
 
+  // Travel and anything else that puts the durian down somewhere new. The
+  // walls there never pinned it.
+  reset() {
+    this.stamp = NaN
+    this.count = 0
+    this.endWade()
+  }
+  private endWade() {
+    this.wading = this.easing = false
+    this.held = this.clear = 0
+  }
   // One solid push-out in the current step. Climbable, soft and moving
   // contacts never arrive here.
   push(now: number, nx: number, nz: number) {
@@ -62,6 +75,14 @@ export class Squeeze {
   // Call once per step after the walls have pushed. `wishX` and `wishZ` are
   // the velocity the stick asks for. Returns true while it owns the step.
   settle(game: Game, oldX: number, oldZ: number, dt: number, wishX: number, wishZ: number) {
+    // A missed step invalidates the previous wade, but the normals just
+    // gathered at this position still count towards a new one.
+    if (this.ticket.lapsed(game, oldX, oldZ, dt)) this.endWade()
+    const owns = this.decide(game, oldX, oldZ, dt, wishX, wishZ)
+    this.ticket.stamp(game)
+    return owns
+  }
+  private decide(game: Game, oldX: number, oldZ: number, dt: number, wishX: number, wishZ: number) {
     if (game.elapsed !== this.stamp) this.count = 0
     const pinned = this.count > 2 && this.surrounded()
     if (!this.wading) {

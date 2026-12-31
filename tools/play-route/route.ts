@@ -26,6 +26,8 @@ export type World = { game: Game; map: IslandMap; view: View }
 export type Frame = World & { frame: number; time: number; dt: number }
 export type Route = {
   start: WalkName | Entry
+  /** Match main.ts Watch mode for starts calibrated against the original ground plane. */
+  fixedStart?: boolean
   hz: 20 | 30 | 60
   seconds: number
   controls: (frame: Frame) => Controls
@@ -145,7 +147,7 @@ export async function play(route: Route) {
   if (!overview.chunks.includes(key)) throw new Error('Start outside the map')
   game.d = view.d = entry.d
   game.yaw = entry.yaw
-  await map.jump(entry.x, entry.z, true)
+  await map.jump(entry.x, entry.z, true, route.fixedStart)
   game.onDeck = !!entry.hall
   clearViewpoint(game)
   map.dirty = true

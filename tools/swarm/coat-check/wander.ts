@@ -1,6 +1,6 @@
 // Does the ticket ever lapse in play that goes nowhere but along the street?
 // Seeded wandering from both tower pockets and five districts at three sizes.
-// Needs integrate.patch. One JSON line per run.
+// One JSON line per run.
 //
 //   node --import tsx tools/swarm/coat-check/wander.ts
 import { spots, type Game } from '../../../src/game'
