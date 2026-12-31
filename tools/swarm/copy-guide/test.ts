@@ -1,43 +1,79 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { registerHooks } from 'node:module'
-import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseHTML } from 'linkedom'
+import { Group, PerspectiveCamera } from 'three'
+import type { View } from '../../../src/view'
 import { lap, profiles } from '../novice-laps/laps'
-import type { Game as Roll } from '../../../src/game'
+import { Game } from '../../../src/game'
+import { aisle, deck, hallLocal } from '../../../src/market'
+import { Directions } from '../../../src/directions'
+import { objective } from '../../../src/guide'
 
-const baseline = process.argv.includes('--baseline')
-const root = resolve(import.meta.dirname, '../../..')
-const backup = resolve(root, '.amp/in/orb-backup')
-mkdirSync(backup, { recursive: true })
-const isolated = baseline ? root : mkdtempSync(`${backup}/copy-guide-`)
-if (!baseline) {
-  cpSync(`${root}/src`, `${isolated}/src`, { recursive: true })
-  execFileSync('git', ['apply', resolve(import.meta.dirname, 'integrate.patch')], {
-    cwd: isolated,
-    env: { ...process.env, GIT_CEILING_DIRECTORIES: backup },
-  })
-}
-registerHooks({
+// Exercise the game's actual integrated HUD. Ignore stylesheet imports only
+// while loading the module tree in Node; this is a DOM test, not layout QA.
+const styles = registerHooks({
   resolve(spec, context, next) {
     return spec.endsWith('.css') ? { url: 'data:text/javascript,export {}', shortCircuit: true } : next(spec, context)
   },
 })
-const load = (name: string) => import(pathToFileURL(`${isolated}/src/${name}.ts`).href)
-const { Game } = await load('game') as typeof import('../../../src/game')
-const { Hud, setup, el } = await load('hud') as typeof import('../../../src/hud')
-const { aisle, hallLocal } = await load('market') as typeof import('../../../src/market')
-const { Directions } = await load('directions') as typeof import('../../../src/directions')
-const { objective } = await load('guide') as typeof import('../../../src/guide')
+const { Hud, setup, el } = await import('../../../src/hud').finally(() => styles.deregister())
 
-function hudFor(g: Roll) {
+function hudFor(g: Game) {
   const { window, document } = parseHTML('<div id="root"></div>')
-  Object.assign(globalThis, { window, document, location: { search: '?radar=off' } })
+  Object.assign(globalThis, { window, document, location: { search: '?radar=off' }, innerWidth: 1024, innerHeight: 576 })
   setup()
   const noOp = () => {}
-  return new Hud(g, undefined!, noOp, noOp, {}, false, noOp, noOp, undefined!)
+  const camera = new PerspectiveCamera(64, 16 / 9, 0.03, 1000)
+  const shell = new Group()
+  shell.scale.setScalar(g.d)
+  shell.position.set(g.x, deck + g.d / 2, g.z)
+  const pose = aisle(-1, 0)
+  camera.position.set(pose.x, deck + 0.74, pose.z)
+  camera.lookAt(shell.position)
+  camera.updateMatrixWorld()
+  return new Hud(g, undefined!, noOp, noOp, {}, false, noOp, noOp, { camera, shell } as View)
+}
+
+// A normal Countdown opens the meal before the first HUD update. The
+// tissue marker owns the direction until the aisle opens up, and the
+// ordinary exit cue must resume without hiding the pickup limit.
+{
+  const g = new Game()
+  g.countdown = g.quick = true
+  g.meal.open(g)
+  const hud = hudFor(g)
+  hud.update(0.1)
+  const target = g.meal.target(g)
+  assert(target && target.k === 1 && g.eligible(target))
+  assert.equal(hud.directions.goal?.id, target.id)
+  assert(!el('chope').hidden && el('tips').hidden && el('target').hidden)
+  assert.match(el('chope').textContent!, /Chope with tissues/)
+  assert(!el('guideLimit').hidden && !el('guideNext').hidden)
+  assert.equal(el('size').textContent, '60 cm')
+  assert.equal(el('guideLimit').textContent, 'Pick up to 15 cm')
+  assert.equal(el('guideNext').textContent, 'Next 1 m')
+  assert.equal(Math.round(parseFloat(el('progress').style.width)), 31)
+  hud.showRoute = false
+  hud.update(0.2)
+  assert(el('chope').hidden && el('target').hidden)
+  assert.equal(hud.directions.goal, undefined)
+  hud.showRoute = true
+  Object.assign(g, { ...aisle(21, 0), d: 2, elapsed: 4 })
+  hud.update(0.3)
+  assert(el('chope').hidden && !el('target').hidden)
+  assert.deepEqual(hud.directions.goal, { name: 'Market exit', ...aisle(49.48, 0) })
+  assert.match(el('target').textContent!, /Market exit/)
+  assert.equal(el('guideLimit').textContent, 'Pick up to 50 cm')
+  assert.equal(el('guideNext').textContent, 'Next 4 m')
+  g.outing = true
+  hud.update(0.4)
+  assert(el('guideLimit').hidden && el('guideNext').hidden)
+  g.outing = false
+  hud.update(0.5)
+  assert(!el('guideLimit').hidden && !el('guideNext').hidden)
+  hud.watching = true
+  hud.update(0.6)
+  assert(el('guideLimit').hidden && el('guideNext').hidden)
 }
 
 const round = (x: number) => +x.toFixed(3)
@@ -79,7 +115,7 @@ for (const id of ['straight', 'second-helping', 'seats-overshoot']) {
       names.add(goal.name)
       if (last && (last.x !== goal.x || last.z !== goal.z))
         jumps.push({ at: round(now), from: round(Math.hypot(last.x - g.x, last.z - g.z)), to: round(Math.hypot(goal.x - g.x, goal.z - g.z)) })
-      if (!baseline) assert.deepEqual(goal, { name: 'Market exit', ...aisle(49.48, 0) })
+      assert.deepEqual(goal, { name: 'Market exit', ...aisle(49.48, 0) })
       last = goal
     }
   }
@@ -89,7 +125,6 @@ for (const id of ['straight', 'second-helping', 'seats-overshoot']) {
   assert.deepEqual(picked, original.pickups.map((p) => p.id), `${id} pickup history`)
   const cues = windows.filter((w) => /fits at|Catch the|landed|Double back|\+250/.test(w.text))
   console.log(id, [...names], jumps, cues.map((w) => `${round(w.start)}–${round(w.end)}: ${w.text}`))
-  if (baseline) continue
   assert.deepEqual([...names], ['Market exit'])
   assert.deepEqual(jumps, [])
   const [size, ...extra] = cues.filter((w) => /fits at/.test(w.text))
@@ -109,7 +144,7 @@ for (const id of ['straight', 'second-helping', 'seats-overshoot']) {
   }
 }
 
-if (!baseline) {
+{
   const g = new Game()
   const exit = { name: 'Market exit', ...aisle(49.48, 0) }
   Object.assign(g, { ...aisle(31, 1.2), d: 2.45, elapsed: 5.1 })

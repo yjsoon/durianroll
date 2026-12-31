@@ -1577,12 +1577,15 @@ button.row span {
   color: #fff5e8;
   background: #8c371ff2;
 }
-#impact.hit {
+#impact:is(.hit, .size) {
   background: #652615;
   color: #fffbea;
   font-size: 16px;
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+#impact.size {
+  font-size: 17px;
 }
 #impact.bonus {
   color: #163649;
@@ -1769,6 +1772,9 @@ button.geocard {
 @media (max-width: 640px), (max-height: 510px) {
   #impact.hit {
     font-size: 14px;
+  }
+  #impact.size {
+    font-size: 15px;
   }
 }
 @media (max-width: 400px) and (min-height: 511px) {

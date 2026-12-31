@@ -1,7 +1,8 @@
 import { parkFlat } from './park-art'
 import { representative, skylinePin, trophy } from './swarm/cargo-tumble/trophies'
+import { animalCarrySize } from './swarm/rider-size/scale'
 import { keruing, petai, rhododendron, taro } from './forest-art'
-import { isLiving, isRider } from './neighbours'
+import { isAnimal, isLiving, isRider } from './neighbours'
 import { dabao, firstKueh } from './kueh'
 import * as T from 'three'
 import { gold, cream, white, ink, Art } from './art'
@@ -301,6 +302,11 @@ export function positionCargo(list: T.Object3D[], d: number, winning: boolean, g
     // the little loads and rebounds, even with a sparse first layer.
     const small = it.k >= 0 && it.s < 0.4
     o.position.copy(a.seat).multiplyScalar(1 + (small ? Math.min(0.055, spring) : spring))
+    // Keep the saved scale as the seat reservation, separate from the drawn scale.
+    if (isAnimal(it.k)) {
+      o.scale.setScalar(animalCarrySize(it.s, d))
+      continue
+    }
     const base =
       it.k === -3
         ? 0.271
@@ -320,7 +326,7 @@ export function positionCargo(list: T.Object3D[], d: number, winning: boolean, g
                       ? isSite(it)
                         ? 0.211
                         : 0.191
-                      : isLiving(it.k)
+                      : isRider(it.k)
                         ? 0.214
                         : favorite.has(it.k)
                           ? 0.211

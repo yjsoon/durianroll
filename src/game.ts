@@ -24,6 +24,7 @@ import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
 import { flyerHeadroom, flyerLift, flyerPool } from './flyer-plan'
 import { aboveWater, walkways, type Street } from './bay-paths'
+import { linkBay } from './swarm/city-gaps'
 import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
 import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
@@ -335,7 +336,8 @@ export class Game {
       return
     }
     if (this.d >= 150) {
-      this.items = []
+      // Surveyed linkway roofs outlast the street list until they are too small to see.
+      this.items = this.pavements.gaps.around(this.x, this.z, this.d)
       return
     }
     const { x, z, d } = this
@@ -1330,9 +1332,10 @@ export class Game {
       this.wallHold.aim(aimX, aimZ, input)
     if (!hall && !highway && this.d >= 6.23 && this.d <= 22) this.queues.touch(this)
     const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
-    if (d < 150)
+    if (d < 150 || this.items.length)
       for (const t of this.items) {
         if (
+          (d >= 150 && !linkBay(t)) ||
           !!t.indoor !== hall ||
           (t.k === -4 && !canTake(this.d, t.s)) ||
           Math.abs(t.x - this.x) > t.r * 1.6 + extent ||

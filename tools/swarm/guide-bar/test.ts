@@ -1,22 +1,16 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseHTML } from 'linkedom'
-import { progress as originalProgress } from '../../../src/guide'
+import { canTake, requirement } from '../../../src/game'
+import { nextStage, progress, stages } from '../../../src/guide'
+import { sizeGuide, sizeGuideMarkup } from '../../../src/swarm/guide-bar'
 
-const root = fileURLToPath(new URL('../../../', import.meta.url))
-const scratch = join(root, '.amp/in/orb-backup')
-mkdirSync(scratch, { recursive: true })
-const work = mkdtempSync(join(scratch, 'guide-bar-test-'))
-try {
-  cpSync(join(root, 'src'), join(work, 'src'), { recursive: true })
-  execFileSync('git', ['apply', fileURLToPath(new URL('integrate.patch', import.meta.url))], {
-    cwd: work, env: { ...process.env, GIT_CEILING_DIRECTORIES: scratch },
-  })
-  const { nextStage, progress, stages } = await import(pathToFileURL(join(work, 'src/guide.ts')).href)
-  const { sizeGuide, sizeGuideMarkup } = await import(pathToFileURL(join(work, 'src/swarm/guide-bar/index.ts')).href)
+// A separate reference protects both the original stage list and the
+// fraction shown on either side of every reset.
+const milestones = [
+  0.42, 1, 2, 4, 8, 16, 35, 48, 100, 250, 500, 1000, 1600, 4000, 10000, 20000, 38560, 51176, 203024, 210000,
+]
+assert.deepEqual(stages, milestones)
+function test() {
   const { document } = parseHTML('<main>' + sizeGuideMarkup + '</main>')
   const get = (id: string) => document.getElementById(id)!
   const size = get('size'), bar = get('progress'), limit = get('guideLimit'), goal = get('guideNext')
@@ -47,8 +41,24 @@ try {
     assert.equal(goal.textContent, `Next ${next} m`)
     assert.equal(limit.textContent, `Pick up to ${cap}`)
   }
-  for (const stage of stages) {
-    for (const d of [stage - 0.001, stage, stage + 0.023]) assert.equal(progress(d), originalProgress(d))
+  for (const stage of milestones) {
+    for (const d of [stage - 0.001, stage, stage + 0.023]) {
+      const i = milestones.findIndex(s => s > d)
+      const expected = i < 1 ? 1 : (d - milestones[i - 1]) / (milestones[i] - milestones[i - 1])
+      assert.equal(progress(d), expected)
+      assert.equal(nextStage(d), milestones[i])
+      update(d)
+      assert.equal(bar.style.width, 100 * expected + '%')
+      if (i < 0) {
+        assert.ok(goal.hidden && limit.hidden)
+      } else {
+        assert.equal(goal.textContent, 'Next ' + requirement(milestones[i]))
+        const [, n, unit] = /^Pick up to ([\d.]+) (cm|m|km)$/.exec(limit.textContent!)!
+        const size = Number(n) * (unit === 'cm' ? 0.01 : unit === 'km' ? 1000 : 1)
+        assert(canTake(d, size), `${limit.textContent} at ${d} m`)
+        assert(!canTake(d, size + (d < 40 ? 0.01 : 1)), 'largest safe displayed unit')
+      }
+    }
   }
   assert.equal(nextStage(210000), undefined)
 
@@ -65,6 +75,5 @@ try {
     assert.equal(node, textNodes[i], 'updates keep the original text nodes')
   })
   console.log('Guide bar: 31% at launch, four labelled resets, conservative pickup cap, ride fallback and stable nodes.')
-} finally {
-  rmSync(work, { recursive: true, force: true })
 }
+test()

@@ -55,12 +55,10 @@ The roof is the existing stylised model, narrower and lower than a real linkway.
 
 ```sh
 npm ci
-node --import tsx tools/swarm/city-gaps/test.ts          # pack and index only
-git apply tools/swarm/city-gaps/integrate.patch
-node --import tsx tools/swarm/city-gaps/test.ts          # everything, about a minute
+npm run test-city-gaps
 ```
 
-The test reads only repository files. With the patch applied it checks:
+The linkway roofs are included in the game. The test works offline and checks the following.
 
 * `bays.json` is byte for byte what `build.ts` makes, and every decoded bay lies within 30 cm of a proposed bay on a surveyed outline, passes the clearance rules again at its rounded position, and has a unique ID and no neighbour within 3.3 m;
 * a real `Game` holding forward across a row is neither bumped nor offered a bay at 1.6, 3, 5.3, 19.2 and 62.5 m, takes the row without a bump at 63, 100, 149, 151, 200 and 239 m, and is offered nothing at 241 m;

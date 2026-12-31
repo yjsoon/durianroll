@@ -2,6 +2,7 @@ import { addNeighbours } from './habitats'
 import { lunchRush } from './swarm/lunch-rush'
 import { walkingSigns } from './swarm/sign-trail'
 import { snackTrails } from './swarm/snack-trails'
+import { CityGaps } from './swarm/city-gaps'
 import { Forest } from './forest'
 import { FootpathFinds } from './crumbs'
 import { flyerItems } from './flyer-plan'
@@ -29,6 +30,7 @@ export class Pavements {
   readonly forest = new Forest()
   readonly crumbs = new FootpathFinds()
   readonly junctions = new Junctions()
+  readonly gaps = new CityGaps()
   tiles = new Map<string, Map<number, Bucket>>()
   private mapped = new Set<string>()
   private exit?: Generator<void>
@@ -195,7 +197,7 @@ export class Pavements {
     return !(this.exit ??= this.prepareExit()).next().done
   }
   around(x: number, z: number, d: number) {
-    const items = this.crumbs.around(x, z, d)
+    const items = this.gaps.around(x, z, d, this.crumbs.around(x, z, d))
     if (d >= 63) return items
     const r = Math.max(114, Math.min(d * 5 + 40, 210))
     for (let i = Math.floor((x - r - 17) / cellSize); i <= Math.floor((x + r + 17) / cellSize); i++)

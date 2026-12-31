@@ -1,5 +1,6 @@
 import { turns } from './drive'
-import { aisle, hallLocal, local, world } from './market'
+import { local, world } from './market'
+import { marketExit } from './swarm/copy-guide'
 import type { GoalPoint } from './guide'
 import type { Game } from './game'
 
@@ -119,10 +120,7 @@ export class Directions {
     }
     if (g.indoors) {
       this.at = 0
-      const { u } = hallLocal(g.x, g.z)
-      const exit = u < 22 ? 23 : u < 32 ? 34 : 51
-      this.next = exit < 51 ? aisleGoal(exit === 23 ? 34 : 51) : undefined
-      return (this.goal = { ...aisle(exit, 0), name: exit === 23 ? 'Food stalls' : 'Market exit' })
+      return (this.goal = marketExit)
     }
     if (g.d < 4.08) {
       const p = local(g.x, g.z)
@@ -217,7 +215,4 @@ export class Directions {
     p.stroke()
     p.restore()
   }
-}
-function aisleGoal(u: number) {
-  return { ...aisle(u, 0), name: 'Market exit' }
 }

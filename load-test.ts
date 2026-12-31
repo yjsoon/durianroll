@@ -12,8 +12,9 @@ import { Ride } from './src/roll-feel'
 import { Grounding } from './src/grounding'
 import { joinRide, animateRiders, riderPose } from './src/riders'
 import { sandCrab } from './src/sand-crab'
-import { isLiving, firstRider, macaque } from './src/neighbours'
+import { isAnimal, isLiving, firstRider, macaque } from './src/neighbours'
 import { LoadContact } from './src/load-contact'
+import { animalCarrySize } from './src/swarm/rider-size/scale'
 
 Object.assign(globalThis, { document: { createElement: () => createCanvas(16, 16) } })
 const shell = durian(),
@@ -123,7 +124,16 @@ function roll(d: number, kinds: number[], hall: boolean) {
     })
     if (nearest < 1e-4) touched++
     min = Math.min(min, nearest)
-    for (const piece of list) assert(piece.visible && piece.scale.x >= piece.userData.original - 1e-7)
+    for (const piece of list) {
+      const { item, original } = piece.userData
+      assert(piece.visible)
+      if (isAnimal(item.k)) {
+        const expected = animalCarrySize(item.s, d)
+        assert(expected > 0.08)
+        for (const axis of ['x', 'y', 'z'] as const)
+          assert(Math.abs(piece.scale[axis] - expected) < 1e-7, `${item.name} scale at ${d} m, frame ${i}`)
+      } else assert(piece.scale.x >= original - 1e-7)
+    }
   }
   assert(high > 0.08 && high < 0.66, 'lift ' + high)
   contact.place(ground, list, d, 1 / 60, true)

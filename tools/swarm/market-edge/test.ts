@@ -1,37 +1,36 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { Raycaster, Vector3 } from 'three'
-import { floorAt } from '../../../src/actors'
+import { floorAt as after } from '../../../src/actors'
 import { makeProp, type Item } from '../../../src/items'
-import { aisle, road, world } from '../../../src/market'
+import { aisle, hallFloor, hallLocal, local, road, world } from '../../../src/market'
 import { advance, motor, pathFor, patrol } from '../../../src/motion'
 import { tileLevel } from '../../../src/rows'
 import { opening } from '../../../src/stock'
 import { Traffic, type Network } from '../../../src/traffic'
+import { carriageway, onCarriageway } from '../../../src/swarm/pavement'
 
-// Apply (or reverse) the actual delivery patch in an isolated source copy.
 const root = join(import.meta.dirname, '../../..')
-const backup = join(root, '.amp/in/orb-backup')
-const patch = join(import.meta.dirname, 'integrate.patch')
-const integrated = readFileSync(join(root, 'src/actors.ts'), 'utf8').includes('r >= -7.65')
-mkdirSync(backup, { recursive: true })
-const copy = mkdtempSync(join(backup, 'market-edge-'))
-let other: typeof floorAt
-try {
-  for (const name of ['src', 'package.json', 'tsconfig.json']) cpSync(join(root, name), join(copy, name), { recursive: true })
-  symlinkSync(join(root, 'node_modules'), join(copy, 'node_modules'))
-  execFileSync('git', ['apply', ...(integrated ? ['-R'] : []), '--include=src/actors.ts', patch], {
-    cwd: copy, env: { ...process.env, GIT_CEILING_DIRECTORIES: backup },
-  })
-  other = (await import(pathToFileURL(join(copy, 'src/actors.ts')).href)).floorAt
-} finally {
-  rmSync(copy, { recursive: true, force: true })
+
+// The original pavement strip extended indefinitely behind the market.
+// Keep its old geometry explicit so we can measure the change at every
+// authored prop and every sampled position of the Lim Chu Kang cat.
+function before(it: Item) {
+  if (it.pavingY !== undefined) return it.pavingY
+  if (it.motion?.highway) return it.motion.highway.y + 0.022
+  if (onCarriageway(it)) return carriageway
+  if (it.id.startsWith('kueh/')) return tileLevel + 0.001
+  if (it.id.startsWith('vd')) return 0.082
+  if (it.indoor) return hallFloor(hallLocal(it.x, it.z).u) + 0.072
+  const { f, r } = local(it.x, it.z)
+  if (f > -16 && f < 100) {
+    if (r > 1.18 && r < 3.1 && (f < 43 || f > 51)) return 0.221
+    if ((r > 8.2 && r < 13) || (r < -3.58 && (f < 35 || f > 65 || r < -6.04))) return 0.094
+  }
+  return it.k === -4 ? 0.086 : 0.039
 }
-const [before, after] = integrated ? [other, floorAt] : [floorAt, other]
 
 const check = (item: Item, old: number, next = old) => {
   assert.equal(before(item), old, `${item.id}: before`)

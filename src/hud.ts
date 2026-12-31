@@ -41,6 +41,7 @@ import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
 import { IslandMap } from './map'
 import { heading, aisle, start } from './market'
+import { MarketBumps } from './swarm/copy-guide'
 import {
   Ticker,
   notice,
@@ -52,8 +53,10 @@ import {
   pickupTone,
   caption,
   objective as getObjective,
+  nextStage,
   progress,
 } from './guide'
+import { sizeGuide, sizeGuideMarkup } from './swarm/guide-bar'
 import { tables } from './stock'
 import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
@@ -61,6 +64,7 @@ import '@fontsource/nunito/latin-700.css'
 import './style.css'
 import './swarm/touch-launch/style.css'
 import './swarm/keepsakes/style.css'
+import './swarm/guide-bar/style.css'
 const paths: Record<string, string> = {
   pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
   sound: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
@@ -114,7 +118,7 @@ const logo = `<div class="logo" role="img" aria-label="Durian Roll"><span data-t
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function setup() {
   el('root').innerHTML = `<div id="hud" hidden>
- <section id="score">${logo}<div class="plate">${fruit}<div class="figures"><strong id="size">60 <small>cm</small></strong><div class="bar"><div id="progress"></div></div></div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
+ <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
@@ -158,6 +162,7 @@ export class Hud {
   radar = new RadarBase()
   course?: Destination
   directions = new Directions()
+  private marketBumps = new MarketBumps()
   showRoute = saves.getItem('sgDirections') !== 'off'
   museum?: Turntable
   keepsakes?: Keepsakes
@@ -166,6 +171,7 @@ export class Hud {
   lastMessage = 0
   lastMap = -1
   private inStrait = false
+  private updateSize = sizeGuide(el('size'), el('progress'), el('guideLimit'), el('guideNext'))
   private mealTarget?: Item
   private apronPanel?: (available: boolean) => void
   lastHint = 0
@@ -247,6 +253,7 @@ export class Hud {
       this.lastMap = -1
     }
     g.bump = (t, power) => {
+      this.marketBumps.bump(g, t, power)
       if (power > 0.32) this.beep(knockTone(power))
     }
     g.delivery.sound = () => this.beep(279)
@@ -416,7 +423,7 @@ export class Hud {
   }
   displayImpact(allowSteer: boolean) {
     const chip = el('impact'),
-      tag = notice(this.g, allowSteer)
+      tag = this.marketBumps.read(this.g, notice(this.g, allowSteer), this.paused)
     chip.hidden = !tag || this.paused
     if (!tag) return
     if (tag.turn !== undefined)
@@ -546,13 +553,14 @@ export class Hud {
     }
     this.apronPanel?.(nearby)
     this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
+    const nextSize = !this.watching && !g.outing && !g.trial && !g.spotting && !g.sea && !g.won && !g.cableRide
+      ? nextStage(g.d)
+      : undefined
+    this.updateSize(g.d, g.cableRide?.ratio ?? progress(g.d), nextSize)
     if (g.cableRide) {
       const ride = g.cableRide,
         next = ride.next,
         miss = ride.missed > ride.last && g.elapsed - ride.missed < 0.54
-      const [n, unit] = format(g.d).split(' ')
-      el('size').innerHTML = n + ' <small>' + unit + '</small>'
-      el('progress').style.width = 100 * ride.ratio + '%'
       el('count').textContent = g.count + ' / ' + ride.rings.length + ' bells'
       el('district').textContent = ride.stage
       el('timer').textContent =
@@ -589,9 +597,6 @@ export class Hud {
       this.flickScore = times.scored
       this.beep(1394)
     }
-    const [n, unit] = format(g.d).split(' ')
-    el('size').innerHTML = n + ' <small>' + unit + '</small>'
-    el('progress').style.width = 100 * progress(g.d) + '%'
     el('count').textContent = g.sea
       ? g.collectedIslands +
         '/' +

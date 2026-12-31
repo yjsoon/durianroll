@@ -4,6 +4,8 @@ import { civicByName } from './districts'
 import { bridgeSite } from './bridge-sites'
 import { malls } from './malls'
 import { cbd } from './cbd'
+import { isAnimal } from './neighbours'
+import { animalCarrySize } from './swarm/rider-size/scale'
 import type { Item } from './items'
 
 const up = new T.Vector3(0, 1, 0)
@@ -28,6 +30,7 @@ export type Flight = {
   orient: T.Quaternion
   duration: number
   initial: number
+  target?: number
   highlight: boolean
   hero: boolean
   island: boolean
@@ -65,6 +68,7 @@ export function makeFlight(
     orient: obj.quaternion.clone(),
     duration: triage ? (island ? 1.48 : hero ? 2.15 : carriage ? 1.81 : 1.54) : duration,
     initial: Math.min(island ? 1.85 : 0.5, t.s / d),
+    target: isAnimal(t.k) ? animalCarrySize(t.s, d) : undefined,
     hero,
     island,
     carriage,
@@ -97,7 +101,7 @@ export function placeFlights(
     }
     const p = clamp((m.time += dt) / m.duration, 0, 1)
     start.copy(from).sub(shell.position).divideScalar(shell.scale.x).applyQuaternion(inv)
-    const size = obj.userData.original
+    const size = m.target ?? obj.userData.original
     if (!m.highlight) {
       // A short outward flick keeps the object outside the peel as it comes
       // around the silhouette. It lands on the physical rolling shell.

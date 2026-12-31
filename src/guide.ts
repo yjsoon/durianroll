@@ -5,7 +5,8 @@ import { neighbourhood, treeName } from './heritage'
 import { spots, canTake, requirement, type Game, type Item } from './game'
 import { lion } from './merlion-jet'
 import { parkName } from './parks'
-import { marketLimit, aisle, hallLocal } from './market'
+import { marketLimit, aisle } from './market'
+import { marketExit } from './swarm/copy-guide'
 import { isSite, shortName } from './districts'
 import { inPoly } from './geo'
 import { bridgeSite } from './bridge-sites'
@@ -51,6 +52,9 @@ export function cruiseCue(g: Game) {
 export const stages = [
   0.42, 1, 2, 4, 8, 16, 35, 48, 100, 250, 500, 1000, 1600, 4000, 10000, 20000, 38560, 51176, 203024, 210000,
 ]
+export function nextStage(d: number) {
+  return stages.find((s) => s > d)
+}
 export function progress(d: number) {
   const next = stages.findIndex((s) => s > d)
   return next < 1 ? 1 : (d - stages[next - 1]) / (stages[next] - stages[next - 1])
@@ -237,7 +241,7 @@ export function caption(t: Item) {
 // landmark the player just collected.
 export type HitNotice = {
   text: string
-  kind: 'hit' | 'ready' | 'bonus' | 'climb'
+  kind: 'hit' | 'ready' | 'bonus' | 'climb' | 'size'
   age: number
   duration: number
   turn?: number
@@ -413,10 +417,7 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
   const hotel = g.special.find((i) => i.id === 'LMarina Bay Sands')
   if (hotel && !g.taken.has(hotel.id) && canTake(g.d, hotel.s)) return hotel
   if (g.elapsed - last < 5) return
-  if (g.indoors && g.d >= 2.45) {
-    const { u } = hallLocal(g.x, g.z)
-    return { name: 'Seng Poh Road', ...aisle(u < 32 ? 34 : 51, 0) }
-  }
+  if (g.indoors && g.d >= 2.45) return marketExit
   if (g.bank > 0) return
   let best: GoalPoint | undefined,
     score = Infinity
@@ -437,7 +438,7 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
     if (it.k < 0 || !!it.indoor !== g.indoors || (it.motion && !it.motion.turn)) continue
     consider(it)
   }
-  if (g.indoors) return best ?? { name: 'Seng Poh Road', ...aisle(34, 0) }
+  if (g.indoors) return best ?? marketExit
   for (const site of g.special) consider(site)
   if (g.air) for (const t of g.air.parked) consider(t)
   if (g.mrt && g.d > 12)

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createCanvas, type ImageData } from '@napi-rs/canvas'
 import * as T from 'three'
-import * as baseCargo from '../../../src/cargo'
+import { initialSize, landing, positionCargo, trimCargo } from '../../../src/cargo'
+import { makeFlight, placeFlights } from '../../../src/flight'
 import { mat } from '../../../src/art'
 import { durian } from '../../../src/durian'
 import { Grounding } from '../../../src/grounding'
@@ -17,26 +16,14 @@ import { model, specs } from '../../../src/props'
 import { joinRide, riderPose } from '../../../src/riders'
 import { feetOut } from '../../../src/swarm/cargo-tumble/trophies'
 
-// Exercise the actual integration patch against a copy of the shared files.
-const root = fileURLToPath(new URL('../../../', import.meta.url))
-const scratch = join(root, '.amp/in/orb-backup')
-mkdirSync(scratch, { recursive: true })
-const work = mkdtempSync(join(scratch, 'rider-size-test-'))
-try {
-  mkdirSync(join(work, 'src'))
-  for (const name of readdirSync(join(root, 'src'))) {
-    const from = join(root, 'src', name), to = join(work, 'src', name)
-    if (name === 'cargo.ts' || name === 'flight.ts') copyFileSync(from, to)
-    else symlinkSync(from, to)
-  }
-  copyFileSync(join(root, 'load-test.ts'), join(work, 'load-test.ts'))
-  symlinkSync(join(root, 'tiles-test.ts'), join(work, 'tiles-test.ts'))
-  execFileSync('git', ['apply', fileURLToPath(new URL('integrate.patch', import.meta.url))], {
-    cwd: work, env: { ...process.env, GIT_CEILING_DIRECTORIES: scratch },
-  })
-  const cargo: typeof baseCargo = await import(pathToFileURL(join(work, 'src/cargo.ts')).href)
-  const flight: typeof import('../../../src/flight') = await import(pathToFileURL(join(work, 'src/flight.ts')).href)
+// Reconstruct the fixed 7.2 m comparison from the pre-integration sizing
+// rules. Packing, rendering and contact always run on the real game code.
+function legacySeat(item: ReturnType<typeof makeProp>, d: number) {
+  if (item.k === 8) return Math.max(0.177, Math.min(0.337, (item.s / d) * 1.57))
+  return Math.max(isAnimal(item.k) ? 0.246 : 0.257, Math.min(0.331, (item.s / d) * 1.48))
+}
 
+function compare() {
   const diameter = 7.2, otter = 10
   const four = [mynah, pigeon, corgi, otter]
   const kinds = [...four, ...specs.map((_, k) => k).filter(k => isAnimal(k) && !four.includes(k)), firstRider, 8]
@@ -51,7 +38,7 @@ try {
   renderer.setSize(360, 360)
   const point = new T.Vector3(), ground = new Grounding()
   const stats = []
-  for (const [mode, api] of [baseCargo, cargo].entries()) {
+  for (const mode of [0, 1]) {
     const shell = durian(), contact = new LoadContact(shell), pieces: T.Group[] = []
     scene.clear().add(shell)
     for (const [i, k] of kinds.entries()) {
@@ -60,15 +47,26 @@ try {
       const mesh = new T.Mesh(isLiving(k) ? riderPose(k, 0) : model(k), mat)
       if (k === 8) feetOut(mesh)
       piece.add(mesh)
-      piece.userData = { item, d: diameter, original: api.initialSize(item, diameter), at: 0 }
-      assert.equal(api.trimCargo(pieces, item, 0), -1)
-      api.landing(piece, shell, pieces, item, 0, 0, -1, diameter, 0.32)
+      piece.userData = { item, d: diameter, original: mode ? initialSize(item, diameter) : legacySeat(item, diameter), at: 0 }
+      assert.equal(trimCargo(pieces, item, 0), -1)
+      landing(piece, shell, pieces, item, 0, 0, -1, diameter, 0.32)
+      const radius = k === 8 ? 0.548 : 0.536
+      assert(Math.abs(piece.position.length() - radius) < 1e-7, 'unchanged seat radius for ' + item.id)
       if (isLiving(k)) joinRide(piece, item.id, k)
       shell.add(piece)
       pieces.push(piece)
     }
     const seats = pieces.map(p => [p.position.toArray(), p.quaternion.toArray(), p.userData.original])
-    api.positionCargo(pieces, diameter, false)
+    function settle(d: number) {
+      if (mode === 1) return positionCargo(pieces, d, false)
+      // No growth, motion spring or active flights in the legacy fixture.
+      assert.equal(d, diameter)
+      for (const piece of pieces) {
+        const { item, original } = piece.userData
+        piece.scale.setScalar(Math.max(item.k === 8 ? 0.262 : 0.214, original))
+      }
+    }
+    settle(diameter)
     const scales = pieces.map(p => p.scale.x)
     const lengths = four.map((k, i) => Array.from({ length: 36 }, (_, f) =>
       riderPose(k, f % 18, f >= 18).boundingBox!.getSize(point).x * scales[i]))
@@ -84,7 +82,7 @@ try {
         const k = kinds[i]
         if (k !== 8) (piece.children[0] as T.Mesh).geometry = riderPose(k, frame % 18, frame >= 18)
       }
-      api.positionCargo(pieces, diameter, false)
+      settle(diameter)
       contact.place(ground, pieces, diameter, 1 / 60, false)
       lift = Math.max(lift, contact.lift)
       shell.updateMatrixWorld(true)
@@ -116,6 +114,7 @@ try {
     }
     assert(gap >= -1e-5, `ground penetration ${gap} m`)
     assert(radial > 0.49, `animal vertex too far into shell: ${radial} D`)
+    assert.equal(best.length, 16, '15 passengers and a stool')
     assert(best.every(n => n >= 12), `passenger did not clear the shell and its neighbours: ${best}`)
     stats.push({ seats, scales, lengths, best, gap, radial, lift })
 
@@ -124,22 +123,27 @@ try {
       pieces[0].userData.original = 0.331
       pieces[0].userData.d = 1.6
       for (const d of [1.6, diameter, 1900]) {
-        api.positionCargo(pieces, d, false)
+        settle(d)
         const [m, p, c, o] = pieces.map(piece => piece.scale.x)
         assert(m >= 0.108 && p > m && c > p && o > c)
         assert(Math.min(...pieces.slice(0, -2).map(piece => piece.scale.x)) > 0.08)
+        for (const piece of pieces.slice(0, -2)) {
+          const { item } = piece.userData
+          const expected = (0.214 + 0.064 / (1 + d / 7.2)) * Math.sqrt(item.s / 0.96)
+          assert(Math.abs(piece.scale.x - expected) < 1e-7, item.name)
+        }
       }
-      api.positionCargo(pieces, diameter, false)
+      settle(diameter)
       assert.equal(pieces[0].scale.x, scales[0])
       shell.scale.setScalar(diameter)
       for (const highlight of [false, true]) {
         const obj = pieces[0], item = obj.userData.item
-        const f = flight.makeFlight(obj, item, new T.Vector3(3, 0, 1), diameter, 0.32, highlight)
+        const f = makeFlight(obj, item, new T.Vector3(3, 0, 1), diameter, 0.32, highlight)
         const flights = [f]
         obj.userData.flying = true
-        flight.placeFlights(flights, shell, camera, 0, 0, false)
+        placeFlights(flights, shell, camera, 0, 0, false)
         assert(Math.abs(obj.scale.x - item.s / diameter) < 1e-8)
-        flight.placeFlights(flights, shell, camera, f.duration, 0, false)
+        placeFlights(flights, shell, camera, f.duration, 0, false)
         assert.equal(flights.length, 0)
         assert(Math.abs(obj.scale.x - scales[0]) < 1e-8)
       }
@@ -174,7 +178,6 @@ try {
     }
     writeFileSync(resolve(capture.slice('--capture='.length)), image.toBuffer('image/png'))
   }
-  if (process.argv.includes('--load')) await import(pathToFileURL(join(work, 'load-test.ts')).href)
-} finally {
-  rmSync(work, { recursive: true, force: true })
 }
+compare()
+if (process.argv.includes('--load')) await import('../../../load-test')
