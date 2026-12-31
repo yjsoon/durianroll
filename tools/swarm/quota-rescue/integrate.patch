@@ -1,0 +1,92 @@
+diff --git a/src/main.ts b/src/main.ts
+index 6b68b84..9ab5d91 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -14,6 +14,7 @@ import { CableRide, chosenLine } from './cable-ride'
+ import { clearViewpoint, readLocation, rollLink } from './location'
+ import { TrialGhost } from './ghost'
+ import { saves, session, readCollection, readRoll, inventory } from './saves'
++import { announce, hold } from './swarm/quota-rescue'
+ import { PortRun, portStart } from './port-run'
+ import { planeHunt } from './changi'
+ import { Game, trials, rollLimit, type Overview, type Sky } from './game'
+@@ -358,19 +359,22 @@ async function launch() {
+     )
+   }
+   let changing = false
+-  const restart = (mode?: number) => {
++  // A full browser store keeps the newest roll only in this tab. Ask before
++  // a page change drops it, and return to the menu if the player stays.
++  const held = (leave: () => void) =>
++    hold(hud.dialog, () => hud.show(game.result ? 'result' : 'pause'), leave)
++  const restart = (mode?: number, force = false) => {
+     if (changing) return
+-    changing = true
+     if (mode === undefined) {
+       // A reset can follow a discovery before the six-second autosave.
+       saves.setItem('sgGuide', JSON.stringify(guide))
+       hud.keepsakes?.flush()
+       if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
+-      session.removeItem('sgTrial')
+-    } else {
+-      save(true)
+-      session.setItem('sgTrial', String(mode))
+-    }
++    } else save(true)
++    if (!force && held(() => restart(mode, true))) return
++    changing = true
++    if (mode === undefined) session.removeItem('sgTrial')
++    else session.setItem('sgTrial', String(mode))
+     const url = new URL(location.href)
+     url.searchParams.delete('pace')
+     if (tour && mode === undefined) {
+@@ -411,9 +415,10 @@ async function launch() {
+     else url.searchParams.set('trial', String(mode))
+     location.replace(url.href)
+   }
+-  const switchMode = (mode: string) => {
++  const switchMode = (mode: string, force = false) => {
+     if (changing) return
+     save(true)
++    if (!force && held(() => switchMode(mode, true))) return
+     changing = true
+     const url = new URL(location.href)
+     url.searchParams.delete('pace')
+@@ -493,6 +498,7 @@ async function launch() {
+     () => view.centreCamera(),
+     view,
+   )
++  announce((text) => hud.notify(text))
+   if (
+     counter ||
+     ((params.get('kopi') === 'lab' || params.get('orders') === 'kopi') &&
+diff --git a/src/saves.ts b/src/saves.ts
+index c918b01..818db98 100644
+--- a/src/saves.ts
++++ b/src/saves.ts
+@@ -11,6 +11,7 @@ import { isAir } from './aviation'
+ import { isMrt } from './mrt-data'
+ import type { Stroke } from './trail'
+ import { signCount } from './signs'
++import { kept, refused } from './swarm/quota-rescue'
+ 
+ // A locked-down browser can still play in memory. A normal tab retains its
+ // free roll across reloads and keeps the trial separate from the free save.
+@@ -28,12 +29,16 @@ function storage(key: 'localStorage' | 'sessionStorage') {
+       memory.set(k, v)
+       try {
+         window[key].setItem(k, v)
+-      } catch {}
++        kept(key, k)
++      } catch (error) {
++        refused(key, k, v, error)
++      }
+     },
+     removeItem(k: string) {
+       memory.delete(k)
+       try {
+         window[key].removeItem(k)
++        kept(key, k)
+       } catch {}
+     },
+   }
