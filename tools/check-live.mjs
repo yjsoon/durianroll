@@ -32,6 +32,8 @@ for (const file of files) {
       'map/LAP.txt',
       'trips/night-lap.webp',
       'durian.svg',
+      'cover.jpg',
+      'guide.pdf',
       'DATA_LICENSES.md',
       'notices.txt',
     ].includes(file)
@@ -48,6 +50,8 @@ const mime = {
   '.js': /^(text|application)\/javascript$/,
   '.css': /^text\/css$/,
   '.bin': /^application\/octet-stream$/,
+  '.pdf': /^application\/pdf$/,
+  '.jpg': /^image\/jpeg$/,
   '.webp': /^image\/webp$/,
   '.svg': /^image\/svg\+xml$/,
 }

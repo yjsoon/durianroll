@@ -475,6 +475,10 @@ article {
   cursor: pointer;
   font: 600 19px Fredoka;
 }
+.instructions a {
+  color: #135c7b;
+  font-weight: 800;
+}
 .instructions p {
   text-align: left;
   font-size: 15px;

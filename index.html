@@ -2,20 +2,76 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#75d6f4" />
     <meta
       name="description"
       content="Start as a little durian at Tiong Bahru Market in Singapore. Roll up kopi, double-deckers, Marina Bay Sands and a whole archipelago."
     />
+    <link rel="canonical" href="https://durianroll.tk.sg/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Durian Roll" />
+    <meta
+      property="og:description"
+      content="Start at Tiong Bahru Market. Roll up breakfast, buses, Marina Bay Sands and the whole of Singapore."
+    />
+    <meta property="og:url" content="https://durianroll.tk.sg/" />
+    <meta property="og:image" content="https://durianroll.tk.sg/cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A smiling, spiky durian rolls down the aisle at Tiong Bahru Food Centre."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/durian.svg" />
     <title>Durian Roll</title>
+    <style>
+      #waking {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(ellipse at 50% 110%, #fff7cb, #a9ecfa 51%, #67caf1);
+        color: #153649;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 10px;
+        text-align: center;
+        font:
+          700 16px/1.3 system-ui,
+          sans-serif;
+      }
+      #waking strong {
+        font-size: clamp(32px, 9vw, 52px);
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+        font-weight: 900;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #waking img {
+          animation: wake 0.7s ease-in-out infinite alternate;
+        }
+        @keyframes wake {
+          from {
+            transform: rotate(-8deg);
+          }
+          to {
+            transform: translateY(-10px) rotate(8deg);
+          }
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="waking" role="status">
+        <img src="/durian.svg" width="88" height="88" alt="" />
+        <strong>Durian Roll</strong>
+        <span>Opening Singapore…</span>
+        <noscript>Enable JavaScript to play Durian Roll.</noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

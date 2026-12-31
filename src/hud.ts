@@ -1599,6 +1599,7 @@ export class Hud {
    <p class="status">${g.sets.count}/${sets.length} sets · Best streak ${g.bestChain} · ${g.points.toLocaleString()} pts</p>
    ${seePile()}
    <details class="instructions"><summary>How to play</summary>
+   <p><a href="/guide.pdf" target="_blank" rel="noopener">Open the illustrated guide</a> · 26 pages · PDF · 13 MB</p>
    <p class="touch">Drag on the left to roll. Drag farther to boost. Use the right side to turn or look up.</p>
    <div class="manual"><span>Roll</span><b>WASD · Arrows</b><span>Turn</span><b>Drag · Q / E</b><span>Look up</span><b>Drag up</b><span>Turn around</span><b>T · Double tap right</b><span>Reset view</span><b>R</b><span>Boost</span><b>Shift · Space</b><span>Flick</span><b>Hold B · Release</b><span>Zoom</span><b>Scroll · + / −</b><span>Map</span><b>M</b><span>Collection</span><b>C</b><span>Cruise</span><b>X · S to brake</b><span>Take exit</span><b>Z</b><span>Day or night</span><b>N</b></div>
    <p><b>Gamepad</b> · Left stick to roll, right to look. A or RT to boost, hold X to flick, B to turn around. Click the right stick to reset the view. Y opens the map, View opens the collection and Menu pauses. LB toggles Cruise and RB takes an exit. D-pad left and right zoom. In menus, use the D-pad and A to choose, B to close. On a turntable, use the right stick to spin and LB or RB to browse.</p>

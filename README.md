@@ -1,6 +1,6 @@
 # Durian Roll
 
-[Play Durian Roll](https://durianroll.tk.sg/) · [Race at Marina Bay](https://durianroll.tk.sg/?trip=night-lap) · [Roll after dark](https://durianroll.tk.sg/?night=1) · [Watch the full run](https://durianroll.tk.sg/?watch=full)
+[Play Durian Roll](https://durianroll.tk.sg/) · [Race at Marina Bay](https://durianroll.tk.sg/?trip=night-lap) · [Roll after dark](https://durianroll.tk.sg/?night=1) · [Watch the full run](https://durianroll.tk.sg/?watch=full) · [Illustrated guide (PDF, 13 MB)](https://durianroll.tk.sg/guide.pdf)
 
 Roll a 60 cm durian through the upstairs food centre at Tiong Bahru Market. Pick up a packet of tissues, a kopi peng and a plate of chwee kueh, then head down the ramp to Seng Poh Road. Objects can stick when their size is at most one quarter of the durian’s diameter. Walkers step aside while you’re small. At 6.24 m you can pick up the market auntie, and at 7.16 m you can take a whole queue at a bus stop. Watch them wave and kick as they roll past.
 

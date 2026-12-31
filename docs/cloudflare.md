@@ -26,7 +26,9 @@ npx --yes wrangler@4.177.0 deploy --config wrangler.jsonc
 node tools/check-live.mjs --all
 ```
 
-Use `node tools/check-live.mjs` for a smaller read-only check from a checkout built at the same SHA. It verifies the entry routes, code, styles, worker, credits, artwork and sample map files. The full check also compares every other served asset. Neither mode requires Cloudflare credentials. Avoid running the full check repeatedly on a metered connection. On a network requiring an HTTPS proxy, run `node --use-env-proxy --use-system-ca tools/check-live.mjs` with the proxy already configured.
+Use `node tools/check-live.mjs` for a smaller read-only check from a checkout built at the same SHA. It verifies the entry routes, code, styles, worker, credits, the [illustrated guide](https://durianroll.tk.sg/guide.pdf), share card, artwork and sample map files. The full check also compares every other served asset. Neither mode requires Cloudflare credentials. Avoid running the full check repeatedly on a metered connection. On a network requiring an HTTPS proxy, run `node --use-env-proxy --use-system-ca tools/check-live.mjs` with the proxy already configured.
+
+The game links to `public/guide.pdf` under **Pause → How to play**. It opens only on request. The link preview is a frame from the market. Refresh it with `node tools/share-card.mjs` after changing the opening scene. The live head tags use absolute URLs on this hostname.
 
 ## What to check
 
