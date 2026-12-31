@@ -1,5 +1,6 @@
 import { sandCrab } from './sand-crab'
 import { moveLunch } from './swarm/lunch-rush'
+import { counterClock } from './swarm/shop-chope'
 import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
 import { axlePosition } from './steering'
 import type { Pavements } from './pavements'
@@ -93,6 +94,7 @@ export function advance(
     // Each animal alternates short bursts with looking around. Small
     // birds flush along the same clear corridor if approached by a
     // tiny durian. The time-based clock catches up during the landing.
+    if (it.indoor && it.k === -4) t = counterClock(m, t)
     const forage = m.foraging ?? (it.k === macaque ? m.offset % 5 : undefined)
     const bird = isBird(it.k)
     let distance = m.speed * t,

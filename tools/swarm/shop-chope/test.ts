@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { dress, wardrobe, walkerPose } from '../../../src/crowd'
 import { Game } from '../../../src/game'
 import { aisle, hallLocal } from '../../../src/market'
 import { advance } from '../../../src/motion'
@@ -31,6 +32,15 @@ for (const item of patrons) {
     assert.deepEqual([item.x, item.z], at, 'a waiting customer should have planted feet')
   }
   const order = counterOrder(motion)!
+  // A patron must keep the same clothes and prop when stopping to order.
+  const choice = wardrobe(item.id)
+  const basePose = orderPose(motion.walk!, orderFrame(order, false))
+  const still = dress(basePose, motion.walk!, choice)
+  const walking = walkerPose(motion.walk!, 0, false, choice)
+  assert.equal(still, dress(basePose, motion.walk!, choice), 'reuse dressed order geometry')
+  assert.deepEqual(still.attributes.color.array, walking.attributes.color.array, item.id + ' changed clothes')
+  assert.ok(basePose.userData.fit.hand.every(Number.isFinite), 'workday hand anchor')
+  assert.ok(basePose.userData.fit.hand.some((v: number) => v !== 0), 'bag anchor cannot be at the origin')
   const probe = aisle(counter.u, -3.8)
   const yaw = counterYaw(item.yaw, order)
   const bearing = Math.atan2(item.z - probe.z, probe.x - item.x)

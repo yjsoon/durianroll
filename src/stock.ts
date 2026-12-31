@@ -4,6 +4,7 @@ import { aisle, world, hallYaw, theta } from './market'
 import { makeProp, type Item } from './items'
 import { mulberry } from './geo'
 import { pathFor, motor, patrol } from './motion'
+import { counterStop } from './swarm/shop-chope'
 
 export const tables: { u: number; v: number; turn: number; id: string }[] = []
 for (let i = 0; i < 12; i++) {
@@ -137,8 +138,10 @@ export function opening() {
     offset: number,
   ) => {
     const a = aisle(u, v),
-      b = aisle(end, w)
-    p.push(patrol('patron' + p.length, a, b, style, speed, offset, true))
+      b = aisle(end, w),
+      person = patrol('patron' + p.length, a, b, style, speed, offset, true)
+    p.push(person)
+    return person
   }
   walk(0, -5, -1.56, 32, -1.55, 1.05, 7.83)
   walk(5, 32, -0.92, -5, -0.91, 1.24, 24.7)
@@ -146,10 +149,10 @@ export function opening() {
   walk(0, 32, 3.88, -5, 3.86, 0.92, 26.32)
   walk(3, -4, -1.64, 31, -1.68, 0.951, 20.36)
   walk(5, -3, 0.88, 27, 0.924, 1.11, 12)
-  walk(5, 3.83, 4.12, 3.83, -2.12, 0.81, 1.6)
-  walk(0, 16.26, -2.67, 16.27, 4.1, 0.85, 1.34)
-  walk(3, 26.28, -2.17, 26.28, 4.25, 0.94, 3.34)
-  walk(5, 33, 3.65, 32, -2.28, 1.1, 2.1)
+  counterStop(walk(5, 3.83, 4.12, 3.83, -2.12, 0.81, 1.6), true, 0, 3.12)
+  counterStop(walk(0, 16.26, -2.67, 16.27, 4.1, 0.85, 1.34), false, 5, 3.58)
+  counterStop(walk(3, 26.28, -2.17, 26.28, 4.25, 0.94, 3.34), false, 7, 3.38)
+  counterStop(walk(5, 33, 3.65, 32, -2.28, 1.1, 2.1), true, 9, 2.86)
   const put = (k: number, f: number, r: number, yaw = 0) => {
     const c = world(f, r)
     const it = makeProp('sp' + p.length, k, c.x, c.z, theta + yaw)

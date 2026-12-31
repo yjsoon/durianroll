@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Art, white, gold, cream, ink } from './art'
 import { lunchBag } from './swarm/lunch-rush/bag'
 import type { Fit } from './swarm/workday-wardrobe/wear'
+import type { Gesture } from './swarm/shop-chope'
 
 const dye = 0x28202e,
   rose = 0xed4269,
@@ -254,7 +255,7 @@ function parasol(a: Art, x: number, y: number, z: number, fabric: number) {
   a.add(g, 0xffffff, 0, 0, 0)
 }
 
-export function walker(style: number, phase: number, waiting = false, riding = false, lunch = false): T.BufferGeometry {
+export function walker(style: number, phase: number, waiting = false, riding = false, lunch = false, order?: Gesture): T.BufferGeometry {
   const s = style,
     a = new Art(),
     [skin, , shirt, pants, shoe] = outfits[s]
@@ -324,6 +325,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
     // The other arm counterbalances unless it already holds something.
     const raise = running || s === 5 ? forward : t
     const swing = Math.sin(phase * 2 + sign * 0.38)
+    const gesture = order && sign === (s === 3 ? 1 : -1) ? order : undefined
     const upper = wave
       ? 1.72 + 0.98 * raise
       : shade
@@ -332,7 +334,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
           ? -0.21
           : cup
             ? -0.22
-            : -forward * (running ? 0.88 : 0.54) - 0.13
+            : -forward * (running ? 0.88 : 0.54) - 0.13 + (gesture?.reach ?? 0) * 1.92
     const lower = wave
       ? 2.18 + 0.94 * raise + 0.36 * swing
       : shade
@@ -341,7 +343,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
           ? 0.32
           : cup
             ? 1.16
-            : upper + (running ? 1.46 : 0.33)
+            : upper + (running ? 1.46 : 0.33) + (gesture?.raise ?? 0) * 0.93
     const ex = ax + 0.145 * Math.sin(upper),
       ey = sy - 0.145 * Math.cos(upper),
       ez = az + (wave ? 0.116 - 0.026 * raise : 0.034) * sign
@@ -494,8 +496,8 @@ export function walker(style: number, phase: number, waiting = false, riding = f
     1,
     1,
     1,
-    running ? 0.085 * t : 0.19 * t,
-    running ? -0.078 : 0.01,
+    (running ? 0.085 * t : 0.19 * t) + (order?.look ?? 0),
+    (running ? -0.078 : 0.01) + (order?.pitch ?? 0),
     0.04 * lift,
   )
   const g = a.geo()

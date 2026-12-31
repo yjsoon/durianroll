@@ -1,5 +1,6 @@
 import { sandCrab, scuttleFrames } from './sand-crab'
 import { WildlifeArt } from './swarm/wild-encounters/art'
+import { counterOrder, counterYaw, orderFrame, orderPose } from './swarm/shop-chope'
 import * as T from 'three'
 import { growInstances, uploadInstances } from './instance-storage'
 import { stacked } from './road-level'
@@ -7,7 +8,7 @@ import { batteryBus, bodyVariant, singleDeck, roadVehicle, vehicleDimensions } f
 import { roadModel } from './vehicles'
 import { BusDoors, doorFraction } from './bus-body'
 import { Passengers } from './passengers'
-import { distantAnimal, wardrobe, walkerPose } from './crowd'
+import { distantAnimal, dress, wardrobe, walkerPose } from './crowd'
 import { bird } from './wildlife'
 import { isAnimal } from './neighbours'
 import { animal } from './animals'
@@ -198,6 +199,8 @@ export class Actors {
       const flap = pet && !!it.lift && m.flight !== undefined
       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
       const lunch = !!m.lunch && !simple
+      const order = person && it.indoor && !simple && r < 14 ? counterOrder(m) : undefined
+      const gesture = order && orderFrame(order, g.steady)
       const frame = lunch ? (m.velocity ? Math.round(m.phase / tau * 8) % 8 * 2 : 16)
         : peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
       const trim = car ? it.cabTrim ?? bodyVariant(it.k, it.id) : 0
@@ -205,7 +208,7 @@ export class Actors {
       const electric = single && batteryBus(it.route!)
       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
       const key = person
-        ? (simple ? 'farP' : lunch ? 'lunch' : 'p') + m.walk + '/' + choice + '/' + frame
+        ? (order ? 'order' : simple ? 'farP' : lunch ? 'lunch' : 'p') + m.walk + '/' + choice + '/' + (gesture ?? frame)
         : simple
           ? 'far' + it.k + '/' + (electric ? 'electric' : single ? 'single' : trim)
           : pet
@@ -219,7 +222,9 @@ export class Actors {
           roadVehicle(it.k) && (!it.route || simple)
             ? roadModel(it.k, trim, simple, !!single, !!electric)
             : person
-              ? walkerPose(m.walk!, frame, simple, choice, lunch)
+              ? gesture === undefined
+                ? walkerPose(m.walk!, frame, simple, choice, lunch)
+                : dress(orderPose(m.walk!, gesture), m.walk!, choice)
               : simple
                 ? pet
                   ? distantAnimal(it.k)
@@ -249,7 +254,7 @@ export class Actors {
       const y = floorAt(it),
         s = it.s
       ob.position.set(it.x, y + (pet ? (it.lift ?? 0) : 0), it.z)
-      ob.rotation.set(0, it.yaw, m.highway?.angle ?? 0, 'YXZ')
+      ob.rotation.set(0, order ? counterYaw(it.yaw, order) : it.yaw, m.highway?.angle ?? 0, 'YXZ')
       if (atStop) {
         // Let the air suspension dip slightly towards the kerb.
         ob.rotation.x = -0.019 * doorFraction(m.boarding!)
