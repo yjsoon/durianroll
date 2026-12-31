@@ -1,0 +1,55 @@
+diff --git a/src/game.ts b/src/game.ts
+index 3c007b7..9939231 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -1,5 +1,6 @@
+ import { walkingLimit, type RowHouses } from './rows'
+ import { Encounters } from './swarm/wild-encounters/encounters'
++import { KampongFlock } from './swarm/kampong-flock/flock'
+ import type { CableRide } from './cable-ride'
+ import { CableTraffic, gondola, touchesCabin } from './ropeway'
+ import { Shunt } from './shunt'
+@@ -259,6 +260,7 @@ export class Game {
+   walk?: Walk
+   readonly queues = new Queues()
+   actors: Item[] = []
++  readonly kampong = new KampongFlock()
+   readonly wild = new Encounters()
+   stock: Item[] = opening()
+   readonly service = new Service(this.stock)
+@@ -1182,6 +1184,7 @@ export class Game {
+       this.port?.update(this.streetTime)
+     }
+     if (this.d < 150 && !this.orchard?.inside) this.moveActors(dt)
++    this.kampong.step(this, dt)
+     if (this.cruise && (!this.carriage || this.d > 3.9 || forward < -0.3)) {
+       this.cruise = false
+       this.turnOff = undefined
+diff --git a/src/view.ts b/src/view.ts
+index 6dd9c19..c8d6cd9 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -1,5 +1,6 @@
+ import { lionCopy } from './merlion'
+ import { boat } from './swarm/wok-hei/food'
++import { FlockArt } from './swarm/kampong-flock/art'
+ import { releaseBuffers, sizeCanvas } from './swarm/phone-mile'
+ import { trackJet } from './swarm/apron-life/crew'
+ import { pocketLandmark } from './landmarks'
+@@ -78,6 +79,7 @@ export class View {
+   private mouth = false
+   private boom = new Boom()
+   private sightline = new Sightline()
++  private flockArt?: FlockArt
+   camera = new T.PerspectiveCamera(62, 1, 0.04, 1250)
+   scene = new T.Scene()
+   sky = tradeWinds()
+@@ -914,6 +916,8 @@ export class View {
+     if (this.map.terrain.visible && !g.sea && !inTube) this.map.groundPaint.select(cam, this.fog.far)
+     this.map.rows.select(cam, shadows)
+     this.map.actors.update(g, cam.position, this.crest, cam)
++    if (g.kampong.active.length) this.flockArt ??= new FlockArt()
++    this.flockArt?.draw(g.kampong, this.scene, (x, z) => this.map.relief?.at(x, z) ?? 0)
+     // Setting the drawing buffer size clears its contents. Commit any change
+     // immediately before the next render so a slow tablet never shows a blank frame.
+     if (this.pendingRatio) {
