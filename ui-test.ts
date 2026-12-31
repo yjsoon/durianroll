@@ -109,6 +109,8 @@ if (!mode || mode === '--trips') {
     'interrupted',
     'paceLaunch',
     'network',
+    'night',
+    'nightLink',
     'freeRoll',
     'onCourse',
   ]
@@ -290,7 +292,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
     backings.set(this, c)
   }
   const ctx = c.getContext('2d')
-  if (mode === 'haul' && !ctx.testImages) {
+  if (!ctx.testImages) {
     ctx.testImages = true
     const draw = ctx.drawImage.bind(ctx)
     ctx.drawImage = (v: any, ...rest: any[]) => draw(backings.get(v) ?? v, ...rest)
@@ -299,6 +301,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
 } as any
 const shortRide = ['train', 'lunch', 'rank', 'troop'].includes(mode)
 const initialQuery =
+  mode === 'nightLink' ? '?night=1' :
   mode === 'streetBoard'
     ? '?sign=Sennett+Ave'
     : mode === 'electric'
@@ -474,8 +477,10 @@ function checkShell() {
   assert(tour.upright > 0.91 && tour.under < -0.87, 'stem should pass underneath the durian')
 }
 let paintingPause = false
+let sceneNight = false
 const paint = LiteRenderer.prototype.render
 LiteRenderer.prototype.render = function (...args) {
+  if (this.backdrop === undefined) sceneNight = !!args[0].userData.night
   if (watchShell && frames < 128 && this.backdrop === undefined) {
     const [scene, cam] = args
     cheek ??= scene.getObjectByName('cheeks')!
@@ -1623,6 +1628,33 @@ if (mode === 'shared') {
   action('Back to my roll')
   assert(!changed.includes('at=') && changed.length > 0)
   assert.equal(data.get('sgMarketSave'), existing)
+}
+if (mode === 'night' || mode === 'nightLink') {
+  const night = mode === 'nightLink'
+  const g = game!
+  await step(5)
+  assert.equal(g.night, night)
+  assert.equal(sceneNight, night)
+  assert(!data.has('sgNight'), 'opening a night link changed the daylight preference')
+  assert(g.countdown && !g.elapsed)
+  const keep = [g.count,g.d,g.x,g.z]
+  key('keydown','KeyN')
+  window.dispatchEvent(Object.assign(new window.Event('keydown'), {code:'KeyN',repeat:true}))
+  key('keyup','KeyN')
+  await step(5)
+  assert.equal(g.night, !night)
+  assert.equal(sceneNight, !night)
+  assert.equal(data.get('sgNight'), night ? 'off' : 'on')
+  $('pause').click()
+  assert($('menu').open)
+  action(night ? 'Switch to night' : 'Switch to daylight')
+  await step(5)
+  assert(!$('menu').open)
+  assert.equal(sceneNight,night)
+  assert.equal(data.get('sgNight'), night ? 'on' : 'off')
+  assert.deepEqual([g.count,g.d,g.x,g.z],keep)
+  assert.equal(g.elapsed,0)
+  console.log(mode,'light, persisted controls, repeat filtering, game clock and pickup state OK')
 }
 if (mode === 'countdown') {
   const g = game!
