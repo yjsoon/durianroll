@@ -757,8 +757,10 @@ export class View {
       street.bunting.lift(50 - hallV, u - 55, this.shell.position.y, d)
       this.sightline.use(street.bunting.mesh)
     }
+    this.map.merlion?.fountain?.cover(this.sightline)
     this.sightline.use(this.map.roofline.mesh)
     for (const frame of this.map.openFrames) this.sightline.use(frame)
+    for (const { mesh } of this.map.shopLife.built.values()) this.sightline.use(mesh)
     if (cut) {
       this.map.shopfronts?.cover(this.sightline)
       this.map.overpasses.cover(this.sightline)

@@ -29,6 +29,7 @@ import type { JunctionData } from './junctions'
 import { Corners, type CornerLayer } from './corners'
 import { Bending } from './bend'
 import { Shopfronts, type Shop } from './shopfronts'
+import { ShopLife } from './swarm/shop-life'
 import { Lamps, Overpasses, poleModel } from './crossings'
 import { ways, beacon, signal, crossing, fitFootbridges } from './wayfinding'
 import { Aerodrome } from './aerodrome'
@@ -585,6 +586,7 @@ export class IslandMap {
   stopSigns = new StopSigns()
   plates = new StreetPlates()
   shopfronts?: Shopfronts
+  readonly shopLife: ShopLife
   private doors?: Promise<void>
   lamps: Lamps
   overpasses: Overpasses
@@ -608,6 +610,7 @@ export class IslandMap {
     scene.add(this.districtRoads.mesh)
     this.woodland = new Woodland(this.scene)
     this.lamps = new Lamps(scene)
+    this.shopLife = new ShopLife(scene)
     this.overpasses = new Overpasses(scene)
     this.gantries = new GantryView(scene)
     scene.add(this.plates.root, this.stopSigns.root, this.hall.root, this.actors.root, this.survey.root)
@@ -1125,9 +1128,9 @@ export class IslandMap {
         if (!this.flyer && range < 900 && g.visual < 204) this.flyer = new Flyer(obj)
         this.flyer?.update(g, range)
       }
-      if (s.id === 'LMerlion' && obj.visible) {
-        this.merlion ??= new MerlionPark(obj)
-        this.merlion.update(g, Math.hypot(x - s.x, z - s.z))
+      if (s.id === 'LMerlion') {
+        if (obj.visible) this.merlion ??= new MerlionPark(obj)
+        this.merlion?.update(g, Math.hypot(x - s.x, z - s.z))
       }
     }
     for (const a of g.islands) this.land[a.idx!].visible = !g.taken.has(a.id)
@@ -1514,6 +1517,7 @@ export class IslandMap {
     if (this.hoods.length) this.cutRoofs(cam, target, d)
     this.central.cover(cam, target, d, shader)
     this.shopfronts?.screen(cam, target, d)
+    this.shopLife.update(g, this.details)
     if (this.railway.root.visible) this.railway.cover(cam, target, d)
     this.lamps.hidden.clear()
     if (d < 60) this.cutProps(cam, target, d)

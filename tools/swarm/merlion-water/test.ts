@@ -267,5 +267,5 @@ const report = { draws, triangles, kB: Math.round(bytes / 1000), p50: p(0.5), p9
 assert(draws <= 3, 'draws')
 assert(triangles <= 4960, 'no more triangles than the fountain it replaces')
 assert(bytes < 160_000, 'buffers')
-assert(report.p95 < 1, 'one millisecond on this host')
+assert(report.p95 < 1, 'Merlion over 1 ms p95 for a 60 Hz update on this host: ' + JSON.stringify(report))
 console.log('Merlion water', { ...report, blocked, drop: drop.map((v) => +v.toFixed(2)), ripple: +widest.toFixed(2) })
