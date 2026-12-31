@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Art, white, gold, cream, ink } from './art'
 import { lunchBag } from './swarm/lunch-rush/bag'
+import type { Fit } from './swarm/workday-wardrobe/wear'
 
 const dye = 0x28202e,
   rose = 0xed4269,
@@ -267,6 +268,8 @@ export function walker(style: number, phase: number, waiting = false, riding = f
     hx = running && !waiting ? 0.068 : 0.016
   const hip = 0.412 + bob,
     sy = 0.68 + bob
+  const legs: Fit['legs'] = []
+  let hand: XYZ = [0, 0, 0]
   for (const sign of [-1, 1]) {
     const forward = t * sign,
       step = Math.max(0, lift * sign)
@@ -283,6 +286,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
     const shin = Math.atan2(ankleX - kx, ky - ankleY),
       thigh = Math.atan2(kx, hip - ky),
       joint = (thigh + shin) / 2
+    legs.push({ z, kx, ky, ax: ankleX, ay: ankleY })
     const shorts = s === 1 || s === 3,
       sock = s === 1 || s === 4
     stack(
@@ -366,6 +370,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
         true,
       )
     const v: XYZ = [wx, wy, wz]
+    if (sign === 1) hand = v
     stroke(a, skirt ? shirt : skin, elbow, v, 0.072)
     a.add(pebble, skirt ? shirt : skin, ex, ey, ez, 0.073)
     if (wave) {
@@ -493,5 +498,7 @@ export function walker(style: number, phase: number, waiting = false, riding = f
     running ? -0.078 : 0.01,
     0.04 * lift,
   )
-  return a.geo()
+  const g = a.geo()
+  g.userData.fit = { style, hx, hip, sy, width, trunk, legs, hand, riding, busy: lunch || s === 0 } satisfies Fit
+  return g
 }

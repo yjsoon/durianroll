@@ -17,11 +17,16 @@ import {
   silver,
   tuxedo,
 } from './neighbours'
+import { marketOutfit, workday } from './swarm/workday-wardrobe/outfits'
+import { dressForWork } from './swarm/workday-wardrobe/wear'
 
 // A stable set of clothes follows a person from the street onto the shell,
-// including a saved haul. Clothes change colour without duplicating position,
-// normal or index buffers for every step of the walk or every passenger.
+// including a saved haul. Everyday clothes change colour without duplicating
+// position, normal or index buffers for every step or passenger. Work clothes
+// add their own vertices after the body's.
 export function wardrobe(id: string) {
+  const regular = marketOutfit(id)
+  if (regular !== undefined) return regular
   return id.startsWith('walk/') || id.startsWith('local/') ? hash(id) >>> 30 : 0
 }
 
@@ -39,12 +44,13 @@ const trousers = [0x454064, 0x254466, 0x1b4b49, 0x623344, 0x7c5b52, 0x44485e]
 function palette(style: number, choice: number) {
   const original = outfits[style]
   if (!choice) return original
+  const work = workday(style, choice)
   const skin = outfits[(style + choice) % outfits.length][0]
   return [
     skin,
     original[1],
-    summer[style][choice - 1],
-    trousers[(style + choice) % trousers.length],
+    work?.shirt ?? summer[style][choice - 1],
+    work?.pants ?? trousers[(style + choice) % trousers.length],
     original[4],
   ]
 }
@@ -79,8 +85,7 @@ export function dress(base: T.BufferGeometry, style: number, choice: number) {
     }
   }
   geom.setAttribute('color', colour)
-  variants[choice] = geom
-  return geom
+  return (variants[choice] = dressForWork(geom, base, style, choice))
 }
 
 const tiny = new T.IcosahedronGeometry(0.5)
@@ -112,7 +117,9 @@ function distantWalker(s: number, phase: number) {
     a.add(cap, 0xf59356, 0.047, 1.183, -0.1, 0.806, 0.215, 0.806)
   }
   if (bag) a.add(flat, red, 0.065, 0.315, 0.21, 0.19, 0.22, 0.148)
-  return a.geo()
+  const g = a.geo()
+  g.userData.fit = { far: bob, style: s }
+  return g
 }
 const stride = new Map<number, T.BufferGeometry>()
 export function walkerPose(style: number, frame: number, far: boolean, choice: number, lunch = false) {

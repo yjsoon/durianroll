@@ -1,4 +1,5 @@
 import { hash } from './geo'
+import { blues } from './swarm/comfort-fleet/palette'
 
 // Road fleet. Preserve IDs of the earlier models and simulated services.
 // Selection is stable when a road leaves the cache and streams in again.
@@ -75,9 +76,7 @@ export function singleDeck(route: string) {
   if (double.has(number)) return false
   return hash(number) % 11 < 5
 }
-export const sgBus = 0x89d526,
-  comfort = 0x0064cd,
-  nightBlue = 0x0042a6
+export const sgBus = 0x89d526
 // These families take cues from common local silhouettes. We don't assign
 // makes to individual vehicles. The mix is deliberately more varied than
 // a literal registration-weighted sample. See /map/TRANSPORT.txt.
@@ -88,10 +87,7 @@ export function roadKind(roll: number, id: string) {
   return n < 23 ? 16 : n < 51 ? 54 : n < 67 ? 55 : n < 87 ? 56 : 57
 }
 export const paints: Record<number, [number, number, number][]> = {
-  15: [
-    [comfort, 0x248bf0, nightBlue],
-    [0x055dcc, 0x2487ed, 0x0044a1],
-  ],
+  15: blues,
   16: [
     [0xde3734, 0xff5c48, 0x9a1831],
     [0xf2f4f6, 0xffffff, 0xbac6d1],
