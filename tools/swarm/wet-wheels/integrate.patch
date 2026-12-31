@@ -1,0 +1,89 @@
+diff --git a/src/beaches.ts b/src/beaches.ts
+index 01920f4..cc11842 100644
+--- a/src/beaches.ts
++++ b/src/beaches.ts
+@@ -178,7 +178,9 @@ export class Beaches {
+       rgba[j * 4] = wet ? 77 : 249
+       rgba[j * 4 + 1] = wet ? 210 : 188
+       rgba[j * 4 + 2] = wet ? 183 : 104
+-      rgba[j * 4 + 3] = wet ? 150 * smooth(-14, -1, d) : 255
++      // Lite shades an entire triangle from one vertex. Keep the signed
++      // shore-distance wash quiet enough to see the surface and wake.
++      rgba[j * 4 + 3] = wet ? 26 + 42 * smooth(-14, -1, d) : 255
+     }
+     geo.setAttribute('position', new T.BufferAttribute(position, 3))
+     geo.setAttribute('normal', new T.BufferAttribute(normal, 3))
+diff --git a/src/foam.ts b/src/foam.ts
+index 4d5e66b..283b21b 100644
+--- a/src/foam.ts
++++ b/src/foam.ts
+@@ -55,6 +55,7 @@ export class Foam {
+     ww: number,
+     opacity: number,
+     rim = false,
++    tint?: T.Color,
+   ) {
+     if (this.n >= cap * 4 || opacity < 0.018) return
+     const i = this.n
+@@ -64,8 +65,8 @@ export class Foam {
+     p.setXYZ(i + 1, x + dx + wx, y, z + dz + wz)
+     p.setXYZ(i + 2, u + du, v, w + dw)
+     p.setXYZ(i + 3, u + du + wu, v, w + dw + ww)
+-    const a = rim ? white : aqua,
+-      b = white
++    const a = tint ?? (rim ? white : aqua),
++      b = tint ?? white
+     const fade = (rim ? 0.86 : 0.095) * opacity
+     c.setXYZW(i, a.r, a.g, a.b, fade)
+     c.setXYZW(i + 1, b.r, b.g, b.b, opacity)
+diff --git a/src/main.ts b/src/main.ts
+index 6cc1b4d..9ec552e 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -190,6 +190,7 @@ async function launch() {
+     document.fonts.ready,
+   ])
+   const view = interior ?? new View(game)
++  view.ferryTour = tour === 'ferry'
+   const [data, { sky }, network] = await dataLoading
+   el('loadtext').textContent = 'Loading buildings and streets…'
+   const map = new IslandMap(view.scene, game, data, sky)
+diff --git a/src/view.ts b/src/view.ts
+index 64061d2..2825ab8 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -48,6 +48,7 @@ import { flyerPool } from './flyer-plan'
+ import { surfaceHeight } from './buoyancy'
+ import { Waterline } from './waterline'
+ import { Wake } from './wake'
++import { WetWheels } from './swarm/wet-wheels'
+ import { stickyTower } from './skyline'
+ import { bridgeModel } from './crossings'
+ import { overhead } from './wayfinding'
+@@ -122,6 +123,8 @@ export class View {
+   markerGroup = new T.Group()
+   waves = new T.Group()
+   wake?: Wake
++  private wetWheels?: WetWheels
++  ferryTour = false
+   private coast = new Coast()
+   archipelago(t: number) {
+     const g = this.game
+@@ -247,6 +250,7 @@ export class View {
+   }
+   arrive() {
+     this.wake?.clear(this.game)
++    this.wetWheels?.clear()
+     this.homeYaw = this.game.yaw
+     this.centreCamera()
+     this.crest = this.floorHeight() + (this.map.relief?.at(this.game.x, this.game.z) || 0)
+@@ -720,6 +724,9 @@ export class View {
+     positionCargo(this.stickers, d, g.won, g)
+     this.kopi?.update(dt)
+     this.support.place(this.grounding, this.stickers, d, dt, wet || g.sea || g.won || g.showcase > 0)
++    if (wet && !g.portRun && !this.ferryTour)
++      this.wetWheels ??= new WetWheels(this.scene, this.renderer instanceof LiteRenderer)
++    this.wetWheels?.update(g, this.shell, this.stickers, d, terrain + surfaceHeight(d), this.grounding.floor)
+     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
+     this.pile?.update()
+     const cut = !(this.renderer instanceof LiteRenderer)
