@@ -2,20 +2,20 @@
 
 [The SingaRide reference](https://singaride.com/?swing&at=1.27850,103.84966&heading=30) by Rajiv Cheriyan
 
-![Shenton Way in Durian Roll](images/shenton.webp)
+[![Shenton Way in Durian Roll](images/shenton.webp)](https://durianroll.tk.sg/?at=1.27850,103.84966&heading=30&d=2)
 
-[Start a local build](../README.md#run-locally) and append `?at=1.27850,103.84966&heading=30&d=2` to the root URL. It matches the reference point at 1.27850° N, 103.84966° E and a bearing of 30° clockwise from north. Try these checks in Durian Roll.
+[Open the matching view in Durian Roll](https://durianroll.tk.sg/?at=1.27850,103.84966&heading=30&d=2) or append `?at=1.27850,103.84966&heading=30&d=2` to a [local build](../README.md#run-locally). It matches the reference point at 1.27850° N, 103.84966° E and a bearing of 30° clockwise from north. Try these checks in Durian Roll.
 
-For a guided pass, use `?watch=shenton`. This route, `?watch=bugis` on Victoria Street and `?watch=deck` in Tampines run the ordinary game at 60 physics steps per second. Select **Take over** during playback or at the end. The durian stops at that position in Free Play, with its cargo, bearing and size intact. Choose **Back to my roll** in the pause menu to leave your outing. Playback alone never writes discoveries to the field guide.
+Try a guided pass on [Shenton Way](https://durianroll.tk.sg/?watch=shenton), [Victoria Street](https://durianroll.tk.sg/?watch=bugis) or [through a void deck in Tampines](https://durianroll.tk.sg/?watch=deck). All three run the ordinary game at 60 physics steps per second. Select **Take over** during playback or at the end. The durian stops at that position in Free Play, with its cargo, bearing and size intact. Choose **Back to my roll** in the pause menu to leave your outing. Playback alone never writes discoveries to the field guide.
 
 1. Turn around to see the pedestrian bridge. Look up to see which towers rise above their podiums. Press R to return to the direction you arrived from.
 2. Approach a wall obliquely. You should keep the movement parallel to it. The camera moves closer when a building comes between the lens and the durian.
 3. Find a small pickup on the pavement. Open the map and search for a named street or shop to try another block.
 4. Hold Shift on a clear section, then release. Try again after choosing **Use steady camera** in the pause menu. The speed stays the same in both tests.
 
-| Turning back towards the bridge | Looking up at the stops on Tiong Bahru Road |
+| Turning back towards the bridge | Waiting at stop 10149 on Tiong Bahru Road |
 | --- | --- |
-| ![Bus 106 and through traffic at the bridge](images/bridge.webp) | ![Service 33 to Bedok at Blk 1](images/bus.webp) |
+| [![A green double-decker and through traffic at the pedestrian bridge](images/bridge.webp)](https://durianroll.tk.sg/?at=1.2784868,103.8495844&heading=210.00&d=2) | [![Service 33 to Bedok at Blk 1](images/bus.webp)](https://durianroll.tk.sg/?bus=33&stop=10149) |
 
 ## What the movement test measured
 
@@ -42,7 +42,7 @@ The straight swing stayed tethered on 584 of the 720 updates. Releasing and catc
 
 At Tanamera Coffee the source paint axis ran along the kerb. The double yellow zigzag now sits 69 cm closer to the road centre. Turn towards the opposite block to see both zigzags. The turn should leave the cycle and pavement visible even under the awning.
 
-![A shophouse sign for Tanamera Coffee with the double yellow zigzag on the asphalt beside the kerb](images/tanamera.webp)
+[![The striped awning at Tanamera Coffee with the double yellow zigzag beside the kerb](images/tanamera.webp)](https://durianroll.tk.sg/?at=1.2785584,103.8496142&heading=293.81&d=1.15)
 
 **Keep the supporting object visible.** The camera tests the sightline against oriented vehicle bodies, bicycle frames and short railings. A taxi can obscure the durian from one side while remaining visible under it when you ride over the roof. For cafés the canopy, lettering and shopfront clear independently. Check both directions on Shenton Way, including the turn from the coffee shop to the footbridge.
 

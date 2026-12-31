@@ -22,7 +22,16 @@ const trips = files.flatMap((file) => {
   return match ? ['?trip=' + match[1]] : []
 })
 assert(trips.includes('?trip=night-lap') && trips.length >= 16, 'Missing trip cards')
-const routes = ['', '?pace=free', '?f1=1', '?night=1', '?watch=full', ...trips]
+const routes = [
+  '',
+  '?pace=free',
+  '?f1=1',
+  '?night=1',
+  '?watch=full',
+  '?road=Helix',
+  '?road=Cavenagh',
+  ...trips,
+]
 const queue = routes.slice()
 for (const file of files) {
   if (file === 'index.html') continue

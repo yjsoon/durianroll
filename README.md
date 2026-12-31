@@ -6,7 +6,7 @@ Roll a 60 cm durian through the upstairs food centre at Tiong Bahru Market. Pick
 
 The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km. Collect the hotel and grow to 1.6 km to start island hopping. Pick up 21 named offshore islands and finish with mainland Singapore. Bonuses help you reach each new threshold at sea. Above 1.9 km, the visible model grows logarithmically to leave room for the coastline. The number in the HUD and the island comparison chart still use the actual diameter.
 
-![A spiky yellow-green durian between the tables at Tiong Bahru Market](docs/images/market.webp)
+[![A spiky yellow-green durian between the tables at Tiong Bahru Market](docs/images/market.webp)](https://durianroll.tk.sg/)
 
 [Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md) · [Playtest checklist](docs/playtest-checklist.md)
 
@@ -161,9 +161,11 @@ Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed
 
 ## Places to try
 
+Select a picture to open the route or neighbourhood in [Durian Roll](https://durianroll.tk.sg/). Some pictures show a spot further along the route. On a guided roll, choose **Take over** to steer from there.
+
 | [After dark](https://durianroll.tk.sg/?night=1) | [Race under the lights](https://durianroll.tk.sg/?trip=night-lap) | Anderson Bridge |
 | --- | --- | --- |
-| ![A durian leaving a wake in front of the lit SkyPark and ArtScience Museum](docs/images/after-dark.webp) | ![The durian slipstreams a blue car under floodlights opposite the grandstand](docs/images/night-grid.webp) | ![Two racers turning past the Fullerton Hotel](docs/images/night-hairpin.webp) |
+| [![A durian leaving a wake in front of the lit SkyPark and ArtScience Museum](docs/images/after-dark.webp)](https://durianroll.tk.sg/?night=1) | [![The durian slipstreams a blue car under floodlights opposite the grandstand](docs/images/night-grid.webp)](https://durianroll.tk.sg/?trip=night-lap) | [![Two racers turning past the Fullerton Hotel](docs/images/night-hairpin.webp)](https://durianroll.tk.sg/?trip=night-lap) |
 | Roll into the bay and look back at the reflections. | Tuck in behind one of the five cars to charge a boost. | Brake before the hairpin. Save your boost for the straight. |
 
 These stills are from the game with location, timing and position captions from the short film. The race runs at night even if your main roll is in daylight.
@@ -171,90 +173,90 @@ These stills are from the game with location, timing and position captions from 
 
 | [Orchard Underground](tools/swarm/orchard-underground/README.md) | Take a train | Change lines |
 | --- | --- | --- |
-| ![A busy Orchard MRT platform with the train due for Somerset](docs/images/orchard-platform.webp) | ![A durian inside a carriage with red and black window frames](docs/images/orchard-ride.webp) | ![B4 link to the brown line, with a lift and escalator](docs/images/orchard-transfer.webp) |
+| [![A busy Orchard MRT platform with the train due for Somerset](docs/images/orchard-platform.webp)](https://durianroll.tk.sg/?trip=orchard-underground) | [![A durian inside a carriage with red and black window frames](docs/images/orchard-ride.webp)](https://durianroll.tk.sg/?trip=orchard-underground) | [![B4 link to the brown line, with a lift and escalator](docs/images/orchard-transfer.webp)](https://durianroll.tk.sg/?trip=orchard-underground) |
 | Follow the yellow strip to a platform. | Stay on board for the return or get out and catch the next train. | Try the moving walkway. In Rush hour, race the departure. |
 
 | [Jewel after landing](tools/swarm/jewel-interior/README.md) | Rain Vortex | Skytrain spotter |
 | --- | --- | --- |
-| ![Baggage claim with cases on two belts at Terminal 3](docs/images/jewel-arrivals.webp) | ![Rain Vortex under the glass dome at Jewel](docs/images/jewel-vortex.webp) | ![Skytrain passing behind the waterfall](docs/images/jewel-skytrain.webp) |
+| [![Baggage claim with cases on two belts at Terminal 3](docs/images/jewel-arrivals.webp)](https://durianroll.tk.sg/?trip=jewel-interior) | [![Rain Vortex under the glass dome at Jewel](docs/images/jewel-vortex.webp)](https://durianroll.tk.sg/?trip=jewel-interior) | [![Skytrain passing behind the waterfall](docs/images/jewel-skytrain.webp)](https://durianroll.tk.sg/?trip=jewel-interior) |
 | Luggage circles the carousels. Get one gold bag from each. | Leave the bridge and follow the orchids around the terrace. | Stop on the blue circle and turn towards the guideway. |
 
 | [Singapore River Run](tools/swarm/river-run/README.md) | Wake rider | Giant return |
 | --- | --- | --- |
-| ![Bumboat and lettered shops at Robertson Quay](docs/images/robertson-quay.webp) | ![Chasing a bumboat across the Singapore River](docs/images/river-surf.webp) | ![Rolling upstream between the downtown towers with a boat on the shell](docs/images/river-giant.webp) |
+| [![Bumboat and lettered shops at Robertson Quay](docs/images/robertson-quay.webp)](https://durianroll.tk.sg/?trip=river-run) | [![Chasing a bumboat across the Singapore River](docs/images/river-surf.webp)](https://durianroll.tk.sg/?trip=river-run) | [![Rolling upstream between the downtown towers with a boat on the shell](docs/images/river-giant.webp)](https://durianroll.tk.sg/?trip=river-run&return=giant) |
 | The guide follows the promenade. You steer and set the pace. | Hold a wake for two seconds. Back off boost as you approach. | Collect the whole fleet and reach Robertson Quay. |
 
 
 | Seng Poh Road | Moh Guan Terrace |
 | --- | --- |
-| ![Rolling out of the food centre between the stair bays of Blocks 58 and 71](docs/images/market-exit.webp) | ![Balcony bands curving round the corner at Block 78](docs/images/moh-guan.webp) |
-| Carry a full load between the two produce stalls. | Follow the curve of [Block 78](docs/tiong-bahru.md) at `?postal=162078`. |
+| [![Rolling out of the food centre between the stair bays of Blocks 58 and 71](docs/images/market-exit.webp)](https://durianroll.tk.sg/?watch=lunch) | [![Balcony bands curving round the corner at Block 78](docs/images/moh-guan.webp)](https://durianroll.tk.sg/?postal=162078) |
+| Carry a full load between the two produce stalls. | Follow the curve of [Block 78](docs/tiong-bahru.md) into the courtyard. |
 | **Tiong Bahru** | **Connaught Drive** |
-| ![Street trees on Seng Poh Road](docs/images/seng-poh.webp) | ![Wide crowns and ferns on the rain trees opposite the Padang](docs/images/rain-tree.webp) |
+| [![Street trees on Seng Poh Road](docs/images/seng-poh.webp)](https://durianroll.tk.sg/?walk=cats) | [![Wide crowns and ferns on the rain trees opposite the Padang](docs/images/rain-tree.webp)](https://durianroll.tk.sg/?at=1.2902363,103.8533493&heading=116.88&d=3.55) |
 | Duck under a rain tree on the way out of the market. | Look for a small green plaque by the trunk. The map gives the tree’s registration number. |
 | **Service 33 to Kent Ridge** | **Service 33 to Bedok** |
-| ![Green bus at stop 10141](docs/images/route33-west.webp) | ![Green bus at stop 10149](docs/images/route33-east.webp) |
-| `?bus=33&stop=10141` | `?bus=33&stop=10149` |
+| [![Green bus at stop 10141](docs/images/route33-west.webp)](https://durianroll.tk.sg/?bus=33&stop=10141) | [![Green bus at stop 10149](docs/images/route33-east.webp)](https://durianroll.tk.sg/?bus=33&stop=10149) |
+| Look for stop 10141 on Tiong Bahru Road. | Cross to stop 10149 outside Block 1. |
 | **Siloso Beach** | **Across the lagoon** |
-| ![Two ghost crabs on the sand beside a beach umbrella](docs/images/siloso-start.webp) | ![Rolling across the lagoon with a beach ball spinning in the wake](docs/images/siloso-swim.webp) |
-| Start `?walk=siloso` and watch the crabs scuttle sideways. | Follow the line of beach balls. Head for the sandcastle on the far bank. |
+| [![Two ghost crabs on the sand beside a beach umbrella](docs/images/siloso-start.webp)](https://durianroll.tk.sg/?walk=siloso) | [![Rolling across the lagoon with a beach ball spinning in the wake](docs/images/siloso-swim.webp)](https://durianroll.tk.sg/?walk=siloso) |
+| Watch the crabs scuttle sideways. | Follow the line of beach balls. Head for the sandcastle on the far bank. |
 
 | MacRitchie Nature Trail | Sime Track |
 | --- | --- |
-| ![Long-tailed macaques among the trees on the trail](docs/images/macritchie.webp) | ![A durian facing the steps at Jelutong Tower](docs/images/sime-track.webp) |
-| `?walk=macritchie` | Open the map and jump to Jelutong Tower. The first three winged fruits fit at 60 cm. |
+| [![Long-tailed macaques among the trees on the trail](docs/images/macritchie.webp)](https://durianroll.tk.sg/?walk=macritchie) | [![A durian facing the steps at Jelutong Tower](docs/images/sime-track.webp)](https://durianroll.tk.sg/?at=1.3511832,103.8063863&heading=35.26&d=0.6) |
+| Follow the fallen fruit to the macaques. | At Jelutong Tower the first three winged fruits fit at 60 cm. |
 | **Orchard Road** | **Bishan–Ang Mo Kio Park** |
-| ![The shopping crowd outside Paragon](docs/images/paragon.webp) | ![Two dogs and a small durian among flowering trees](docs/images/dogs.webp) |
-| `?walk=orchard` | `?walk=dogs` |
+| [![The shopping crowd outside Paragon](docs/images/paragon.webp)](https://durianroll.tk.sg/?walk=orchard) | [![Two dogs and a small durian among flowering trees](docs/images/dogs.webp)](https://durianroll.tk.sg/?walk=dogs) |
+| Grow to 6.24 m to pick up shoppers. | Find the corgi and the Singapore Special. |
 | **Olympic Walk** | **ArtScience Museum** |
-| ![Looking along the timber boardwalk towards the Helix Bridge](docs/images/bayfront-otters.webp) | ![A wake trails the durian through the reflecting pool](docs/images/pond.webp) |
-| `?walk=otters` | Turn right from the boardwalk towards the ponds. Keep going to see the glazing under the petals. |
+| [![Looking along the timber boardwalk towards the Helix Bridge](docs/images/bayfront-otters.webp)](https://durianroll.tk.sg/?walk=otters) | [![A wake trails the durian through the reflecting pool](docs/images/pond.webp)](https://durianroll.tk.sg/?at=1.2865917,103.8594863&heading=211.776&d=3.9) |
+| Find all four otters on the boardwalk. | Roll through the lilies to see the glazing under the petals. |
 
 | Shenton Way | Changi Airport |
 | --- | --- |
-| ![The durian on Shenton Way among downtown office towers](docs/images/shenton.webp) | ![Jewel and the airport control tower](docs/images/changi.webp) |
+| [![The durian on Shenton Way among downtown office towers](docs/images/shenton.webp)](https://durianroll.tk.sg/?watch=shenton) | [![Jewel and the airport control tower](docs/images/changi.webp)](https://durianroll.tk.sg/?at=1.3589009,103.9898913&heading=5.00&d=29) |
 | [Follow the original street reference](docs/reference-ride.md) | Catch a passenger jet at 158 m, a wide-body at 267.2 m and a superjumbo at 319.2 m. Then head for the control tower and Jewel. |
 | **Blk 18, Tiong Bahru** | **UIC Building, Shenton Way** |
-| ![A Lush Green service 33 beside Blk 18, pole 10141 and shelter B03](docs/images/blk18.webp) | ![An electric service 107 pulling up at UIC Building](docs/images/uic.webp) |
-| `?bus=33&stop=10141` | `?bus=107&stop=03129` |
+| [![A Lush Green service 33 beside Blk 18, pole 10141 and shelter B03](docs/images/blk18.webp)](https://durianroll.tk.sg/?bus=33&stop=10141) | [![An electric service 107 pulling up at UIC Building](docs/images/uic.webp)](https://durianroll.tk.sg/?bus=107&stop=03129) |
+| Watch the doors as the 33 pulls in. | Look out for the 107 at stop 03129. |
 | **Over Keppel Harbour** | **Sentosa Line** |
-| ![Crossing the harbour with a fast ferry directly below](docs/images/faber.webp) | ![Gondolas among the trees on the way to Siloso](docs/images/siloso.webp) |
-| `?cable=faber` | `?cable=sentosa` |
+| [![Crossing the harbour with a fast ferry directly below](docs/images/faber.webp)](https://durianroll.tk.sg/?cable=faber) | [![Gondolas among the trees on the way to Siloso](docs/images/siloso.webp)](https://durianroll.tk.sg/?cable=sentosa) |
+| Ride the cable from Faber Peak and ring 39 bells. | Try all 21 bells on the way to Siloso. |
 | **Koon Seng Road** | **Joo Chiat Road** |
-| ![The pastel terraces on both sides of Koon Seng Road have their own colours](docs/images/koon-seng.webp) | ![A row of kueh in the shade of a five-foot way](docs/images/kueh.webp) |
-| `?row=Koon+Seng+Road` | `?play=kueh` |
+| [![The pastel terraces on both sides of Koon Seng Road have their own colours](docs/images/koon-seng.webp)](https://durianroll.tk.sg/?row=Koon+Seng+Road) | [![A row of kueh in the shade of a five-foot way](docs/images/kueh.webp)](https://durianroll.tk.sg/?play=kueh) |
+| Turn around to see the second row of houses. | Bring four kinds of kueh back to the box. |
 | **Tampines Street 61** | **Inside the void deck** |
-| ![A durian facing the number plate at Block 619A](docs/images/tampines.webp) | ![A resident and a cat passing between the lift and the letterboxes](docs/images/void-deck.webp) |
+| [![A durian facing the number plate at Block 619A](docs/images/tampines.webp)](https://durianroll.tk.sg/?postal=521619) | [![A cat beside the lift and letterboxes as the loaded durian rolls past](docs/images/void-deck.webp)](https://durianroll.tk.sg/?watch=deck) |
 | Look for the block number and the postal code above the opening. | Hold Shift and W to reach the far side. Look back with Q or E. |
 | **Orchard Road** | **Victoria Street** |
-| ![Tube bridge linking Orchard Gateway and the Emerald side of the street](docs/images/gateway.webp) | ![A van crossing in front of the Bugis+ façade](docs/images/bugis.webp) |
-| `?road=Orchard+Gateway+Bridge` | `?watch=bugis` |
+| [![Tube bridge linking Orchard Gateway and the Emerald side of the street](docs/images/gateway.webp)](https://durianroll.tk.sg/?road=Orchard+Gateway+Bridge) | [![A van crossing in front of the Bugis+ façade](docs/images/bugis.webp)](https://durianroll.tk.sg/?watch=bugis) |
+| Look up at the glass tube above the bus lane. | Follow the van past Bugis+ and under the link. |
 | **Ngee Ann City** | **Marina Bay Residences** |
-| ![The two towers and the entrance of Ngee Ann City](docs/images/ngee-ann.webp) | ![Covered driveway under Marina Bay Residences](docs/images/driveway.webp) |
-| Visit the towers from the pavement with `?mall=Ngee+Ann+City`. | A small durian fits through the driveway. Come back when you are big enough for the entire tower. |
+| [![The two towers and the entrance of Ngee Ann City](docs/images/ngee-ann.webp)](https://durianroll.tk.sg/?mall=Ngee+Ann+City) | [![Covered driveway under Marina Bay Residences](docs/images/driveway.webp)](https://durianroll.tk.sg/?at=1.2795548,103.8550511&heading=50.00&d=1.27) |
+| Face the twin towers from across Orchard Road. | A small durian fits through the driveway. Come back when you are big enough for the entire tower. |
 | **Pan-Island Expressway** | **Marina Bay** |
-| ![A green bus approaching the arch at Bedok Town Park](docs/images/bedok-arch.webp) | ![The Helix Bridge and the three towers of Marina Bay Sands](docs/images/helix.webp) |
-| `?road=Bedok+arch&cruise=1` | `?road=Helix` |
+| [![A green bus approaching the arch at Bedok Town Park](docs/images/bedok-arch.webp)](https://durianroll.tk.sg/?road=Bedok+arch&cruise=1) | [![The Helix Bridge and the three towers of Marina Bay Sands](docs/images/helix.webp)](https://durianroll.tk.sg/?road=Helix) |
+| Ride beneath the red arches at Bedok Town Park. | Follow the waterfront from NS Square towards the Helix. |
 | **Eco-Link@BKE** | **The forest over the BKE** |
-| ![Durian in the Woodlands lanes approaching the wildlife bridge](docs/images/eco-link.webp) | ![Planted hourglass bridge from above](docs/images/eco-air.webp) |
-| `?road=Eco+Link&cruise=1` | Find all three in the **Wildlife crossings** set. |
+| [![Durian in the Woodlands lanes approaching the wildlife bridge](docs/images/eco-link.webp)](https://durianroll.tk.sg/?road=Eco+Link&cruise=1) | [![Planted hourglass bridge from above](docs/images/eco-air.webp)](https://durianroll.tk.sg/?at=1.3561101,103.7839531&heading=341.27&d=21) |
+| Cruise north towards Woodlands. | Tilt down to see the canopy. Find all three spans in **Wildlife crossings**. |
 | **Holiday snaps** | **A shower at Merlion Park** |
-| ![Souvenir trail at Merlion Park](docs/images/holiday-snaps.webp) | ![Rolling into the spray from the Merlion](docs/images/merlion-park.webp) |
-| Start at `/?walk=merlion` and take the camera along the river. | Roll into the falling jet. The stream breaks on the fruit and starts again as you leave. |
+| [![Souvenir trail at Merlion Park](docs/images/holiday-snaps.webp)](https://durianroll.tk.sg/?walk=merlion) | [![Rolling into the spray from the Merlion](docs/images/merlion-park.webp)](https://durianroll.tk.sg/?at=1.2865826,103.8547133&heading=338.801&d=2.85) |
+| Take the camera along the river. | Roll into the falling jet. The stream breaks on the fruit and starts again as you leave. |
 | **Floating in the bay** | **A ride with the otters** |
-| ![Waterline showing the lower spikes under the surface](docs/images/underwater.webp) | ![Otters and other finds riding the durian towards the Helix](docs/images/floating.webp) |
-| Wait for the ripples to spread out. Try a slow turn, then boost. | Start at `/?walk=otters`. Keep going past the jetty and head for the Helix. |
+| [![Waterline showing the lower spikes under the surface](docs/images/underwater.webp)](https://durianroll.tk.sg/?at=1.2867373,103.8596777&heading=0&d=2.2) | [![Otters and other finds riding the durian towards the Helix](docs/images/floating.webp)](https://durianroll.tk.sg/?walk=otters) |
+| Wait for the ripples to spread out. Try a slow turn, then boost. | Swim past the jetty and head for the Helix. |
 | **Ferry chase** | **Pasir Panjang** |
-| ![Spray coming off the durian as a fast ferry draws alongside](docs/images/ferry.webp) | ![A container terminal and green quay cranes along the waterfront](docs/images/port.webp) |
+| [![Spray coming off the durian as a fast ferry draws alongside](docs/images/ferry.webp)](https://durianroll.tk.sg/?watch=ferry) | [![A container terminal and green quay cranes along the waterfront](docs/images/port.webp)](https://durianroll.tk.sg/?port=1) |
 | Turn hard in the strait to throw spray outside the bend. | In **Port call**, follow the gold marker. If no new type fits yet, it points to cargo that will help you grow. |
 | **Garden Path** | **A dip under the wheel** |
-| ![Flyer passenger cabins turning overhead in the garden](docs/images/flyer-arcade.webp) | ![Rolling through the garden pond](docs/images/flyer-garden.webp) |
+| [![Flyer passenger cabins turning overhead in the garden](docs/images/flyer-arcade.webp)](https://durianroll.tk.sg/?at=1.2888526,103.8630715&heading=0&d=2.4) | [![Rolling through the garden pond](docs/images/flyer-garden.webp)](https://durianroll.tk.sg/?at=1.2888526,103.8630715&heading=0&d=2.4) |
 | The gate admits a durian up to 5.21 m. Any growth above that waits until you emerge. | Too large to leave? Roll onto the marked lift near the pond and ride up to the roof. |
 | **Marina Bay** | **Singapore Strait** |
-| ![The SkyPark being collected at Marina Bay](docs/images/bay.webp) | ![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp) |
+| [![Marina Bay Sands and its SkyPark riding on the durian](docs/images/bay.webp)](https://durianroll.tk.sg/?watch=mbs) | [![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp)](https://durianroll.tk.sg/?watch=full) |
 | A 1.36 km durian can pick up the hotel. Smaller ones can still pass between the towers. | Roll over each marker at the size shown. The gold compass leads to an eligible island. |
 
-These images come from local renders of the game. The replay overlay is compact. The interactive game adds the map, menus, touch controls and turn-by-turn prompts.
+These pictures come from local game renders. Camera angle, traffic and the timing of pickups vary in play. The interactive game adds the map, menus, touch controls and turn-by-turn prompts. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [other sources](public/DATA_LICENSES.md).
 
 ## Build and checks
 
@@ -316,6 +318,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-bay-lights`, `npm run test-night-memory`, `npm run test-lap-weekend` | Check the everyday night scene, its memory budget and the pit straight |
 | `npm run test-trip-rescue`, `npm run test-trip-quota` | Check all the loading screens, network recovery and trips under storage pressure |
 | `npm run check-release` | Build and check the market, all 16 trips, the map worker and the public links locally. See [Cloudflare releases](docs/cloudflare.md) for publication and live verification |
+| `npm run test-gallery` | Decode the playable pictures in this guide and the Shenton Way notes. Resolve the links against the game’s routes, tiles, bus services and landmarks. |
 | `npm run test-links` | Check the Cloudflare destination, share preview, PDF, home screen icons and launch shortcuts. Use `node tools/check-links.mjs dist` after a build to check cache rules and filenames too |
 | `npm run test-bundle` | After `npm run build`, boot the actual game and all sixteen day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
 | `npm run test-trips` | Check the stamp book filters, all sixteen source launches, room or road inputs, pause, exit and save isolation |
@@ -347,7 +350,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |
 | `npm run test-expressways` | Check 4,434 route links, all ten alignments in both directions, exit targets, shared endpoints and street taps |
 | `npm run test-worker` | Built worker, all map chunks and survey payloads, plain and gzip data, duplicate requests, HTTP failures and retries. Run after building |
-| `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Rendered viewpoints, framing and collectible previews. Add `-- /path/to/output` to retain PNGs |
+| `npm run test-render`, `npm run test-angles`, `npm run test-collection` | Viewpoints, collectible previews and camera clearance at all 13 featured bridges in landscape and portrait. Add `-- /path/to/output` to retain PNGs |
 | `npm run test-map` | Scene construction, skyline orientations, finite geometry bounds, level-of-detail transitions and minimap invalidation, incremental aerial layers compared with a full rebuild |
 | `npm run audit-roads` | 8,127,540 samples across 206,328 polylines. Check centre and lane offsets, both endpoints and the contact position at a door for a 60 cm durian |
 | `npm run audit-verges`, `npm run audit-surfaces` | Generated roadside props and local paths checked against road, coast, water and building data. The surface check uses Python dependencies listed below |
@@ -414,7 +417,7 @@ Choose **Map → Roads** to find the AYE, BKE, CTE, ECP, KJE, KPE, MCE, PIE, SLE
 
 | PIE towards Tuas with Exit 12 selected | KPE tunnel towards the MCE |
 | --- | --- |
-| ![PIE at Aljunied](docs/images/aljunied.webp) | ![KPE tunnel](docs/images/kpe.webp) |
+| [![PIE at Aljunied](docs/images/aljunied.webp)](https://durianroll.tk.sg/?road=PIE+Exit+12+Tuas&cruise=1&exit=1) | [![KPE tunnel](docs/images/kpe.webp)](https://durianroll.tk.sg/?road=KPE&cruise=1) |
 
 Ordinary road centre lines come from OpenStreetMap via Fly Around SG. LTA DataMall and SingaRide add street-level detail where available. The [expressway layer](public/map/EXPRESSWAYS.txt) uses the 26 December 2026 BBBike extract. Ten expressways total 321.88 km across both directions, including 40.32 km tagged as bridges and 29.99 km of tunnels. Counting each carriageway separately gives a two-way corridor twice its end-to-end length. There are 210 mapped exit choices, 207 with a number. Each choice follows one traced branch or join. The map also traces 304 named major roads and offers 3,917 surface street names.
 
@@ -424,7 +427,7 @@ Beyond the expressways, Cruise follows 143 directed bridge, viaduct and underpas
 
 | West Coast Highway heading east | ECP approaching the city |
 | --- | --- |
-| ![Flower planters on the viaduct above the West Coast Highway junctions](docs/images/coast.webp) | ![The durian approaching a free ERP gantry near the city](docs/images/erp.webp) |
+| [![Flower planters on the viaduct above the West Coast Highway junctions](docs/images/coast.webp)](https://durianroll.tk.sg/?road=West+Coast+Hwy+East&cruise=1) | [![The durian approaching a free ERP gantry near the city](docs/images/erp.webp)](https://durianroll.tk.sg/?road=ERP+ECP&cruise=1) |
 
 The game includes 531 [overhead crossings](public/map/FOOTBRIDGES.txt). The SingaRide survey contributes 155. Another 373 foot and cycle crossings and three wildlife bridges use OpenStreetMap. This second layer includes 70 decks across eight expressways. Search **Roads** for 13 named viewpoints including Alexandra Arch, J-Walk, both Bukit Timah truss bridges and the Orchard Gateway link. Approach at street level and grow to collect them. Clearance, support positions and appearance are estimates.
 
@@ -434,7 +437,7 @@ Search **ERP** for 34 places to approach the 60 physical frames from [LTA DataMa
 
 Through traffic uses the posted limits where available, with fallbacks of 80 km/h on the mainline and 50 km/h on a ramp. Bus numbers come from 1,503 directed sections of mapped bus routes matched to 264 services in the local transit snapshot. The schedule, lane choices and ride heights are simulated. To watch the tunnel approach, try `?road=KPE`. For the Benjamin Sheares Bridge, try `?road=ECP`.
 
-![Citybound ECP passing the Singapore Flyer on Benjamin Sheares Bridge](docs/images/sheares.webp)
+[![Citybound ECP passing the Singapore Flyer on Benjamin Sheares Bridge](docs/images/sheares.webp)](https://durianroll.tk.sg/?road=Benjamin+Sheares+Bridge&cruise=1)
 
 A [reproducible route audit](tools/swarm/bus-check/README.md) compared the game with an LTA DataMall archive for 129 stops around Tiong Bahru, Orchard and Marina Bay. All 1,465 stop and service listings and 1,258 selectable destinations matched. Nine stops in the sample have directory entries only. These results cover the sampled stops and the archived route data.
 
@@ -446,7 +449,7 @@ On 159 wide one-way sections cars use [340 paths inferred from lane markings](pu
 
 Look for the green man counting down or the striped amber beacons at a zebra crossing. Roll up a red light and the waiting cars can go. The [extra LTA layer](public/map/JUNCTIONS.txt) adds 11,531 collectible poles and 6,446 signs from four data.gov.sg datasets. Street names inferred from the road network are marked **Estimated label** in the map. Search the printed abbreviation or the full street name. The green and brown boards have curved ends, a pair of supports for the widest names and turn arrows that keep the same direction on both sides. The name stays on the sign as it rolls with you.
 
-![Sennett Ave street name and a fruit van](docs/images/sennett.webp)
+[![Sennett Ave street name and a fruit van](docs/images/sennett.webp)](https://durianroll.tk.sg/?sign=Sennett+Ave)
 
 The [additional streets](public/map/RIDE.txt) use Rajiv Cheriyan’s [SingaRide map](https://singaride.com/map-data/). They include 5,028 signal poles, 155 overhead bridges, 3,169 street signs and 122 taxi signs. The signals run in simulated phases. The same source supplies 44 tiles of additional paving, including plazas, cycle paths and boardwalks. [Shopfronts](public/map/SHOPS.txt) use names and positions from OpenStreetMap. The [neighbourhood layer](public/map/NEIGHBOURHOODS.txt) uses 332 URA subzones, 255 NParks heritage tree records and 77 NHB monuments. A map pin can refer to a place without its own detailed model. Search locations can be offset from a mapped point to give the durian a clear place to land.
 
