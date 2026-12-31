@@ -1,0 +1,25 @@
+diff --git a/src/mrt-data.ts b/src/mrt-data.ts
+index 0c82cb3..6098bda 100644
+--- a/src/mrt-data.ts
++++ b/src/mrt-data.ts
+@@ -5,6 +5,7 @@ import type { Item } from './items'
+ import type { Sky } from './game'
+ import source from './mrt.json'
+ import { delay, onRails } from './swarm/mrt-snake/rail'
++import { turnout } from './swarm/turnout'
+ 
+ type RailData = {
+   names: Record<string, [string, string[]]>
+@@ -309,6 +310,12 @@ function placeTrain(t: Train, time: number, taken?: ReadonlySet<string>, x = 0,
+     reverse = nearStart ? leg < 0 : leg >= 0
+     flipped = t.reverse !== reverse
+     phase = path.pauses[terminal] + dwell * (terminal + 0.5) + (nearStart ? 1 : -1) * Math.abs(leg)
++    // A set keeps its own platform and changes rails on the crossover.
++    if (path !== t.path) {
++      const way = turnout(path, t.path, terminal)
++      path = way.path
++      phase += way.lead
++    }
+   } else phase = (((phase % cycle) + cycle) % cycle) - 72
+   const centre = trainPosition(path, dwell, phase)
+   const p = path.data
