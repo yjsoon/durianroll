@@ -1,3 +1,4 @@
+import { sandCrab, crabModel } from './sand-crab'
 import * as T from 'three'
 import { Art, cream, white, ink, red } from './art'
 import { hash } from './geo'
@@ -139,6 +140,7 @@ const coats: Record<number, number> = {
 // At street scale most animals in the distance are less than 15 pixels
 // tall. Keep the identifying shapes and colours in a single tiny instance.
 export function distantAnimal(k: number) {
+  if (k === sandCrab) return crabModel(undefined, false, true)
   const a = new Art()
   const coat = coats[k] ?? 0xb17343
   if (isBird(k)) {

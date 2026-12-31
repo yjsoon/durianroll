@@ -11,6 +11,7 @@ import { initialSize, landing, positionCargo, trimCargo } from './src/cargo'
 import { Ride } from './src/roll-feel'
 import { Grounding } from './src/grounding'
 import { joinRide, animateRiders, riderPose } from './src/riders'
+import { sandCrab } from './src/sand-crab'
 import { isLiving, firstRider, macaque } from './src/neighbours'
 import { LoadContact } from './src/load-contact'
 
@@ -134,8 +135,10 @@ roll(0.64, [1, 2, 3, 4, 22], true)
 roll(2.82, [2, 9, 7, 8, 1, 8], true)
 roll(0.68, [130, 131, 132, 133, 134, 135, 136, 137], false)
 roll(2.73, [135, 138, 139, 140, 141], false)
+roll(3.17, [147, 148, 149, 150, 151, 152, sandCrab], false)
+roll(8.53, [153, 151, 150], false)
 roll(51, [19, 9, 18, 15, 13, 20, 11], false)
-const riders = [9, 10, ...Array.from({ length: macaque - firstRider + 1 }, (_, i) => i + firstRider)]
+const riders = [9, 10, sandCrab, ...Array.from({ length: macaque - firstRider + 1 }, (_, i) => i + firstRider)]
 for (const k of riders) {
   const a = riderPose(k, 0)
   const b = riderPose(k, 5)

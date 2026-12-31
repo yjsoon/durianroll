@@ -1,3 +1,5 @@
+import { beachFlat } from './beach-finds'
+import { sandCrab } from './sand-crab'
 import { flyerCopy } from './flyer'
 import { lionCopy } from './merlion'
 import { cabinNames, hang } from './ropeway'
@@ -138,6 +140,14 @@ const stories: Record<number, string> = {
   143: 'The photo slides out at the top. Did you get the whole fountain in the frame?',
   144: 'Three little towers and a ship in the sky. A view of Marina Bay Sands you can take home.',
   145: 'A tiny Merlion for your keys. This one keeps its mouth shut.',
+  147: 'Hold the hinge and count the raised ribs on this little pink fan from the strand.',
+  148: 'A short spade with a bright yellow grip. The first line of defence against a rising tide.',
+  149: 'Press the damp sand down firmly, turn the pail upside down, then tap the bottom twice.',
+  150: 'A puff of wind is enough to send this ball out across the lagoon at Siloso Beach.',
+  151: 'The orange swim rings mark the way to a little island off the beach at Sentosa.',
+  152: 'A little fort by the water. Collect it before the tide gets there first!',
+  153: 'A patch of shade for two, with a striped towel and a pair of slippers beside the pole.',
+  154: 'Look for tiny burrows above the tide line. Watch the claws and feet as this ghost crab sidesteps up the sand.',
   146: 'Pink bougainvillea on the promenade. The bright papery petals are actually leaves called bracts.',
   141: 'Two eyes on the sail and four bows on the tail. Try rolling along the East Coast Park paths.',
   9: 'The neighbourhood cat knows all the shady spots.',
@@ -257,6 +267,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
           : (stories[k] ?? caption),
       [
         ...parkFlat,
+        ...beachFlat,
         postcard,
         charm,
         133,
@@ -285,7 +296,13 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         124,
         127,
       ].includes(k),
-      k === 123 || k === 127 || k === postcard || k === charm || parkFlat.includes(k)
+      k === 123 ||
+        k === 127 ||
+        k === postcard ||
+        k === charm ||
+        beachFlat.includes(k) ||
+        k === sandCrab ||
+        parkFlat.includes(k)
         ? -0.21
         : k >= 98
           ? -0.62

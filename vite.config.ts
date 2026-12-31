@@ -22,7 +22,7 @@ export default defineConfig({
           // Wildlife and woodland need the walker catalogue and canopy art.
           // Group them with the models to avoid imports from guide and buildings.
           if (
-            /^(art|geo|neighbours|park-canopy|stencil|signs|fleet|vehicles|people|animals|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data|bus-body|coachwork|playground|platform|shelter|woodland|ground-paint|visible-rows)\.ts$/.test(
+            /^(art|geo|neighbours|park-canopy|stencil|signs|fleet|vehicles|people|animals|sand-crab|durian|estate|snacks|kopitiam|fig|mrt-art|mrt-data|bus-body|coachwork|playground|platform|shelter|woodland|ground-paint|visible-rows)\.ts$/.test(
               name,
             )
           )

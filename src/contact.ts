@@ -1,3 +1,5 @@
+import { shell, spade, pail, ball, ring, castle, umbrella } from './beach-finds'
+import { sandCrab } from './sand-crab'
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 import { cub, instant, postcard, charm, planter } from './bay-souvenirs'
 import { flyerPlan as wheel, flyerYaw, supports, passage, courtBeds } from './flyer-plan'
@@ -487,6 +489,25 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     box(x, z, t.x, t.z, t.yaw, length, width, height),
   ]
   switch (t.k) {
+    case shell:
+      return fixed(l, l * 0.77, l * 0.16)
+    case spade:
+      return fixed(l * 0.36, l, l * 0.17)
+    case pail:
+      return [circle(dx, dz, l * 0.426, l)]
+    case ball:
+      return [circle(dx, dz, l * 0.488, l)]
+    case ring:
+      return [circle(dx, dz, l * 0.486, l * 0.285)]
+    case castle:
+      return fixed(l * 0.94, l * 0.87, l * 0.79)
+    case umbrella: {
+      const pole = circle(dx, dz, l * 0.023, l)
+      const bottom = l * 0.638
+      return reach < bottom ? [pole] : [pole, { ...circle(dx, dz, l * 0.493, l), bottom }]
+    }
+    case sandCrab:
+      return fixed(l * 0.83, l * 0.43, l * 0.34)
     case cub:
       return [circle(dx, dz, l * 0.486, 0.36), circle(dx, dz, l * 0.25, l)]
     case instant:

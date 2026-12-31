@@ -1,3 +1,4 @@
+import { sandCrab, crabModel } from './sand-crab'
 import * as T from 'three'
 import { Art, cream, white } from './art'
 import { isCat, isBird, tuxedo, calico, seal, silver, macaque, villageDog, corgi } from './neighbours'
@@ -519,6 +520,7 @@ function face(cat: boolean, k: number, motion?: Gait) {
 }
 
 export function animal(k: number, phase?: number, carried = false): T.BufferGeometry {
+  if (k === sandCrab) return crabModel(phase, carried)
   if (k === macaque) return monkey(phase)
   if (isBird(k)) return bird(k, phase, carried)
   if (k === villageDog || k === corgi) return pet(k, phase, carried)

@@ -1,3 +1,6 @@
+import { Body, type P } from './coachwork'
+import { beachItem, beachItems, beachModel } from './beach-finds'
+import { crabModel, sandCrab, sandCrabSpec } from './sand-crab'
 import { dabao, takeaway, giftBox, kueh, firstKueh, pastries } from './kueh'
 import { produce, pomelo, pineapple, melon, mandarin, wholeFruit } from './fruit'
 import { outside, yardModel } from './playground'
@@ -93,6 +96,8 @@ export const specs = [
   giantTaroSpec,
   ...parkItems,
   ...bayItems,
+  ...beachItems,
+  sandCrabSpec,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -104,6 +109,11 @@ export function model(k: number) {
   if (saved) return saved
   if ((k >= keruing && k <= trailMarker) || k === giantTaro) {
     const shape = forestModel(k)
+    cache.set(k, shape)
+    return shape
+  }
+  if (beachItem(k)) {
+    const shape = beachModel(k)
     cache.set(k, shape)
     return shape
   }
@@ -390,6 +400,11 @@ const beaker = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
 const top = new T.CylinderGeometry(0.5, 0.5, 1, 8)
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (beachItem(k) || k === sandCrab) {
+    if (!coarse.has(k))
+      coarse.set(k, k === sandCrab ? crabModel(undefined, false, true) : beachModel(k, true))
+    return coarse.get(k)!
+  }
   if (parkItem(k) || bayItem(k)) {
     if (!coarse.has(k)) coarse.set(k, parkItem(k) ? parkModel(k, true) : bayModel(k, true))
     return coarse.get(k)!
@@ -503,9 +518,35 @@ export function smallModel(k: number) {
   else if (k === 30) {
     a.box(0xbc7934, 0, 0.24, 0, 0.99, 0.48, 0.71)
     a.box(gold, 0, 0.47, 0, 0.84, 0.093, 0.545)
-  } else if (k === 17 || k === 18) {
+  } else if (k === 17) {
+    // Match the leaning trunk and thirteen fronds of the near palm.
+    // A folded diamond per leaf is enough to keep the skyline intact.
+    const palm = new Body()
+    palm.tube([0, 0, 0], [0.06, 0.688, -0.017], 0.023, 0x896248, 5)
+    for (let i = 0; i < 13; i++) {
+      const angle = i * 2.4,
+        c = Math.cos(angle),
+        s = Math.sin(angle)
+      const leaf = (t: number, w = 0): P => {
+        const d = t * (0.43 - 0.015 * i)
+        return [
+          0.06 + c * d + s * w,
+          0.688 + t * (0.2 + 0.036 * i) - t * t * (0.38 - 0.008 * i) - Math.abs(w) * 0.37,
+          -0.017 + s * d - c * w,
+        ]
+      }
+      const tone = [0x207849, 0x309242, 0x78b93a, 0x9bcc36][Math.floor(i / 3.5)]
+      for (const side of [-0.061, 0.061]) {
+        palm.face(tone, leaf(0), leaf(0.5, side), leaf(0.5))
+        palm.face(tone, leaf(0.5), leaf(0.5, side), leaf(1.06))
+      }
+    }
+    const canopy = palm.geo()
+    coarse.set(k, canopy)
+    return canopy
+  } else if (k === 18) {
     a.box(0x896248, 0, 0.28, 0, 0.054, 0.56, 0.054)
-    a.add(gem, k === 17 ? 0x69bd38 : 0x66b848, 0, 0.692, 0, 0.7, k === 17 ? 0.3 : 0.578, 0.675)
+    a.add(gem, 0x66b848, 0, 0.692, 0, 0.7, 0.578, 0.675)
   } else if (k === 20) a.box(0x4b626b, 0, 0.5, 0, 0.018, 1, 0.018)
   else if (k === 13) {
     for (const d of [-1, 1]) {

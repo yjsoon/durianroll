@@ -1,3 +1,4 @@
+import { sandCrab } from './sand-crab'
 import type { Item } from './items'
 
 // Keep walk styles in the same order as the wardrobe in people.ts.
@@ -40,7 +41,7 @@ export const wildlife = [
 export const isRider = (k: number) => k >= firstRider && k < firstRider + neighbours.length
 export const isCat = (k: number) => k === 9 || (k >= tuxedo && k <= seal)
 export const isBird = (k: number) => k >= pigeon && k <= hen
-export const isAnimal = (k: number) => k === 9 || k === 10 || (k >= tuxedo && k <= macaque)
+export const isAnimal = (k: number) => k === 9 || k === 10 || k === sandCrab || (k >= tuxedo && k <= macaque)
 export const isLiving = (k: number) => isRider(k) || isAnimal(k)
 export const walkerHeight = (style: number) => neighbours[style][1]
 export function aboard(t: Item): Item {

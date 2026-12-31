@@ -1,3 +1,4 @@
+import { sandCrab, scuttleFrames } from './sand-crab'
 import * as T from 'three'
 import { growInstances, uploadInstances } from './instance-storage'
 import { stacked } from './road-level'
@@ -165,7 +166,7 @@ export class Actors {
         continue
       const simple = r > (it.k === 19 ? 69 : car ? it.s * 10 : pet ? 12 : 21)
       const choice = person ? wardrobe(it.id) : 0
-      const frames = person ? (simple ? 4 : 16) : 12
+      const frames = person ? (simple ? 4 : 16) : it.k === sandCrab ? scuttleFrames : 12
       const flap = pet && !!it.lift && m.flight !== undefined
       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
       const frame = peck ? 0 : ((Math.round((m.phase / tau) * frames) % frames) + frames) % frames
@@ -236,7 +237,7 @@ export class Actors {
       ob.scale.set(
         s * (car ? 1.035 : pet ? 0.83 : 0.372),
         1,
-        s * (car ? (it.k === 19 ? 0.25 : 0.494) : pet ? 0.35 : 0.245),
+        s * (car ? (it.k === 19 ? 0.25 : 0.494) : pet ? (it.k === sandCrab ? 0.4 : 0.35) : 0.245),
       )
       ob.updateMatrix()
       this.shades.setMatrixAt(this.shades.count++, ob.matrix)

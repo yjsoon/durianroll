@@ -1,3 +1,4 @@
+import { sandCrab } from './sand-crab'
 import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
 import { axlePosition } from './steering'
 import type { Pavements } from './pavements'
@@ -150,6 +151,10 @@ export function advance(
       it.yaw += idle * Math.sin(t * 3.26 + m.offset) * (bird ? 0.26 : 0.41)
       m.phase += idle * 0.2 * Math.cos(t * 4.1)
     }
+    // A crab changes direction without turning its body. Keep the
+    // phase and gradual stops of the foraging clock on both passes.
+    if (it.k === sandCrab)
+      it.yaw = Math.atan2(p.line[1] - p.line[3], p.line[2] - p.line[0]) + 0.06 * Math.sin(t * 3.26 + m.offset)
     if (bird && it.lift) m.phase = (t - m.flight!) * tau * 3
     if (it.k === -4 && it.s * 4 <= player.d + 1e-7) m.fade = 1
     else if (it.k === -4) {
