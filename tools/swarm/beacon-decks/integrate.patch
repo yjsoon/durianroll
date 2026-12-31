@@ -1,0 +1,235 @@
+diff --git a/src/swarm/void-windows/index.ts b/src/swarm/void-windows/index.ts
+index 9ad9f3a..5d3050c 100644
+--- a/src/swarm/void-windows/index.ts
++++ b/src/swarm/void-windows/index.ts
+@@ -5,12 +5,10 @@ import { bays, cell, panel, strips } from '../../hdb-windows'
+ import { blockId } from '../../housing'
+ import type { IslandMap } from '../../map'
+ import type { Sightline } from '../../sightline'
++import { facing, maxStoreys, share, strayed } from '../beacon-decks'
+ 
+-/** Blocks above this stay dark. HDB storeys, from the housing records. */
+-export const maxStoreys = 13
+ // Panes sit this far off the painted wall, in metres.
+ const proud = 0.03
+-const share = 0.36
+ 
+ // Glass inside one 128 px atlas bay: left edge, width, sashes and the clear
+ // spans between lintel, transom and sill. The window frames stay unlit.
+@@ -62,7 +60,7 @@ function chance(...keys: number[]) {
+ }
+ 
+ /** Read the painted windows back from the walls that were actually built. */
+-function windows(out: Quads, id: number, host: T.Mesh, origin: T.Vector3, outline: Pt[]) {
++function windows(out: Quads, id: number, host: T.Mesh, origin: T.Vector3, outline: Pt[], lit: number) {
+   const { position, uv } = host.geometry.attributes
+   const estateWall = (host.material as T.MeshLambertMaterial).map!.image.height === strips * cell
+   for (let i = 0; i + 3 < position.count; i += 4) {
+@@ -104,7 +102,7 @@ function windows(out: Quads, id: number, host: T.Mesh, origin: T.Vector3, outlin
+         const shared = strip === panel.corridor || strip === panel.corridor + 1
+         const glass = !estateWall ? walkUp : shared ? corridor[bay % 2] : estate[strip]
+         if (!glass || (estateWall && strip === panel.corridor + 1 && blinds.includes(bay))) continue
+-        if (chance(id, i, floor, col) > share) continue
++        if (chance(id, i, floor, col) > lit) continue
+         const [x, width, sashes, ...spans] = glass
+         const tone = warm[Math.floor(chance(id, i, floor, col, 1) * warm.length)]
+         const drawn = Math.floor(chance(id, i, floor, col, 2) * (sashes + 2))
+@@ -190,7 +188,7 @@ function ceiling(glow: Glow, plan: NonNullable<ReturnType<Game['deck']>>, origin
+ // instead of a painted wall. Fractions leave out the bar and teal shutter.
+ const sengPoh = [57235, 57247]
+ const glazing = new T.Color(0x285562)
+-function shutters(out: Quads, id: number, body: T.Mesh, turn: T.Quaternion) {
++function shutters(out: Quads, id: number, body: T.Mesh, turn: T.Quaternion, lit: number) {
+   const { position: p, normal, color } = body.geometry.attributes
+   for (let i = 0; i + 3 < p.count; i += 4) {
+     if (normal.getZ(i) > -0.99 || Math.abs(color.getX(i) - glazing.r) > 1e-6) continue
+@@ -201,7 +199,7 @@ function shutters(out: Quads, id: number, body: T.Mesh, turn: T.Quaternion) {
+       w = Math.max(...x) - left,
+       lo = Math.min(...y) + 0.06,
+       hi = Math.max(...y) - 0.06
+-    if (lo < 3.5 || w > 1.7 || chance(id, i) > share) continue
++    if (lo < 3.5 || w > 1.7 || chance(id, i) > lit) continue
+     const tone = warm[Math.floor(chance(id, i, 1) * warm.length)]
+     for (const [from, to] of [
+       [0.03, 0.31],
+@@ -224,11 +222,11 @@ export function light(g: Game, id: number, root: T.Object3D): Glow | undefined {
+   if (!host) return
+   const glow: Glow = { panes: { p: [], c: [] }, wash: { p: [], c: [] } }
+   if (sengPoh.includes(id)) {
+-    shutters(glow.panes, id, host, root.quaternion)
++    shutters(glow.panes, id, host, root.quaternion, share(home[4]))
+     return glow
+   }
+   if (!outline || !host.geometry.attributes.uv) return
+-  windows(glow.panes, id, host, root.position, outline)
++  windows(glow.panes, id, host, root.position, outline, share(home[4]))
+   const plan = root.userData.revealDeck && g.deck(id)
+   if (plan) ceiling(glow, plan, root.position)
+   return glow
+@@ -254,10 +252,17 @@ class Layer {
+     )
+     this.mesh.name = 'Void windows · ' + key
+   }
+-  pack(lit: Lit[], x: number, z: number) {
++  pack(lit: Lit[], x: number, z: number, eye?: T.Vector3) {
+     const { mesh, key, channels } = this
+     let quads = 0
+-    for (const { glow } of lit) quads += glow[key].p.length / 12
++    const seen = lit.map(({ root, glow, y }) => {
++      const { p } = glow[key]
++      const list = eye
++        ? facing(p, eye.x - root.position.x, eye.y - y, eye.z - root.position.z)
++        : Array.from({ length: p.length / 12 }, (_, i) => i)
++      quads += list.length
++      return list
++    })
+     if (quads > this.room) {
+       // The index never changes, so later repacks only copy two arrays.
+       this.room = Math.ceil(quads * 1.5)
+@@ -277,17 +282,18 @@ class Layer {
+     const { position, color } = mesh.geometry.attributes as Record<string, T.BufferAttribute>
+     let k = 0,
+       c = 0
+-    for (const { root, glow, y } of lit) {
++    for (const [n, { root, glow, y }] of lit.entries()) {
+       const { p, c: tint } = glow[key]
+       const dx = root.position.x - x,
+         dz = root.position.z - z
+-      for (let i = 0; i < p.length; i += 3) {
+-        position.array[k++] = p[i] + dx
+-        position.array[k++] = p[i + 1] + y
+-        position.array[k++] = p[i + 2] + dz
++      for (const quad of seen[n]) {
++        for (let i = quad * 12; i < quad * 12 + 12; i += 3) {
++          position.array[k++] = p[i] + dx
++          position.array[k++] = p[i + 1] + y
++          position.array[k++] = p[i + 2] + dz
++        }
++        for (let i = quad * 4 * channels, end = i + 4 * channels; i < end; i++) color.array[c++] = tint[i]
+       }
+-      color.array.set(tint, c)
+-      c += tint.length
+     }
+     position.needsUpdate = color.needsUpdate = true
+     mesh.geometry.userData.positionLength = k
+@@ -304,13 +310,17 @@ export class VoidWindows {
+   ]
+   private known = new WeakMap<T.Object3D, Glow | null>()
+   private lit: Lit[] = []
++  private eye = new T.Vector3(Infinity)
+   constructor(private scene: T.Scene) {
+     this.root.name = 'Void windows'
+     this.root.add(...this.layers.map((l) => l.mesh))
+     scene.add(this.root)
+   }
+-  /** Call after the frame has settled which blocks are hidden or removed. */
+-  update(g: Game, map: Pick<IslandMap, 'details' | 'specials'>, sightline?: Sightline) {
++  /**
++   * Call after the frame has settled which blocks are hidden or removed.
++   * Without an eye, walls that face away are packed too.
++   */
++  update(g: Game, map: Pick<IslandMap, 'details' | 'specials'>, sightline?: Sightline, eye?: T.Vector3) {
+     let n = 0,
+       changed = false
+     const visit = (id: number, root: T.Object3D) => {
+@@ -334,10 +344,11 @@ export class VoidWindows {
+       const root = map.specials.get(blockId(id))
+       if (root && !g.taken.has(blockId(id))) visit(id, root)
+     }
+-    if (changed || n !== this.lit.length) {
++    if (changed || n !== this.lit.length || (eye && strayed(this.eye, eye))) {
+       this.lit.length = n
+       // Pack about the durian. Island coordinates are too coarse for a GPU.
+-      for (const layer of this.layers) layer.pack(this.lit, g.x, g.z)
++      for (const layer of this.layers) layer.pack(this.lit, g.x, g.z, eye)
++      if (eye) this.eye.copy(eye)
+     }
+     // The wall in front of the durian opens on a GPU. Open its windows too.
+     if (n) sightline?.use(this.root)
+diff --git a/src/view.ts b/src/view.ts
+index 6026dcf..006df29 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -936,7 +936,12 @@ export class View {
+     }
+     // Every block has its final visibility for this frame by now.
+     if ((g as Game & { night?: boolean }).night)
+-      (this.voidWindows ??= new VoidWindows(this.scene)).update(g, this.map, cut ? this.sightline : undefined)
++      (this.voidWindows ??= new VoidWindows(this.scene)).update(
++        g,
++        this.map,
++        cut ? this.sightline : undefined,
++        cam.position,
++      )
+     else if (this.voidWindows) {
+       this.voidWindows.dispose()
+       this.voidWindows = undefined
+diff --git a/tools/swarm/void-windows/README.md b/tools/swarm/void-windows/README.md
+index 0d41496..e2fafed 100644
+--- a/tools/swarm/void-windows/README.md
++++ b/tools/swarm/void-windows/README.md
+@@ -1,6 +1,6 @@
+ # Void windows
+ 
+-At ordinary night, some homes are up on the low-rise HDB blocks around the durian, and the tubes in their void decks are on.
++At ordinary night, some homes are up on the low- and medium-rise HDB blocks around the durian, and the tubes in their void decks are on.
+ 
+ ![Left: WebGL without the layer. Middle: WebGL with it. Right: Lite with it](proof.webp)
+ 
+@@ -13,7 +13,7 @@ From the top: Blk 231 Ang Mo Kio (1977), the deck of Blk 174 Toa Payoh (1972), B
+ - Each void-deck lamp is the tube that `deckArt()` already hangs in that bay, plus a soft patch on the slab above it. There are no new fittings and no light sources.
+ - About a third of the windows are lit. The choice is a hash of the block and window, so it is the same on every visit, after a reload and on both renderers. Nothing flickers or moves.
+ 
+-"Low-rise" means up to **13 storeys** (`maxStoreys`), the common slab height. Taller neighbours, including Blk 619A at 16 storeys, stay dark in both their windows and decks.
++Blocks light up to **16 storeys**, with fewer homes up above 13. [Beacon decks](../beacon-decks/README.md) sets both numbers and leaves out the walls that face away from the camera. Taller blocks stay dark in both their windows and decks.
+ 
+ ## Integrate
+ 
+diff --git a/tools/swarm/void-windows/test.ts b/tools/swarm/void-windows/test.ts
+index b03c33e..ed7c693 100644
+--- a/tools/swarm/void-windows/test.ts
++++ b/tools/swarm/void-windows/test.ts
+@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
+ import * as T from 'three'
+ import { inPoly } from '../../../src/geo'
+ import { blockId } from '../../../src/housing'
+-import { VoidWindows, light, maxStoreys } from '../../../src/swarm/void-windows'
++import { maxStoreys } from '../../../src/swarm/beacon-decks'
++import { VoidWindows, light } from '../../../src/swarm/void-windows'
+ import { Sightline } from '../../../src/sightline'
+ import { soffit } from '../../../src/void-deck'
+ import { type Sheet, town } from './town'
+@@ -127,6 +128,9 @@ const cases = [
+   ['560231', '1977 slab', true],
+   ['163006', '1993 block', true],
+   ['522619', '2021 block', true],
++  ['440076', '1975 slab of 14 storeys', true],
++  ['120115', '1984 slab of 15 storeys', true],
++  ['521619', '2021 block of 16 storeys', true],
+   ['162078', '1937 walk-up over a passage', false],
+   ['160079', '1937 walk-up', false],
+   ['160058', '1938 market flats', false],
+@@ -186,12 +190,12 @@ for (const [postal, about, open] of cases) {
+ }
+ 
+ // A taller neighbour stays dark, and growing past street scale drops the lot.
+-const tall = homes.byPostal.get('521619')!
++const tall = homes.byPostal.get('570269')!
+ assert(tall[4] > maxStoreys)
+ await visit(tall[8], tall[9])
+ assert.equal(light(g, tall[0], map.details.get(tall[0])!), undefined)
+ night.update(g, map)
+-assert(triangles() > 0, 'Its low-rise neighbours are lit')
++assert(triangles() > 0, 'Its lower neighbours are lit')
+ await visit(tall[8], tall[9], 60)
+ night.update(g, map)
+ assert.equal(drawn().length, 0, 'No detailed blocks, no light')
+@@ -203,7 +207,7 @@ const rows = homes.rows.filter((r) => r[4] <= maxStoreys)
+ for (let i = 0; i < rows.length; i += Math.floor(rows.length / 60)) {
+   await visit(rows[i][8], rows[i][9])
+   const start = performance.now()
+-  night.update(g, map)
++  night.update(g, map, undefined, new T.Vector3(rows[i][8], 2, rows[i][9]))
+   slowest = Math.max(slowest, performance.now() - start)
+   assert(drawn().length <= 2)
+   most = Math.max(most, triangles())
