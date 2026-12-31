@@ -57,7 +57,7 @@ import {
   nextStage,
   progress,
 } from './guide'
-import { sizeGuide, sizeGuideMarkup } from './swarm/guide-bar'
+import { pickupLimit, sizeGuide, sizeGuideMarkup } from './swarm/guide-bar'
 import { tables } from './stock'
 import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
@@ -1582,7 +1582,7 @@ export class Hud {
                   resume()
                 },
               )
-      body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
+      body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${pickupLimit(g.d)}</b></p>
    <p>${goal}</p>
    ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() + shortcuts() : ''}${mode}
    ${

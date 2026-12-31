@@ -1831,6 +1831,17 @@ if (mode === 'countdown') {
   assert.equal(count, g.count)
   await step(20, 60)
   assert(g.elapsed > 241 && $('clock').textContent === '4:01')
+  // A 79 cm durian can take 19 cm, but rounding the limit would claim 20 cm.
+  // Exercise both live and paused labels just below and at that exact gate.
+  for (const [d, cap] of [[0.70, '17 cm'], [0.79, '19 cm'], [0.80, '20 cm']] as const) {
+    g.d = d
+    await step(5)
+    const label = 'Pick up to ' + cap
+    assert.equal($('guideLimit').textContent, label)
+    $('pause').click()
+    assert.equal($('menu').querySelector('.status')?.textContent, Math.round(d * 100) + ' cm across · ' + label)
+    action('Resume')
+  }
 }
 if (mode === 'streetBoard') {
   const g = game!
