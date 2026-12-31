@@ -1,7 +1,10 @@
-type Menu = [string, string, string, string, number]
+type Menu = [name: string, chinese: string, colour: string, price: string, pickup: number, unit?: string]
+// The two working counters represent Tiong Bahru Market stalls, not their physical spacing.
+// guide.michelin.com/sg/en/singapore-region/singapore/restaurant/jian-bo-shui-kueh
+// wheretoeat.com.sg/best-food-at-tiong-bahru-market/#238-coffee-stall
 export const menus: Menu[] = [
-  ['Chwee Kueh', '水粿', '#b73822', '$3.00', 42],
-  ['Kopi & Teh', '咖啡茶室', '#04796f', '$1.50', 2],
+  ['Jian Bo Shui Kueh', '楗柏水粿', '#b73822', '$4.00', 42, '#02-05'],
+  ['238 Coffee Stall', '238咖啡', '#04796f', '$1.40', 2, '#02-81'],
   ['Chicken Rice', '海南鸡饭', '#ba3328', '$4.50', 22],
   ['Fresh Juice', '鲜果汁', '#188952', '$2.50', 27],
   ['Laksa', '叻沙', '#cc4525', '$4.00', 23],

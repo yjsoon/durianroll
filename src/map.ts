@@ -54,6 +54,7 @@ import { RoofData, type RoofRecord } from './roof-data'
 import { skylineBatch } from './skyline'
 import { addBlockPlate } from './block-plate'
 import { frontage, registerWalkUp, walkUp, windows, expo } from './frontage'
+import { hotelWindows, linkBalconies } from './seng-poh'
 import { streamlineBlock, streamlineTrim } from './tiong-bahru'
 import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
@@ -159,7 +160,8 @@ function facade(style: number) {
     rect('#b3babb', 7, 100, 114, 6)
     rect(shop ? '#2a9f93' : '#edb590', 0, 114, 128, 14)
   } else rect('#98b8ce', 3, 5, 123, 14)
-  if (style >= 2) windows(p, style)
+  if (style === 6) hotelWindows(p)
+  else if (style >= 2) windows(p, style)
   const map = new T.CanvasTexture(c)
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.colorSpace = T.SRGBColorSpace
@@ -198,23 +200,26 @@ function architecture(
     sit = streamlineBlock(id),
     old = !!sit || walkUp(x, z, height, type),
     bay = name.includes('Marina Bay Sands'),
-    s = bay
-      ? 5
-      : old
-        ? 3
-        : type === 'shophouse'
-          ? 2
-          : height > 59 && !type.startsWith('hdb')
-            ? 1
-            : type.startsWith('hdb')
-              ? 4
-              : 0
+    link = id === 60879 && type === 'hotel',
+    s = link
+      ? 6
+      : bay
+        ? 5
+        : old
+          ? 3
+          : type === 'shophouse'
+            ? 2
+            : height > 59 && !type.startsWith('hdb')
+              ? 1
+              : type.startsWith('hdb')
+                ? 4
+                : 0
   const [wallTint, roofTint] = ways.finishes[id] ?? []
   if (!old && !passage && (type.startsWith('hdb') || type === 'carpark'))
     return estateBlock(height, type, id, r, x, z, home, open, wallTint, roofTint)
   const lower = open ? soffit : (passage?.clearance ?? 0)
   const h = Math.max(height, 2, lower + 0.24),
-    floors = home?.[4] ?? (sit ? 5 : Math.max(1, Math.round(h / 3.25)))
+    floors = link ? 4 : home?.[4] ?? (sit ? 5 : Math.max(1, Math.round(h / 3.25)))
   const flat = r.map((v, i) => v - (i % 2 ? z : x))
   const roof = polygon(flat),
     tint = bay
@@ -246,7 +251,7 @@ function architecture(
       bx = flat[j],
       bz = flat[j + 1],
       width = Math.hypot(bx - ax, bz - az)
-    const n = Math.max(1, Math.round(width / 3.5))
+    const n = link ? 4 * Math.max(1, Math.round(width / 16)) : Math.max(1, Math.round(width / 3.5))
     const angle = Math.atan2(az - bz, bx - ax)
     a.add(
       wall,
@@ -266,7 +271,9 @@ function architecture(
       details.box(s === 2 ? 0xbe4d2e : cream, cx, h - 0.052, cz, width + 0.14, 0.233, 0.49, angle)
       if (old)
         frontage(details, id, old, h, home ? 'Blk ' + home[1] : name, cx, cz, width, angle, face, floors)
-      if (bay) {
+      if (link) {
+        linkBalconies(details, h, cx, cz, width, angle, face, n / 4)
+      } else if (bay) {
         expo(details, h, cx, cz, width, angle, face)
       } else if (s === 2) {
         details.box(accent, cx, 2.93, cz, width, 0.293, 2.088, angle)
@@ -290,7 +297,7 @@ function architecture(
     }
     const cols = s >= 2 ? n / 4 : n,
       levels = passage ? Math.max(1, Math.round((h - lower) / 3.25)) : floors - (open ? 1 : 0),
-      rows = s >= 2 ? levels / 3 : levels
+      rows = link ? levels / 4 : s >= 2 ? levels / 3 : levels
     if (fascia) uvs.push(0, 0, 0, 0, 0, 0, 0, 0)
     else uvs.push(0, rows, cols, rows, 0, 0, cols, 0)
   }

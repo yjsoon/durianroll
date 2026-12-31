@@ -126,6 +126,25 @@ for (const [code, number, year, floors, span, depth] of [
             'courtyard number must face the return approach: ' + code,
           )
           assert.equal(game.deck(id)!.distance, depth)
+          if (code === '521619') {
+            // Decoration has no collision bodies. Check the rendered court itself
+            // for a continuous canopy and unobstructed lanes from both mouths.
+            const next = homes.byPostal.get('521620')!
+            const start = z + depth + 0.5, end = next[7] - next[11]! - 0.5
+            const link = x - 6
+            for (let p = start; p < end; p += 2) {
+              const up = new T.Raycaster(new T.Vector3(link, 0.1, p), new T.Vector3(0, 1, 0))
+              const roof = up.intersectObject(group)[0]
+              assert(roof && roof.point.y > 2.5 && roof.point.y < 3.5, 'covered link with headroom')
+            }
+            for (const lane of [x, next[6], link])
+              for (const offset of [-1.25, 0, 1.25])
+                for (const height of [0.35, 1.2, 2.5]) {
+                  const eye = new T.Vector3(lane + offset, height, start)
+                  const ray = new T.Raycaster(eye, new T.Vector3(0, 0, 1), 0, end - start)
+                  assert.equal(ray.intersectObject(group).length, 0, `blocked courtyard at ${eye.toArray()}`)
+                }
+          }
           // Sight the entire text and arrow, not just the centre of the sign.
           for (const k of [0, 4]) {
             const vertex = (i: number) =>

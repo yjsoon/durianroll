@@ -3,6 +3,7 @@ import { soffit, type VoidDeck, type Pier } from './void-deck'
 import { Color, type BufferGeometry, type Group } from 'three'
 import { crossesBox } from './geo'
 import { liftLobby } from './swarm/lift-lobby'
+import { greenVerge } from './swarm/block-stories/green-verge'
 
 type Section = { pier: Pier; first: number; last: number; saved?: Uint16Array | Uint32Array }
 export class DeckView {
@@ -57,6 +58,8 @@ export function deckArt(group: Group, art: Art, plan: VoidDeck, x: number, z: nu
     const [px, pz] = point(u, v)
     art.box(col, px - x, y, pz - z, w, h, d, a)
   }
+  // Only the north block owns the shared court, even when both decks stream in.
+  if (home[3] === '521619') greenVerge(art, plan, x, z, box, ground)
   const columnTop = new Color(cream),
     columnBase = new Color(accent)
   for (const p of piers) {

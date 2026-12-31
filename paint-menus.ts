@@ -47,6 +47,20 @@ function path(c: string, d: string) {
   p.fillStyle = c
   p.fill(new Path2D(d))
 }
+function shuiKueh() {
+  // Five cakes on a banana leaf, with chai poh and a dab of sambal.
+  oval(ink, 0, 8, 96, 65)
+  oval(cream, 0, 2, 96, 65)
+  oval('#197456', 0, 2, 89, 58)
+  for (const [x, y] of [[-32, -32], [25, -32], [-56, 1], [0, 1], [49, 10]]) {
+    oval('#dcbf98', x, y + 7, 27, 18)
+    oval('#fffdf6', x, y, 28, 18)
+    oval('#8c3512', x, y - 2, 18, 10)
+    for (let k = 0; k < 6; k++) oval('#d67c26', x + 11 * Math.sin(k * 4), y - 3 + 5 * Math.cos(k), 5, 3, k)
+  }
+  oval('#bd2116', -16, 37, 25, 13)
+  oval('#ff5726', -20, 34, 16, 7)
+}
 function tea() {
   oval(ink, 0, 43, 87, 27)
   oval(cream, 0, 38, 87, 26)
@@ -124,7 +138,7 @@ function buns() {
 }
 
 function primary(i: number) {
-  const [name, chinese, bg, price] = menus[i],
+  const [name, chinese, bg, price, pickup, unit] = menus[i],
     [x, y] = [505, 112]
   p.fillStyle = cream
   p.fillRect(0, 0, 1024, 224)
@@ -136,8 +150,9 @@ function primary(i: number) {
   p.save()
   p.translate(140, y)
   const found = menu.find((m) => m[0] === name)
-  if (found) dish(p as unknown as CanvasRenderingContext2D, found[0])
-  else if (i === 1) tea()
+  if (pickup === 42) shuiKueh()
+  else if (pickup === 2) tea()
+  else if (found) dish(p as unknown as CanvasRenderingContext2D, found[0])
   else if (i === 6) buns()
   else if (i === 3 || i === 8) cold(i === 8)
   else throw Error('Missing menu illustration ' + name)
@@ -165,7 +180,7 @@ function primary(i: number) {
   p.fillRect(786, 110, 196, 74)
   p.fillStyle = ink
   p.font = '900 50px Nunito,sans-serif'
-  p.fillText('#02-' + (i + 12), 884, 77, 183)
+  p.fillText(unit ?? '#02-' + (i + 12), 884, 77, 183)
   p.font = '900 57px Nunito,sans-serif'
   p.fillText('S' + price, 884, 150, 181)
 }
