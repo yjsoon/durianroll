@@ -57,6 +57,7 @@ import { roadModel } from './vehicles'
 import measured from './street-files.json'
 import { Hall } from './hall'
 import { GroundPaint } from './ground-paint'
+import { growInstances, uploadInstances } from './instance-storage'
 import { VisibleRows } from './visible-rows'
 import { Actors, floorAt, vehicleBlocksView } from './actors'
 import { arrival } from './outings'
@@ -1566,7 +1567,7 @@ export class IslandMap {
       if (!m) {
         m =
           s.sign !== undefined
-            ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 320)
+            ? new T.InstancedMesh(signGeometry(s.sign), signMaterial(), 16)
             : new T.InstancedMesh(
                 car
                   ? roadModel(s.k, trim, coarse)
@@ -1586,7 +1587,13 @@ export class IslandMap {
                                 ? smallModel(s.k)
                                 : model(s.k),
                 mat,
-                s.k === 35 ? 64 : board ? 212 : car || s.k >= 70 ? 256 : 2600,
+                // Start small for a sign or one of many small food models.
+                // Far trees and lamps are the only common high-count batches.
+                coarse && (s.k === 18 || s.k === 20 || s.k === 41)
+                  ? 256
+                  : car || board || s.k === 35
+                    ? 8
+                    : 32,
               )
         m.count = 0
         m.castShadow = !coarse
@@ -1599,7 +1606,7 @@ export class IslandMap {
           this.openFrames.push(m)
         }
       }
-      if (m.count >= m.instanceMatrix.count) continue
+      if (m.count >= m.instanceMatrix.count) growInstances(m)
       const floor = floorAt(s)
       if ((s.k === 63 || s.k === 76 || s.k === trailMarker) && d < 24 && near(s.x, s.z, g.x, g.z, 72))
         this.plates.show(s, floor)
@@ -1625,6 +1632,7 @@ export class IslandMap {
           this.roofs.frustumCulled = false
           this.scene.add(this.roofs)
         }
+        if (this.roofs.count >= this.roofs.instanceMatrix.count) growInstances(this.roofs)
         this.hoods.push({ item: s, slot: this.roofs.count })
         this.roofs.setMatrixAt(this.roofs.count++, ob.matrix)
       }
@@ -1662,24 +1670,16 @@ export class IslandMap {
     if (this.roofs) {
       this.roofs.visible = !!this.roofs.count
       if (this.roofs.visible) {
-        this.roofs.instanceMatrix.clearUpdateRanges()
-        this.roofs.instanceMatrix.addUpdateRange(0, this.roofs.count * 16)
-        this.roofs.instanceMatrix.needsUpdate = true
+        uploadInstances(this.roofs)
         this.rows.record(this.roofs)
       }
     }
     this.plates.finish(g.x, g.z)
     this.stopSigns.finish()
-    blobs.instanceMatrix.clearUpdateRanges()
-    if (blobs.count) blobs.instanceMatrix.addUpdateRange(0, blobs.count * 16)
-    blobs.instanceMatrix.needsUpdate = true
+    uploadInstances(blobs)
     blobs.visible = blobs.count > 0
     for (const m of this.props.values()) {
-      if (m.count) {
-        m.instanceMatrix.clearUpdateRanges()
-        m.instanceMatrix.addUpdateRange(0, m.count * 16)
-        m.instanceMatrix.needsUpdate = true
-      }
+      uploadInstances(m)
       m.visible = !!m.count
       this.rows.record(m)
     }

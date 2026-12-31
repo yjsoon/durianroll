@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { growInstances, uploadInstances } from './instance-storage'
 import { stacked } from './road-level'
 import { batteryBus, bodyVariant, singleDeck, roadVehicle, vehicleDimensions } from './fleet'
 import { roadModel } from './vehicles'
@@ -199,7 +200,7 @@ export class Actors {
                   : it.route
                     ? bus(it.route, it.dest!, atStop)
                     : model(it.k)
-        mesh = new T.InstancedMesh(geo, car ? vehicles : mat, car && !it.route ? 256 : 32)
+        mesh = new T.InstancedMesh(geo, car ? vehicles : mat, car && !it.route ? 16 : 4)
         mesh.castShadow = !simple
         mesh.receiveShadow = true
         mesh.frustumCulled = false
@@ -208,10 +209,9 @@ export class Actors {
         this.groups.set(key, mesh)
         if (!simple && it.route) this.routes.set(key, mesh)
       }
-      if (mesh.count >= mesh.instanceMatrix.count) continue
+      if (mesh.count >= mesh.instanceMatrix.count) growInstances(mesh)
       if (!this.active.has(mesh)) {
         mesh.visible = true
-        mesh.instanceMatrix.needsUpdate = true
         this.active.add(mesh)
       }
       const y = floorAt(it),
@@ -226,7 +226,6 @@ export class Actors {
       ob.updateMatrix()
       if (car) {
         mesh.setColorAt(mesh.count, tint.setRGB(m.fade, 1, 1))
-        if (mesh.count === 0) mesh.instanceColor!.needsUpdate = true
       }
       mesh.setMatrixAt(mesh.count++, ob.matrix)
       if (atStop) this.doors.place(ob.matrix, it.route!, m.boarding!)
@@ -256,8 +255,7 @@ export class Actors {
     this.doors.end()
     this.passengers.update(g, cam)
     this.shades.visible = this.shades.count > 0
-    this.shades.instanceMatrix.clearUpdateRanges()
-    if (this.shades.count) this.shades.instanceMatrix.addUpdateRange(0, this.shades.count * 16)
-    this.shades.instanceMatrix.needsUpdate = true
+    uploadInstances(this.shades)
+    for (const mesh of this.active) uploadInstances(mesh)
   }
 }

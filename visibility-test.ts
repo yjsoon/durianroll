@@ -1,5 +1,6 @@
 import * as T from 'three'
 import assert from 'node:assert/strict'
+import { growInstances, uploadInstances } from './src/instance-storage'
 import { VisibleRows } from './src/visible-rows'
 import { GroundPaint } from './src/ground-paint'
 import { mulberry } from './src/geo'
@@ -122,3 +123,45 @@ for (let k = 0; k < 3; k++) {
   sample(Math.PI / 2, 1900, 6)
 }
 console.log('Repeated cuts and restoration of park and water geometry passed')
+
+// Enter a dense tile, drop back to one instance and grow again. Releasing a
+// buffer must keep the original mesh and all recorded positions and tints.
+for (const tinted of [false, true]) {
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 4)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  let disposals = 0
+  mesh.addEventListener('dispose', () => {
+    disposals++
+    assert.equal(mesh.instanceMatrix.count, mesh.count)
+    assert.equal(mesh.instanceColor?.count, tinted ? mesh.count : undefined)
+  })
+  mesh.geometry.addEventListener('dispose', () => assert.fail('Shared geometry was released'))
+  mesh.count = 0
+  for (const n of [3, 4, 5, 2701, 1, 5001]) {
+    for (let i = mesh.count; i < n; i++) {
+      if (mesh.count >= mesh.instanceMatrix.count) growInstances(mesh)
+      mesh.setMatrixAt(i, world.makeTranslation(i, i + 2, -30))
+      if (tinted) mesh.setColorAt(i, tint.setRGB(i % 31, 1, 0))
+      mesh.count++
+    }
+    mesh.count = n
+    uploadInstances(mesh)
+    assert.equal(mesh.instanceMatrix.usage, T.DynamicDrawUsage)
+    assert.deepEqual(mesh.instanceMatrix.updateRanges, [{ start: 0, count: n * 16 }])
+    if (tinted) assert.deepEqual(mesh.instanceColor!.updateRanges, [{ start: 0, count: n * 3 }])
+    layer.begin()
+    layer.record(mesh)
+    for (let i = 0; i < n; i++) {
+      mesh.getMatrixAt(i, read)
+      assert(read.equals(world.makeTranslation(i, i + 2, -30)))
+      if (tinted) {
+        mesh.getColorAt(i, tint)
+        assert.equal(tint.r, i % 31)
+      }
+      layer.original(mesh, i, read)
+      assert(read.equals(world))
+    }
+  }
+  assert.equal(disposals, 11)
+}
+console.log('Repeated growth preserves visibility slots, GPU upload ranges, transforms and tints')

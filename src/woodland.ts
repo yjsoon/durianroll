@@ -1,5 +1,6 @@
 /** Street-scale trees and park meadows. Spend geometry on the closest
  * rows and keep the same ground position across instanced passes. */
+import { growInstances, uploadInstances } from './instance-storage'
 import type { VisibleRows } from './visible-rows'
 import * as T from 'three'
 import type { Greenery } from './groves'
@@ -92,7 +93,7 @@ export class Woodland {
   private shade = batch(
     new T.CircleGeometry(1, 8).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x143e2c, transparent: true, opacity: 0.26, depthWrite: false }),
-    2600,
+    512,
   )
   private tmp = new T.Object3D()
   constructor(private scene: T.Scene) {
@@ -125,12 +126,12 @@ export class Woodland {
             key = flowers ? -2 : -1
           let mesh = this.models.get(key)
           if (!mesh) {
-            mesh = batch(parkGrass(flowers), mat, 336)
+            mesh = batch(parkGrass(flowers), mat, 64)
             this.models.set(key, mesh)
             mesh.name = flowers ? 'Park wildflowers' : 'Park grass'
             this.scene.add(mesh)
           }
-          if (mesh.count >= mesh.instanceMatrix.count) continue
+          if (mesh.count >= mesh.instanceMatrix.count) growInstances(mesh)
           ob.rotation.set(0, (seed % 157) * 0.04, 0)
           ob.position.set(u, -0.059, v)
           ob.scale.set(scale, scale, scale)
@@ -164,24 +165,13 @@ export class Woodland {
               : 0
     let mesh = this.models.get(form)
     if (!mesh) {
-      // The densest far rain-tree stand holds about 1,140 instances.
-      const count = park
-        ? form === 30
-          ? 1450
-          : form >= 30
-            ? 700
-            : form >= 20
-              ? 384
-              : 112
-        : form === 4
-          ? 2800
-          : 1100
+      const count = form === 4 || form === 30 ? 512 : park && form < 20 ? 32 : 128
       mesh = batch(tree(form), mat, count)
       this.models.set(form, mesh)
       mesh.name = (park ? 'Park foliage ' : 'Roadside foliage ') + form
       this.scene.add(mesh)
     }
-    if (mesh.count >= mesh.instanceMatrix.count) return
+    if (mesh.count >= mesh.instanceMatrix.count) growInstances(mesh)
     const ob = this.tmp
     const radius = r * (dense ? 1.06 : 1)
     ob.position.set(it.x, -0.103, it.z)
@@ -192,24 +182,17 @@ export class Woodland {
       obstacles.push({ item: it, m: mesh, slot: mesh.count })
     mesh.setColorAt(mesh.count, hues[seed % hues.length])
     mesh.setMatrixAt(mesh.count++, ob.matrix)
-    if (this.shade.count < this.shade.instanceMatrix.count) {
-      ob.position.set(it.x + 0.19 * radius, 0.026, it.z + 0.13 * radius)
-      ob.scale.set(1.41 * radius * fade, 1, 1.19 * radius * fade)
-      ob.updateMatrix()
-      this.shade.setMatrixAt(this.shade.count++, ob.matrix)
-    }
+    if (this.shade.count >= this.shade.instanceMatrix.count) growInstances(this.shade)
+    ob.position.set(it.x + 0.19 * radius, 0.026, it.z + 0.13 * radius)
+    ob.scale.set(1.41 * radius * fade, 1, 1.19 * radius * fade)
+    ob.updateMatrix()
+    this.shade.setMatrixAt(this.shade.count++, ob.matrix)
   }
   finish(batch?: VisibleRows) {
     for (const m of [...this.models.values(), this.shade]) {
       batch?.record(m)
       m.visible = !!m.count
-      if (m.visible)
-        for (const a of [m.instanceMatrix, m.instanceColor])
-          if (a) {
-            a.clearUpdateRanges()
-            a.addUpdateRange(0, a.itemSize * m.count)
-            a.needsUpdate = true
-          }
+      uploadInstances(m)
     }
   }
 }

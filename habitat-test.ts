@@ -182,7 +182,22 @@ const actors = new Actors()
 actors.update(city, new T.Vector3(city.x - 4, 3, city.z - 2), 0)
 const far = Array.from(actors.active).filter((mesh) => mesh.count > 0 && !mesh.castShadow)
 assert(far.length > 0)
-for (const m of actors.active) assert(m.count < m.instanceMatrix.count)
+// A full buffer is legal. A crowded scene must grow instead of silently
+// dropping the extra walkers, pets and vehicles. Duplicate the visible
+// Orchard scene in place so every copy has the exact same culling result.
+const originals = new Map([...actors.active].map((m) => [m, m.count]))
+const streetActors = city.actors
+for (const copies of [5, 67, 1]) {
+  city.actors = streetActors.flatMap((t) => Array(copies).fill(t))
+  actors.update(city, new T.Vector3(city.x - 4, 3, city.z - 2), 0)
+  assert.equal(actors.active.size, originals.size)
+  for (const [m, n] of originals) {
+    assert.equal(m.count, n * copies)
+    assert(m.count <= m.instanceMatrix.count)
+    assert.equal(m.instanceMatrix.updateRanges[0].count, m.count * 16)
+  }
+}
+city.actors = streetActors
 const sample = popular.find((t) => wardrobe(t.id) > 0)!
 const passenger = firstRider + sample.motion!.walk!,
   piece = new T.Group()
