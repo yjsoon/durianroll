@@ -3,7 +3,7 @@
 // spot on Havelock Road and steps its size through each band twenty times.
 // The real-play evidence is in play.ts.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { createCanvas } from '@napi-rs/canvas'
 import * as T from 'three'
@@ -119,12 +119,22 @@ const patches = map.relief.patches
 for (let cycle = 0; cycle < 20; cycle++) {
   await show((veilBand[0] + veilBand[1]) / 2)
   assert(map.relief.mesh.visible && map.terrain.visible, 'both grounds drawn inside the band')
-  assert(patches.every((p) => p.mesh.material.transparent && p.mesh.material.opacity === patches[0].mesh.material.opacity))
+  assert(
+    patches.every(
+      (p) => p.mesh.material.transparent && p.mesh.material.opacity === patches[0].mesh.material.opacity,
+    ),
+  )
   assert(patches[0].mesh.material.opacity > 0.3 && patches[0].mesh.material.opacity < 0.7)
   await show(veilBand[1] + 6)
   assert(map.relief.mesh.visible && !map.terrain.visible)
-  assert(patches.every((p) => !p.mesh.material.transparent && p.mesh.material.opacity === 1 && !p.mesh.renderOrder))
+  assert(
+    patches.every(
+      (p) => !p.mesh.material.transparent && p.mesh.material.opacity === 1 && !p.mesh.renderOrder,
+    ),
+  )
   await show(veilBand[0] - 6)
   assert(!map.relief.mesh.visible && map.terrain.visible)
 }
-console.log(JSON.stringify({ cycles: 20, batches: made.size, disposed, census: first }))
+const report = JSON.stringify({ cycles: 20, batches: made.size, disposed, census: first })
+if (process.argv[2]) writeFileSync(process.argv[2], report)
+else console.log(report)

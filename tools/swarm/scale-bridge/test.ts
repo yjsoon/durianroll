@@ -34,7 +34,11 @@ mkdirSync(out, { recursive: true })
 // and never moves far for a small change of diameter.
 {
   for (let d = 0.6; d <= 1150; d *= 1.003)
-    assert.equal(hills(d), Math.max(0.00001, Math.min(1, Math.max(0, (d - 150) / 125))), 'original relief ramp')
+    assert.equal(
+      hills(d),
+      Math.max(0.00001, Math.min(1, Math.max(0, (d - 150) / 125))),
+      'original relief ramp',
+    )
   assert.equal(hills(1600), 0.00001)
   assert.equal(hills(settleBand[1]), 0.00001)
   assert.equal(veil(veilBand[0]), 0)
@@ -57,7 +61,8 @@ mkdirSync(out, { recursive: true })
 // 2. The landfall clock, on its own.
 {
   type Tide = Pick<Game, 'sea' | 'won' | 'streetTime' | 'collectedIslands' | 'visual'>
-  const at = (g: Partial<Tide>) => ({ sea: false, won: false, streetTime: 0, collectedIslands: 0, visual: 1599, ...g }) as Game
+  const at = (g: Partial<Tide>) =>
+    ({ sea: false, won: false, streetTime: 0, collectedIslands: 0, visual: 1599, ...g }) as Game
   const b = new ScaleBridge()
   b.tick(at({ streetTime: 10 }))
   assert.equal(b.shore, 0)
@@ -126,7 +131,8 @@ console.log('curves and landfall clock: ok')
   }
   for (let j = 1; j <= h; j++)
     for (let i = 1; i <= w; i++)
-      sum[j * (w + 1) + i] += sum[(j - 1) * (w + 1) + i] + sum[j * (w + 1) + i - 1] - sum[(j - 1) * (w + 1) + i - 1]
+      sum[j * (w + 1) + i] +=
+        sum[(j - 1) * (w + 1) + i] + sum[j * (w + 1) + i - 1] - sum[(j - 1) * (w + 1) + i - 1]
   const r = Math.ceil(reach / cell)
   let fullest = 0
   for (let j = 0; j < h; j++)
@@ -135,7 +141,10 @@ console.log('curves and landfall clock: ok')
         b = Math.min(w, i + r + 1),
         p = Math.max(0, j - r),
         q = Math.min(h, j + r + 1)
-      fullest = Math.max(fullest, sum[q * (w + 1) + b] - sum[p * (w + 1) + b] - sum[q * (w + 1) + a] + sum[p * (w + 1) + a])
+      fullest = Math.max(
+        fullest,
+        sum[q * (w + 1) + b] - sum[p * (w + 1) + b] - sum[q * (w + 1) + a] + sum[p * (w + 1) + a],
+      )
     }
   assert(fullest <= poolSize, `a window can hold ${fullest} coarse clumps`)
   console.log(`handover pool: fullest window on the island holds ${fullest} of ${poolSize} clumps`)
@@ -143,17 +152,18 @@ console.log('curves and landfall clock: ok')
 
 const exec = promisify(execFile)
 async function run(script: string, ...rest: string[]) {
-  const child = await exec(process.execPath, ['--import', 'tsx', here + script, ...rest], {
+  await exec(process.execPath, ['--import', 'tsx', here + script, ...rest], {
     encoding: 'utf8',
     maxBuffer: 1 << 26,
   })
-  const last = child.stdout.trim().split('\n').pop()
-  assert(last, script + ' exited without a report: ' + child.stderr.slice(-1600))
-  return JSON.parse(last)
+  // Children write structured reports to disk so a closed stdout pipe
+  // cannot mask a successful render.
 }
 
 // 3. Twenty trips through each band: one batch at a time, buffers released.
-console.log('lifetime fixture:', JSON.stringify(await run('fixture.ts')))
+const fixture = join(out, 'fixture.json')
+await run('fixture.ts', fixture)
+console.log('lifetime fixture:', JSON.parse(readFileSync(fixture, 'utf8')))
 
 // 4. Real play. Frame numbers are 20 Hz frames of the winning route.
 const frames = {
@@ -181,8 +191,8 @@ type Run = {
 async function roll(hz: number, on: boolean) {
   const dir = `${out}/${on ? 'on' : 'off'}-${hz}`
   const shots = hz === 20 ? ['--shots=' + Object.values(frames).flat().join(',')] : []
-  const summary = await run('play.ts', dir, String(hz), ...(on ? [] : ['--off']), ...shots)
-  return { ...summary, rows: JSON.parse(readFileSync(dir + '/run.json', 'utf8')).rows } as Run
+  await run('play.ts', dir, String(hz), ...(on ? [] : ['--off']), ...shots)
+  return JSON.parse(readFileSync(dir + '/run.json', 'utf8')) as Run
 }
 const peak = (rows: Row[], pick: (now: Row, before: Row) => number, lo = 0, hi = Infinity) => {
   let best = { value: 0, frame: 0, d: 0 }
@@ -209,7 +219,9 @@ function measure(r: Run, hz: number) {
     relief: peak(landing, (a, b) => Math.abs(a.scale - b.scale)),
     // Relief scale the building batch is behind by while the hills rise.
     lag: peak(r.rows, (a) => a.lag, 140, 300),
-    rebuilds: r.rows.filter((row) => row.d >= 300 && row.d < 1600).reduce((most, row) => Math.max(most, row.roofs), 0),
+    rebuilds: r.rows
+      .filter((row) => row.d >= 300 && row.d < 1600)
+      .reduce((most, row) => Math.max(most, row.roofs), 0),
     // Later in the strait, until the chart reaches its full scale.
     chart: peak(
       r.rows.slice(sea + 3 * hz).filter((row) => row.d < 5500),
@@ -222,7 +234,10 @@ const report: Record<string, unknown> = {}
 for (const hz of quick ? [20] : [20, 30, 60]) {
   const off = await roll(hz, false),
     on = await roll(hz, true)
-  assert(on.rows.some((row) => row.hooks > 0), 'integrate.patch is not applied: no bridge hook ran')
+  assert(
+    on.rows.some((row) => row.hooks > 0),
+    'integrate.patch is not applied: no bridge hook ran',
+  )
   for (const r of [off, on]) assert(r.won && r.islands === 22, 'the route wins with all 22 islands')
   // The same roll, to the pickup: order, bumps and one-second checkpoints.
   assert.deepEqual(on.physics, off.physics, `physics differs at ${hz} Hz`)
