@@ -62,13 +62,19 @@ Follow these checks in the playable build after changing the map, movement or mo
 - [x] Load, undo and reload a ship at Pasir Panjang. Miss the tug and intercept it on a later turn. Check the giant exit. Follow all three spotting pads at Seletar.
 - [x] Complete three deliveries at Tekka and turn back for trays. Serve three iced orders, then the three hot cups. Compare against the ordinary roll. Check the no-added-sugar choice.
 - [x] Land a Trick lines jump, find five Soundwalk events, and take 14, 2B and 15A in Junction Rally. Check the missed-window or missed-turn cases.
-- [ ] Verify all sixteen day trips on a real touch phone, including the stamp grid, landscape rotation and account-gated live-site entry. Portrait renders and DOM dispatch cover only part of this test.
+- [ ] Verify all sixteen day trips on a real touch phone, including the stamp grid, landscape rotation and launch from the home screen. Portrait renders and touch emulation cover only part of this test.
 
 ## Release checks
 
 - [x] Keep the title **Durian Roll**, earlier location links, prior saves, the countdown default and Free Play.
 - [x] Keep map credits available in the game and document generated data and rebuild steps.
-- [x] Site 25, `831e357`. Verify manual play, MacRitchie and replay draw calls turn both face and stem, plus the worker, bundled game entry, walks, touch controls, two full playthroughs and all 22 islands. Check the deployed version and access list. The signed-in Site itself still needs a browser check.
+- [x] [Cloudflare](cloudflare.md#release-history), `3034d2c`. Start without signing in. Collect five things at the market, switch to night, enter Night Lap, return to the same roll and reload. The five pickups and 3:59 remained. Check the first screen at 390 × 844 with touch emulation.
+- [x] On the same release, load a [70 cm practice roll](https://durianroll.tk.sg/?at=1.27850,103.84966&heading=30&d=0.7). Pause showed a 17 cm pickup limit. Return to [the market](https://durianroll.tk.sg/) in the same browser. The saved 79 cm durian kept five pickups and 3:53. Both Pause and the live guide showed 19 cm.
+- [x] Cloudflare, `56215be`. Complete a [Night Lap](https://durianroll.tk.sg/?trip=night-lap) in Chrome, check the ghost and return to the market. Watch the [full replay](https://durianroll.tk.sg/?watch=full) at 2× through Marina Bay Sands and all 22 islands. The win screen showed 3:29 of game time.
+
+### Earlier builds
+
+- [x] Site 25, `831e357`. Verify manual play, MacRitchie and replay draw calls turn both face and stem, plus the worker, bundled game entry, walks, touch controls, two full playthroughs and all 22 islands. Check the deployed version and access list. These checks used the local build for browser testing.
 - [x] Site 26, `342ace2`. Roll forward from the 73 park starts, pick up the new finds and compare the five park tree silhouettes after a reload. Check wildlife starts and both bus directions. Run `npm run test-parks`, `npm run test-park-canopy`, `npm run test-walks` and `npm run test-turns`.
 - [x] Revisit all 486 starts and 532 map jumps. Keep earlier IDs stable. At Jelutong Tower, face the tower from Sime Track and collect three windfalls. `d8a9b56`.
 - [x] At Bayfront, check all four otters before reaching the jetty. Roll through each pond in both directions. Cross the water underneath the Helix and check that the wake continues. Confirm the low podium can stop a small fruit and support a large one. `bb867ed`, `660ccc8`, `5eee877`.

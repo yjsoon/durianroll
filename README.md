@@ -316,7 +316,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-bay-lights`, `npm run test-night-memory`, `npm run test-lap-weekend` | Check the everyday night scene, its memory budget and the pit straight |
 | `npm run test-trip-rescue`, `npm run test-trip-quota` | Check all the loading screens, network recovery and trips under storage pressure |
 | `npm run check-release` | Build and check the market, all 16 trips, the map worker and the public links locally. See [Cloudflare releases](docs/cloudflare.md) for publication and live verification |
-| `npm run test-links` | Check the share preview, PDF, home screen icons and launch shortcuts. Use `node tools/check-links.mjs dist` after a build |
+| `npm run test-links` | Check the Cloudflare destination, share preview, PDF, home screen icons and launch shortcuts. Use `node tools/check-links.mjs dist` after a build to check cache rules and filenames too |
 | `npm run test-bundle` | After `npm run build`, boot the actual game and all sixteen day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
 | `npm run test-trips` | Check the stamp book filters, all sixteen source launches, room or road inputs, pause, exit and save isolation |
 | `npm run test-skyville`, `npm run test-tekka`, `npm run test-supertrees` | Door contacts across floors, deliveries and shutter timing, paths above and below the deck |

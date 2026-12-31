@@ -12,6 +12,8 @@
 
 Use Node 24 and npm. Set `RELEASE_SHA` to the requested full Git commit. Supply the existing `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` privately in the release environment for Wrangler. No built file needs either value.
 
+Before Wrangler runs, `check-release` checks the Worker name, the one custom domain, the disabled preview hosts and the static asset directory. It also checks that only the fingerprinted files under `/assets/` have the immutable cache rule.
+
 ```sh
 set -eu
 test -n "$RELEASE_SHA"
@@ -43,3 +45,17 @@ The game links to `public/guide.pdf` under **Pause → How to play**. It opens o
 ## Recovery
 
 A release problem can be reversed by redeploying the last known good commit from a clean checkout, or rolling the Worker back to its recorded known good version. Verify the corresponding assets and playable routes again. No DNS change is needed. Keep the release SHA and Worker version together so a rollback is unambiguous.
+
+For a rollback, start with the previous Worker version. The first launch preceded the checked-in Wrangler configuration. Use the checks from the matching release when comparing old bundles, since the filenames and map formats have changed.
+
+## Release history
+
+These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) on 31 December 2026 UTC. Each link identifies the exact source used for that deployment. Check the active version in Cloudflare before a release or rollback. Later documentation commits can move `main` ahead of the live build.
+
+| Source | Worker version | What changed |
+| --- | --- | --- |
+| [3034d2c](https://github.com/yjsoon/durianroll/commit/3034d2c468abf57452c6c85b6bde4b5767c195c3) | `d392fde3-6968-443a-a84a-b8a32684eb44` | Smaller map downloads, a retry button at startup and consistent pickup sizes in Pause |
+| [56215be](https://github.com/yjsoon/durianroll/commit/56215bedf637dc29c2f416a85c39fb1a4d44eed5) | `0545d0c5-f35b-4cd6-a5aa-2f5d82d358d1` | Home screen shortcuts, illustrated guide and smoother junctions |
+| [45f49db](https://github.com/yjsoon/durianroll/commit/45f49db38cb1f0c9b79e2668e510e37b48fe5e01) | `fa0ad91d-9b75-4747-801c-1670d04c0661` | Public launch on Cloudflare with the Marina Bay night race |
+
+For `3034d2c`, two independent checks passed all 1,106 URL and file comparisons, including all sixteen trip links and 767 compressed map files. A missing map returned 404. The [playtest log](playtest-checklist.md#release-checks) records checks that require a running game.
