@@ -28,7 +28,7 @@ assert.deepEqual(
 assert.deepEqual(
   outward.map((b) => b.front.metres),
   [
-    [155, 230],
+    [155, 225],
     [95, 75],
     [95, 170],
   ],
@@ -100,22 +100,33 @@ for (const [i, w] of walks.entries()) {
               assert.equal(resources.size, plates.root.children.length, 'retained extra scene objects')
             }
           }
-          if (!seen && next <= branch) {
-            const point = new T.Vector3(fork.x, 2.15, fork.z).project(view.camera)
+          if (!seen && next <= branch && Math.hypot(g.x - fork.x, g.z - fork.z) < 11) {
+            // A centre in frame can still leave half an arrow or a distance
+            // off screen. Check the four actual vertices of the approach face.
+            const panel = view.scene.getObjectByName('Walking directions') as T.Mesh
+            assert(panel?.visible)
+            const slot = boards.indexOf(fork)
+            const vertices = panel.geometry.getAttribute('position')
             const front =
               (view.camera.position.z - fork.z) * Math.cos(fork.yaw) +
                 (view.camera.position.x - fork.x) * Math.sin(fork.yaw) >
               0
             seen =
               front !== reverse &&
-              Math.abs(point.x) < 0.96 &&
-              Math.abs(point.y) < 0.96 &&
-              Math.abs(point.z) < 1 &&
-              Math.hypot(g.x - fork.x, g.z - fork.z) < 14
-            if (seen) {
-              assert(g.items.some((p) => p.trailFace === boards.indexOf(fork)), 'fork did not stream in')
-              assert(view.scene.getObjectByName('Walking directions')?.visible)
-            }
+              [0, 1, 2, 3].every((corner) => {
+                const point = new T.Vector3().fromBufferAttribute(
+                  vertices,
+                  slot * 8 + Number(reverse) * 4 + corner,
+                )
+                if (point.y === 0) return false
+                point.project(view.camera)
+                return Math.abs(point.x) < 0.96 && Math.abs(point.y) < 0.96 && Math.abs(point.z) < 1
+              })
+            if (seen)
+              assert(
+                g.items.some((p) => p.trailFace === slot),
+                'fork did not stream in',
+              )
           }
           const pos: [number, number] = [g.x, g.z]
           if (distance(pos, path[next]) < 1.15) {

@@ -18,7 +18,7 @@ const sites: { link: Site[]; crossing: Site[] }[] = [
       [1, 0.45, -4, 'Bugis+'],
       [2, 0.82, -5, victoria],
       [4, 0.46, 3.4, 'Bugis Street'],
-      [6, 0.73, -3.2, victoria, 'fork'],
+      [6, 0.83, -3.1, victoria, 'fork'],
       [8, 0.18, 3.2, victoria, 'shade'],
       [8, 0.73, 3.4, rochor],
       [10, 0.47, -3.3, rochor, 'return'],
@@ -40,7 +40,7 @@ const sites: { link: Site[]; crossing: Site[] }[] = [
       [4, 0.96, -2.8, membina],
       [5, 0.56, -2.8, tiong, 'shade'],
       [6, 0.78, 2.8, tiong],
-      [9, 0.13, -2.7, 'Tiong Bahru MRT', 'finish'],
+      [9, 0.07, -2.5, 'Tiong Bahru MRT', 'finish'],
     ],
     crossing: [
       [3, 0.66, -2.7, membina],
@@ -54,7 +54,7 @@ const sites: { link: Site[]; crossing: Site[] }[] = [
       [2, 0.97, -2.8, wallich],
       [4, 0.51, -2.8, wallich, 'shade'],
       [5, 0.35, 2.8, maxwell],
-      [6, 0.5, -2.8, 'Tanjong Pagar MRT', 'finish'],
+      [6, 0.07, -2.5, 'Tanjong Pagar MRT', 'finish'],
     ],
     crossing: [
       [3, 0.85, -2.8, cecil],

@@ -65,14 +65,14 @@ function panel(p: CanvasRenderingContext2D, face: (typeof boards)[number]['front
 // A short folded-metal rain hood, cantilevered from the sign post.
 function hood(side: number) {
   const a = new Art()
-  a.box(0x536570, 0, 3.31, 0, 0.14, 0.48, 0.14)
+  a.box(0x536570, 0, 3.61, 0, 0.14, 1.08, 0.14)
   for (let i = 0; i < 10; i++)
-    a.box(i % 2 ? 0x389e99 : 0x5ebeb3, -side * 2.08, 3.58, i * 0.66 - 2.97, 4.58, 0.12, 0.662)
+    a.box(i % 2 ? 0x389e99 : 0x5ebeb3, -side * 2.08, 4.18, i * 0.66 - 2.97, 4.58, 0.12, 0.662)
   for (const sign of [-1, 1]) {
-    a.box(0xffedb9, -side * 2.08, 3.48, sign * 3.3, 4.61, 0.22, 0.12)
-    a.box(0x21495c, -side * 2.08 + sign * 2.25, 3.48, 0, 0.13, 0.2, 6.6)
+    a.box(0xffedb9, -side * 2.08, 4.08, sign * 3.3, 4.61, 0.22, 0.12)
+    a.box(0x21495c, -side * 2.08 + sign * 2.25, 4.08, 0, 0.13, 0.2, 6.6)
   }
-  a.box(0x52677a, -side * 2, 3.39, 0, 4.4, 0.23, 0.19)
+  a.box(0x52677a, -side * 2, 3.99, 0, 4.4, 0.23, 0.19)
   const mesh = new T.Mesh(a.geo().scale(1 / 3.16, 1 / 3.16, 1 / 3.16), mat)
   mesh.matrixAutoUpdate = false
   return mesh
