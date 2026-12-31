@@ -56,6 +56,37 @@ assert.equal(roads.size, 10)
 const game = new Game()
 game.onDeck = false
 game.groves = groves
+// Side branches used to hang under the leaves at the Blk 18 bus stop.
+// Verify both kinds of roadside crowns using the instanced mesh vertices.
+// A five-sided open cylinder has two rings, each with a repeated seam point.
+const branchScene = new T.Scene(),
+  branches = new Woodland(branchScene)
+for (const [kind, form, limbs] of [
+  [1, 0, 4],
+  [7, 1, 3],
+]) {
+  branches.draw(
+    { id: 'anchor', x: 0, z: 0, s: 10, r: 2, yaw: 0, k: 18, name: 'Tree', crown: [4, kind] },
+    4,
+    1,
+    [],
+  )
+  const tree = branchScene.getObjectByName('Roadside foliage ' + form) as T.InstancedMesh
+  const p = tree.geometry.attributes.position,
+    c = tree.geometry.attributes.color,
+    brown = new T.Color(0x855135)
+  let roots = 0,
+    tips = 0
+  for (let i = 0; i < p.count; i++) {
+    if (Math.abs(c.getX(i) - brown.r) + Math.abs(c.getY(i) - brown.g) + Math.abs(c.getZ(i) - brown.b) > 1e-5)
+      continue
+    const r = Math.hypot(p.getX(i), p.getZ(i))
+    if (r < 0.06 && p.getY(i) > 0.23 && p.getY(i) < 0.43) roots++
+    if (r > 0.51 && p.getY(i) > 0.46) tips++
+  }
+  assert.equal(roots, limbs * 6, 'Every limb has one ring inside the trunk')
+  assert.equal(tips, limbs * 6, 'Every limb reaches the leaves')
+}
 const scene = new T.Scene()
 const wood = new Woodland(scene)
 for (const o of overpasses.filter((o) => o.banks)) {

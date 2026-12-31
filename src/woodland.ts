@@ -70,7 +70,22 @@ function buildTree(form: number) {
     const x = Math.cos(angle),
       z = -Math.sin(angle)
     const top = h - 0.107 - (j % 2) * 0.035
-    a.add(stalk, wood, x * 0.287, top * 0.76, z * 0.287, 0.087, 0.328, 0.08, angle, -0.34)
+    // Anchor the fork inside the trunk. The crown radius and trunk
+    // height scale separately on the instance, so join in local space.
+    const base = forest ? 0.31 : 0.38
+    const run = 0.564
+    a.add(
+      stalk,
+      wood,
+      x * run * 0.5,
+      (top + base) * 0.5,
+      z * run * 0.5,
+      0.087,
+      Math.hypot(top - base, run),
+      0.08,
+      angle,
+      -Math.atan2(run, top - base),
+    )
     a.add(
       ico,
       j % 2 ? 0x438d34 : 0x68a63c,
