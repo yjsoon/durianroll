@@ -1,0 +1,93 @@
+diff --git a/src/hud.ts b/src/hud.ts
+index e146f64..b0fb4d3 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -957,7 +957,7 @@ export class Hud {
+   close() {
+     if (this.travelling) return
+     if (this.g.result && this.panel === 'result') return
+-    if (this.g.result && this.panel === 'haul') {
++    if (this.g.result && (this.panel === 'haul' || this.panel === 'retry')) {
+       this.show('result')
+       return
+     }
+@@ -1299,8 +1299,8 @@ export class Hud {
+     this.panel = which
+     this.paused = true
+     this.ambient?.quiet()
+-    const actions: (() => void)[] = []
+-    const action = (s: string, fn: () => void, style = '') =>
++    const actions: ((event: MouseEvent) => void)[] = []
++    const action = (s: string, fn: (event: MouseEvent) => void, style = '') =>
+       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
+     let title = '',
+       body = ''
+@@ -1352,6 +1352,12 @@ export class Hud {
+       action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
+     const resume = () => this.close(),
+       fresh = () => this.restart()
++    const confirmAfter = performance.now() + 500
++    // A second pointer click can land on the new button without moving.
++    const deliberate = (confirm: () => void) => (event: MouseEvent) => {
++      if (!event.detail || (event.detail === 1 && performance.now() >= confirmAfter)) confirm()
++      else this.dialog.querySelector<HTMLButtonElement>('.primary')?.focus({ preventScroll: true })
++    }
+     if (miniTrip && which === 'pause') {
+       title = g.soundwalk
+         ? 'Soundwalk'
+@@ -1572,10 +1578,13 @@ export class Hud {
+             ? 'Return to the runway. Your usual roll is safe.'
+             : g.outing
+               ? 'Return to the shared location. Your usual roll is safe.'
+-              : 'Your current roll will be reset. The collection stays in your field guide.') +
++              : 'Restarting deletes your current roll. Your collection stays in the field guide.') +
+         '</p>' +
+         action('Keep rolling', resume, 'primary') +
+-        action(which === 'end' ? 'Back to free roll' : 'Restart roll', fresh)
++        action(
++          which === 'end' ? 'Back to free roll' : 'Restart roll',
++          which === 'reset' && !g.spotting && !g.outing ? deliberate(fresh) : fresh,
++        )
+     } else if (which === 'tours') {
+       title = 'Watch &amp; play'
+       body =
+@@ -1749,6 +1758,18 @@ export class Hud {
+             outings() +
+             stroll() +
+             school())
++    } else if (which === 'retry') {
++      title = 'Start a new countdown?'
++      body =
++        '<p>Starting a new countdown deletes this roll. Your collection stays in the field guide.</p>' +
++        action('Back to results', resume, 'primary') +
++        action(
++          'Start new countdown',
++          deliberate(() => {
++            saves.setItem('sgPace', 'countdown')
++            fresh()
++          }),
++        )
+     } else if (which === 'result' && g.timedOut) {
+       title = 'Time’s up!'
+       body =
+@@ -1776,10 +1797,7 @@ export class Hud {
+           },
+           'primary',
+         ) +
+-        action('Try another 4 minutes', () => {
+-          if (!g.outing) saves.setItem('sgPace', 'countdown')
+-          fresh()
+-        })
++        action('Try another 4 minutes', g.outing ? fresh : () => this.show('retry'))
+     } else if (which === 'result') {
+       title = g.result
+ 
+@@ -2335,6 +2353,8 @@ export class Hud {
+     // The picker opens where the short rides start, even on a short screen.
+     if (which === 'tours')
+       this.dialog.querySelector<HTMLButtonElement>('.ride-card')?.focus({ preventScroll: true })
++    if (which === 'reset' || which === 'retry' || (which === 'result' && g.timedOut))
++      this.dialog.querySelector<HTMLButtonElement>('.primary')?.focus({ preventScroll: true })
+     this.dialog.scrollTop = 0
+   }
+ }

@@ -1,0 +1,34 @@
+# Safe retry
+
+**Try another 4 minutes** now opens a confirmation before replacing a normal roll. **Back to results** is the default and keeps the option to continue the same roll in Free Play. From pause, **Start over** still opens the existing confirmation; the warning now names what **Restart roll** deletes and what it keeps.
+
+## Integrate and test
+
+Based on `a58632fa6e58153f1d39d2b016a7c37ffe1a2e40`. Run the focused test on the unpatched branch; it loads the patched HUD into memory. `--baseline` runs the same test against the original HUD and fails when opening retry calls restart.
+
+```sh
+node --import tsx tools/swarm/safe-retry/test.ts
+git apply --check tools/swarm/safe-retry/integrate.patch
+git apply tools/swarm/safe-retry/integrate.patch
+npm run build
+```
+
+The browser and gamepad use the safe primary action when the confirmation opens. Escape, the close button, the backdrop, and controller back close the prompt without restarting. The result prompt returns to the result screen; the pause prompt resumes the roll. A rapid second pointer click can hit the new button at the same coordinates, so the destructive button rejects multi-clicks and pointer clicks in the first 500 ms. This does not delay keyboard or controller activation of a deliberately selected action.
+
+## Save audit and source notes
+
+The source is Durian Roll at the pinned base. No third-party assets, code or data were added.
+
+| Surface | What the base does | Decision |
+| --- | --- | --- |
+| Timeout retry (`src/hud.ts`, `src/main.ts:361–410`) | Deletes the active market or street slot and starts a new countdown | Ask before writing the pace or requesting restart |
+| Pause restart (`src/hud.ts`, `src/main.ts:361–410`) | Opens a confirmation, then deletes the active slot | Keep the existing step; make deletion explicit and focus Keep rolling |
+| Trial, spotting, cable and outing retries (`src/main.ts:303–315`, `src/main.ts:361–410`) | Use throwaway session progress; do not delete the normal roll | No new prompt |
+| Mode and travel changes (`src/main.ts:416–480`, `src/hud.ts` travel actions) | Save the normal roll when leaving, or move the same roll in place | No new prompt |
+| Won roll (`src/main.ts:303–311`) | Win already retires the saved roll during the save lifecycle | Keep Roll again one tap |
+
+The field guide and keepsakes still flush through the existing restart code. The other normal save slot stays untouched. The patch does not edit storage or controller code.
+
+## Budget
+
+One existing HUD dialog and one extra state, with two actions. No added CSS, assets, dependencies, save keys, background timers, or per-frame work. Pointer protection uses the clock when the dialog is drawn and when the destructive action is clicked.
