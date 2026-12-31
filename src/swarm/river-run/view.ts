@@ -36,13 +36,28 @@ function flecks(foam: Foam, boat: Launch, t: number) {
       for (let j = 0; j < 3; j++) {
         const a = c.yaw + s * (1.41 + j * 0.46 + 0.13 * Math.sin(phase + j)),
           b = a + s * (0.18 + 0.1 * Math.cos(phase - j)),
-          ax = Math.sin(a), az = -Math.cos(a),
-          bx = Math.sin(b), bz = -Math.cos(b)
+          ax = Math.sin(a),
+          az = -Math.cos(a),
+          bx = Math.sin(b),
+          bz = -Math.cos(b)
         const width = 0.07 + 0.19 * strength
         foam.band(
-          c.x, 0.031, c.z, ax * r, az * r, ax * width, az * width,
-          c.x, 0.031, c.z, bx * r, bz * r, bx * width * 0.27, bz * width * 0.27,
-          strength * (j === 0 ? 0.56 : 0.34), true,
+          c.x,
+          0.031,
+          c.z,
+          ax * r,
+          az * r,
+          ax * width,
+          az * width,
+          c.x,
+          0.031,
+          c.z,
+          bx * r,
+          bz * r,
+          bx * width * 0.27,
+          bz * width * 0.27,
+          strength * (j === 0 ? 0.56 : 0.34),
+          true,
         )
       }
     }
@@ -66,6 +81,8 @@ export class RiverView {
   private markers = new Map<Item, T.Mesh>()
   private frames = new Map<number, T.BufferGeometry>()
   private boats: T.Group[] = []
+  private shadows: T.InstancedMesh
+  private pose = new T.Object3D()
   private foam = new Foam()
   private waterline = new Waterline()
   tilt = 0
@@ -90,7 +107,16 @@ export class RiverView {
     for (const paving of scene.getObjectsByProperty('name', 'Paving')) this.sight.restore(paving)
     this.sight.restore(scene.getObjectByName('River')!)
     this.waterline.use(this.shell)
-    scene.add(this.foam.mesh)
+    this.shadows = new T.InstancedMesh(
+      new T.CircleGeometry(1, 14).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ color: 0x155465, transparent: true, opacity: 0.44, depthWrite: false }),
+      g.fleet.length,
+    )
+    this.shadows.name = 'Hull shade'
+    this.shadows.frustumCulled = false
+    this.shadows.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.foam.mesh.name = 'Bumboat wakes'
+    scene.add(this.foam.mesh, this.shadows)
     for (const t of g.items) {
       const stamp = g.manifest.includes(t)
       const mesh = new T.Mesh(stamp ? parcel(t.k) : isRider(t.k) ? this.walk(t.k, 0) : model(t.k), mat)
@@ -187,14 +213,25 @@ export class RiverView {
       }
     }
     this.foam.begin()
+    this.shadows.count = 0
     for (const [i, b] of g.fleet.entries()) {
       const hull = this.boats[i],
         { item } = b
       hull.visible = !g.taken.has(item.id) && gap(g, item) < (g.giant ? 460 : 241)
+      if (!hull.visible) continue
       hull.position.set(item.x, 0.047 * Math.sin(t * 2 + i) + 0.18 * b.heave, item.z)
       hull.rotation.set(0.051 * b.heave, Math.PI / 2 - item.yaw, 0.017 * Math.sin(t * 1.7 + i), 'YXZ')
-      if (hull.visible && gap(g, item) < 118) flecks(this.foam, b, t)
+      if (gap(g, item) < 118) {
+        this.pose.position.set(item.x - 0.5, 0.019, item.z - 0.36)
+        this.pose.rotation.y = Math.PI / 2 - item.yaw
+        this.pose.scale.set(6.85, 1, 2.34)
+        this.pose.updateMatrix()
+        this.shadows.setMatrixAt(this.shadows.count++, this.pose.matrix)
+        flecks(this.foam, b, t)
+      }
     }
+    this.shadows.visible = this.shadows.count > 0
+    if (this.shadows.visible) this.shadows.instanceMatrix.needsUpdate = true
     this.foam.end()
     const wet = this.wake.update(g, 0, d)
     this.waterline.update(x, surfaceHeight(d), z, d, wet ? this.wake.immersion : 0, t)
@@ -234,9 +271,15 @@ export class RiverView {
   }
   dispose() {
     // A trip has its own document and renderer, never the main run's context.
+    const maps = new Set<T.CanvasTexture>()
     this.scene.traverse((o) => {
-      if (o instanceof T.Mesh) o.geometry.dispose()
+      if (o instanceof T.Mesh) {
+        o.geometry.dispose()
+        if (o.material.map instanceof T.CanvasTexture) maps.add(o.material.map)
+      }
+      if (o instanceof T.InstancedMesh) o.dispose()
     })
+    for (const map of maps) map.dispose()
     this.scene.clear()
     this.props.clear()
     this.frames.clear()

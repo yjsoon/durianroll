@@ -19,6 +19,7 @@ const paint = [0xff845c, 0x49c9ae, 0xffc744, 0x56b2d4, 0xff86a5, 0x9975cb]
 // Four signboards per row above three rows of shutter designs and a row
 // of shop interiors. The names are fictional. Each neighbourhood draws
 // from a different trade, typography and palette on one shared 1k sheet.
+// prettier-ignore
 const stalls = [
   'Pepper & Co', 'Bun House', 'River Roast', 'Kaya Toast', 'Gula Melaka', 'The Wharf', 'Kopi Mill', 'Sago Lane',
   'Limau Ice', 'Teh Tarik', 'Chilli Crab', 'Satay Club', 'Pandan', 'Kueh Bar', 'Soda Kelapa', 'Kopi Susu',
@@ -38,12 +39,14 @@ function frontage(g: Run) {
   }
   p.textAlign = 'center'
   p.textBaseline = 'middle'
-  const cream = '#fff5cd', gold = '#ffcc77'
+  const cream = '#fff5cd',
+    gold = '#ffcc77'
   const names = [...stalls, ...g.river.bridges.map((b) => b.name + '   ' + b.height + ' m'), 'Jetty']
   for (const [id, name] of names.entries()) {
     p.save()
     p.translate((id % 4) * 256, Math.floor(id / 4) * 64)
-    const civic = id >= stalls.length, bold = id % 2 || civic
+    const civic = id >= stalls.length,
+      bold = id % 2 || civic
     rect(civic ? '#183950' : css(enamel[id % 8]), 0, 0, 256, 64)
     const pale = civic || id % 3 ? cream : gold
     if (!civic) {
@@ -58,7 +61,8 @@ function frontage(g: Run) {
     p.restore()
   }
   for (let i = 0; i < 8; i++) {
-    const trim = shutters[i], glass = i % 2 ? '#5793aa' : '#35788a'
+    const trim = shutters[i],
+      glass = i % 2 ? '#5793aa' : '#35788a'
     // Arched warehouse glazing, then pairs of louvred timber leaves.
     for (let row = 0; row < 3; row++) {
       p.save()
@@ -101,6 +105,43 @@ function frontage(g: Run) {
         rect('#abd8d8', u + 3, 21, 44, 4)
         rect(gold, u === 12 ? 54 : 69, 60, 3, 19)
       }
+    } else if (i === 2 || i === 6) {
+      // Hanging menus and warm kitchen light above a tiled counter.
+      rect('#8b4532', 12, 19, 104, 96)
+      rect('#f6bd77', 12, 46, 104, 32)
+      for (let j = 0; j < 4; j++) {
+        const x = 15 + 25 * j
+        rect(i === 2 ? cream : '#28505c', x, 19, 22, 28)
+        rect(i === 2 ? '#cc6345' : cream, x + 4, 23, 14, 3)
+        for (const y of [31, 35, 39]) rect(i === 2 ? trim : gold, x + 4, y, 14, 2)
+        rect(cream, x + 2, 65, 18, 4)
+        rect('#c6dba8', x + 5, 69, 12, 5)
+      }
+      rect('#d88545', 12, 75, 104, 6)
+      for (let j = 0; j < 9; j++) {
+        for (let y = 82; y < 111; y += 11)
+          rect(j % 2 ? cream : i === 2 ? '#70c5ad' : '#6daac6', 14 + j * 11, y, 10, 10)
+      }
+    } else if (i === 5) {
+      // A dark lattice door flanked by two potted fan palms.
+      for (const u of [12, 65]) {
+        rect('#704034', u, 19, 50, 95)
+        rect('#a8d9d8', u + 5, 24, 40, 61)
+        for (const x of [17, 31]) rect('#67362c', u + x, 24, 2, 61)
+        for (const y of [41, 54, 67]) rect('#67362c', u + 5, y, 40, 3)
+      }
+      for (const x of [26, 102]) {
+        p.strokeStyle = '#296747'
+        p.lineWidth = 4
+        for (let j = -2; j <= 2; j++) {
+          p.beginPath()
+          p.moveTo(x, 94)
+          p.lineTo(x + j * 7, 52 + Math.abs(j) * 8)
+          p.stroke()
+        }
+        rect('#b7492d', x - 9, 93, 18, 18)
+        rect('#eb8953', x - 11, 90, 22, 4)
+      }
     } else {
       rect(i % 2 ? '#482d31' : '#263e47', 11, 33, 106, 82)
       for (const y of [44, 68]) {
@@ -130,11 +171,16 @@ class Panels {
   index: number[] = []
   // Corners in reading order, starting at the upper left.
   add(id: number, a: Vertex, b: Vertex, c: Vertex, d: Vertex) {
-    const n = this.position.length / 3, sign = id < 32
-    const w = sign ? 256 : 128, h = sign ? 64 : 128
-    const x = (id % (1024 / w)) * w, y = Math.floor(id / (1024 / w)) * h
-    const l = (x + 2) / 1024, r = (x + w - 2) / 1024,
-      t = 1 - (y + 2) / 1024, v = 1 - (y + h - 2) / 1024
+    const n = this.position.length / 3,
+      sign = id < 32
+    const w = sign ? 256 : 128,
+      h = sign ? 64 : 128
+    const x = (id % (1024 / w)) * w,
+      y = Math.floor(id / (1024 / w)) * h
+    const l = (x + 2) / 1024,
+      r = (x + w - 2) / 1024,
+      t = 1 - (y + 2) / 1024,
+      v = 1 - (y + h - 2) / 1024
     this.position.push(...a, ...b, ...c, ...d)
     this.uv.push(l, t, r, t, l, v, r, v)
     this.index.push(n, n + 2, n + 1, n + 2, n + 3, n + 1)
@@ -213,7 +259,7 @@ function street(
       const [x, , z] = xyz(0, 0, 10)
       const h = 4.6 + ((i * 7) % 5) * 0.54
       trees.box(timber, x, h / 2, z, 0.48, h, 0.48)
-      trees.add(gem, [0x2e8559, 0x439461, 0x339064][i % 3], x, h, z, 7 + i % 3, h * 0.68, 6.1)
+      trees.add(gem, [0x2e8559, 0x439461, 0x339064][i % 3], x, h, z, 7 + (i % 3), h * 0.68, 6.1)
       if (!g.giant) trees.add(gem, i % 2 ? 0x82bb42 : 0x62a755, x + 0.86, h + 1.16, z, 5.2, 3.3, 4.8)
       continue
     }
@@ -221,19 +267,24 @@ function street(
       k = paint[(i * 5 + section) % 6],
       signboard = enamel[id % 8],
       h = section === 0 ? 7.6 + (i % 3) * 0.58 : section === 1 ? 8.9 + (i % 4) * 0.44 : height - 2 + (i % 3)
-    const wall = section === 0
-      ? [brick, 0xe19768, 0xcb6346, 0xe8d6ac, 0xb4533b, 0xe9ad73, brick, 0xdb8b60][i % 8]
-      : section === 1 ? k : [0xffe7b9, 0xffbd91, 0x9ee1c8, 0xfff5d8, 0xb6dbef][i % 5]
+    const wall =
+      section === 0
+        ? [brick, 0xe19768, 0xcb6346, 0xe8d6ac, 0xb4533b, 0xe9ad73, brick, 0xdb8b60][i % 8]
+        : section === 1
+          ? k
+          : [0xffe7b9, 0xffbd91, 0x9ee1c8, 0xfff5d8, 0xb6dbef][i % 5]
     box(0, 0, 14, w + 0.25, h, 10, wall, true)
     box(0, h, 13.8, w + 0.3, 0.34, 11, section === 1 ? cream : timber, true)
     if (section === 0) {
       const rise = w * 0.23
-      for (const z of [8.93, 19])
-        coarse.tri(xyz(-w / 2, h, z), xyz(w / 2, h, z), xyz(0, h + rise, z), wall)
+      for (const z of [8.93, 19]) coarse.tri(xyz(-w / 2, h, z), xyz(w / 2, h, z), xyz(0, h + rise, z), wall)
       for (const s of [-1, 1]) {
         coarse.quad(
-          xyz((s * w) / 2, h, 8.64), xyz(0, h + rise, 8.64),
-          xyz(0, h + rise, 19), xyz((s * w) / 2, h, 19), i % 2 ? 0xa2452e : 0xcc543a,
+          xyz((s * w) / 2, h, 8.64),
+          xyz(0, h + rise, 8.64),
+          xyz(0, h + rise, 19),
+          xyz((s * w) / 2, h, 19),
+          i % 2 ? 0xa2452e : 0xcc543a,
         )
         coarse.rod(xyz((s * w) / 2, h, 8.61), xyz(0, h + rise, 8.61), 0.11, cream)
       }
@@ -255,7 +306,8 @@ function street(
     // Projecting sills, pilasters and tilted canvas awnings cast the large
     // planes of colour. Print finer glazing and louvres on paired quads.
     const panel = (cell: number, x: number, y: number, z: number, width: number, height: number) => {
-      const l = x + width / 2, r = x - width / 2
+      const l = x + width / 2,
+        r = x - width / 2
       fronts.add(cell, xyz(l, y + height, z), xyz(r, y + height, z), xyz(l, y, z), xyz(r, y, z))
     }
     const levels = section === 2 ? 2 + +(h >= 14) : 1,
@@ -266,13 +318,19 @@ function street(
       const floor = 4.38 + lift * level
       if (!g.giant) box(0, floor + lift * 0.12, 8.9, w - 0.12, 0.15, 0.4, cream, true)
       for (let j = 0; j < bays; j++)
-        panel(32 + section * 8 + (i % 8), (j - (bays - 1) / 2) * bay, floor + lift * 0.15,
-          8.967, bay * (section === 0 ? 0.68 : 0.79), lift * 0.7)
+        panel(
+          32 + section * 8 + (i % 8),
+          (j - (bays - 1) / 2) * bay,
+          floor + lift * 0.15,
+          8.967,
+          bay * (section === 0 ? 0.68 : 0.79),
+          lift * 0.7,
+        )
     }
     const shop = (w - 0.6) / bays
     for (let j = 0; j < bays; j++) {
       const x = (j - (bays - 1) / 2) * shop
-      panel(56 + (i + j) % 8, x, 0.04, 8.96, shop + 0.01, 3.54)
+      panel(56 + ((i + j) % 8), x, 0.04, 8.96, shop + 0.01, 3.54)
       if (((j + i) % 8) % 3 !== 1) box(x, 1.38, 8.8, shop * 0.89, 0.081, 0.42, cream)
     }
     box(0, 3.51, 8.87, w - 0.24, 1.09, 0.5, signboard, true)
@@ -288,15 +346,23 @@ function street(
     if (section !== 1 && i % 5 !== 1) {
       const n = i % 3 === 1 ? 1 : section === 0 ? 11 : 7
       for (let j = 0; j < n; j++) {
-        const x = w * (j / n - 0.5), y = x + w / n
+        const x = w * (j / n - 0.5),
+          y = x + w / n
         const stripe = j % 2 ? cream : i % 3 === 0 ? red : signboard
         detail.quad(xyz(x, 3.54, 8.79), xyz(y, 3.54, 8.79), xyz(y, 3.16, depth), xyz(x, 3.16, depth), stripe)
-        detail.quad(xyz(x, 3.16, depth), xyz(y, 3.16, depth), xyz(y, 2.94, depth), xyz(x, 2.94, depth), stripe)
+        detail.quad(
+          xyz(x, 3.16, depth),
+          xyz(y, 3.16, depth),
+          xyz(y, 2.94, depth),
+          xyz(x, 2.94, depth),
+          stripe,
+        )
       }
     }
     if (section === 2 || i % 3 === 0)
       for (const s of [-1, 1]) {
-        const x = s * w * 0.37, z = depth + 0.33
+        const x = s * w * 0.37,
+          z = depth + 0.33
         detail.rod(xyz(x, 3.37, 8.84), xyz(x, 3.08, z), 0.044, ink)
         detail.rod(xyz(x, 3.08, z), xyz(x, 2.12, z), 0.053, gold)
         detail.orb(...xyz(x, 2.6, z), 0.28, 0.36, 0.28, section === 2 ? red : 0xffb44e, 7, 3)
@@ -305,8 +371,13 @@ function street(
     // A narrow band in the shadow of the five-foot way. Keep the route
     // and its pickup markers clear of all dressing.
     const shade = section === 1 ? 0xd8b996 : 0xce9379
-    detail.quad(xyz(-w / 2, 0.009, 9.05), xyz(w / 2, 0.009, 9.05),
-      xyz(w / 2, 0.009, depth - 0.4), xyz(-w / 2, 0.009, depth - 0.4), shade)
+    detail.quad(
+      xyz(-w / 2, 0.009, 9.05),
+      xyz(w / 2, 0.009, 9.05),
+      xyz(w / 2, 0.009, depth - 0.4),
+      xyz(-w / 2, 0.009, depth - 0.4),
+      shade,
+    )
   }
   const midpoint = bank.at((start + end) * 0.5)
   for (const o of g.obstacles) {
@@ -319,6 +390,23 @@ function street(
         .add(gem, 0x87c742, o.x + 0.65, 6.18, o.z, 4.6, 3.8, 4)
       if (!g.giant) trees.add(gem, 0x489d44, o.x - 1.7, 5.32, o.z + 1.3, 4, 3.4, 4)
       coarse.drum(o.x, paving, o.z, 0.35, 4.36, timber, 6, 0.24)
+      if (!g.giant) {
+        for (const s of [-1, 1]) detail.rod([o.x, 3.31, o.z], [o.x + s * 1.55, 5.11, o.z], 0.15, timber)
+        // Dappled paving in the shade of each tree. Keep the glints out
+        // of the playable line down the middle of the path.
+        for (let j = 0; j < 5; j++) {
+          const t = j * 2.4
+          detail.drum(
+            o.x + 1.12 * Math.sin(t) - 0.4,
+            paving + 0.011,
+            o.z + 1.09 * Math.cos(t),
+            0.83 + 0.3 * Math.sin(3 * t),
+            0.002,
+            section === 1 ? 0xd3af8c : 0xca8e75,
+            6,
+          )
+        }
+      }
     } else if (o.name === 'Bench') {
       const yaw = o.yaw - Math.PI / 2
       const k = [timber, teal, brick][section]
@@ -335,45 +423,63 @@ function street(
 // Reuse the island's roof and facade atlas without allocating a 135k-slot
 // instanced skyline. Two/three tiers keep real storey heights on tall towers.
 function skyline(g: Run) {
-  const bases = new Art(), uv: number[] = []
-  const box = standingBox(), patch = new Float32Array(48)
+  const bases = new Art(),
+    uv: number[] = []
+  const box = standingBox(),
+    patch = new Float32Array(48)
   for (const [i, [x, z, w, d, h]] of g.river.survey.towers.entries()) {
     const near = g.river.nearest({ x, z })
     if (near.right * near.path.side < Math.hypot(w, d) * 0.5 + 18 || gap({ x, z }, { x: -326, z: -134 }) < 75)
       continue
     // These exact survey centres have purpose-built civic miniatures.
-    if ((x === -510 && z === -270) || (x === -887 && z === -636) || (x === -491 && z === -370) ||
-        (x === -530 && z === -529) || (x === -479 && z === -621)) continue
+    if (
+      (x === -510 && z === -270) ||
+      (x === -887 && z === -636) ||
+      (x === -491 && z === -370) ||
+      (x === -530 && z === -529) ||
+      (x === -479 && z === -621)
+    )
+      continue
     const k = h > 72 ? 8 + (i % 3) : [0, 4, 6, 7, 11, 12, 13][i % 7],
-      n = Math.ceil(h / 78), lift = h / n
+      n = Math.ceil(h / 78),
+      lift = h / n
     for (let j = 0; j < n; j++) {
       const setback = j === n - 1 && i % 4 === 0 ? Math.min(j * 2, 4) : 0
       bases.add(box, 0xffffff, x, (j + 0.5) * lift, z, w - setback, lift, d - setback)
       paintBox(
-        box, k, clamp(Math.round(lift / (h > 72 ? 3.8 : 3.3)), 1, 21),
+        box,
+        k,
+        clamp(Math.round(lift / (h > 72 ? 3.8 : 3.3)), 1, 21),
         clamp(Math.round((w - setback) / 3.8), 1, 16),
-        clamp(Math.round((d - setback) / 3.8), 1, 16), patch,
+        clamp(Math.round((d - setback) / 3.8), 1, 16),
+        patch,
       )
       uv.push(...patch)
     }
   }
   const geometry = bases.geo()
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  return new T.Mesh(geometry, new T.MeshLambertMaterial({ map: facadeAtlas() }))
+  const mesh = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: facadeAtlas() }))
+  mesh.name = 'Riverside skyline'
+  return mesh
 }
 
 // Continue the promenades past each turn point, using the adjacent bank
 // segments in overview.bin. This is scenery outside the playable cut.
+// prettier-ignore
 const east: Pt[][] = [
   [[-347, -279], [-336, -295], [-337, -307], [-295, -384], [-255, -433], [-204, -439], [-87, -428]],
   [[-354, -198], [-304, -244], [-297, -270], [-284, -271], [-261, -294], [-271, -254], [-209, -208], [-148, -230]],
 ]
+// prettier-ignore
 const west: Pt[][] = [
   [[-2069, -526], [-2148, -563], [-2203, -574], [-2236, -589]],
   [[-1974, -459], [-2018, -475], [-2108, -492], [-2146, -517], [-2236, -549]],
 ]
 function approaches(banks: Path[], downstream: boolean) {
-  const scene = new T.Group(), b = new Batch(), park = new Art()
+  const scene = new T.Group(),
+    b = new Batch(),
+    park = new Art()
   const rand = mulberry(downstream ? 1728 : 9218)
   for (const [i, bank] of banks.entries()) {
     const at = downstream ? bank.length : 0
@@ -452,9 +558,14 @@ function approaches(banks: Path[], downstream: boolean) {
 // Asian Civilisations Museum. A simplified 15 m Empress Place frontage
 // on the survey's 95 m axis, with side wings set forward into the lawn.
 function empressPlace() {
-  const building = new Batch(), pose = { x: 0, z: 0, yaw: Math.PI / 2 + 0.61 }
+  const building = new Batch(),
+    pose = { x: 0, z: 0, yaw: Math.PI / 2 + 0.61 }
   const p = (u: number, y: number, v: number) => point(pose, u, y, v)
-  for (const [x, z, w, d, bays] of [[0, 0, 55, 29, 11], [-37, 0, 19, 41, 4], [37, 2, 19, 46, 4]]) {
+  for (const [x, z, w, d, bays] of [
+    [0, 0, 55, 29, 11],
+    [-37, 0, 19, 41, 4],
+    [37, 2, 19, 46, 4],
+  ]) {
     const v = z + d / 2
     const box = (y: number, gap: number, h: number, color: number) =>
       building.box(...p(x, y, z), w + gap, h, d + gap, color, 0.61)
@@ -463,29 +574,40 @@ function empressPlace() {
     box(6, 1, 0.58, white)
     box(12.5, 1.6, 0.86, cream)
     building.skin(
-      [p(x-w/2,13.36,z-d/2),p(x+w/2,13.36,z-d/2),p(x+w/2,13.36,v),p(x-w/2,13.36,v)],
-      [p(x-w/3,15.5,z-d/5),p(x+w/3,15.5,z-d/5),p(x+w/3,15.5,z+d/5),p(x-w/3,15.5,z+d/5)], brick,
+      [
+        p(x - w / 2, 13.36, z - d / 2),
+        p(x + w / 2, 13.36, z - d / 2),
+        p(x + w / 2, 13.36, v),
+        p(x - w / 2, 13.36, v),
+      ],
+      [
+        p(x - w / 3, 15.5, z - d / 5),
+        p(x + w / 3, 15.5, z - d / 5),
+        p(x + w / 3, 15.5, z + d / 5),
+        p(x - w / 3, 15.5, z + d / 5),
+      ],
+      brick,
     )
-    building.box(...p(x, 15.37, z), 2*w/3, 0.23, 2*d/5, 0xc56142, 0.61)
+    building.box(...p(x, 15.37, z), (2 * w) / 3, 0.23, (2 * d) / 5, 0xc56142, 0.61)
     for (let j = 0; j < bays; j++) {
       const u = x + (j - 0.5 * (bays - 1)) * (w / bays)
       for (const y of [1.3, 7.14]) {
         const window = (a: number, b: number) => p(u + a, y + b, v + 0.12)
-        building.quad(window(-1.31,0),window(-1.31,3.5),window(1.31,3.5),window(1.31,0), navy)
-        for (const s of [-1, 1])
-          building.tri(window(0,3.5),window(s*1.31,3.5),window(0,4.16), navy)
-        building.rod(window(0,0),window(0,3.8),0.09,white,3)
-        building.rod(window(-1.6,0),window(1.6,0),0.17,white,3)
+        building.quad(window(-1.31, 0), window(-1.31, 3.5), window(1.31, 3.5), window(1.31, 0), navy)
+        for (const s of [-1, 1]) building.tri(window(0, 3.5), window(s * 1.31, 3.5), window(0, 4.16), navy)
+        building.rod(window(0, 0), window(0, 3.8), 0.09, white, 3)
+        building.rod(window(-1.6, 0), window(1.6, 0), 0.17, white, 3)
       }
-      building.box(...p(u-w/bays/2,0.95,v),0.7,11.8,0.65,cream,0.61)
+      building.box(...p(u - w / bays / 2, 0.95, v), 0.7, 11.8, 0.65, cream, 0.61)
     }
-    if (x !== 0) building.tri(p(x-w/2,13.36,v),p(x+w/2,13.36,v),p(x,16.3,v),cream)
+    if (x !== 0) building.tri(p(x - w / 2, 13.36, v), p(x + w / 2, 13.36, v), p(x, 16.3, v), cream)
   }
   return building.build('Asian Civilisations Museum')
 }
 
 // Reduced road traces from the map tile, seen from the giant return.
 // Stay below the promenade and avoid projecting asphalt over open water.
+// prettier-ignore
 const roads: Pt[][] = [
   [[-2011,-415],[-1922,-417],[-1781,-452],[-1714,-441],[-1602,-380],[-1498,-331],[-1351,-261],[-1201,-172]],
   [[-1925,-660],[-1851,-682],[-1794,-714],[-1697,-787],[-1610,-912]],
@@ -506,10 +628,13 @@ const roads: Pt[][] = [
   [[-319,16],[-275,-87],[-255,-154],[-249,-177]],
 ]
 function roadscape(g: Run) {
-  const city = new Art(), rand = mulberry(414), tree = new T.IcosahedronGeometry(0.5)
+  const city = new Art(),
+    rand = mulberry(414),
+    tree = new T.IcosahedronGeometry(0.5)
   for (const line of roads)
     for (let j = 1; j < line.length; j++) {
-      const [x, z] = line[j - 1], [u, v] = line[j]
+      const [x, z] = line[j - 1],
+        [u, v] = line[j]
       const road = { x, z, yaw: Math.atan2(u - x, z - v) }
       const d = Math.hypot(u - x, v - z)
       const yaw = Math.PI / 2 - road.yaw
@@ -526,6 +651,45 @@ function roadscape(g: Run) {
       }
     }
   return city.mesh(false)
+}
+
+// One translucent mesh of broken bands at the water's edge, extending
+// under the piers. The wind and glints remain visible through the tint.
+function riverShade(g: Run) {
+  const tint = new Batch(),
+    rand = mulberry(171)
+  for (const bank of g.river.banks) {
+    const s = -bank.side
+    for (let at = 0; at < bank.length; at += 8) {
+      const a = bank.at(at)
+      band(tint, a, bank.at(Math.min(at + 8, bank.length)), 0, 1.3 * s, 0.009, 0.009, 0x105768)
+      const width = 1.64 + rand() * 2.07
+      band(tint, a, bank.at(at + 6.8), 1.31 * s, width * s, 0.009, 0.009, rand() > 0.4 ? 0x188e95 : 0x217d87)
+      band(
+        tint,
+        bank.at(at + 3.2),
+        bank.at(at + 7.8),
+        (width + 0.3) * s,
+        (width + 0.63) * s,
+        0.009,
+        0.009,
+        rand() > 0.5 ? 0x278793 : 0x93efda,
+      )
+    }
+  }
+  for (const b of g.river.bridges)
+    tint.box(b.x, 0.008, b.z, b.length - 10, 0.002, b.width, 0x1a546c, b.yaw - Math.PI / 2)
+  const shade = tint.build('Quay reflections')
+  const mesh = shade.children[0] as T.Mesh
+  mesh.material = new T.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.37,
+    side: T.DoubleSide,
+    depthWrite: false,
+    forceSinglePass: true,
+  })
+  return shade
 }
 
 export function waterfront(g: Run, scene: T.Scene, lite = false) {
@@ -567,11 +731,13 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     [],
   ))
     surface.tri(xyz(a), xyz(c), xyz(b), sea)
-  const wind = new WindWater(), water = surface.build('River')
+  const wind = new WindWater(),
+    water = surface.build('River')
   const paintWater = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
   wind.use(paintWater, true)
   ;(water.children[0] as T.Mesh).material = paintWater
   scene.add(water, town.mesh(false), skyline(g))
+  if (!g.giant) scene.add(riverShade(g))
   // No fragment shader on the CPU path. Let glints slide past each other
   // in two planes at different rates, with the same clock as the GPU.
   const ripples: T.Mesh[] = []
@@ -581,8 +747,13 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
       for (let i = 0; i < 1280; i++) {
         const p = river.course.at(seed() * river.course.length, seed() * 46 - 23)
         waves.ground(
-          j ? seed() < 0.2 ? 0x9fe7de : 0x4fcecf : 0x229eae, p.x, 0.013 + 0.005 * j, p.z,
-          0.47 + seed() * 2.4, 0.06 + seed() * 0.21, Math.PI / 2 - p.yaw,
+          j ? (seed() < 0.2 ? 0x9fe7de : 0x4fcecf) : 0x229eae,
+          p.x,
+          0.013 + 0.005 * j,
+          p.z,
+          0.47 + seed() * 2.4,
+          0.06 + seed() * 0.21,
+          Math.PI / 2 - p.yaw,
         )
       }
       ripples.push(waves.mesh(false))
@@ -598,7 +769,9 @@ export function waterfront(g: Run, scene: T.Scene, lite = false) {
     mesh.position.set(spot.x, 0, spot.z)
     sight(mesh, spot.x, spot.z, spot.radius)
   }
-  for (const spot of civic.filter((l) => ['Victoria Theatre', 'Rainbow Windows', 'National Gallery'].includes(l.short))) {
+  for (const spot of civic.filter((l) =>
+    ['Victoria Theatre', 'Rainbow Windows', 'National Gallery'].includes(l.short),
+  )) {
     const mesh = spot.makeFar()
     mesh.position.set(spot.x, 0, spot.z)
     sight(mesh, spot.x, spot.z, spot.radius)
@@ -743,14 +916,23 @@ export function bumboat(i: number) {
     [-5.8 * f, y, 1.32 * f],
   ]
   b.skin(hull(-0.2, 0.89), hull(0.68, 1), timber)
+  b.skin(hull(0.1, 0.935), hull(0.28, 0.963), 0x402c31)
   b.skin(hull(0.68, 1), hull(0.81, 1), gold)
   b.cap(hull(0.81, 1), 0x9a4d35)
   b.box(3.14, 0.8, 0, 2.04, 1.88, 2.6, cream)
   b.box(3.14, 1.55, 0, 2.09, 0.92, 2.68, navy)
+  b.box(4.21, 1.55, 0, 0.11, 0.94, 0.09, cream)
+  for (const x of [-4.67, -3.35, -2.03, -0.71, 0.61, 1.93]) b.box(x, 2.85, 0, 0.046, 0.018, 2.74, 0x8bb9cd)
   b.box(3.14, 2.68, 0, 2.34, 0.14, 3.2, k)
   b.box(-1.54, 2.57, 0, 7.45, 0.19, 3.46, k)
   b.box(-1.54, 2.77, 0, 6.6, 0.08, 2.74, navy)
   for (const j of [-1, 1]) {
+    // Painted eyes on the sloping bow, red rub rail, wheelhouse frames
+    // and the coloured reflection in each tyre fender.
+    b.box(3.19, 1.55, j * 1.346, 0.09, 0.94, 0.08, cream)
+    b.box(-1.53, 1.28, j * 1.56, 7.39, 0.075, 0.15, red)
+    b.orb(4.57, 0.61, j * 1.1, 0.47, 0.21, 0.2, white, 8, 3)
+    b.orb(4.59, 0.61, j * 1.2, 0.26, 0.16, 0.17, ink, 8, 3)
     for (let n = 0; n < 5; n++) {
       const x = -4.86 + n * 1.65
       b.drum(x, 0.82, j * 1.42, 0.065, 1.84, cream, 5)
@@ -758,10 +940,10 @@ export function bumboat(i: number) {
       b.orb(x + 0.38, 1.78, j * 0.98, 0.21, 0.25, 0.22, 0xf8ab7a, 6, 3)
       b.drum(x + 0.38, 1.88, j * 0.98, 0.24, 0.19, n % 2 ? ink : gold, 7, 0.16)
       b.orb(x, 0.49, j * 1.6, 0.32, 0.31, 0.12, ink, 7, 3)
+      b.orb(x, 0.49, j * 1.71, 0.125, 0.12, 0.03, 0x717473, 5, 3)
     }
     b.box(-1.58, 0.79, j * 1.56, 7.4, 0.51, 0.12, teal)
     stencil(b, fleetNames[i], (x, y) => [-1.58 + j * x, 1.06 + y, j * 1.64], 3.23, 0.35, white)
-    b.orb(4.57, 0.76, j * 1.08, 0.27, 0.19, 0.13, white, 6, 3)
   }
   return b.build(fleetNames[i])
 }
