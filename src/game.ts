@@ -325,6 +325,7 @@ export class Game {
     }
     this.items = this.stock.concat(
       extras(x, z, d, chunks).filter((t) => {
+        if ((t.k === 17 || t.k === 18) && this.pavements.forest.onPath(t.x, t.z, 1.86)) return false
         if (!this.express || (t.k !== 17 && t.k !== 18 && t.k !== 20 && t.k !== 39)) return true
         // A surveyed lamp at ground level may poke through a flyover.
         // Allow for the cross arm as well as the post. Check all decks,

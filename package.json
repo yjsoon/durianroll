@@ -62,6 +62,7 @@
     "test-market": "node --import tsx market-test.ts",
     "test-pile": "node --import tsx pile-test.ts",
     "test-skyline": "node --import tsx skyline-test.ts",
+    "test-forest": "node --import tsx forest-test.ts",
     "test-habitats": "node --import tsx habitat-test.ts",
     "test-riders": "node --import tsx rider-test.ts",
     "test-load": "node --import tsx load-test.ts",

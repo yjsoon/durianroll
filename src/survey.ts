@@ -1,4 +1,7 @@
 import { paintHabitat, type Habitat } from './habitats'
+import type { ForestData } from './forest'
+import { forestPaint } from './forest-paint'
+import { Pollinators } from './forest-wings'
 import { groundsPaint, type Grounds } from './grounds'
 import { paintUnderpasses } from './covered-roads'
 import * as T from 'three'
@@ -18,6 +21,7 @@ export type SurveyData = {
   walks?: Walkway[]
   grounds?: Grounds
   habitat?: Habitat
+  forest?: ForestData
   rd: number[][][]
   foot: number[][]
   kerb: number[][]
@@ -335,7 +339,13 @@ class SurveyTile {
     }
     if (data.grounds) {
       this.paved = true
-      groundsPaint(key, data.grounds, group, span, fill)
+      // Where the hiking layer follows a mapped footpath, draw the
+      // surveyed trail once instead of a second parallel dirt track.
+      const hidden = data.forest?.parallel && new Set(data.forest.parallel)
+      const grounds = hidden
+        ? { ...data.grounds, w: data.grounds.w?.filter((_, i) => !hidden.has(i)) }
+        : data.grounds
+      groundsPaint(key, grounds, group, span, fill)
     }
     if (data.habitat?.p.length) {
       this.paved = true
@@ -352,6 +362,7 @@ class SurveyTile {
         span(world[0], (a) => fill(a, world, colour, y), true)
       }
     }
+    if (data.forest) forestPaint(this.g.pavements.forest, key, data.forest, group)
     forecourts(key, group)
     paintUnderpasses(key, group)
     for (const [x, z, h, word] of ways.words[key] ?? [])
@@ -481,10 +492,15 @@ class SurveyTile {
 export class Survey {
   root = new T.Group()
   loaded = new Map<string, SurveyTile>()
+  butterflies?: Pollinators
   constructor(public g: Game) {}
   add(key: string, data: SurveyData) {
     if (this.loaded.has(key)) return
     this.g.pavements.add(key, data)
+    if (data.forest?.blooms) {
+      this.butterflies ??= new Pollinators(this.root)
+      this.butterflies.add(key, data.forest.blooms)
+    }
     const tile = new SurveyTile(this.g)
     tile.add(key, data)
     tile.anticipate()
@@ -503,6 +519,7 @@ export class Survey {
       for (const m of tile.root.children) if (m instanceof T.Mesh) m.geometry.dispose()
       tile.root.removeFromParent()
       this.loaded.delete(key)
+      this.butterflies?.remove(key)
       this.g.pavements.remove(key)
     }
   }

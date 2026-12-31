@@ -1,0 +1,110 @@
+Durian Roll | Forest trails
+
+Seven local survey tiles add about 26 km of trails at MacRitchie, Windsor
+and Bukit Timah. Start on the MacRitchie Nature Trail at the Prunus fork.
+Follow the earthen trail for fallen pods and the macaque troop, or take
+the timber branch towards the reservoir. At a small size, the timber
+keeps you out of the water. Roll off its edge to make a splash.
+
+The map is an illustration for a game. Check current NParks guidance
+before visiting. Keep to marked paths in the reserves, leave plants
+and fallen fruit alone, and give wildlife plenty of room.
+
+Government data
+Contains information from the following data.gov.sg datasets accessed
+on 31 December 2026, made available under the terms of the Singapore
+Open Data Licence version 1.0.
+https://data.gov.sg/open-data-licence
+
+National Parks Board
+Central Nature Reserve Hiking Trail
+https://data.gov.sg/datasets/d_84e6db6c43ffb8b17803334ec2b5c95d/view
+Central Nature Reserve Amenities
+https://data.gov.sg/datasets/d_19a87bbb86b2c14601a1745076812438/view
+NParks Tracks_New
+https://data.gov.sg/datasets/d_306cc1018cb733346681883ee6d73054/view
+
+Urban Redevelopment Authority
+Master Plan 2025 Nature Reserve and National Park Boundary Layer
+https://data.gov.sg/datasets/d_2adb77a24a0bf1a51f026ba6633e2480/view
+
+Canopy, water and existing streets
+Tree candidates from Fly Around SG by garfield-oo7 and contributors,
+revision c8254746c3e579b1c9bb9a5f6f60780d47d1383d.
+https://github.com/garfield-oo7/fly-around-sg
+Estimated heights from High Resolution Canopy Height Maps by Meta and
+World Resources Institute, 2024. Source imagery © 2016 Maxar.
+https://registry.opendata.aws/dataforgood-fb-forests/
+Land classes from ESA WorldCover 10 m 2021 v200, Zanaga et al.
+© ESA WorldCover project 2021. Contains modified Copernicus Sentinel
+data (2021) processed by the WorldCover consortium.
+https://doi.org/10.5281/zenodo.7254221
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Shoreline from Durian Roll's overview water polygons. Clearance and
+deduplication use the existing roads, building footprints, grounds,
+heritage trees and greenery. See CREDITS.txt, GROUNDS.txt, VERGES.txt,
+RIDE.txt and NEIGHBOURHOODS.txt in /map for the underlying sources.
+Map © OpenStreetMap contributors. The database including adaptations
+is available under the Open Database Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/tree/main/public/map/forest
+
+Natural history
+The models and markings are original drawings in geometry. NParks
+describes the reserve's dipterocarps and the winged fruit of keruing.
+https://www.nparks.gov.sg/visit/parks/central-catchment-nature-reserve
+https://www.nparks.gov.sg/florafaunaweb/flora/3/9/3956
+
+The Prunus guide describes the Singapore rhododendron, petai pods and
+long-tailed macaques. The TreeTop Walk guide illustrates the giant taro
+and bracket fungi. The Chemperai guide describes wild ixora and the
+Common Grass Yellow butterfly. Illustrative flight, troop and hiker
+patterns, flower patches, windfalls and vegetation types are gameplay
+choices. No live tracking or animal census data is used.
+https://www.nparks.gov.sg/docs/default-source/parks-docs/central-catchment-nature-reserve/central-catchment-nature-reserve-prunus-trail-guide.pdf
+https://www.nparks.gov.sg/docs/default-source/parks-docs/central-catchment-nature-reserve/central-catchment-nature-reserve-treetop-walk-guide.pdf
+https://www.nparks.gov.sg/docs/default-source/parks-docs/central-catchment-nature-reserve/central-catchment-nature-reserve-chemperai-trail-guide.pdf
+
+Rebuild
+Use Python 3.11+, NumPy, Shapely 2.1+ and pyproj. Keep the existing
+road, building, grounds, streets, greenery and overview files in place.
+Download the four GeoJSONs. Source SHA-256 digests for this build
+
+81faefef79d14664414b853a13509d30cfbb55725f4f3f05f18803e0e604293b  nature_trails.geojson
+5d98040d9a83db7ff6b5ca345da1402345e451a5c992d6efc5ef2234f4bbe4c2  nature_facilities.geojson
+b9aff1b3702d60e5adb87cdd02f41dc6e838bdce0983b2ac22deb1ba00ab0d4d  public_tracks.geojson
+9b7d3781cf93e5efd1ffbcfaf6d7d2448add6f8fb275f29e2d689b1755449a95  nature_plan.geojson
+
+python -B public/map/build_forest.py path/to/fly-around-sg \
+  nature_trails.geojson nature_facilities.geojson \
+  nature_plan.geojson public_tracks.geojson
+node --import tsx forest-test.ts
+
+For byte comparison use --check with the original snapshots. Forest tiles
+are gzip JSON under /map/forest/i_j.bin. Their keys are listed in
+src/forest-files.json. Coordinates are decimetres east and south of
+the corner (2048 i, 2048 j) in metres, origin 103.856 E and 1.285 N.
+Path sections fit 36 m spans. Codes 0–3 show clay, timber, promenade
+and flush steps. The bank sign selects which edge carries short runs of
+rail. The boardwalk follows the NParks path even where the simplified
+shoreline differs. Width, surface and rail placement are illustrative.
+Parallel indices omit a duplicate estate path only while its reserve
+replacement is loaded.
+
+Named routes take precedence over overlapping numbered itineraries.
+Small pieces of MNT Route 4 and track 12119 join mapped endpoints.
+Two Golf Link vertices move around the game's existing shelter footprint.
+Markers keep their facility reference and distance text where available.
+Blank direction boards use the nearest trail name. Posts move to the verge
+for clearance, including the 0/11 KM post at the start. Existing shelter
+footprints take precedence over illustrative park huts.
+
+The canopy selection uses the source tiles' t0 boundary, the URA reserve
+polygons, distance to paths and clearance from water, buildings, traffic,
+signs and existing trees. Taller candidates take precedence. Height in
+metres is capped at 31. Crown radius is in decimetres. The 6,632 selected
+samples include inferred forest cover and 143 palm silhouettes. Individual
+trunks, branches and species are estimates.

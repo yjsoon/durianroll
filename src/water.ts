@@ -68,7 +68,8 @@ export class Shore {
       !g.carriage &&
       g.roof < 0.055 * g.visual &&
       (g.visual >= 68 || !g.passages.has(g.x, g.z)) &&
-      this.wet(g.x, g.z, g.taken)
+      this.wet(g.x, g.z, g.taken) &&
+      (g.visual >= 68 || !g.pavements.forest.onPath(g.x, g.z))
     )
   }
 }

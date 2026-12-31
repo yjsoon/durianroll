@@ -1,4 +1,5 @@
 import { addNeighbours } from './habitats'
+import { Forest } from './forest'
 import { addFixtures } from './grounds'
 import { Junctions, type JunctionData } from './junctions'
 import { poles } from './wayfinding'
@@ -18,6 +19,7 @@ type Bucket = { features: Feature[]; items?: Item[] }
 // index of the raw features and only assemble the closest bits of path.
 // A railing breaks up bay by bay instead of pulling up an entire street.
 export class Pavements {
+  readonly forest = new Forest()
   readonly junctions = new Junctions()
   tiles = new Map<string, Map<number, Bucket>>()
   private mapped = new Set<string>()
@@ -51,6 +53,7 @@ export class Pavements {
     this.mapped.delete(id)
     this.tiles.delete(id)
     this.junctions.remove(id)
+    this.forest.remove(id)
   }
   add(
     key: string,
@@ -60,7 +63,8 @@ export class Pavements {
       foot,
       grounds,
       habitat,
-    }: Pick<SurveyData, 'bollard' | 'rail' | 'foot' | 'grounds' | 'habitat'>,
+      forest,
+    }: Pick<SurveyData, 'bollard' | 'rail' | 'foot' | 'grounds' | 'habitat' | 'forest'>,
   ) {
     const cells = new Map<number, Bucket>()
     this.tiles.set(key, cells)
@@ -69,6 +73,7 @@ export class Pavements {
       if (!cells.has(i)) cells.set(i, { features: [] })
       cells.get(i)!.features.push(make)
     }
+    if (forest) this.forest.add(key, forest, add)
     if (grounds) addFixtures(key, grounds, add)
     for (const p of poles(key)) add(p.x, p.z, () => [p])
     this.addHeads(key)

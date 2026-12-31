@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Game } from './game'
 import type { Item } from './items'
 import { pressedHeight, yields } from './contact'
+import { trailMarker } from './forest-art'
 import { smooth } from './geo'
 
 type Spring = { axis: T.Vector3; amount: number; at: number; pressure: number; tick: number }
@@ -30,6 +31,7 @@ export class Bending {
         t.k === 39 ||
         t.k === 14 ||
         t.k === 40 ||
+        t.k === trailMarker ||
         t.k === 63 ||
         t.k === 64 ||
         t.k === 65

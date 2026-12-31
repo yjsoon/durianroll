@@ -22,6 +22,8 @@ import type { Walkway } from './src/survey'
 import atlas from './src/atlas-files.json'
 import { region, Regions } from './src/regions'
 import type { Habitat } from './src/habitats'
+import forestPages from './src/forest-files.json'
+import type { ForestData } from './src/forest'
 
 const assets = 'dist/assets'
 const filename = readdirSync(assets).find((f) => /^load\.worker-.*\.js$/.test(f))
@@ -144,6 +146,15 @@ try {
     const sites = await load<Grounds>('grounds/' + key)
     assert(Object.values(sites).some((a) => Array.isArray(a) && a.length))
   }
+  assert.deepEqual(
+    readdirSync('dist/map/forest').filter((name) => name.endsWith('.bin')).sort(),
+    forestPages.map((key) => key + '.bin').sort(),
+  )
+  for (const key of forestPages) {
+    assert(streets.includes(key))
+    const trails = await load<ForestData>('forest/' + key)
+    assert(Array.isArray(trails.paths))
+  }
   const regions = Array.from(new Set(streets.map(region)))
   async function verifyRegions<T>(folder: string, validate: (data: T, key: string) => void) {
     const cache = new Regions<T>(folder)
@@ -200,6 +211,8 @@ try {
     'paving tiles,',
     grounds.length,
     'estate tiles,',
+    forestPages.length,
+    'reserve tiles,',
     regions.length,
     'neighbourhood packs and',
     ids.size,

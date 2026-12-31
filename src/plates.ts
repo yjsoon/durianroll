@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { markerPlate, trailMarker } from './forest-art'
 import { blade } from './street-name'
 import type { Item } from './items'
 
@@ -10,7 +11,9 @@ const capacity = 64
 const label = (it: Item) =>
   it.k === 76
     ? { name: it.stop ?? '', arrow: '', height: 0.299, halfText: 0.534, centre: 0, y: 1.835 }
-    : blade(it.stop, it.idx)
+    : it.k === trailMarker
+      ? { name: it.stop ?? '', arrow: '', ...markerPlate }
+      : blade(it.stop, it.idx)
 export class StreetPlates {
   readonly root = new T.Group()
   private labels: Item[] = []
@@ -106,7 +109,7 @@ export class StreetPlates {
           const p = this.place.set(
             (centre + u * side) / t.s,
             h / t.s,
-            (side * (t.k === 76 ? 0.052 : 0.041)) / t.s,
+            (side * (t.k === trailMarker ? markerPlate.depth : t.k === 76 ? 0.052 : 0.041)) / t.s,
           )
           if (matrix) p.applyMatrix4(matrix)
           else p.setScalar(0)

@@ -40,6 +40,9 @@ import { addBlockPlate } from './block-plate'
 import { frontage, walkUp, windows, expo } from './frontage'
 import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
+import type { ForestData } from './forest'
+import { trailMarker } from './forest-art'
+import forests from './forest-files.json'
 import grounds from './grounds.json'
 import type { Grounds } from './grounds'
 import type { Habitat } from './habitats'
@@ -78,12 +81,14 @@ import { load } from './map-loader'
 export { load }
 const walkKeys = new Set(walks)
 const groundKeys = new Set(grounds)
+const forestKeys = new Set(forests)
 // Use the projected trunk, low roots or crown, whichever intersects
 // the shot. A tree on the far side of the ball must stay visible.
 function streetTreeWidth(s: Item, height: number) {
   const h = height / s.s
   if (s.crown) {
     const [radius, kind] = s.crown
+    if (kind === 9) return ((h > 0.386 ? 1.23 : h < 0.12 ? 0.28 : 0.132) * radius) / s.s
     return ((kind >= 7 || h > (kind === 6 ? 0.66 : 0.39) ? 1.22 : 0.092) * radius) / s.s
   }
   if (s.k === 18 && h < 0.19) return 0.118
@@ -567,15 +572,17 @@ export class IslandMap {
   private habitats = new Regions<Habitat>('habitats')
   private async surveyTile(key: string) {
     try {
-      const [data, paths, yard, habitat] = await Promise.all([
+      const [data, paths, yard, habitat, forest] = await Promise.all([
         load<SurveyData>('streets/' + key),
         walkKeys.has(key) ? load<Walkway[]>('footways/' + key).catch(() => undefined) : undefined,
         groundKeys.has(key) ? load<Grounds>('grounds/' + key).catch(() => undefined) : undefined,
         this.habitats.get(key),
+        forestKeys.has(key) ? load<ForestData>('forest/' + key).catch(() => undefined) : undefined,
       ])
       if (paths) data.walks = paths
       if (yard) data.grounds = yard
       if (habitat) data.habitat = habitat
+      if (forest) data.forest = forest
       this.survey.add(key, data)
       this.oldx = Infinity
       this.dirty = true
@@ -858,6 +865,7 @@ export class IslandMap {
     this.prepare()
     if (!g.sea && !this.inAisle) this.roofline.paint(this.hideBox)
     this.hall.update(g)
+    this.survey.butterflies?.update(g)
     if (this.deliveryRevision !== g.delivery.revision || this.shiftRevision !== g.shunt.revision)
       this.propsDirty = true
     else if (this.movingProps.length) {
@@ -1312,10 +1320,10 @@ export class IslandMap {
         o.bent = !!lean
         const current = lean ? bend.transform(o.stored, lean, s) : this.hidden
         this.rows.set(m, slot, current)
-        if (k === 63 || k === 76) this.plates.setMatrix(s, current)
+        if (k === 63 || k === 76 || k === trailMarker) this.plates.setMatrix(s, current)
       } else if (o.stored) {
         this.rows.set(m, slot, o.stored)
-        if (k === 63 || k === 76) this.plates.setMatrix(s, o.stored)
+        if (k === 63 || k === 76 || k === trailMarker) this.plates.setMatrix(s, o.stored)
         o.stored = undefined
         o.bent = false
       } else continue
@@ -1537,7 +1545,8 @@ export class IslandMap {
       }
       if (m.count >= m.instanceMatrix.count) continue
       const floor = floorAt(s)
-      if ((s.k === 63 || s.k === 76) && d < 24 && near(s.x, s.z, g.x, g.z, 72)) this.plates.show(s, floor)
+      if ((s.k === 63 || s.k === 76 || s.k === trailMarker) && d < 24 && near(s.x, s.z, g.x, g.z, 72))
+        this.plates.show(s, floor)
       if (s.k === 35 && d < 58 && near(s.x, s.z, g.x, g.z, 101)) this.stopSigns.show(s, floor)
       if (s.skid || s.toss || (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)) {
         this.movingProps.push({ item: s, m, slot: m.count })

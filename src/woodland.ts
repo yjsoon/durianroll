@@ -3,6 +3,7 @@
  * volumes. Both passes are instanced and share the same ground position. */
 import type { VisibleRows } from './visible-rows'
 import * as T from 'three'
+import { rainforestTree } from './forest-canopy'
 import { Art, mat } from './art'
 import { smooth } from './geo'
 import type { Item } from './items'
@@ -10,6 +11,7 @@ import type { Item } from './items'
 const ico = new T.IcosahedronGeometry(0.5)
 const stalk = new T.CylinderGeometry(0.38, 0.55, 1, 5, 1, true)
 function tree(form: number) {
+  if (form >= 5) return rainforestTree(form)
   const a = new Art()
   const forest = form === 1 || form === 2
   const dark = form === 2
@@ -106,7 +108,17 @@ export class Woodland {
     if (fade < 0.045) return
     const seed = Math.abs(Math.round(it.x * 17 + it.z * 37))
     const form =
-      distance > 92 + (seed % 49) + d * 0.8 || d > 65 ? 4 : kind === 6 ? 3 : dense ? 1 + ((seed >> 2) % 2) : 0
+      kind === 9
+        ? distance > 38 + (seed % 19) || d > 18
+          ? 7
+          : 5 + ((seed >> 2) % 2)
+        : distance > 92 + (seed % 49) + d * 0.8 || d > 65
+          ? 4
+          : kind === 6
+            ? 3
+            : dense
+              ? 1 + ((seed >> 2) % 2)
+              : 0
     let mesh = this.models.get(form)
     if (!mesh) {
       mesh = batch(tree(form), mat, form === 4 ? 2800 : 1100)

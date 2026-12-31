@@ -100,6 +100,10 @@ export function place(g: Game) {
   }
   if (g.showcase > 0) return 'Marina Bay'
   const { x, z } = g
+  if (g.d < 40) {
+    const trail = g.pavements.forest.place(x, z)
+    if (trail) return trail
+  }
   if (g.traffic && g.d < 55) {
     const point = g.express?.nearest(x, z, 14, (r, at) => r.span(at).grade === 0)
     if (point && Math.abs(point.lateral) < point.road.width(point.at)) return point.road.code

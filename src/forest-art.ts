@@ -230,7 +230,7 @@ function elephantEar(a: Art, far: boolean) {
   a.add(seed, 0x9dc538, 0, 0.061, 0.366, 0.06, 0.072, 0.31, 0, 0, 0.2)
 }
 
-export const markerPlate = { height: 0.251, halfText: 0.62, centre: 0, y: 1.126, depth: 0.081 }
+export const markerPlate = { height: 0.351, halfText: 0.62, centre: 0, y: 1.126, depth: 0.081 }
 function marker(a: Art, far: boolean) {
   a.box(0x6d4631, 0, 0.5, 0, 0.139, 1, 0.079)
   a.box(0x503d31, 0, 0.789, 0, 0.962, 0.292, 0.101)
