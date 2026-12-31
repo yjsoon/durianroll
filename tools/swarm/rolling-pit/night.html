@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Vite page: /tools/swarm/rolling-pit/night.html?shot=tighten, or ?play. Sets window.result. -->
+<meta charset="utf-8" />
+<title>Pit crew at night</title>
+<style>body { margin: 0; background: #0b1730 } canvas { display: block }</style>
+<script type="module">
+  import * as T from 'three'
+  import { work } from '/src/swarm/rolling-pit/index.ts'
+  import { shots, stage, aim, act } from './stage.ts'
+  const query = new URLSearchParams(location.search),
+    shot = shots[query.get('shot') ?? 'tighten']
+  const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  r.setPixelRatio(devicePixelRatio)
+  r.setSize(innerWidth, innerHeight)
+  document.body.append(r.domElement)
+  const { scene, root, floor } = stage(false),
+    camera = aim(shot, innerWidth / innerHeight)
+  act(root, shot)
+  r.render(scene, camera)
+  const info = r.getContext().getExtension('WEBGL_debug_renderer_info')
+  floor.visible = false
+  r.render(scene, camera)
+  window.result = { calls: r.info.render.calls, triangles: r.info.render.triangles, device: r.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL) }
+  floor.visible = true
+  r.render(scene, camera)
+  if (query.has('play')) r.setAnimationLoop((ms) => { work(root, ms / 1000, false); r.render(scene, camera) })
+</script>
