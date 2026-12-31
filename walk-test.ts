@@ -7,6 +7,8 @@ import { gunzipSync } from 'node:zlib'
 import { Scene } from 'three'
 import { finishTiles } from './tiles-test'
 import { Game } from './src/game'
+import { surfaces } from './src/contact'
+import { marinaRail, railStyle } from './src/promenade'
 import { clearViewpoint } from './src/location'
 import { isRider } from './src/neighbours'
 import { walkName, walkNames, Walk, walkAward } from './src/walks'
@@ -58,6 +60,29 @@ for (const name of walkNames) {
     for (let i = 0; i < 2; i++) {
       await finishTiles()
       map.update(tick++)
+    }
+    if (name === 'otters' && !idle) {
+      // Sample the real tile along the opening straight. The new cargo
+      // should be reachable by turning, never obstructing the family.
+      const quay = g.pavements.around(x, z, d).filter((t) => t.id.startsWith('quay/'))
+      assert(quay.some((t) => railStyle(t) === 2))
+      assert(quay.some((t) => t.id === 'quay/ice'))
+      assert(marinaRail(2, true).index!.count < marinaRail(2).index!.count)
+      const probe = new Game()
+      for (const t of quay) {
+        for (let s = 0; s <= 28; s += 0.25) {
+          const hit = surfaces(t, x + s * Math.sin(yaw), z - s * Math.cos(yaw), d)
+          assert(hit.every((h) => h.distance > 0.6 * d), 'blocked otter route at ' + t.id)
+        }
+        probe.x = t.x
+        probe.z = t.z
+        probe.d = 4 * t.s - 0.01
+        assert(!probe.eligible(t), t.id)
+        probe.d = 4 * t.s
+        probe.contact(t)
+        assert(probe.taken.has(t.id), t.id)
+      }
+      assert.equal(probe.taken.size, quay.length, 'duplicate bench or railing IDs')
     }
     assert(walk.nearby(g))
     assert(!walk.done)
