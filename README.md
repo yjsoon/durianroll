@@ -180,7 +180,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-load` | Follow the face, stem and attached models through full rolls and check their vertices against the floor and travelator |
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
-| `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Check bridges, removed islands, audio, turns, ripple lifetime and pause |
+| `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Roll through all three ArtScience Museum ponds both ways. Check bridges, removed islands, sound, turns, ripple lifetime and pause |
 | `npm run test-harbour` | Check 7,078 port objects, hull clearances and motion. Steer through Port call at 20, 30 and 60 Hz |
 | `npm run test-airport` | Aircraft dimensions, altitude gates, landings, jet souvenirs and the hunt through Jewel at 20, 30 and 60 Hz |
 | `npm run test-ecolinks` | Check both directions at Mandai and Bidadari, six stops and saved BKE collections |

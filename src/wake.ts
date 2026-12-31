@@ -46,8 +46,8 @@ export class Wake {
   private front = sample()
   private turn = 0
 
-  constructor(data: Pick<Overview, 'land' | 'water'>) {
-    this.shore = new Shore(data)
+  constructor(data: Pick<Overview, 'land' | 'water'>, pools?: number[][]) {
+    this.shore = new Shore(data, pools)
     this.root.visible = false
     this.drops.frustumCulled = false
     this.drops.instanceMatrix.setUsage(T.DynamicDrawUsage)

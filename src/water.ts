@@ -52,13 +52,21 @@ function inside(row: Slice[] | undefined, x: number, z: number, taken: Set<strin
 export class Shore {
   private land
   private water
-  constructor(data: Pick<Overview, 'land' | 'water'>) {
+  // Ornamental water is painted only by the street-scale survey. It
+  // must never trigger a splash on a high-level view of dry land.
+  private pools
+  constructor(data: Pick<Overview, 'land' | 'water'>, pools: number[][] = []) {
+    this.pools = buckets(pools, false)
     this.land = buckets(data.land, true)
     this.water = buckets(data.water, false)
   }
-  wet(x: number, z: number, taken: Set<string>) {
+  wet(x: number, z: number, taken: Set<string>, d = 0) {
     const b = Math.floor(z / 128)
-    return !inside(this.land.get(b), x, z, taken) || inside(this.water.get(b), x, z, taken)
+    return (
+      !inside(this.land.get(b), x, z, taken) ||
+      inside(this.water.get(b), x, z, taken) ||
+      (d < 68 && inside(this.pools.get(b), x, z, taken))
+    )
   }
   contact(g: Game) {
     return (
@@ -68,7 +76,7 @@ export class Shore {
       !g.carriage &&
       g.roof < 0.055 * g.visual &&
       (g.visual >= 68 || !g.passages.has(g.x, g.z)) &&
-      this.wet(g.x, g.z, g.taken) &&
+      this.wet(g.x, g.z, g.taken, g.visual) &&
       (g.visual >= 68 || !g.pavements.forest.onPath(g.x, g.z))
     )
   }

@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
 import { Game, ring, makeProp, type Overview } from './src/game'
 import { Wake } from './src/wake'
+import { lotusPools } from './src/lotus-pools'
 import { Shore } from './src/water'
 import { inPoly, mulberry } from './src/geo'
 import { Harbour } from './src/harbour'
@@ -172,4 +173,52 @@ assert(!wake.root.visible)
 assert(!g.waterContact)
 console.log(
   'Contact, bridge, replay, pooled wake, turn bias, impact, audio gating, teleport and final island passed',
+)
+
+// The three small pools are absent from the island-scale coastline.
+// Cross the actual Olympic Walk kerbs in both directions. A roll on
+// the dry strip between them stays quiet even with the foam fading out.
+const pools = lotusPools.map(ring)
+const bay = new Wake(overview, lotusPools)
+const fruit = new Game()
+fruit.onDeck = false
+for (const [index, [x, z0, z1]] of [
+  [368.4, -174, -156],
+  [399.2, -155.5, -132.5],
+  [419.6, -157.5, -139],
+].entries()) {
+  for (const sign of [1, -1]) {
+    bay.clear(fruit)
+    Object.assign(fruit, { x, d: 0.6, vz: sign * 1.8 })
+    let hits = 0,
+      entered = 0,
+      exits = 0
+    const start = sign === 1 ? z0 : z1
+    for (let j = 0; j <= Math.floor((z1 - z0) / 0.06); j++) {
+      fruit.z = start + sign * j * 0.06
+      fruit.streetTime += 1 / 30
+      fruit.elapsed += 1 / 30
+      const before = fruit.waterContact
+      const contact = bay.update(fruit, 0)
+      const expected = inPoly(x, fruit.z, pools[index])
+      assert.equal(contact, expected, 'pool ' + index + ' x ' + x + ' z ' + fruit.z)
+      if (contact) hits++
+      if (contact && !before) {
+        entered++
+        assert(bay.drops.count > 0)
+        assert.equal(fruit.streetTime, fruit.lastSplash)
+      }
+      if (!contact && before) exits++
+    }
+    assert.equal(entered, 1)
+    assert.equal(exits, 1)
+    assert(hits > 200)
+    assert(!fruit.waterContact)
+    fruit.z = (z0 + z1) / 2
+    fruit.d = 68
+    assert.equal(bay.shore.contact(fruit), false, 'dry when survey ends')
+  }
+}
+console.log(
+  'Both directions across all three ArtScience Museum ponds, entry splash, dry kerbs and LOD passed',
 )

@@ -39,6 +39,7 @@ import { homeModel, initialSize, landing, positionCargo, trimCargo } from './car
 import { signGeometry, signMaterial } from './signs'
 import { Finale, souvenir } from './finale'
 import { Coast } from './coast'
+import { lotusPools } from './lotus-pools'
 import { Wake } from './wake'
 import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
@@ -483,7 +484,7 @@ export class View {
     else this.crest += (ground - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)
     if (!this.wake) {
-      this.wake = new Wake(this.map.data)
+      this.wake = new Wake(this.map.data, lotusPools)
       this.scene.add(this.wake.root)
     }
     const wet = this.wake.update(g, terrain)
