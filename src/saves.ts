@@ -11,6 +11,7 @@ import { isAir } from './aviation'
 import { isMrt } from './mrt-data'
 import type { Stroke } from './trail'
 import { signCount } from './signs'
+import { kept, refused } from './swarm/quota-rescue'
 
 // A locked-down browser can still play in memory. A normal tab retains its
 // free roll across reloads and keeps the trial separate from the free save.
@@ -28,12 +29,16 @@ function storage(key: 'localStorage' | 'sessionStorage') {
       memory.set(k, v)
       try {
         window[key].setItem(k, v)
-      } catch {}
+        kept(key, k)
+      } catch (error) {
+        refused(key, k, v, error)
+      }
     },
     removeItem(k: string) {
       memory.delete(k)
       try {
         window[key].removeItem(k)
+        kept(key, k)
       } catch {}
     },
   }
@@ -213,6 +218,7 @@ export function readRoll(slot: string, g: Game) {
     drinks: Array.isArray(s.drinks) ? s.drinks.slice(0, 24) : [],
     shifted: Array.isArray(s.shifted) ? s.shifted.slice(0, 128) : [],
     deliveries: Array.isArray(s.deliveries) ? s.deliveries.slice(0, 64) : [],
+    resume: s.resume as unknown,
     x: s.x as number,
     z: s.z as number,
     d: diameter,

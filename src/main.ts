@@ -14,6 +14,8 @@ import { CableRide, chosenLine } from './cable-ride'
 import { clearViewpoint, readLocation, rollLink } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
+import { restoreResume, saveResume } from './swarm/rail-resume'
+import { announce, hold } from './swarm/quota-rescue'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
@@ -337,6 +339,7 @@ async function launch() {
         count,
         elapsed,
         streetTime: game.streetTime,
+        resume: saveResume(game),
         water: game.buoyancy?.save(),
         onDeck: game.onDeck,
         carriage: game.carriage?.road.id,
@@ -358,19 +361,22 @@ async function launch() {
     )
   }
   let changing = false
-  const restart = (mode?: number) => {
+  // A full browser store keeps the newest roll only in this tab. Ask before
+  // a page change drops it, and return to the menu if the player stays.
+  const held = (leave: () => void) =>
+    hold(hud.dialog, () => hud.show(game.result ? 'result' : 'pause'), leave)
+  const restart = (mode?: number, force = false) => {
     if (changing) return
-    changing = true
     if (mode === undefined) {
       // A reset can follow a discovery before the six-second autosave.
       saves.setItem('sgGuide', JSON.stringify(guide))
       hud.keepsakes?.flush()
       if (!game.trial && !game.spotting && !game.outing) saves.removeItem(slot)
-      session.removeItem('sgTrial')
-    } else {
-      save(true)
-      session.setItem('sgTrial', String(mode))
-    }
+    } else save(true)
+    if (!force && held(() => restart(mode, true))) return
+    changing = true
+    if (mode === undefined) session.removeItem('sgTrial')
+    else session.setItem('sgTrial', String(mode))
     const url = new URL(location.href)
     url.searchParams.delete('pace')
     if (tour && mode === undefined) {
@@ -411,9 +417,10 @@ async function launch() {
     else url.searchParams.set('trial', String(mode))
     location.replace(url.href)
   }
-  const switchMode = (mode: string) => {
+  const switchMode = (mode: string, force = false) => {
     if (changing) return
     save(true)
+    if (!force && held(() => switchMode(mode, true))) return
     changing = true
     const url = new URL(location.href)
     url.searchParams.delete('pace')
@@ -493,6 +500,7 @@ async function launch() {
     () => view.centreCamera(),
     view,
   )
+  announce((text) => hud.notify(text))
   if (
     counter ||
     ((params.get('kopi') === 'lab' || params.get('orders') === 'kopi') &&
@@ -549,6 +557,7 @@ async function launch() {
       deliveries,
       shifted,
       drinks,
+      resume,
       ...state
     } = restored
     // Keep the restored diameter and inventory stable until the player
@@ -565,6 +574,7 @@ async function launch() {
     game.service.advance(game.elapsed, game.taken)
     game.delivery.restore(game, deliveries)
     game.shunt.restore(game, shifted)
+    restoreResume(game, resume)
     game.delivery.restoreDrinks(game, drinks)
     for (const id of matchWins) game.play.wins.add(id)
     for (const stroke of trail) game.trail.write(stroke)

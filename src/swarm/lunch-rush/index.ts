@@ -2,13 +2,11 @@ import { clamp, hash, mulberry, smooth } from '../../geo'
 import { makeProp, type Item } from '../../items'
 import { patrol, tau } from '../../motion'
 import { poles, signalPhase } from '../../wayfinding'
+import { crossing } from '../rail-resume'
 
 export type Lunch = {
   site: 'mall' | 'cross' | 'exit'
   slot: number
-  cycle?: number
-  held?: boolean
-  reverse?: boolean
 }
 
 // East/south metres. The mall line runs parallel to the frontage, the
@@ -55,7 +53,7 @@ export function lunchRush(add: (x: number, z: number, make: () => Item[]) => voi
 type Player = { x: number; z: number; d: number; taken?: Set<string> }
 
 export function moveLunch(it: Item, t: number, player: Player) {
-  const m = it.motion!, trip = m.lunch!, { site, slot } = trip
+  const m = it.motion!, { site, slot } = m.lunch!
   const p = m.path, len = p.length, pair = Math.floor(slot / 2), side = slot % 2 ? 1 : -1
   const u = (p.line[2] - p.line[0]) / len, v = (p.line[3] - p.line[1]) / len
   const dx = player.x - p.line[0], dz = player.z - p.line[1]
@@ -65,7 +63,10 @@ export function moveLunch(it: Item, t: number, player: Player) {
   if (site === 'cross') {
     // Wait for turning vehicles to clear. Commit the whole file once,
     // never strand the last row in the road if a durian arrives mid-green.
+    // The trip belongs to the roll, so walkers streamed back in or rebuilt
+    // by a reload rejoin it instead of reconstructing the timetable.
     const phase = signalPhase(poles('-2_-1')[219].yaw, t), cycle = Math.floor(t / 28)
+    const trip = crossing(player)
     if (trip.cycle !== cycle) {
       if (trip.cycle !== cycle - 1) trip.reverse = !!(cycle % 2)
       else if (!trip.held) trip.reverse = !trip.reverse
