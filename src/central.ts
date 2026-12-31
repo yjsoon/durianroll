@@ -46,6 +46,16 @@ export class Central {
         return true
       }
     }
+    // At the end of the travelator several distant malls enter the
+    // skyline at once. Only prime the nearby low-detail shells.
+    if (g.indoors) {
+      for (const b of malls.values()) {
+        if (this.buildings.has(-b.index) || !g.sky[b.index] || g.taken.buildings[b.index]) continue
+        if (Math.hypot(b.x - g.x, b.z - g.z) > 1330) continue
+        this.shell(b.index, true)
+        return true
+      }
+    }
     return false
   }
   // Reuse the same simplified mesh above 40 m, on cargo and behind

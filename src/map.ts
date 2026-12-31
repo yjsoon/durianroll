@@ -7,7 +7,7 @@ import { obscuresStop } from './platform'
 import { elevatedHelix } from './bay-paths'
 import { sunShelter, marinaRail, railStyle, bayWalk } from './promenade'
 import { shelter } from './shelter'
-import { Woodland } from './woodland'
+import { Woodland, warmRoadside } from './woodland'
 import { Groves, type Greenery } from './groves'
 import { lowerFloor, upperTrim } from './passage-art'
 import type { Passage, PassageRow } from './passages'
@@ -32,7 +32,7 @@ import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
 import { AerialCity, type Forest } from './aerial'
 import * as T from 'three'
-import { signGeometry, signMaterial } from './signs'
+import { signGeometry, signMaterial, warmSignAtlas } from './signs'
 import { lettering } from './road-paint'
 import { DistrictRoads, endsSurvey, roadBand } from './district-roads'
 import { HorizonData } from './horizon-data'
@@ -395,6 +395,31 @@ export class IslandMap {
   private prepared = new Map<number, T.Group>()
   private nextFacade = 0
   private warmFrame = 0
+  // At the two ends of the ramp, stock in the street and streamed props
+  // become visible in groups. Cache the same meshes during the approach
+  // without adding instances to the scene, moving items or taking them.
+  private marketPrep = this.marketModels()
+  private marketReady = false
+  private *marketModels() {
+    const kinds = new Set<number>()
+    for (const it of this.startup) {
+      if (it.motion || it.k < 0 || kinds.has(it.k)) continue
+      kinds.add(it.k)
+      if (it.k === 63) streetBlade(blade(it.stop, it.idx))
+      else model(it.k)
+      yield
+    }
+    while (warmSignAtlas()) yield
+    shelter()
+    yield
+    for (const k of kinds) {
+      if (k === 63) continue
+      smallModel(k)
+      yield
+    }
+    yield* warmRoadside()
+    yield* this.airport.warmExit(this.game)
+  }
   // Construct detailed buildings one at a time before the player needs
   // them. Only the usual distance check can actually put one in the scene.
   prepare() {
@@ -404,6 +429,10 @@ export class IslandMap {
     this.warmFrame++
     if (this.game.indoors) {
       if (this.warmFrame % 3 === 1 && this.game.traffic?.warmExit()) return
+      if (this.warmFrame % 3 === 2 && !this.marketReady) {
+        if (!this.marketPrep.next().done) return
+        this.marketReady = true
+      }
       if (this.warmFrame % 5 === 3 && this.shopfronts?.warmExit()) return
     }
     if (this.warmFrame % 4 === 0 && this.game.d > 1 && this.highway?.warmExit()) return

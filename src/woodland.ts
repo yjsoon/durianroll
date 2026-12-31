@@ -12,9 +12,22 @@ import type { Item } from './items'
 
 const ico = new T.IcosahedronGeometry(0.5)
 const stalk = new T.CylinderGeometry(0.38, 0.55, 1, 5, 1, true)
+const roadside = new Map<number, T.BufferGeometry>()
 function tree(form: number) {
   if (form >= 10) return parkCanopy(form)
   if (form >= 5) return rainforestTree(form)
+  let geo = roadside.get(form)
+  if (!geo) roadside.set(form, (geo = buildTree(form)))
+  return geo
+}
+export function* warmRoadside() {
+  for (let form = 0; form < 5; form++) {
+    if (roadside.has(form)) continue
+    tree(form)
+    yield
+  }
+}
+function buildTree(form: number) {
   const a = new Art()
   const forest = form === 1 || form === 2
   const dark = form === 2

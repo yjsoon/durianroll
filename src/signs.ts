@@ -807,13 +807,32 @@ function draw(g: CanvasRenderingContext2D, k: number, W: number, H: number) {
 const cache = new Map<number, T.BufferGeometry>()
 let paint: T.Material | undefined
 const rows = 8
+// Share the canvas between idle work in the market and a direct street
+// start. Never upload a partial texture or draw the same plate twice.
+let atlas: Generator<void, T.MeshLambertMaterial> | undefined
+export function warmSignAtlas() {
+  if (paint || typeof document === 'undefined') return false
+  const part = (atlas ??= paintSigns()).next()
+  if (part.done) {
+    paint = part.value
+    atlas = undefined
+  }
+  return true
+}
 export function signMaterial() {
-  if (paint) return paint
+  while (!paint && warmSignAtlas()) {
+    /* A street jump needs the whole sheet now. */
+  }
+  if (!paint) throw new Error('Traffic signs need a 2D canvas')
+  return paint
+}
+function* paintSigns() {
   const el = document.createElement('canvas')
   el.width = COLS * PX
   el.height = rows * PX
   const g = el.getContext('2d')!
-  SIZE.forEach(([w, h], k) => {
+  for (const [k, [w, h]] of SIZE.entries()) {
+    if (k && k % COLS === 0) yield
     g.save()
     g.translate((k % COLS) * PX, Math.floor(k / COLS) * PX)
     g.scale(PX / C, PX / C)
@@ -822,7 +841,7 @@ export function signMaterial() {
     g.clip()
     draw(g, k, w, h)
     g.restore()
-  })
+  }
   // The last row supplies a white texel for the painted metal posts.
   g.fillStyle = '#ffffff'
   g.fillRect(0, 7 * PX, COLS * PX, PX)
@@ -837,7 +856,6 @@ export function signMaterial() {
     )
   }
   m.customProgramCacheKey = () => 'traffic-sign'
-  paint = m
   return m
 }
 export const signCount = SIZE.length

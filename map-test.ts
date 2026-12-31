@@ -4,6 +4,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game.ts'
 import { AerialCity } from './src/aerial'
 import { aisle } from './src/market'
+import { signMaterial, warmSignAtlas } from './src/signs'
 import { ExpressView } from './src/express-art'
 import { RadarBase } from './src/radar'
 import { readFileSync } from 'node:fs'
@@ -97,6 +98,28 @@ stats()
   Object.assign(game, start)
   view.update(game)
   assert(!view.root.visible)
+}
+// Prepare the street without displaying it, or consuming a single item.
+// The first real sign should find a complete sheet, including the last row.
+{
+  await finishTiles()
+  map.update(0)
+  assert(game.indoors)
+  const counts = () => Array.from(map.props, ([k, m]) => [k, m.count])
+  const before = counts()
+  const items = [...game.items]
+  assert(warmSignAtlas())
+  for (let i = 0; i < 360; i++) map.prepare()
+  assert(!warmSignAtlas())
+  const sheet = (signMaterial() as T.MeshLambertMaterial).map!.image as HTMLCanvasElement
+  const ctx = sheet.getContext('2d')!
+  assert.deepEqual([...ctx.getImageData(sheet.width - 1, sheet.height - 1, 1, 1).data], [255, 255, 255, 255])
+  assert.equal(signMaterial(), signMaterial())
+  assert.deepEqual(counts(), before)
+  assert(!map.central.root.visible)
+  assert(!map.airport.root.visible)
+  assert.deepEqual(game.items, items)
+  assert.equal(game.taken.size, 0)
 }
 // Distance can change the mesh, never the street-level model or collider.
 {

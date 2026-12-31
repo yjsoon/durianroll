@@ -295,6 +295,16 @@ export class Aerodrome {
     this.root.name = 'Changi & flights'
     scene.add(this.root)
   }
+  // Only the distant silhouettes can be seen from Tiong Bahru.
+  *warmExit(g: Game) {
+    const seen = new Set<number>()
+    for (const t of g.air?.moving ?? []) {
+      if (t.idx >= 3 || seen.has(t.idx * 10 + t.livery)) continue
+      seen.add(t.idx * 10 + t.livery)
+      airGeo(t.idx, t.livery, false, true)
+      yield
+    }
+  }
   update(g: Game, floor: (x: number, z: number) => number) {
     this.root.visible = !g.indoors && !g.won && !g.taken.has('i0')
     if (!this.root.visible) return
