@@ -1,0 +1,41 @@
+diff --git a/src/crowd.ts b/src/crowd.ts
+index f026c14..3842e5b 100644
+--- a/src/crowd.ts
++++ b/src/crowd.ts
+@@ -3,6 +3,7 @@ import * as T from 'three'
+ import { Art, cream, white, ink, red } from './art'
+ import { hash } from './geo'
+ import { outfits, walker } from './people'
++import { distantCityBird } from './swarm/birdwatch/birds'
+ import {
+   calico,
+   corgi,
+@@ -141,6 +142,7 @@ const coats: Record<number, number> = {
+ // tall. Keep the identifying shapes and colours in a single tiny instance.
+ export function distantAnimal(k: number) {
+   if (k === sandCrab) return crabModel(undefined, false, true)
++  if (k === mynah || k === pigeon) return distantCityBird(k)
+   const a = new Art()
+   const coat = coats[k] ?? 0xb17343
+   if (isBird(k)) {
+diff --git a/src/wildlife.ts b/src/wildlife.ts
+index 6db7f0e..2e58a9d 100644
+--- a/src/wildlife.ts
++++ b/src/wildlife.ts
+@@ -1,6 +1,7 @@
+ import * as T from 'three'
+ import { Art, white } from './art'
+-import { corgi, hen, mynah, rooster } from './neighbours'
++import { corgi, hen, mynah, pigeon, rooster } from './neighbours'
++import { cityBird } from './swarm/birdwatch/birds'
+ import { flightFeathers } from './swarm/hitchhikers/wing'
+ 
+ // One metre in the model is one nominal item span. Right is +X and
+@@ -200,6 +201,7 @@ export function pet(kind: number, phase?: number, riding = false) {
+ }
+ 
+ export function bird(kind: number, phase?: number, riding = false, peck = 0, fanOut?: number) {
++  if (kind === mynah || kind === pigeon) return cityBird(kind, phase, riding, peck, fanOut)
+   const a = new Art(),
+     t = phase ?? 0.31
+   const chicken = kind === hen || kind === rooster,
