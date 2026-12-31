@@ -1,0 +1,30 @@
+diff --git a/vite.config.ts b/vite.config.ts
+index e0c27b0..6625f7b 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,4 +1,5 @@
+ import { defineConfig } from 'vite'
++import { apart } from './tools/swarm/travel-cache/chunks'
+ 
+ // Keep Three's rendering code cacheable when new streets, pickups or UI
+ // ship. Vite adds the module preload links to the site entry point.
+@@ -6,7 +7,9 @@ export default defineConfig({
+   build: {
+     rollupOptions: {
+       output: {
+-        manualChunks(id) {
++        // main.ts names every lazy trip. `apart` leaves it alone in the entry
++        // and puts the game it starts in a chunk that a trip edit won't rename.
++        manualChunks: apart((id) => {
+           if (id.endsWith('/three/build/three.core.js')) return 'three-core'
+           if (id.endsWith('/three/build/three.module.js')) return 'three-webgl'
+           // Isolate the infrequently updated surveys and models from the
+@@ -33,7 +36,7 @@ export default defineConfig({
+             )
+           )
+             return 'buildings'
+-        },
++        }),
+       },
+     },
+   },
