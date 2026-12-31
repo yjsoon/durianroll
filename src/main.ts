@@ -339,9 +339,10 @@ async function launch() {
       roll.clear()
       return
     }
-    // A one-off pace in a launch URL is lost on a trip, even before the
-    // player takes the first step. Keep it with this roll, not their defaults.
-    if (game.trial || (!game.moving && game.elapsed === 0 && !(leaving && params.has('pace')))) return
+    // Don't create a slot for an untouched game. A rally or one-off pace
+    // can start before movement, and ending a saved rally must stick too.
+    if (game.trial) return
+    if (!game.moving && !game.elapsed && !roll.hasProgress && !game.rallyClock && !(leaving && params.has('pace'))) return
     const { x, z, d, bank, yaw, count, elapsed, landmarks, sea, collectedIslands } = game
     // An idle tab never writes, and a tab the player has left never
     // replaces a roll that another tab has since continued.

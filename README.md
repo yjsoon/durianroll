@@ -51,6 +51,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed
 | `/?night=1`, `/?night=0` | Try the usual roll at night or in daylight for this visit |
 | `/?trip=night-lap` | Start sixth and chase five cars around Marina Bay in a single night lap. Return to your saved roll from the race menu |
 | `/?pace=free` | Explore with a count-up timer |
+| `/?pace=turbo` | Grow and move faster without a time limit |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
 | `/?trip=orchard-underground` | Start outside Exit 7 at ION. Take a train out and back, transfer between NS22 and TE14, then roll out the other end |
 | `/?trip=jewel-interior` | Find a gold suitcase on each belt, pick up three orchids and face the Skytrain from the blue circle. Leave for Changi with your haul |

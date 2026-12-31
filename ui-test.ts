@@ -78,6 +78,8 @@ if (!mode || mode === '--trips') {
     'erp',
     'wrongPostal',
     'pace',
+    'rallyStart',
+    'rallyRestart',
     'countdown',
     'airport',
     'ferry',
@@ -160,6 +162,8 @@ const existing = JSON.stringify({
   onDeck: true,
   yaw: 2.479,
 })
+if (mode === 'rallyRestart')
+  data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), rallyClock: { left: 0.25, hits: 0, attempts: 0 } }))
 if (
   [
     'replay',
@@ -2683,6 +2687,24 @@ if (mode === 'trial') {
   action('Back to free roll')
   assert(changed && !changed.includes('trial'))
   assert.equal(data.get('sgMarketSave'), existing)
+}
+if (mode === 'rallyStart' || mode === 'rallyRestart') {
+  const elapsed = game!.elapsed
+  if (mode === 'rallyRestart') {
+    assert.equal(game!.rallyClock?.left, 0.25)
+    $('pause').click()
+    action('End size rally')
+  }
+  $('pause').click()
+  action('Start size rally')
+  $('pause').click()
+  action('Watch & play')
+  action('Watch the MBS run')
+  assert(changed.includes('watch=mbs'))
+  assert(data.has('sgMarketSave'))
+  const saved = JSON.parse(data.get('sgMarketSave')!)
+  assert.equal(saved.elapsed, elapsed)
+  assert.equal(saved.rallyClock.left, 1)
 }
 if (mode === 'paceLaunch') {
   assert.equal(game!.countdown, true)
