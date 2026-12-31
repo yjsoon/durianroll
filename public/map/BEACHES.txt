@@ -1,0 +1,40 @@
+Durian Roll | Beaches and shallows
+
+Map © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Open Database Licence 1.0
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Adapted from Fly Around SG by garfield-oo7 and contributors, using the
+21 December 2026 snapshot. See CREDITS.txt and HARBOUR.txt for the
+underlying land, road, building and port data. The adapted database is
+available under ODbL 1.0, separate from the game code.
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
+
+OpenStreetMap beach polygons include Siloso Beach (w42067604), East
+Coast Park (including w174718150), and beaches on the offshore islands.
+The renderer uses the same coast as the game, simplified to about 3 m.
+It joins nearby beach edges to the coast within that tolerance, clips
+sand to land and excludes mapped built areas, docks, piers, groynes,
+breakwaters, harbour quays, mangroves and inland water. It skips the
+generic sand tag because it includes reclamation fill.
+
+The shallow-water tint follows a 14 m seaward buffer. The tint, waves,
+foam, sand texture and tiny shells are illustrative. They carry no
+information about tides, sea depth or safe access. The beach layer
+fades out as the game switches to the island-scale land-use atlas.
+The software renderer shows static vertex colours.
+
+To rebuild, run the following command in this repository after making
+overview.bin, street chunks and harbour.bin. Use Python 3.10 or newer,
+NumPy and Shapely 2.1 or newer with GEOS 3.10 or newer.
+
+python public/map/build_beaches.py PATH_TO_FLY_AROUND_SG
+node --import tsx beaches-test.ts
+
+Download /map/beaches.bin and /map/build_beaches.py. The data is gzip
+compressed UTF-8 JSON. Each cell contains [east, south, points, faces].
+The origins are in metres from 1.285° N, 103.856° E. Points contain
+triples of local east, south and signed distance to shore in centimetres.
+Distance is nonnegative for sand and negative for water. It is capped
+away from shore. Faces are triples of zero-based point indices.

@@ -74,6 +74,7 @@
     "test-feel": "node --import tsx feel-test.ts",
     "test-mechanics": "node --import tsx mechanics-test.ts",
     "test-bay": "node --import tsx bay-test.ts",
+    "test-beaches": "node --import tsx beaches-test.ts",
     "test-buoyancy": "node --import tsx buoyancy-test.ts",
     "test-shore": "node --import tsx marina-shore-test.ts",
     "test-water": "node --import tsx water-test.ts",

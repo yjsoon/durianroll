@@ -273,3 +273,8 @@ Shophouse fronts and five-foot ways
 See ROWS.txt for URA conservation and land use data, Fly Around SG
 footprints and SingaRide height estimates. The adapted database is
 rows.bin and the converter is build_rows.py.
+
+Beaches and shallow water
+See BEACHES.txt for ODbL beach data, sources and limitations. The
+adapted database is beaches.bin and the converter is build_beaches.py.
+The shallow strip and sand use the same coastline as water contact.

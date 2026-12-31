@@ -209,6 +209,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
 | `npm run test-bay` | Check the Merlion jet and its 34.4 m gate, Singapore Flyer floors, garden entrance, growth and escape by lift |
+| `npm run test-beaches` | Verify 36,425 shore triangles, wet and dry edges and street-to-island transitions. |
 | `npm run test-buoyancy` | Compare entry, rebound, braking and shore exit at 20, 30, 60 and 120 Hz with and without drawing frames. Match the translucent surface against 58,695 shoreline samples. |
 | `npm run test-shore` | Test both quay edges, the wooden promenade, bridge decks and 16 overhead spans. |
 | `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Roll through all three ArtScience Museum ponds both ways. Check bridges, removed islands, sound, turns, ripple lifetime and pause |
@@ -258,6 +259,8 @@ To capture a road, try `npm run capture -- --road KPE --hud --step 2 --frames 0,
 For the BKE underpass try `npm run capture -- --road "Eco Link" --clock 1 --metres 819 --hud --step 2 --frames 0,2,4,5,7,9,11 --out /tmp/bke`. The clock sets the starting time for traffic in seconds. The camera uses the same pitch as the location button in the game.
 
 ## World and limitations
+
+[Mapped beaches](public/map/BEACHES.txt) line 30.6 km of coast. The sea washes across the sand and a 14 m shallow strip. Foam, depth and shells are illustrations. The separate 350 KiB pack stays off the market’s initial download and fades out for the island overview.
 
 **Water** uses the same map for contact and the translucent surface. A spherical cap gives the displaced volume. Speed, waves and new cargo change how deeply the durian sits. Its vertical motion stays independent of the camera and building collisions. Water drag eases at larger scales so island hopping stays responsive. Street-level ponds and individual walkway edges disappear with their scenery.
 

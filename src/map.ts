@@ -30,6 +30,7 @@ import { Lamps, Overpasses, poleModel } from './crossings'
 import { ways, beacon, signal, crossing, fitFootbridges } from './wayfinding'
 import { Aerodrome } from './aerodrome'
 import { Strait } from './strait'
+import { Beaches, type BeachData } from './beaches'
 import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
 import { AerialCity, type Forest } from './aerial'
@@ -347,6 +348,8 @@ function terrain(r: number[], y: number, color: number) {
   return m
 }
 export class IslandMap {
+  beaches?: Beaches
+  private beachLoad?: Promise<void>
   harbour?: HarbourView
   aerial?: AerialCity
   woodland?: Woodland
@@ -992,6 +995,18 @@ export class IslandMap {
       this.skyD = 0
     }
     this.strait.update(x, z, d, g.streetTime)
+    // Keep the 350 KiB shore data off the first market load. Beach cells
+    // are an optional visual layer, never a dependency of the contact map.
+    if (!this.beachLoad && d < 56 && !this.indoor && Math.hypot(x - start.x, z - start.z) > 610)
+      this.beachLoad = load<BeachData>('beaches')
+        .then((data) => {
+          this.beaches = new Beaches(data)
+          this.terrain.add(this.beaches.root)
+        })
+        .catch(() => {
+          /* Leave the surveyed coast in place. */
+        })
+    this.beaches?.update(x, z, d, g.streetTime)
     this.relief?.setScale(d, g.sea, x, z)
     this.districtRoads.update(g)
     this.terrain.visible = !this.indoor && !this.relief?.mesh.visible && !g.won
