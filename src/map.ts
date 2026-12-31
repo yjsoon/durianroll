@@ -4,6 +4,8 @@ import { RowHouses, type RowHouse, type Streetscape } from './rows'
 import { CableView } from './cable-view'
 import { cableArea } from './ropeway'
 import { obscuresStop } from './platform'
+import { elevatedHelix } from './bay-paths'
+import { sunShelter, marinaRail, railStyle, bayWalk } from './promenade'
 import { shelter } from './shelter'
 import { Woodland } from './woodland'
 import { Groves, type Greenery } from './groves'
@@ -167,6 +169,10 @@ function architecture(
   const mall = malls.get(id)
   if (mall) return mallFacade(mall, passage)
   if (house) return rowBuilding(house, height, r, x, z, passage)
+  if (passage?.kind === 'shelter') {
+    const shade = sunShelter(passage, ring(r), x, z, height)
+    if (shade) return shade
+  }
   const g = new T.Group(),
     a = new Art(),
     old = walkUp(x, z, height, type),
@@ -1089,9 +1095,17 @@ export class IslandMap {
       if (this.routes) clear(this.routes)
       const a = new Art()
       this.districtRoads.prepare(g, chunks, this.relief)
-      if (d < endsSurvey)
+      if (d < endsSurvey) {
+        const bound = Math.max(260, d * 5)
+        const atBay = near(x, z, 390, -115, bound + 135)
         for (const chunk of chunks)
-          for (const [w, , line] of chunk.r) strip(a, line, w, x, z, Math.max(260, d * 5), this.survey)
+          for (const road of chunk.r) {
+            if (elevatedHelix(road)) continue
+            const [w, , line] = road
+            if (atBay && w === 6 && bayWalk(a, line)) continue
+            strip(a, line, w, x, z, bound, this.survey)
+          }
+      }
       if (d < 65)
         for (const chunk of chunks)
           for (const [u, v, heading, k] of chunk.paint || [])
@@ -1548,6 +1562,7 @@ export class IslandMap {
       const pad = s.platform?.[0] ?? 9
       const board = s.k === 63 ? blade(s.stop, s.idx) : undefined
       const trim = car ? bodyVariant(s.k, s.id) : 0
+      const panel = railStyle(s)
       // Keep distant models separate from full-resolution kinds above 99.
       const key =
         s.openedAt !== undefined
@@ -1562,7 +1577,9 @@ export class IslandMap {
                   ? 600 + s.k * 4 + (s.timer ? 2 : 0) + (s.school ? 1 : 0)
                   : s.sign !== undefined
                     ? 200 + s.sign
-                    : s.k + (coarse ? 3000 : 0)
+                    : panel
+                      ? -5250 - panel - (coarse ? 2 : 0)
+                      : s.k + (coarse ? 3000 : 0)
       let m = this.props.get(key)
       if (!m) {
         m =
@@ -1583,9 +1600,11 @@ export class IslandMap {
                             ? streetBlade(board, coarse)
                             : s.k === signal || s.k === crossing || s.k === beacon
                               ? poleModel(s.k, false, s.timer, s.school, coarse)
-                              : coarse
-                                ? smallModel(s.k)
-                                : model(s.k),
+                              : panel
+                                ? marinaRail(panel, coarse)
+                                : coarse
+                                  ? smallModel(s.k)
+                                  : model(s.k),
                 mat,
                 // Start small for a sign or one of many small food models.
                 // Far trees and lamps are the only common high-count batches.

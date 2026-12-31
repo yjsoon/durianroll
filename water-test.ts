@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import * as T from 'three'
-import { Game, ring, makeProp, type Overview } from './src/game'
+import { Game, ring, makeProp, type Chunk, type Overview } from './src/game'
 import { Wake } from './src/wake'
 import { lotusPools } from './src/lotus-pools'
 import { Shore } from './src/water'
@@ -222,3 +222,26 @@ for (const [index, [x, z0, z1]] of [
 console.log(
   'Both directions across all three ArtScience Museum ponds, entry splash, dry kerbs and LOD passed',
 )
+
+// A 3D footbridge has a raised span and solid supports. A duplicate
+// line at the water surface must not interrupt the wake beneath it.
+const marina: Chunk['r'] = read('0_-1').r
+fruit.d = 1.6
+fruit.passages.add(marina, '0_-1')
+fruit.roof = 0
+const deck = marina.filter(([, name]) => name === 'The Helix')
+assert.equal(deck.length, 12)
+const span = deck.sort((a, b) => b[2].length - a[2].length)[0][2]
+let beneath = 0
+for (let j = 2; j < span.length; j += 2) {
+  fruit.x = (span[j - 2] + span[j]) / 2
+  fruit.z = (span[j - 1] + span[j + 1]) / 2
+  if (!wet.wet(fruit.x, fruit.z, fruit.taken)) continue
+  assert(bay.shore.contact(fruit), 'interrupted wake under The Helix at ' + fruit.x + ', ' + fruit.z)
+  beneath++
+}
+assert(beneath >= 12)
+fruit.roof = 9
+assert(!bay.shore.contact(fruit))
+fruit.passages.remove('0_-1')
+console.log('Continuous surface contact at', beneath, 'water crossings under The Helix')

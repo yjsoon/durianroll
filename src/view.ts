@@ -7,6 +7,7 @@ import { Skipping } from './flick-art'
 import { Grounding } from './grounding'
 import { MatchView } from './match-view'
 import { Ride } from './roll-feel'
+import { marinaRail, railStyle } from './promenade'
 import { shelter } from './shelter'
 import { Drinks } from './drinks'
 import { KopiPull, Sparks } from './pickup-fx'
@@ -300,7 +301,9 @@ export class View {
     }
     let mesh: T.Object3D
     let estate = false
+    const panel = railStyle(t)
     if (t.sign !== undefined) mesh = new T.Mesh(signGeometry(t.sign), signMaterial())
+    else if (panel) mesh = new T.Mesh(marinaRail(panel), mat)
     else if (t.k === 76) mesh = new T.Mesh(parkingSouvenir(t.stop ?? 'P'), mat)
     else if (t.k === 63) mesh = new T.Mesh(signKeepsake(t), mat)
     else if (t.k === erp) mesh = new T.Mesh(erpModel(this.game.gantries[t.idx!]), mat)

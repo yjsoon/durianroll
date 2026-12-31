@@ -13,6 +13,7 @@ import { Scramble } from './scramble'
 import { SecondHelping, returnBonus } from './second-helping'
 import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
+import { elevatedHelix } from './bay-paths'
 import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
 import { Passages, passageContacts, type Passage, type PassageRow } from './passages'
@@ -1367,7 +1368,9 @@ export class PassageIndex {
   }
   add(roads: Chunk['r'], id = '') {
     if (id && !this.sources.has(id)) this.sources.set(id, new Set())
-    for (const [width, , line] of roads) {
+    for (const road of roads) {
+      if (elevatedHelix(road)) continue
+      const [width, , line] = road
       const w = Math.max(0.36, width * 0.275)
       for (let i = 2; i < line.length; i += 2) {
         const a: Pt = [line[i - 2], line[i - 1]],
