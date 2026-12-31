@@ -1,0 +1,173 @@
+#ferry {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  --top: max(14px, env(safe-area-inset-top));
+  --bottom: max(24px, env(safe-area-inset-bottom));
+}
+#ferry :is(button, dialog, #sf-stick) {
+  pointer-events: auto;
+}
+#ferry button {
+  min-height: 46px;
+  min-width: 46px;
+  padding: 6px 12px;
+}
+#ferry #sf-card {
+  position: absolute;
+  top: var(--top);
+  left: 14px;
+  align-items: start;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: 19px;
+  padding: 10px 15px;
+}
+#sf-place,
+#ferry h2 {
+  font:
+    700 24px/1 Fredoka,
+    sans-serif;
+}
+#sf-pack,
+#sf-state {
+  color: #086961;
+  font-size: 14px;
+}
+#ferry .sf-actions,
+#ferry .sf-route,
+#ferry .sf-row {
+  display: flex;
+  gap: 10px;
+}
+#ferry .sf-actions,
+#ferry .sf-route {
+  position: absolute;
+  right: 14px;
+  top: var(--top);
+}
+#ferry .sf-route {
+  top: calc(var(--top) + 60px);
+  flex-direction: column-reverse;
+  align-items: end;
+}
+#ferry .sf-actions button {
+  padding: 7px;
+}
+#ferry svg {
+  width: 24px;
+  height: 24px;
+}
+#sf-tip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--bottom);
+  border-radius: 24px;
+  background: var(--navy);
+  color: var(--paper);
+  padding: 10px 18px;
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
+}
+#ferry small {
+  position: absolute;
+  bottom: 4px;
+  left: 14px;
+  color: white;
+  text-shadow: 0 1px 3px #132e42;
+  font-size: 10px;
+}
+#ferry :is(#sf-boost, #sf-stick) {
+  position: absolute;
+  display: none;
+  touch-action: none;
+  bottom: var(--bottom);
+  border-radius: 50%;
+}
+#ferry #sf-stick {
+  left: 18px;
+  width: 114px;
+  height: 114px;
+  background: #17394977;
+  border: 3px solid #fff9;
+  align-items: center;
+  justify-content: center;
+}
+#sf-stick i {
+  background: var(--paper);
+  border: 3px solid var(--navy);
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+}
+#ferry #sf-boost {
+  right: 20px;
+  width: 84px;
+  height: 84px;
+}
+#ferry.phone :is(#sf-boost, #sf-stick) {
+  display: flex;
+}
+#ferry.phone #sf-tip {
+  bottom: calc(var(--bottom) + 130px);
+}
+#ferry dialog {
+  background: var(--paper);
+  color: var(--navy);
+  max-width: min(94vw, 460px);
+  max-height: 90dvh;
+  border: 4px solid var(--navy);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+#ferry dialog::backdrop {
+  background: #132e4266;
+}
+#ferry h2 {
+  margin: 0 0 14px;
+}
+#ferry .sf-row {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+#ferry .sf-row button {
+  flex: auto;
+}
+#ferry :is(#sf-boost, #sf-beach, #sf-resume) {
+  background: var(--gold);
+}
+#ferry button:disabled {
+  opacity: 0.5;
+}
+#ferry p {
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 12px 0;
+}
+#ferry a {
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  #ferry {
+    font-size: 14px;
+  }
+  #sf-place {
+    font-size: 18px;
+  }
+  #sf-pack {
+    font-size: 12px;
+  }
+  #ferry #sf-card {
+    max-width: calc(100vw - 144px);
+    padding: 8px 10px;
+  }
+}
+@media (max-height: 480px) {
+  #ferry.phone #sf-tip {
+    bottom: var(--bottom);
+    max-width: calc(100vw - 290px);
+    font-size: 14px;
+  }
+}
