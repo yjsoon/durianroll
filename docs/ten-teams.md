@@ -1,6 +1,8 @@
 # Durian Roll • Ten parallel projects
 
-## Paste this into the swarm coordinator
+All ten projects here have been integrated. See the [results and tests](swarm-results.md). For new work, use the [next twenty assignments](twenty-teams.md).
+
+## Original coordinator prompt
 
 > Run the ten assignments in https://github.com/yjsoon/durianroll/blob/main/docs/ten-teams.md in parallel. Start one independent checkout per lead from the same recorded main SHA. Check remote branches before assigning work. Continue a team already running on its branch without duplicating or overwriting it. Use the full project brief and common delivery instructions for each team. Have leads coordinate research, game design, engineering, art and QA. Play with real controls, inspect a recording, correct observed failures and play again. Push only one tested swarm branch per lead. Return a table of branch, base SHA, tip SHA, repeatable commands, gameplay proof, measurements and remaining limits. Leave main, the Site, other branches and permissions to the integrator.
 

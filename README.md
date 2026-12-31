@@ -8,7 +8,7 @@ The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km.
 
 [Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md) · [Playtest checklist](docs/playtest-checklist.md)
 
-Working with other agents? See [ten new assignments](docs/ten-teams.md) and the [earlier expedition briefs](docs/expeditions.md) for trips and game-wide projects. Orchard, Jewel and the river are playable from **Pause → Day trips**. Each team has its own directory, [offline driving tests](tools/play-route/README.md) and [branch checks](tools/expeditions/README.md).
+The [twenty current team briefs](docs/twenty-teams.md) each have a dedicated branch and a [handoff check](tools/expeditions/README.md). See [what shipped from the previous ten](docs/swarm-results.md), the [earlier expeditions](docs/expeditions.md) and the [offline steering examples](tools/play-route/README.md).
 
 ## Run locally
 
@@ -27,7 +27,7 @@ Open the address printed by Vite. For deployment, run `npm run build` and serve 
 
 A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
 
-Choose **Day trips** from Pause or Time trials. All three are untimed. Collect one stamp per trip, then keep rolling or return to your saved game. The stations, airport and quays use mapped locations with illustrated interiors, compressed journeys and simulated departures. These outings are for play. They are unsuitable for planning a real journey.
+Choose **Day trips** from Pause or Time trials. The twelve outings have their own clocks. Filter by **To try** or **Stamped**. You can collect one stamp per trip and keep exploring or choose **Back to my roll**. The programme remembers your market or street slot. Departures, interiors, course layouts and timing challenges are illustrated or simulated. See the [trip sources](public/trips/SOURCES.txt) for real places and data.
 
 Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all nine groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
@@ -40,6 +40,16 @@ Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed
 | `/?trip=jewel-interior` | Find a gold suitcase on each belt, pick up three orchids and face the Skytrain from the blue circle. Leave for Changi with your haul |
 | `/?trip=river-run` | Follow the quays to the Fullerton, gathering pepper, tea, silk and a letter. Dive into a moving wake for a 12-second speed boost |
 | `/?trip=river-run&return=giant` | Bring eight bumboats back to Robertson Quay with a 48 m durian. Wait for the last boat to approach or double back for it |
+| `/?trip=skyville` | Enter the centre lift at SkyVille. Find the ixora on 36, the frangipani on 47 and take a little apartment block back down |
+| `/?trip=little-india` | Roll up a curry puff, bandung and sugarcane. Serve the three tables. Cross the gold bell for a 17-second tray return |
+| `/?trip=supertrees` | Collect all three colours on the ground or on the raised Skyway. Five orchids on the sky route can unlock a splash landing |
+| `/?trip=container-port` | Ride the crane, move the gold container onto the ship and catch a tug’s wake. Use keys 1–4 for bays and F to cast off |
+| `/?trip=junction-rally` | Press X for cruise, then Z at ECP exit 14 and KPE exit 2B. Continue to PIE exit 15A for the CTE |
+| `/?trip=seletar` | Hold the three viewing spots as the aircraft pass. A flypast rewards all three sightings |
+| `/?trip=kopi-lab` | Serve three iced drinks. Bring a Kopi O kosong, a Kopi and a Kopi C to the bell for the bonus round |
+| `/?trip=trick-lines` | W for the kerb, then W+D for Jade or W+A+Shift for Coral. Turn at the cue and aim for the centre |
+| `/?trip=soundwalk` | Follow the fan, gate, crossing and shelter by sound or visual rhythm. Finish with service 33 at stop 10149 |
+| `&return=giant` | Append to River Run, Container Shuffle, Supertree Grove or Seletar for the larger return route |
 | `/?walk=merlion` | Follow the souvenirs to the fountain. Look behind the statue for the Merlion cub, or swim through the jet for a shower. |
 | `/?walk=macritchie` | Gather fallen fruit at the Prunus trail junction, then roll up three long-tailed macaques |
 | `/?walk=cats` | Pick up five different community cats along Seng Poh Road |
@@ -271,8 +281,12 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
-| `npm run test-bundle` | After `npm run build`, boot the actual game and all three day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
-| `npm run test-trips` | Check Day trips cards, stamps, the two saved rolls, Jewel touch and graphics recovery, station postcards and the river menu |
+| `npm run test-bundle` | After `npm run build`, boot the actual game and all twelve day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
+| `npm run test-trips` | Check the stamp book filters, all twelve source launches, room or road inputs, pause, exit and save isolation |
+| `npm run test-skyville`, `npm run test-tekka`, `npm run test-supertrees` | Door contacts across floors, deliveries and shutter timing, paths above and below the deck |
+| `npm run test-container-port`, `npm run test-seletar`, `npm run test-junction-rally` | Crane and tug circuits, flypasts and repeat passes, signed expressway ramps and recovery choices |
+| `npm run test-kopi-lab`, `npm run test-soundwalk`, `npm run test-trick-lines` | Iced and hot orders, sealed cups and resuming, audio and visual routes, kerb jumps and landings |
+| `npm run profile-roll -- /tmp/durian-roll-pacing full 20` | Capture a guided full roll with per-frame CPU work, deterministic checkpoints, twelve Lite images and counts of work left on first exposure |
 | `npm run test-orchard` | Ride and miss trains in both directions, transfer, take lifts and check doorway, escalator and camera clearance |
 | `npm run test-jewel` | Steer from baggage claim to the waterfall and back out, with normal and oversized cargo, at 12, 30 and 60 Hz |
 | `npm run test-river`, `npm run test-river-art` | Deliver four parcels, ride a wake, pick up eight boats and verify the scene budget and cleanup |
