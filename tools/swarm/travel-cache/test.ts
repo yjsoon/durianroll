@@ -83,10 +83,14 @@ function renamed(from: Build, next: Build) {
 function boot(b: Build) {
   const byFile = new Map([...b.chunks].map(([name, c]) => [c.file, name]))
   const seen = new Set<string>()
+  const visiting = new Set<string>()
   const visit = (name: string) => {
+    assert(!visiting.has(name), 'Circular boot import: ' + [...visiting, name].join(' → '))
     if (seen.has(name)) return
-    seen.add(name)
+    visiting.add(name)
     for (const file of b.chunks.get(name)!.imports) visit(byFile.get(file)!)
+    visiting.delete(name)
+    seen.add(name)
   }
   visit('index')
   return seen

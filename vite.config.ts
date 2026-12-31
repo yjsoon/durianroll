@@ -20,6 +20,13 @@ export default defineConfig({
           if (name === 'kerb-shifts.json') return 'kerbs'
           if (/^(mrt|footbridges|changi|lanes)\.json$/.test(name)) return 'transport'
           if (name.endsWith('.json')) return 'places'
+          // Keep the two views of a dog's stride in the same module graph.
+          // Otherwise wildlife pulls the entire buildings bundle back into
+          // miniatures just to get the paw offset while buildings uses wildlife.
+          if (name === 'swarm/paw-steps/gait.ts') return 'miniatures'
+          // The bay, sky and facade lighting also serve the separate night lap.
+          // Race weekend stays lazy until the player reaches the pits at night.
+          if (/^night\/(bay-lights|lights|offices|sky|streets|windows)\.ts$/.test(name)) return 'lighting'
           // Let Rollup place the small movement helpers with their users.
           if (/^(hud|atlas-view|radar|guide)\.ts$/.test(name)) return 'guide'
           // Wildlife and woodland need the walker catalogue and canopy art.
