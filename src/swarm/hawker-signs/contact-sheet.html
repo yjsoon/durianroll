@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hawker signs · #02-22 to #02-33</title>
+<style>body { margin: 0; background: #fff5d8 } canvas { display: block; width: 100% }</style>
+<script type="module">
+  import '@fontsource/fredoka/latin-700.css'
+  import '@fontsource/nunito/latin-900.css'
+  import { createHawkerSigns } from './index.ts'
+
+  await Promise.all([document.fonts.load('700 93px Fredoka'), document.fonts.load('900 56px Nunito')])
+  const signs = createHawkerSigns()
+  document.body.append(signs.material.map.image)
+  signs.dispose()
+</script>
