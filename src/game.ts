@@ -16,6 +16,7 @@ import { Scramble } from './scramble'
 import { SecondHelping, returnBonus } from './second-helping'
 import { cargoManifest, type PortRun } from './port-run'
 import type { Groves } from './groves'
+import { flyerHeadroom, flyerLift, flyerPool } from './flyer-plan'
 import { aboveWater, walkways, type Street } from './bay-paths'
 import { underWildlife } from './footbridges'
 import { erp, frames, crossedERP, type Gantry } from './erp'
@@ -623,7 +624,7 @@ export class Game {
     return this.islands.find((i) => !this.taken.has(i.id))
   }
   configure(data: Overview, sky: Sky[], special: Item[]) {
-    if (data.land.length) this.buoyancy = new Buoyancy(new Shore(data, lotusPools))
+    if (data.land.length) this.buoyancy = new Buoyancy(new Shore(data, [...lotusPools, flyerPool]))
     setCbdHeights(sky)
     setMallHeights(sky)
     setFlatHeights(sky)
@@ -1110,6 +1111,7 @@ export class Game {
       this.tunnel ? 4.5 - this.roof : Infinity,
       this.underBlock ? deckLimit - this.roof : Infinity,
       this.underLink ? this.underLink.limit - this.roof : Infinity,
+      flyerHeadroom(this.x, this.z, this.d, this.roof),
     )
     const step = Math.min(this.bank, this.d * rate * dt, Math.max(0, cap - this.d))
     this.d += step
@@ -1244,7 +1246,12 @@ export class Game {
     if (hall) this.constrainHall()
     else {
       this.onDeck = false
-      if (!highway) this.streets()
+      if (!highway) {
+        this.streets()
+        // The garden lift adds support after solid walls and before
+        // gravity so a fruit that outgrows the gate can roll off the roof.
+        this.stepHeight = Math.max(this.stepHeight, flyerLift(this.x, this.z, this.d, this.baseHeight, dt))
+      }
       if (!this.sea && !this.tunnel)
         for (const gate of this.gantries) {
           if (

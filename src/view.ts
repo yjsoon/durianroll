@@ -42,6 +42,7 @@ import { signGeometry, signMaterial } from './signs'
 import { Finale, souvenir } from './finale'
 import { Coast } from './coast'
 import { lotusPools } from './lotus-pools'
+import { flyerPool } from './flyer-plan'
 import { surfaceHeight } from './buoyancy'
 import { Waterline } from './waterline'
 import { Wake } from './wake'
@@ -495,7 +496,7 @@ export class View {
     else this.crest += (ground - this.crest) * (1 - Math.exp(-dt * 9))
     if (g.sea) this.archipelago(t)
     if (!this.wake) {
-      this.wake = new Wake(this.map.data, lotusPools, g.buoyancy)
+      this.wake = new Wake(this.map.data, [...lotusPools, flyerPool], g.buoyancy)
       this.scene.add(this.wake.root)
     }
     const wet = this.wake.update(g, terrain, d)
@@ -826,6 +827,13 @@ export class View {
           this.map.hall.showRamp()
           continue
         }
+      }
+      // The live wheel can arrive after the miniature was visited.
+      // Both renderers can cut a sightline in the arcade, keeping the
+      // wall beyond the fruit and the cabins above the garden visible.
+      if (it.id === 'LSingapore Flyer' && this.map.flyer?.assembly.visible) {
+        this.sightline.use(this.map.flyer.assembly)
+        continue
       }
       if (cut && m.children.length) {
         this.sightline.use(m)

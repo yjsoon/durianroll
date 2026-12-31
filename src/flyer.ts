@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Batch } from './landmarks'
-import { flyerPlan as f, flyerYaw } from './flyer-plan'
-import { flyerBase, rimModel, podModel } from './flyer-model'
+import { flyerPlan as f, flyerYaw, flyerLift } from './flyer-plan'
+import { flyerBase, freightDeck, rimModel, podModel } from './flyer-model'
 import type { Game } from './game'
 
 function part(name: string, make: (b: Batch) => void) {
@@ -13,6 +13,7 @@ function part(name: string, make: (b: Batch) => void) {
 // translation buffer so their floors stay horizontal throughout a turn.
 export class Flyer {
   readonly assembly = new T.Group()
+  private lift?: T.Mesh
   readonly wheel = new T.Group()
   readonly rim: T.Mesh
   readonly pods: T.InstancedMesh
@@ -51,7 +52,18 @@ export class Flyer {
     const near = range < 900 && g.visual < 204
     this.assembly.visible = near
     this.root.getObjectByName('Flyer miniature')!.visible = !near
-    if (near) this.turn(g.streetTime)
+    if (near) {
+      this.turn(g.streetTime)
+      const rise = g.roof > 0.064 ? flyerLift(g.x, g.z, g.d, g.roof, 0) : 0
+      if (rise && !this.lift) {
+        this.lift = part('Garden lift', freightDeck)
+        this.assembly.add(this.lift)
+      }
+      if (this.lift) {
+        this.lift.visible = !!rise
+        this.lift.position.y = rise
+      }
+    }
   }
 }
 export function flyerCopy(root: T.Group) {

@@ -1,6 +1,7 @@
 import { addNeighbours } from './habitats'
 import { Forest } from './forest'
 import { FootpathFinds } from './crumbs'
+import { flyerItems } from './flyer-plan'
 import { promenadeItems, merlionItems } from './promenade'
 import { addFixtures } from './grounds'
 import { Junctions, type JunctionData } from './junctions'
@@ -80,7 +81,10 @@ export class Pavements {
       if (!cells.has(i)) cells.set(i, { features: [] })
       cells.get(i)!.features.push(make)
     }
-    if (key === '0_-1') promenadeItems(add)
+    if (key === '0_-1') {
+      promenadeItems(add)
+      flyerItems(add, makeProp)
+    }
     if (key === '-1_-1') merlionItems(add)
     if (forest) this.forest.add(key, forest, add)
     if (grounds) addFixtures(key, grounds, add, forest?.verge)

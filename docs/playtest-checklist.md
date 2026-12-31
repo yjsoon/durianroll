@@ -25,6 +25,8 @@ Follow these checks in the playable build after changing the map, movement or mo
 
 - [x] Open `/?walk=merlion`, collect the camera, postcard and keyring, then explore the waterfront. Swim into the jet and check for one splash per entry. The stream stops at the durian, then flows back into the bay. Run `npm run test-bay`.
 
+- [x] Enter Garden Path under the Singapore Flyer, collect the souvenirs, roll through the pond and leave. A 5.1 m boosted durian must hold extra growth until it clears the ceiling. Use the marked lift to escape once too big to fit.
+
 ## Singapore at larger scales
 
 - [x] Check the named roads and expressways, ERP, bridges, tunnels, MRT sections, HDB void decks, conserved terraces and the shopping belt against their source notes under [public/map](../public/map).

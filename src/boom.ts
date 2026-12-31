@@ -1,3 +1,4 @@
+import { flyerPlan, flyerWalls, flyerCeiling, flyerRoofs } from './flyer-plan'
 import { outsideGate } from './market'
 import { nearPart } from './passages'
 import { deckLimit } from './void-deck'
@@ -84,6 +85,25 @@ export class Boom {
       this.end[1] = z + this.dx * this.span
       this.y = floor + 0.065 + d * 0.26
       const reach = this.span + d * 0.37
+      // Stay below the soffit until the whole camera arm leaves the
+      // terminal. The circular garden and open arcade share one outline.
+      if (
+        this.y < 21 &&
+        Math.abs(x - flyerPlan.x) < radius + 83 &&
+        Math.abs(z - flyerPlan.z) < radius + 54 &&
+        !g.taken.has('LSingapore Flyer')
+      ) {
+        const through = g.d + g.roof <= flyerPlan.entry.height
+        // A growing player can clear the north threshold before the lens.
+        const emerging = g.d < 7.2 && g.roof < 0.1 && z < flyerPlan.z + 23
+        if (through || emerging) {
+          this.clearance = flyerCeiling(x, z, x - this.dz * radius, z + this.dx * radius, d)
+          this.test(flyerWalls, 21)
+        } else {
+          // Keep the descending camera clear of each terrace in turn.
+          for (const { h, loop } of flyerRoofs) this.test(loop, h)
+        }
+      }
       g.nearby(x, z, reach + 185, (i) => {
         if (g.taken.buildings[i]) return
         const [u, v, w, b, height] = g.sky[i]

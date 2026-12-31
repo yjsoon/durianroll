@@ -1,6 +1,6 @@
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 import { cub, instant, postcard, charm, planter } from './bay-souvenirs'
-import { flyerPlan as wheel, flyerYaw, supports } from './flyer-plan'
+import { flyerPlan as wheel, flyerYaw, supports, passage, courtBeds } from './flyer-plan'
 import { lion } from './merlion-jet'
 import { isAnimal } from './neighbours'
 import { jelutongColumns, jelutongClearance } from './forest-tower'
@@ -194,25 +194,41 @@ function architecture(t: Item, x: number, z: number, reach: number): Contact[] |
   if (t.id === 'LSingapore Flyer') {
     // The three slabs step back around the open courtyard. A contact
     // from inside it must push towards the garden, away from the wall.
-    const garden = polygon(u, v, wheel.inner, 21)
     const hits: Contact[] = []
-    for (const { points, h } of wheel.floors) {
-      if (reach <= h - 7) break
-      const outer = polygon(u, v, points, h)
-      const wall =
-        outer.distance >= -garden.distance
-          ? outer
-          : { distance: -garden.distance, nx: -garden.nx, nz: -garden.nz, top: h }
-      if (h > 7) wall.bottom = h - 7
-      hits.push(wall)
+    if (reach <= wheel.entry.height) {
+      hits.push(polygon(u, v, passage, 7))
+    } else {
+      const garden = polygon(u, v, wheel.inner, 21)
+      for (const { points, h } of wheel.floors) {
+        if (reach <= h - 7) break
+        const outer = polygon(u, v, points, h)
+        const wall =
+          outer.distance >= -garden.distance
+            ? outer
+            : { distance: -garden.distance, nx: -garden.nx, nz: -garden.nz, top: h }
+        if (h > 7) wall.bottom = h - 7
+        hits.push(wall)
+      }
     }
-    for (const [a, b] of supports) hits.push(circle(u - a, v - b, 1.83, wheel.hub + 2.5))
+    for (const [a, b] of supports) hits.push(circle(u - a, v - b, wheel.post, wheel.hub + 2.5))
+    // The garden tubs are below the main deck. Do not test the garden
+    // furniture from outside the terminal or turn it into roof supports.
+    if (reach < wheel.hub - wheel.outer && u > -42 && u < 54 && v > -41 && v < 38)
+      for (const [x, z, r] of courtBeds) {
+        const dx = u - x,
+          dz = v - z
+        if (dx * dx + dz * dz > (r + reach + 1) ** 2) continue
+        hits.push(circle(dx, dz, r, 0.49), circle(dx, dz, 0.37, 6.2))
+      }
     // Intersection of the player's height and the lower arc, in the
     // plane of the wheel. Do not give a small fruit a 165 m wall.
     if (reach > wheel.hub - wheel.outer) {
       const dy = Math.max(0, wheel.hub - reach)
       const half = Math.sqrt(wheel.outer ** 2 - dy ** 2)
-      hits.push({ ...box(u, v, 0, 0, flyerYaw, half * 2, 7.86, 165), bottom: wheel.hub - wheel.outer })
+      hits.push({
+        ...box(u, v, 0, 0, flyerYaw, half * 2, wheel.halfCabin * 2, wheel.hub + wheel.outer),
+        bottom: wheel.hub - wheel.outer,
+      })
     }
     return hits
   }

@@ -6,6 +6,7 @@ import { mat } from './src/art'
 import { Buoyancy, displaced } from './src/buoyancy'
 import { Game, type Overview } from './src/game'
 import { lotusPools } from './src/lotus-pools'
+import { flyerPool } from './src/flyer-plan'
 import { Wake } from './src/wake'
 import { Shore } from './src/water'
 import { Waterline } from './src/waterline'
@@ -112,7 +113,19 @@ for (const size of [0.6, 2.2, 36, 155, 1900, 16000, 206026]) {
   assert(sim.wet && sim.submerged > 0.18)
 }
 const overview = JSON.parse(gunzipSync(readFileSync('public/map/overview.bin')).toString()) as Overview
-const coast = new Shore(overview, lotusPools)
+const coast = new Shore(overview, [...lotusPools, flyerPool])
+const garden = make(0.6, 803)
+garden.configure(overview, [], [])
+garden.z = -488
+garden.step(1 / 60, 0, 0)
+assert(garden.waterContact, 'Singapore Flyer garden pond')
+garden.z += 7.4
+garden.step(1 / 60, 0, 0)
+assert(!garden.waterContact, 'stone coping at Flyer')
+garden.d = 70
+garden.z = -488
+garden.step(1 / 60, 0, 0)
+assert(!garden.waterContact, 'skip pond after courtyard detail disappears')
 const g = make(2.4, 100)
 g.buoyancy = new Buoyancy(coast)
 const wake = new Wake(overview, [], g.buoyancy)
@@ -126,6 +139,7 @@ for (const [x, z, d] of [
   [-149, -197, 2.2],
   [410, -194, 4.2],
   [419, -146, 2.1],
+  [803, -488, 2.7],
   [-5100, 3187, 4.2],
   [1000, -20000, 900],
   [0, 0, 6400],

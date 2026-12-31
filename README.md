@@ -40,6 +40,9 @@ Choose **Neighbourhood walks** from Pause or Time trials for eight short, untime
 | `/?walk=birds` | Find a rock pigeon and a Javan myna at Bukit Ho Swee |
 | `/?walk=chickens` | Look for the junglefowl hen and rooster in Pearl’s Hill City Park |
 | `/?walk=otters` | Gather four otters along the wooden promenade at Bayfront |
+| `/?at=1.2867373,103.8596777&heading=0&d=2.2` | Follow the gap in the Bayfront railing, coast and reverse back onto the boards |
+| `/?at=1.2865826,103.8547133&heading=338.801&d=2.85` | Swim straight into the jet at Merlion Park |
+| `/?at=1.2888526,103.8630715&heading=0&d=2.4` | Look for Garden Path at the Singapore Flyer and follow the souvenirs beneath the wheel |
 | `/?at=1.2865917,103.8594863&heading=211.776&d=3.9` | Roll through the lilies towards ArtScience Museum. Try it at 60 cm to bounce off the podium |
 | `/?park=Bishan-Ang+Mo+Kio+Park` | Start small on a park path. The map’s **Parks** filter lists 73 visits. Each has a shareable route link. |
 | `/?park=East+Coast+Park` | Begin at 60 cm on the coast and follow the line of little pickups |
@@ -164,6 +167,9 @@ Choose **Neighbourhood walks** from Pause or Time trials for eight short, untime
 | **Ferry chase** | **Pasir Panjang** |
 | ![Spray coming off the durian as a fast ferry draws alongside](docs/images/ferry.webp) | ![A container terminal and green quay cranes along the waterfront](docs/images/port.webp) |
 | Turn hard in the strait to throw spray outside the bend. | In **Port call**, follow the gold marker. If no new type fits yet, it points to cargo that will help you grow. |
+| **Garden Path** | **A dip under the wheel** |
+| ![Flyer passenger cabins turning overhead in the garden](docs/images/flyer-arcade.webp) | ![Rolling through the garden pond](docs/images/flyer-garden.webp) |
+| The gate admits a durian up to 5.21 m. Any growth above that waits until you emerge. | Too large to leave? Roll onto the marked lift near the pond and ride up to the roof. |
 | **Marina Bay** | **Singapore Strait** |
 | ![The SkyPark being collected at Marina Bay](docs/images/bay.webp) | ![The durian carrying the skyline on the way to the outer islands](docs/images/islands.webp) |
 | A 1.36 km durian can pick up the hotel. Smaller ones can still pass between the towers. | Roll over each marker at the size shown. The gold compass leads to an eligible island. |
@@ -200,8 +206,8 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-load` | Follow the face, stem and attached models through full rolls and check their vertices against the floor and travelator |
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |
-| `npm run test-bay` | Check the detailed and fallback Merlions, fountain contact, expressions and collection at 34.4 m |
-| `npm run test-buoyancy` | Compare entry, rebound, braking and shore exit at 20, 30, 60 and 120 Hz with and without drawing frames. Match the translucent surface against 50,310 shoreline samples. |
+| `npm run test-bay` | Check the Merlion jet and its 34.4 m gate, Singapore Flyer floors, garden entrance, growth and escape by lift |
+| `npm run test-buoyancy` | Compare entry, rebound, braking and shore exit at 20, 30, 60 and 120 Hz with and without drawing frames. Match the translucent surface against 58,695 shoreline samples. |
 | `npm run test-shore` | Test both quay edges, the wooden promenade, bridge decks and 16 overhead spans. |
 | `npm run test-water` | Compare indexed water contact against 3,316 polygon samples. Roll through all three ArtScience Museum ponds both ways. Check bridges, removed islands, sound, turns, ripple lifetime and pause |
 | `npm run test-harbour` | Check 7,078 port objects, hull clearances and motion. Steer through Port call at 20, 30 and 60 Hz |
