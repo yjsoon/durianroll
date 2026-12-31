@@ -1,0 +1,51 @@
+#kallang {
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  pointer-events: none;
+  --pad: clamp(10px, 2vw, 24px);
+}
+#kallang :is(a, button, dialog) { pointer-events: auto }
+#kallang :is(nav, section, output, .turn, .credit) { position: absolute }
+#kallang :is(nav, section) { top: var(--pad) }
+#kallang :is(section, output, dialog) {
+  color: var(--navy);
+  background: var(--paper);
+  border: 3px solid;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+#kallang section { left: var(--pad); padding: 8px 14px; font-size: 14px; font-variant-numeric: tabular-nums }
+#kallang section b { display: block; font: 700 23px Fredoka,sans-serif }
+#kallang .banks { display: flex; gap: 5px; margin-top: 4px }
+#kallang .banks i {
+  flex: 1; text-align: center; font: 700 14px Fredoka,sans-serif; color: var(--navy);
+  border: 2px solid var(--c); border-radius: 8px; background: #fff; --c: #fa4656;
+}
+#kallang .banks i:nth-child(2) { --c: #ffbd23 }
+#kallang .banks i:nth-child(3) { --c: #10cbbb }
+#kallang .banks i.on { background: var(--c); border-color: var(--navy) }
+#kallang nav { right: var(--pad); display: flex; gap: 9px }
+#kallang :is(nav button, .turn) { height: 48px; width: 48px; padding: 8px }
+#kallang svg { width: 24px; height: 24px }
+#kallang .turn { bottom: 34px; right: var(--pad); background: var(--gold) }
+#kallang output {
+  bottom: 36px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 132px);
+  text-align: center; color: var(--gold); background: var(--navy); border-color: var(--paper);
+  padding: 9px 18px; font: 700 21px Fredoka,sans-serif;
+}
+#kallang .credit { bottom: 4px; left: 9px; color: white; font-size: 11px; text-shadow: 1px 1px 2px #123 }
+#kallang .stick { position: fixed; margin: -46px; width: 92px; height: 92px; border-radius: 50%; background: #16364970; border: 3px solid white }
+#kallang .stick i { display: block; margin: 24px; width: 38px; height: 38px; background: var(--gold); border-radius: 50% }
+#kallang dialog { width: min(435px, 94vw); max-height: 92dvh; padding: 20px; overscroll-behavior: contain }
+#kallang dialog::backdrop { background: #163649b0 }
+#kallang h2 { font: 700 30px Fredoka,sans-serif; margin: 0 }
+#kallang strong { color: #087467 }
+#kallang dialog button { width: 100%; margin: 10px 0; padding: 9px }
+#kallang .resume { background: var(--gold) }
+#kallang dialog a { display: block; margin-top: 12px; font-size: 14px }
+@media (max-width: 480px), (max-height: 460px) {
+  #kallang section { padding: 5px 10px; font-size: 12px }
+  #kallang section b { font-size: 18px }
+  #kallang :is(nav button, .turn) { width: 44px; height: 44px }
+  #kallang output { font-size: 16px; padding: 7px 10px }
+}

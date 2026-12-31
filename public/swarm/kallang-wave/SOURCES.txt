@@ -1,0 +1,32 @@
+Kallang Wave · Illustrated National Stadium · Checked 31 December 2026
+
+The Kallang: 55,000 seats, retractable dome, waterfront and CC6 Stadium
+exits A/B to the level 3 promenade. The published engineering dimensions
+(310 m span, 85 m rise, 220 × 82 m opening) inform the ribs. The open
+southwest end frames the city, including the Flyer and Marina Bay Sands.
+The 105 × 68 m football field follows FIFA's recommended playing area.
+https://www.thekallang.com.sg/en/plan-your-visit/venues-and-amenities/national-stadium.html
+https://www.thekallang.com.sg/en/plan-your-visit/get-to-the-kallang/national-stadium.html
+https://www.ingentaconnect.com/content/iass/piass/2015/00002015/00000031/art00004?crawler=true
+https://www.iconeye.com/architecture/singapore-national-stadium
+https://publications.fifa.com/de/football-stadiums-guidelines/technical-guideline/stadium-guidelines/pitch-dimensions-and-surrounding-areas
+Facts only. The publishers retain their rights. No plans, photos, logos,
+text, music or datasets copied from these pages.
+
+Island check: metres east/south of 1.285 N, 103.856 E (src/location.ts).
+The game's National Stadium marker is (2041, −2149). Stadium Drive runs
+north (2032, −2370), Stadium Walk south (2118, −1896) and Stadium
+Boulevard east (2336, −2065). CC6 is east of the bowl; the basin is west.
+This is a separate local stage. Centre = (0,0), −Z towards the southwest
+opening, +X towards the northwest. The CC6 approach bends are compressed
+to a straight tunnel on +Z. The circular track doubles as a concourse.
+The truncated seating, crowd, skyline distances, signs, challenges and
+sounds are invented. Not a route guide. Original procedural art and card
+from play; deterministic geometry in src/swarm/kallang-wave/bowl.ts.
+
+Map © OpenStreetMap contributors, ODbL 1.0, via Fly Around SG by
+garfield-oo7 and contributors. Island data, terms and rebuild notes:
+/map/CREDITS.txt · /map/0_-2.bin · /map/1_-2.bin · /map/1_-1.bin
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/garfield-oo7/fly-around-sg/tree/c8254746c3e579b1c9bb9a5f6f60780d47d1383d
