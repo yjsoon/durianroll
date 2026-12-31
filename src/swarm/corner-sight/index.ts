@@ -332,6 +332,7 @@ export class CornerSight {
       spareRatio = ratio,
       spareLift = lift,
       longer = Infinity
+    let aheadBlocked = false
     for (let n = 0; n < boomLengths.length; n++) {
       const last = n === boomLengths.length - 1
       const length = last ? Math.min(least, boomLengths[n]) : Math.max(least, boomLengths[n])
@@ -359,13 +360,19 @@ export class CornerSight {
           pose.lift = rise
           break
         }
+        // A wall ahead often blocks a whole sweep of the crane. Once
+        // this candidate cannot improve the fallback for the present,
+        // try that wall first. Always cast fresh rays at the new angle.
+        const aheadFirst = aheadBlocked && cost >= spare
+        if (aheadFirst && this.hits(7, length, rise)) continue
         const now = this.hits(0, length, rise)
-        if (!now && (states < 2 || !this.hits(7, length, rise))) {
+        if (!now && (states < 2 || aheadFirst || !this.hits(7, length, rise))) {
           best = cost
           pose.ratio = length
           pose.lift = rise
           break
         }
+        aheadBlocked = !now
         if (now < 2 && cost < spare) {
           spare = cost
           spareRatio = length

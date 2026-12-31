@@ -339,6 +339,15 @@ const cy = 0.065 + d * 0.559
   const slide = rolling.sight.measure(player({ vx: 40 }), d, radius, pitch, 0, dt, 0, later)
   ok(rolling.outline.calls === 1, `a straight roll asked the outline ${rolling.outline.calls} times`)
   ok(rolling.sight.stats.rays > 4, 'the place ahead was not probed')
+  ok(rolling.sight.stats.rays <= 32, 'repeated clear probes before a known obstruction')
+  // A fin just beyond the future fruit blocks every angle. The first
+  // usable present-time pose is still the right fallback.
+  const fin = models(building(1.2, 0.125, slab(0.9, 0, 0.1, 1.5, 6, 0.15)))
+  const blocked = sight(open).sight
+  const fallback = blocked.measure(player({ vx: 40 }), d, radius, pitch, 0, dt, 0, fin)
+  near(fallback.radius, radius, 1e-6, 'future wall shortened the current view')
+  near(fallback.lift, 0, 1e-6, 'future wall tilted the current view')
+  ok(blocked.stats.rays <= 48, 'all future angles blocked yet still testing the present at every angle')
   const parked = sight(open).sight
   parked.measure(player(), d, radius, pitch, 0, dt, 0, later)
   const resting = parked.measure(player(), d, radius, pitch, 0, dt, 0, later)
