@@ -14,6 +14,7 @@ import { LiteRenderer } from './src/lite'
 import { Game } from './src/game'
 import { relaxed as turns } from './src/drive'
 import { heading } from './src/market'
+import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 if (
@@ -323,8 +324,44 @@ if (mode === 'controller') {
 // Render paths are exercised by test-render / test-angles. This test runs
 // the update loop with an empty raster step so it can cover a full replay.
 let frames = 0
+// Observe the draw call, not just the physics primitive. Both the user
+// controls and the replay driver must deliver real orientation changes.
+let cheek: Object3D | undefined, stem: Object3D | undefined
+const toEye = new Vector3(),
+  base = new Vector3(),
+  top = new Vector3(),
+  normal = new Vector3()
+const tour = { closest: -1, away: 1, upright: -1, under: 1 }
+const watchShell = mode === 'replay' || mode === 'controls' || mode === 'walks'
+function checkShell() {
+  console.log(
+    mode,
+    'first turns, face and stem:',
+    Object.values(tour)
+      .map((x) => x.toFixed(2))
+      .join(' '),
+  )
+  assert(tour.closest > 0.87 && tour.away < -0.81, 'face must travel over the top and away from the camera')
+  assert(tour.upright > 0.91 && tour.under < -0.87, 'stem should pass underneath the durian')
+}
 const paint = LiteRenderer.prototype.render
 LiteRenderer.prototype.render = function (...args) {
+  if (watchShell && frames < 128 && this.backdrop === undefined) {
+    const [scene, cam] = args
+    cheek ??= scene.getObjectByName('cheeks')!
+    stem ??= cheek.parent!.getObjectByName('stem')!
+    const peel = cheek.parent!.parent!
+    assert.equal(peel.getObjectByName('husk')?.parent, peel)
+    peel.getWorldPosition(base)
+    cam.getWorldPosition(toEye).sub(base).normalize()
+    cheek.getWorldDirection(normal)
+    stem.getWorldPosition(top).sub(base).normalize()
+    const dot = toEye.dot(normal)
+    tour.closest = Math.max(tour.closest, dot)
+    tour.away = Math.min(tour.away, dot)
+    tour.upright = Math.max(tour.upright, top.y)
+    tour.under = Math.min(tour.under, top.y)
+  }
   if (mode === 'haul' && this.backdrop !== undefined) paint.apply(this, args)
   frames++
 }
@@ -1164,6 +1201,7 @@ if (mode === 'walks' || mode === 'catWalk') {
   key('keyup', 'KeyW')
   await step(4, 50)
   assert(w.done)
+  if (!cats) checkShell()
   assert.equal(data.get('sgWalk_' + w.name), '1')
   assert.match($('timer').textContent, /\+500/)
   assert.equal(data.get('sgMarketSave'), existing)
@@ -1322,6 +1360,7 @@ if (mode === 'controls') {
   key('keydown', 'KeyW')
   await step(55)
   key('keyup', 'KeyW')
+  checkShell()
   assert(game!.count >= 5)
   key('keydown', 'KeyM')
   assert($('atlas'))
@@ -1651,7 +1690,9 @@ if (mode === 'replay') {
   $('speed').click()
   assert.equal($('speed').textContent, '2×')
   $('pause').click()
-  await step(1080, 72)
+  await step(80, 72)
+  checkShell()
+  await step(1000, 72)
   assert(game!.taken.has('LMarina Bay Sands'))
   assert.equal($('stamp').textContent, 'Got MBS!')
   assert(!$('islandRun').hidden)
