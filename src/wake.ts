@@ -3,6 +3,7 @@ import type { Game, Overview } from './game'
 import { clamp, mulberry } from './geo'
 import type { Item } from './items'
 import { ship, buoy } from './harbour'
+import { streamEnd } from './merlion-jet'
 import { Foam } from './foam'
 import { Shore } from './water'
 
@@ -41,6 +42,7 @@ export class Wake {
   private x = 0
   private z = 0
   private wet = false
+  private shower = false
   immersion = 0
   private entered = -100
   private front = sample()
@@ -60,7 +62,8 @@ export class Wake {
   clear(g: Game) {
     g.waterContact = false
     g.waterSpeed = 0
-    g.lastSplash = -100
+    g.lastSplash = g.lastShower = -100
+    this.shower = false
     this.immersion = 0
     this.entered = -100
     this.wet = this.root.visible = false
@@ -384,6 +387,12 @@ export class Wake {
         this.lastRing = t
       }
     }
+    const shower = streamEnd(g) < 1
+    if (shower && !this.shower && t - g.lastShower > 0.6) {
+      g.lastShower = t
+      this.splash(g, x, y, z, Math.min(3.4, d * 1.25), 0.95)
+    }
+    this.shower = shower
     if (wet) {
       if (g.lastHit > this.lastHit && g.elapsed - g.lastHit < 0.18 && g.lastImpact?.k === ship)
         this.splash(g, x, y, z, d, Math.max(0.27, g.hitPower))

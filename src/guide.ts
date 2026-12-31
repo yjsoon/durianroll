@@ -3,6 +3,7 @@ import { holdDelay } from './scramble'
 import { returnBonus } from './second-helping'
 import { neighbourhood, treeName } from './heritage'
 import { spots, canTake, requirement, type Game, type Item } from './game'
+import { lion } from './merlion-jet'
 import { parkName } from './parks'
 import { marketLimit, aisle, hallLocal } from './market'
 import { isSite, shortName } from './districts'
@@ -99,6 +100,8 @@ export function place(g: Game) {
   if (g.showcase > 0) return 'Marina Bay'
   const { x, z } = g
   if (g.d < 40) {
+    if (Math.hypot(x - lion.x, z - lion.z) < 38) return 'Merlion Park'
+    if (Math.hypot(x - 793, z + 488) < 85) return 'Singapore Flyer'
     const trail = g.pavements.forest.place(x, z)
     if (trail) return trail
     const park = parkName(x, z)

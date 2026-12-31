@@ -315,6 +315,8 @@ export function mood(g: Game, time: number): Mood {
     if (r.streak > 2 && g.elapsed - r.last < 0.26) return 'laugh'
   }
   if (hit < 0.29) return 'ouch'
+  const shower = g.streetTime - g.lastShower
+  if (shower >= 0 && shower < 1.15) return shower < 0.38 ? 'wow' : 'laugh'
   if (g.flick.drawing) return g.flick.fill < 1 ? 'rush' : 'wink'
   if (g.elapsed - g.flick.scored < 0.72) return 'laugh'
   if (g.elapsed - g.play.scored < 1.13) return 'star'

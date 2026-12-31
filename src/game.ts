@@ -260,6 +260,7 @@ export class Game {
   waterContact = false
   waterSpeed = 0
   lastSplash = -100
+  lastShower = -100
   splashPower = 0
   onDeck = true
   showcase = 0

@@ -1,3 +1,4 @@
+import { MerlionPark } from './merlion'
 import { schemes } from './row-palette'
 import { rowBuilding } from './row-art'
 import { RowHouses, type RowHouse, type Streetscape } from './rows'
@@ -378,6 +379,7 @@ export class IslandMap {
   specials = new Map<string, T.Group>()
   // IDs and dimensions are immediately available for collisions and
   // discovery. Populate the expensive meshes only near their district.
+  merlion?: MerlionPark
   private pendingLandmarks = new Map<string, () => T.Group>()
   landmark(id: string) {
     const root = this.specials.get(id)!
@@ -1051,6 +1053,10 @@ export class IslandMap {
       )
       const obj = visible && !far ? this.landmark(s.id) : this.specials.get(s.id)!
       obj.visible = visible && !far
+      if (s.id === 'LMerlion' && obj.visible) {
+        this.merlion ??= new MerlionPark(obj)
+        this.merlion.update(g, Math.hypot(x - s.x, z - s.z))
+      }
     }
     for (const a of g.islands) this.land[a.idx!].visible = !g.taken.has(a.id)
     for (const [i, b] of this.details)

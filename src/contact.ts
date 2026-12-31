@@ -1,4 +1,5 @@
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
+import { lion } from './merlion-jet'
 import { isAnimal } from './neighbours'
 import { jelutongColumns, jelutongClearance } from './forest-tower'
 import { ionBase, ionCanopy, ionUpper, ionPosts, ionTower } from './orchard'
@@ -177,11 +178,26 @@ const jewelBase: Pt[] = Array.from({ length: 32 }, (_, i) => [
   -10 + 104 * Math.cos((i * Math.PI) / 16),
   -2 + 84.8 * Math.sin((i * Math.PI) / 16),
 ])
+// Horizontal sections through the granite, wave crest, curved back and mane.
+// The base is wider than the body. Only test the head when it can be reached.
+const lionMane: Pt[] = Array.from({ length: 16 }, (_, i) => {
+  const a = (Math.PI * i) / 8
+  return [-0.21 + 2.16 * Math.cos(a), 1.51 * Math.sin(a)]
+})
 // The air between the towers is navigable. The park and the two Duxton
 // skybridges only get a collision body once the durian reaches their level.
 function architecture(t: Item, x: number, z: number, reach: number): Contact[] | undefined {
   const u = x - t.x,
     v = z - t.z
+  if (t.id === 'LMerlion') {
+    const hits = [
+      circle(u, v, lion.plinth, 0.84),
+      circle(u - 0.2, v, 2.97, 1.55),
+      circle(u + 0.3, v, 1.48, 4.21),
+    ]
+    if (reach > 4) hits.push({ ...polygon(u, v, lionMane, 9.74), bottom: 4 })
+    return hits
+  }
   if (t.id === 'LArtScience Museum') return museum(u, v, reach)
   if (t.id === 'LION Orchard') {
     const hits = [polygon(u, v, ionBase.local, ionBase.high)]

@@ -73,6 +73,7 @@
     "test-load": "node --import tsx load-test.ts",
     "test-feel": "node --import tsx feel-test.ts",
     "test-mechanics": "node --import tsx mechanics-test.ts",
+    "test-bay": "node --import tsx bay-test.ts",
     "test-water": "node --import tsx water-test.ts",
     "test-harbour": "node --import tsx harbour-test.ts",
     "test-airport": "node --import tsx airport-test.ts",
@@ -87,6 +88,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "@types/three": "0.180.0",
     "linkedom": "^0.18.12",
+    "meshoptimizer": "0.22.0",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "vite": "6.4.1"

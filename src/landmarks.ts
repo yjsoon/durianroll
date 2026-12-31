@@ -1,5 +1,6 @@
 import { ionBase, ionUpper, ionCanopy, ionPosts, ionTower, ionOrigin, ionRadius } from './orchard'
 import { stencil } from './stencil'
+import { lion } from './merlion-jet'
 /**
  * Original, low-poly architectural miniatures. World positions, approximate
  * outlines and heights from fly-around-sg's survey / OSM, credited in-game.
@@ -615,9 +616,43 @@ function fullerton(b: Batch) {
   }
 }
 
+function granite(b: Batch) {
+  b.drum(0, -0.21, 0, 4.29, 0.7, 0x4d555f, 32)
+  b.drum(0, 0.49, 0, lion.plinth, 0.17, 0xb9c3be, 32)
+  b.drum(0, 0.66, 0, 4.23, 0.08, 0x829091, 32)
+  b.drum(0, 0.74, 0, 4.29, 0.1, 0xd3dad3, 32)
+}
+// Curved courses of mosaic tile and a small white crest.
+function merlionBase(b: Batch) {
+  granite(b)
+  const mosaic = [0x185876, 0x2097a8, 0x72b1be, 0x365786, 0x228698, 0x497caa]
+  const wave = (i: number, j: number): V => {
+    const a = (i * TAU) / 56
+    const r = 1 - j * 0.063
+    return [
+      0.21 + 3.81 * r * cos(a),
+      0.84 + 0.067 * j + ((0.18 + 0.039 * j) * (0.7 + 0.3 * sin(a * 4)) * sin(a * 6 + j * 0.16) * j) / 9,
+      2.67 * r * sin(a),
+    ]
+  }
+  for (let j = 0; j < 10; j++)
+    for (let i = 0; i < 56; i++)
+      b.quad(
+        wave(i, j),
+        wave(i, j + 1),
+        wave(i + 1, j + 1),
+        wave(i + 1, j),
+        j === 9 ? white : mosaic[(i * 13 + j * 7 + (i % 4) * j) % mosaic.length],
+      )
+  b.cap(
+    Array.from({ length: 56 }, (_, i) => wave(i, 10)),
+    0x427a8b,
+  )
+}
+// Compact static copy for distant visits and souvenirs. The water
+// remains in the bay when the statue joins the rolling collection.
 function merlion(b: Batch) {
-  b.drum(0, 0, 0, 4.25, 0.65, slate, 16)
-  b.drum(0, 0.65, 0, 4.4, 0.24, pearl, 16)
+  granite(b)
   for (let i = 0; i < 11; i++) {
     const a = (i * TAU) / 11
     const x = 2.54 * cos(a),
@@ -641,24 +676,23 @@ function merlion(b: Batch) {
     b.orb(-2.1, 2.45, d * 0.89, 0.71, 1.23, 0.71, pearl, 7, 4)
     b.rod([-2, 2.4, d * 0.48], [-2.54, 3.86, d * 1.78], 0.37, white, 5)
   }
-  b.orb(-0.23, 6.88, 0, 1.92, 2.35, 1.73, white, 12, 6)
+  // The low-detail spout has to meet the same water arc even while
+  // the optional sculpture pack is loading.
+  b.orb(-0.57, 7.42, 0, 1.84, 2.22, 1.66, white, 12, 6)
   for (let k = 0; k < 12; k++) {
     const a = (k * PI) / 6
-    b.orb(-0.83 + 0.61 * cos(a), 6.78 + 2.04 * cos(a), 1.54 * sin(a), 1.09, 0.9, 0.76, pearl, 7, 4)
+    b.orb(-1.12 + 0.61 * cos(a), 7.24 + 1.75 * cos(a), 1.54 * sin(a), 0.98, 0.82, 0.73, pearl, 7, 4)
   }
   for (const d of signs) {
-    b.orb(1.12, 7.75, d * 0.76, 0.4, 0.34, 0.3, dark, 8)
-    b.orb(1.33, 7.87, d * 0.87, 0.17, 0.13, 0.12, white, 6)
-    b.orb(1.56, 6.95, d * 0.5, 0.85, 0.55, 0.67, white, 10)
+    b.orb(0.84, 8.47, d * 0.76, 0.4, 0.34, 0.3, dark, 8)
+    b.orb(1.05, 8.59, d * 0.87, 0.17, 0.13, 0.12, white, 6)
+    b.orb(1.07, 7.98, d * 0.5, 0.85, 0.55, 0.67, white, 10)
     b.orb(-0.31, 8.53, d * 1.38, 0.54, 0.61, 0.34, white)
     b.orb(0.23, 6.54, d * 1.33, 0.72, 1.3, 0.55, white)
   }
-  b.orb(1.44, 6.15, 0, 0.96, 0.52, 0.86, white)
-  b.orb(2.06, 6.46, 0, 0.35, 0.35, 0.53, dark)
-  b.orb(2.09, 7.23, 0, 0.42, 0.22, 0.41, slate)
-  const jet = (u: number): V => [2.2 + 11.7 * u, 6.46 + 4 * u - 10.3 * u * u, 0]
-  for (let k = 0; k < 14; k++) b.rod(jet(k / 14), jet((k + 1) / 14), 0.17 + (0.1 * k) / 14, cyan, 6)
-  b.orb(13.8, 0.3, 0, 1.3, 0.7, 1.2, white)
+  b.orb(0.88, 7.23, 0, 0.85, 0.52, 0.86, white)
+  b.orb(lion.nose - 0.05, lion.height, 0, 0.35, 0.35, 0.53, dark)
+  b.orb(1.57, 8.22, 0, 0.39, 0.21, 0.41, slate)
 }
 
 // The outline changes twice before the roof terrace. Preserve the plaza
@@ -1273,7 +1307,18 @@ function landmark(name: string, x: number, z: number, size: number, radius: numb
         return root
       }
       model(b)
-      return b.build(name)
+      const root = b.build(name)
+      if (model === merlion) {
+        root.children[0].name = 'Merlion miniature'
+        const stone = new Batch()
+        merlionBase(stone)
+        for (const side of signs) stone.orb(0.85, 8.64, 0.651 * side, 0.078, 0.078, 0.078, 0x432f2b, 8)
+        stone.rod([0.9, lion.height, 0], [lion.nose, lion.height, 0], 0.113, 0x5a6667, 10)
+        const base = stone.build('Merlion mosaic').children[0]
+        base.visible = false
+        root.add(base)
+      }
+      return root
     },
   }
 }
@@ -1308,7 +1353,7 @@ export const landmarks: Landmark[] = [
   landmark('Cloud Forest', 1117, 124, 113, 42, conservatory(56, 42, 55, 0.46)),
   landmark('Esplanade', -70, -530, 180, 58, esplanade),
   landmark('The Fullerton Hotel', -326, -134, 128, 37, fullerton),
-  landmark('Merlion', -165, -197, 8.6, 3.3, merlion),
+  landmark('Merlion', lion.x, lion.z, 8.6, lion.plinth, merlion),
   landmark('ION Orchard', ...ionOrigin, ionTower.high, ionRadius, ion),
   landmark('The Pinnacle@Duxton', -1640, 905, 291, 46, pinnacle),
   landmark('Jewel Changi Airport', 14893, -8314, 208, 85, jewel),

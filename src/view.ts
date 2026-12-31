@@ -1,3 +1,4 @@
+import { lionCopy } from './merlion'
 import { pocketLandmark } from './landmarks'
 import { LoadContact } from './load-contact'
 import { Pile } from './cargo-draw'
@@ -323,7 +324,9 @@ export class View {
     else if (isMrt(t)) mesh = mrtModel(t, 'sticker')
     else if (t.k === -3) mesh = souvenir(this, t)
     else if (t.k === -2 && t.id.startsWith('L')) {
-      mesh = pocketLandmark(t.name) ?? civicByName.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
+      if (t.id === 'LMerlion') mesh = lionCopy(this.map.landmark(t.id))
+      else
+        mesh = pocketLandmark(t.name) ?? civicByName.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
       this.sightline.restore(mesh)
       mesh.visible = true
       mesh.position.set(0, 0, 0)

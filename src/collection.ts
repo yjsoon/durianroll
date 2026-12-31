@@ -1,3 +1,4 @@
+import { lionCopy } from './merlion'
 import { cabinNames, hang } from './ropeway'
 import { gondolaModel, carStories } from './cable-sites'
 import { batteryBus, singleDeck } from './fleet'
@@ -340,6 +341,7 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
       item.name,
       item.s,
       () => {
+        if (item.id === 'LMerlion') return lionCopy(map.landmark(item.id), true)
         const replica = map.landmark(item.id).clone()
         replica.visible = true
         return replica

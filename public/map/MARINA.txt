@@ -1,0 +1,22 @@
+Marina Bay scenery in Durian Roll
+
+The Merlion sculpture in merlion.bin uses procedural geometry adapted
+from Fly Around SG, MIT © 2026 garfield-oo7 and Fly Around SG contributors.
+The complete MIT notice is in ../notices.txt. The simplified sculpture
+has 9,594 triangles and millimetre vertex coordinates. Water, foam, game
+contacts, mosaic base, lighting and the small model are local to this game.
+https://github.com/garfield-oo7/fly-around-sg/blob/c8254746c3e579b1c9bb9a5f6f60780d47d1383d/src/areas/marinabay/west/merlion.ts
+
+The three Singapore Flyer terminal floor outlines and common courtyard in
+src/flyer-decks.json are an adapted database under ODbL 1.0. © OpenStreetMap
+contributors. Derived from OSM relations 7227094, 7227093 and 7227092 in
+Fly Around SG tile 1_-1.gz. The wheel, supports, finishes and passenger
+capsules are illustrations. Dimensions and elevations are approximate.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://github.com/yjsoon/durianroll/blob/main/src/flyer-decks.json
+
+To regenerate both files, install the dependencies and run
+node --import tsx tools/bay-models.ts /path/to/fly-around-sg
+Use the upstream revision in the link above. Generated packs ship with the
+game. No API key, network request to the source or conversion is needed to play.
