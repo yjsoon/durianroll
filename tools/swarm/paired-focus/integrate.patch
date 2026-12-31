@@ -1,0 +1,151 @@
+diff --git a/src/controller.ts b/src/controller.ts
+index b8b0bf0..6fe7461 100644
+--- a/src/controller.ts
++++ b/src/controller.ts
+@@ -49,7 +49,7 @@ export class Controller {
+   private old = 0
+   private pressed = 0
+   private nextPulse = -1
+-  private padItem?: HTMLElement
++  private padFocus?: HTMLElement
+   private repeat = 0
+   private scroll = 0
+   active = false
+@@ -151,6 +151,7 @@ export class Controller {
+   // Menus use regular DOM focus so the current action is also visible
+   // when the player switches back to a mouse or keyboard.
+   menu(root: HTMLDialogElement, dt: number, turntable = false) {
++    if (this.block) return
+     const step =
+       this.push(12) || this.push(14) || this.forward > 0.48 || this.side < -0.48
+         ? -1
+@@ -161,48 +162,53 @@ export class Controller {
+     this.scroll = step
+     this.repeat -= dt
+     const confirm = this.edge(0)
++    const navigate = !confirm && step && (once || this.repeat <= 0)
++    const focused = root.ownerDocument.activeElement
++    const selector = 'button,summary,a[href]'
+     if (!turntable && this.pitch) root.scrollTop += this.pitch * dt * 530
+-    if (
+-      !confirm &&
+-      !once &&
+-      (!step || this.repeat > 0) &&
+-      this.padItem &&
+-      root.contains(this.padItem) &&
+-      !this.padItem.hidden
+-    )
+-      return
+-    const choices = [...root.querySelectorAll<HTMLElement>('button,summary,a[href]')].filter(
++    if (!confirm && !navigate && focused === this.padFocus) return
++    // Leave inputs and other non-actions (e.g. the atlas canvas) alone
++    // unless the player explicitly navigates away with the pad.
++    if (!navigate && focused && focused !== root && root.contains(focused) && !focused.matches(selector)) return
++    const choices = [...root.querySelectorAll<HTMLElement>(selector)].filter(
+       (el) =>
+-        !el.matches('[disabled]') &&
+-        !el.closest('[hidden]') &&
++        !el.matches(':disabled') &&
++        !el.closest('[hidden],[inert]') &&
+         (!el.closest('details:not([open])') || el.tagName === 'SUMMARY') &&
++        el.checkVisibility?.({ visibilityProperty: true }) !== false &&
+         el.getClientRects?.().length !== 0,
+     )
+     if (!choices.length) return
+-    let index = this.padItem ? choices.indexOf(this.padItem) : -1
++    let index = choices.findIndex((choice) => choice === focused)
++    const canConfirm = confirm && index >= 0
+     if (index < 0)
+       index = Math.max(
+         0,
+         choices.findIndex((n) => n.classList.contains('primary')),
+       )
+-    if (step && (once || this.repeat <= 0)) {
++    if (navigate) {
+       index = (index + step + choices.length) % choices.length
+       this.repeat = once ? 0.38 : 0.12
+     }
+     const target = choices[index]
+-    if (this.padItem !== target) {
+-      this.padItem?.classList.remove('pad-focus')
++    if (this.padFocus !== target) {
++      this.padFocus?.classList.remove('pad-focus')
+       target.classList.add('pad-focus')
++      this.padFocus = target
++    }
++    if (target !== focused) {
+       target.focus({ preventScroll: true })
+       target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+-      this.padItem = target
+     }
+-    if (confirm) target.click()
++    if (canConfirm) target.click()
++  }
++  clearMenuFocus() {
++    this.scroll = this.repeat = 0
++    this.padFocus?.classList.remove('pad-focus')
++    this.padFocus = undefined
+   }
+   leaveMenu() {
+-    this.scroll = 0
+-    this.padItem?.classList.remove('pad-focus')
+-    this.padItem = undefined
++    this.clearMenuFocus()
+     this.block = true
+   }
+   feedback(g: Game, before: number, count: number) {
+diff --git a/src/main.ts b/src/main.ts
+index 6b68b84..f161298 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -666,6 +666,7 @@ async function launch() {
+     usingPad = on
+     el('tips').classList.toggle('using-pad', on)
+     if (on) hud.enable()
++    else pad.clearMenuFocus()
+   }
+   pad.connect()
+   let lost = false
+@@ -710,6 +711,8 @@ async function launch() {
+     event.preventDefault()
+     lost = true
+     clear()
++    pad.release()
++    controllerMode(false)
+     hud.ambient?.quiet()
+     if (!watch && !hud.paused && game.moving) pause()
+     if (watch && !watch.paused && !watch.driver.done) watch.toggle()
+diff --git a/src/style.css b/src/style.css
+index 47de456..16b665c 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -72,7 +72,7 @@ button:active {
+   white-space: normal;
+   text-align: center;
+ }
+-.pad-focus,
++.pad-focus:focus,
+ button:focus-visible {
+   outline: 4px solid #fc803b;
+   outline-offset: 4px;
+diff --git a/ui-test.ts b/ui-test.ts
+index 30d3d28..574012d 100644
+--- a/ui-test.ts
++++ b/ui-test.ts
+@@ -435,7 +435,16 @@ const gp = {
+ let pulses: GamepadEffectParameters[] = []
+ if (['controller', 'jewel', 'replay', 'train'].includes(mode)) {
+   Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
++  // LinkeDOM fires focus events but does not track the active element.
++  let focused: HTMLElement | undefined
++  Object.defineProperty(document, 'activeElement', {
++    get: () => focused?.isConnected ? focused : document.body,
++  })
+   Object.assign(window.HTMLElement.prototype, {
++    focus() {
++      focused = this
++      this.dispatchEvent(new window.Event('focus'))
++    },
+     getClientRects() {
+       return [{}]
+     },
