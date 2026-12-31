@@ -1,0 +1,49 @@
+diff --git a/src/express-art.ts b/src/express-art.ts
+index 5e2893f..3c189d6 100644
+--- a/src/express-art.ts
++++ b/src/express-art.ts
+@@ -322,8 +322,10 @@ function deck(
+       !underWildlife(p.x + p.c * post, p.z + p.s * post, 4.45) &&
+       !occupied(p.x + p.c * post, p.z + p.s * post, p.y + 9) &&
+       !underRail(rails, p.x + p.c * post, p.z + p.s * post, p.y)
+-    )
++    ) {
+       lamp(a, p, yaw, 1)
++      ;(root.userData.lamps ??= []).push({ road: r, at: s })
++    }
+     if (p.y > 5.6 && s % 36 === 0) {
+       const h = p.y - 1.16
+       a.box(0x87918e, p.x, h - 0.24, p.z, p.w * 1.63, 0.95, 1.6, -yaw)
+diff --git a/src/view.ts b/src/view.ts
+index db7f44b..fa64696 100644
+--- a/src/view.ts
++++ b/src/view.ts
+@@ -61,6 +61,7 @@ import { Wake } from './wake'
+ import { WetWheels } from './swarm/wet-wheels'
+ import { WetFootprints } from './swarm/wet-footprints'
+ import { VoidWindows } from './swarm/void-windows'
++import { JalanLamps } from './swarm/jalan-lamps'
+ import { stickyTower } from './skyline'
+ import { bridgeModel } from './crossings'
+ import { overhead } from './wayfinding'
+@@ -151,6 +152,7 @@ export class View {
+   private wetFootprints?: WetFootprints
+   private railGlow?: RailGlow
+   private voidWindows?: VoidWindows
++  private jalanLamps?: JalanLamps
+   ferryTour = false
+   private coast = new Coast()
+   archipelago(t: number) {
+@@ -932,6 +934,12 @@ export class View {
+       this.voidWindows.dispose()
+       this.voidWindows = undefined
+     }
++    if ((g as Game & { night?: boolean }).night && this.map.highway)
++      (this.jalanLamps ??= new JalanLamps(this.map.highway.root)).update(g, cam, cut ? this.sightline : undefined)
++    else if (this.jalanLamps) {
++      this.jalanLamps.dispose()
++      this.jalanLamps = undefined
++    }
+     this.gleam.update(g, cam, t)
+     this.map.harbour?.update(
+       cam,
