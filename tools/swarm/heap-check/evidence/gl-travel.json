@@ -1,0 +1,11 @@
+{"device":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","url":"http://localhost:4189/","circuit":["Chinatown","Kallang","Toa Payoh","Changi","Queenstown","Orchard","Woodlands","East Coast"],"rows":[
+  {"lap":0,"heap":167306360,"nodes":418,"listeners":46,"geometries":634,"textures":28,"programs":68,"gl":{"buffers":2669,"textures":32,"vaos":1007,"programs":68},"canvases":3,"stored":7559,"save":6971,"count":"17 picked up"},
+  {"lap":1,"heap":158608928,"nodes":421,"listeners":46,"geometries":695,"textures":28,"programs":69,"gl":{"buffers":2868,"textures":32,"vaos":1168,"programs":69},"canvases":3,"stored":10448,"save":9860,"count":"37 picked up"},
+  {"lap":2,"heap":146770668,"nodes":421,"listeners":46,"geometries":717,"textures":28,"programs":69,"gl":{"buffers":2939,"textures":32,"vaos":1205,"programs":69},"canvases":3,"stored":10495,"save":9907,"count":"38 picked up"},
+  {"lap":3,"heap":165542096,"nodes":422,"listeners":46,"geometries":748,"textures":28,"programs":69,"gl":{"buffers":3016,"textures":32,"vaos":1240,"programs":69},"canvases":3,"stored":10492,"save":9904,"count":"38 picked up"},
+  {"lap":4,"heap":159696676,"nodes":421,"listeners":46,"geometries":757,"textures":28,"programs":69,"gl":{"buffers":3055,"textures":32,"vaos":1252,"programs":69},"canvases":3,"stored":10492,"save":9904,"count":"38 picked up"},
+  {"lap":5,"heap":148253872,"nodes":422,"listeners":46,"geometries":762,"textures":28,"programs":69,"gl":{"buffers":3070,"textures":32,"vaos":1260,"programs":69},"canvases":3,"stored":10489,"save":9901,"count":"38 picked up"},
+  {"lap":6,"heap":166718732,"nodes":421,"listeners":46,"geometries":777,"textures":28,"programs":69,"gl":{"buffers":3105,"textures":32,"vaos":1278,"programs":69},"canvases":3,"stored":10491,"save":9903,"count":"38 picked up"},
+  {"lap":7,"heap":159302284,"nodes":422,"listeners":46,"geometries":787,"textures":28,"programs":69,"gl":{"buffers":3136,"textures":32,"vaos":1289,"programs":69},"canvases":3,"stored":10494,"save":9906,"count":"38 picked up"},
+  {"lap":8,"heap":147967428,"nodes":421,"listeners":46,"geometries":792,"textures":28,"programs":69,"gl":{"buffers":3147,"textures":32,"vaos":1295,"programs":69},"canvases":3,"stored":10490,"save":9902,"count":"39 picked up"}
+]}
