@@ -1,0 +1,120 @@
+diff --git a/src/block-plate.ts b/src/block-plate.ts
+index 9b37375..a04b8eb 100644
+--- a/src/block-plate.ts
++++ b/src/block-plate.ts
+@@ -1,5 +1,6 @@
+ import * as T from 'three'
+ import type { Flat } from './housing'
++import { neighbourPlate } from './swarm/block-stories'
+ 
+ // A compact, original address panel sits above the covered walkway. Its
+ // position, lettering and finish are illustrative. The address comes from HDB.
+@@ -44,6 +45,7 @@ export function addBlockPlate(group: T.Group, flat: Flat, walkUp: boolean, end?:
+   p.fillStyle = walkUp ? '#b4e3c0' : '#fce19c'
+   p.font = '800 27px Nunito, sans-serif'
+   p.fillText(postal.split('').join(' '), mid, 147, width)
++  neighbourPlate(p, flat)
+   if (end) {
+     p.fillStyle = '#fff7dd'
+     p.fillRect(0, 192, 512, 208)
+diff --git a/src/hdb-art.ts b/src/hdb-art.ts
+index c2a94cb..2d8964c 100644
+--- a/src/hdb-art.ts
++++ b/src/hdb-art.ts
+@@ -6,6 +6,7 @@ import { soffit, type VoidDeck } from './void-deck'
+ import type { Flat } from './housing'
+ import { addBlockPlate, type GableNumber } from './block-plate'
+ import { bays, panel, strips, solidU, solidV, flatWindows } from './hdb-windows'
++import { landing, precinct } from './swarm/block-stories'
+ 
+ // The footprints and storey records are mapped. Local paint schemes, wings,
+ // lift cores, drying racks and roof equipment are artistic interpretations.
+@@ -37,6 +38,7 @@ type Pattern = {
+   point: boolean
+   parking: boolean
+   scheme: number
++  roof?: number
+ }
+ export function pattern(type: string, id: number, home?: Flat): Pattern {
+   const era = home?.[5] ?? (type === 'hdb-new' ? 2014 : 1986)
+@@ -47,6 +49,7 @@ export function pattern(type: string, id: number, home?: Flat): Pattern {
+     base,
+     accent,
+     trim,
++    ...precinct(home),
+     era,
+     point: type === 'hdb-point',
+     parking: type === 'carpark',
+@@ -308,17 +311,17 @@ export function estateBlock(
+   const step = n ? (h - bottom) / n : 0
+   const seed = mulberry(id * 173 + 467)
+   const roof = polygon(flat)
+-  b.add(roof, roofTint ?? (parking ? 0x99a8ac : 0xd9d8c6), 0, h, 0)
++  b.add(roof, roofTint ?? p.roof ?? (parking ? 0x99a8ac : 0xd9d8c6), 0, h, 0)
+   if (open) {
+     b.add(roof, 0xe3ded2, 0, soffit, 0)
+     b.add(roof, 0xc9c4b4, 0, 0.068, 0)
+   }
+   roof.dispose()
+   const uv: number[] = []
+-  let end: GableNumber | undefined
++  let end: GableNumber | undefined = open && landing(b, open, x, z, h, bottom, step)
+   const modern = p.era >= 2000
+   const gable =
+-    !parking && home && h >= 9
++    !end && !parking && home && h >= 9
+       ? (sides.find((t) => t.w >= 7 && t.w < 24 && Math.abs(t.c * main.c + t.s * main.s) < 0.35) ??
+         sides.find((t) => t.w >= 6))
+       : undefined
+diff --git a/src/main.ts b/src/main.ts
+index 6cc1b4d..e2d05af 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -7,6 +7,7 @@ import { sessionName, AfterSchool } from './after-school'
+ import { cruiseControl, joinRoad, takeExit } from './road-level'
+ import { deckLimit } from './void-deck'
+ import { flatName } from './housing'
++import { precinct } from './swarm/block-stories'
+ import { findPark, parkPitch } from './parks'
+ import { findMall } from './malls'
+ import { CableRide, chosenLine } from './cable-ride'
+@@ -269,6 +270,7 @@ async function launch() {
+       view.arrive()
+       if (roll) view.shell.quaternion.copy(roll)
+       if (street) view.tilt = -0.05
++      if (precinct(home)) view.tilt = -0.14
+       if (mall) view.tilt = -0.21
+       if (game.walk) view.tilt = game.walk.site.pitch
+       if (tekka) view.tilt = tekka.start.pitch
+diff --git a/src/roof-model.ts b/src/roof-model.ts
+index 2617a3b..3f56ddb 100644
+--- a/src/roof-model.ts
++++ b/src/roof-model.ts
+@@ -536,6 +536,7 @@ export class BlockPainter {
+     const storeys =
+       home?.[4] || Math.max(1, Math.round(h / (shop ? 4.15 : office ? 3.86 : industrial ? 4.8 : 3.15)))
+     const kind = hdb ? (design.era >= 2000 ? 5 : 4 + (design.scheme % 3)) : school ? 14 : k
++    if (design.roof !== undefined && roofHue < 0) roofHue = design.roof
+     const tintColor = old
+       ? white
+       : wallHue >= 0
+diff --git a/src/tiong-bahru.ts b/src/tiong-bahru.ts
+index e7d78b1..f8ca810 100644
+--- a/src/tiong-bahru.ts
++++ b/src/tiong-bahru.ts
+@@ -4,6 +4,7 @@ import { offsetLine, segDist, type Pt } from './geo'
+ import { edge, type Edge } from './passage-art'
+ import type { Passage } from './passages'
+ import type { GableNumber } from './block-plate'
++import { chayYan } from './swarm/block-stories'
+ 
+ // Five-storey Singapore Improvement Trust flats. The 19 m Chay Yan pair
+ // exceed the usual walk-up cutoff. The arc of 78 spans a working passage.
+@@ -222,6 +223,7 @@ export function streamlineTrim(
+     const e = edge(a, ...from, ...to)
+     const { w, s, c, yaw } = e
+     if (block !== 78 && w > 35) {
++      chayYan(a, e, block, h, base, step)
+       for (const f of [0.25, 0.75]) stair(e, w * f, base, step, 2.65)
+       for (let j = 0; j < 4; j++) {
+         for (const f of [0.11, 0.36, 0.62, 0.89]) {
