@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import { lap, profiles, rates } from './laps'
+
+const laps = rates.flatMap((hz) => profiles.map((p) => lap(p, hz)))
+for (const l of laps) {
+  const tag = `${l.id}/${l.hz}`
+  assert(l.end.exited && l.end.u >= 49.48 && l.ramp !== null && l.ramp < l.end.time, `${tag}: no ramp departure`)
+  assert(l.firstMove !== null && l.pickups[0]?.announced && l.pickups[0].time - l.firstMove < 1.7, `${tag}: no prompt first pickup`)
+  const ids = l.pickups.map((p) => p.id)
+  assert.equal(ids.length, new Set(ids).size, `${tag}: duplicate pickup`)
+  if (l.id === 'second-helping') {
+    assert.deepEqual(l.pickups.filter((p) => p.bonus).map((p) => p.id), ['kopistool'], tag)
+    const stool = l.hud.filter((h) => /Kopitiam stool/.test(h.text))
+    assert.deepEqual(stool.map((h) => h.kind), ['hit', 'ready', 'bonus'], tag)
+    assert.match(stool[2].text, /\+250/, tag)
+  }
+  if (l.id === 'wrong-way') assert(l.stalls.some((s) => s.u < -5), `${tag}: rear wall control did not stall`)
+  if (l.id === 'counter-overshoot') assert(l.openingV[0] < -2, `${tag}: did not approach the counters`)
+  if (l.id === 'seats-overshoot') {
+    assert(l.openingV[1] > 2 && l.tosses.length, `${tag}: did not reach a table and trigger a toss`)
+    assert(l.tosses.every((t) => ids.includes(t.id)), `${tag}: tossed cup was not recoverable`)
+  }
+  if (l.id === 'late-ramp-turn') {
+    const straight = laps.find((s) => s.hz === l.hz && s.id === 'straight')!
+    assert(l.end.time > straight.end.time + 0.5, `${tag}: no distinct late approach`)
+  }
+}
+const base = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({ revision: base, laps }, null, 2) + '\n')
+console.table(laps.map((l) => ({
+  lap: l.id, hz: l.hz, first: +(l.pickups[0].time - l.firstMove!).toFixed(3), ramp: l.ramp, exit: l.end.time,
+  pickups: l.pickups.length, named: l.pickups.filter((p) => p.announced).length,
+  hits: l.hits.length, stalls: l.stalls.length, missedTosses: l.tosses.filter((t) => !t.caught).length,
+  second: l.pickups.filter((p) => p.bonus).length,
+})))
