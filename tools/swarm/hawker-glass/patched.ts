@@ -16,6 +16,7 @@ export function copy(patched: boolean) {
   symlinkSync(join(repo, 'node_modules'), join(base, 'node_modules'))
   if (patched !== integrated)
     execFileSync('git', ['apply', ...(patched ? [] : ['-R']), join(import.meta.dirname, 'integrate.patch')], {
+      stdio:'inherit',
       cwd: base,
       env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() },
     })

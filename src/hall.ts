@@ -1,5 +1,6 @@
 import { MarketBoards } from './market-boards'
 import { bayU } from './swarm/wok-hei/service'
+import { counterware } from './swarm/hawker-glass'
 import { counter, Servings, work } from './swarm/wok-hei/stalls'
 import { Markers } from './swarm/chope-chain/markers'
 import { CeilingFans } from './swarm/kopi-detail'
@@ -159,6 +160,8 @@ function stall(i: number, servers: T.BufferGeometry[]) {
   }
   a.box(0x226853, -1.386, 1.568, 0.045, 0.383, 0.451, 0.045)
   label(g, 'A', -1.386, 1.568, 0.071, 0.341, 0.411, '#2a8961', '#ffffff')
+  const ware = counterware(i)
+  if (ware) a.add(ware, 0xffffff, 0, 0, 0)
   const fine = a.mesh(false)
   fine.name = 'fine'
   const b = new Art()

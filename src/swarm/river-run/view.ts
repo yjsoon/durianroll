@@ -22,6 +22,7 @@ import { bumboat, parcel, waterfront } from './quays'
 import { gap, local, paving, shift } from './river'
 import { kinds, crestRadius, type Launch } from './boats'
 import type { Run } from './run'
+import { RiverSpray } from '../river-spray'
 
 // A pair of broken curling shoulders following the same expanding fronts
 // that lift the durian. The whole visible fleet shares one foam buffer.
@@ -75,6 +76,7 @@ export class RiverView {
   private boom = new Boom()
   private sight = new Sightline()
   private wake: Wake
+  private spray: RiverSpray
   private banks: () => void
   private pieces: T.Object3D[] = []
   private props = new Map<Item, T.Mesh>()
@@ -133,6 +135,7 @@ export class RiverView {
       }
     }
     this.wake = new Wake(g.river.water, [], g.buoyancy)
+    this.spray = new RiverSpray(scene, renderer instanceof LiteRenderer)
     const sun = new T.DirectionalLight(0xfff1d2, 2.05)
     sun.position.set(44, 76, 25)
     this.shell.rotation.set(-0.243, -g.yaw, 0.039, 'YXZ')
@@ -234,6 +237,7 @@ export class RiverView {
     if (this.shadows.visible) this.shadows.instanceMatrix.needsUpdate = true
     this.foam.end()
     const wet = this.wake.update(g, 0, d)
+    this.spray.update(g, d, surfaceHeight(d), g.heave)
     this.waterline.update(x, surfaceHeight(d), z, d, wet ? this.wake.immersion : 0, t)
     this.grounding.update(g, d, 0, wet)
     this.grounding.shadow.position.y = g.roof + 0.032

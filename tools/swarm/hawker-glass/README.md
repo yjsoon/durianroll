@@ -17,11 +17,9 @@ From the top, by day and then by night: Chwee Kueh, Kopi & Teh, Fresh Juice, Ban
 
 Cups are 75 mm across and 105 mm tall. Tins are 75 × 82 mm, and kueh cups are 70 mm. The kueh trays are racked at 40° because the chase camera sits close to counter height and would see flat trays edge-on. The glass is suggested by five pale reflections. There is no transparent pane.
 
-## Integrate
+## Integration
 
-```sh
-git apply tools/swarm/hawker-glass/integrate.patch
-```
+Main includes this change. Run `npm run test-hawker-glass` to verify it.
 
 The patch makes two changes:
 

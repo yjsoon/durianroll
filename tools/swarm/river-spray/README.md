@@ -4,11 +4,9 @@ Swimming durians now flick a small curl of water off a fast turn, a hard brake, 
 
 ![Before above, after below: a boosted turn on the Singapore River, a hard reverse in Marina Bay, a bumboat contact and a bumboat wave in River Run](proof.webp)
 
-## Integrate
+## Integration
 
-```sh
-git apply tools/swarm/river-spray/integrate.patch
-```
+Main includes this change. Run `npm run test-river-spray` to verify it.
 
 Base `393f45c672927f6fa18b41a82d8a9c506a6693f1`. The patch adds one layer to `View` and one to `RiverView`, each updated after the existing wake.
 

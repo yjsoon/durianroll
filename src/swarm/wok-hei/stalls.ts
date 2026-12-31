@@ -18,12 +18,7 @@ export function counter(a: Art) {
     a.add(gem, 0x76a51a, 1.38 + 0.113 * s, 0.18, 0.31, 0.111)
     a.add(gem, 0xaabd21, 1.38 + 0.063 * s, 0.20, 0.199, 0.095)
   }
-  // Rice moulds in the display case, and the dark pot of chai poh by the ladle.
-  for (let n = 0; n < 8; n++) {
-    const x = 0.59 + 0.15 * n
-    a.cyl(steel, x, 1.066, -0.14, 0.135, 0.069)
-    a.cyl(white, x, 1.108, -0.14, 0.115, 0.026)
-  }
+  // The dark pot of chai poh by the ladle. hawker-glass fills the case.
   a.cyl(ink, 0.087, 1.035, -0.29, 0.35, 0.157)
   a.cyl(steel, 0.087, 1.112, -0.29, 0.372, 0.025)
   a.cyl(0x89380f, 0.087, 1.128, -0.29, 0.323, 0.013)

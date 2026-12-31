@@ -63,6 +63,7 @@ import { Waterline } from './waterline'
 import { Wake } from './wake'
 import { WetWheels } from './swarm/wet-wheels'
 import { WetFootprints } from './swarm/wet-footprints'
+import { RiverSpray } from './swarm/river-spray'
 import { VoidWindows } from './swarm/void-windows'
 import { lightMarket, type MarketLights } from './swarm/market-lights'
 import { JalanLamps } from './swarm/jalan-lamps'
@@ -156,6 +157,7 @@ export class View {
   wake?: Wake
   private wetWheels?: WetWheels
   private wetFootprints?: WetFootprints
+  private riverSpray?: RiverSpray
   private railGlow?: RailGlow
   private voidWindows?: VoidWindows
   private marketLights?: MarketLights
@@ -785,6 +787,9 @@ export class View {
     this.wetWheels?.update(g, this.shell, this.stickers, d, terrain + surfaceHeight(d), this.grounding.floor)
     if (wet && d <= 14 && !g.portRun && !this.ferryTour) this.wetFootprints ??= new WetFootprints(this)
     this.wetFootprints?.update(wet)
+    if (wet && !g.steady && !g.portRun && !this.ferryTour)
+      this.riverSpray ??= new RiverSpray(this.scene, this.renderer instanceof LiteRenderer)
+    this.riverSpray?.update(g, d, terrain + surfaceHeight(d))
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)
     this.pile?.update()
     const cut = !(this.renderer instanceof LiteRenderer)
