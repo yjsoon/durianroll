@@ -1,0 +1,62 @@
+diff --git a/src/saves.ts b/src/saves.ts
+index a69373d..23a1921 100644
+--- a/src/saves.ts
++++ b/src/saves.ts
+@@ -11,7 +11,7 @@ import { isAir } from './aviation'
+ import { isMrt } from './mrt-data'
+ import type { Stroke } from './trail'
+ import { signCount } from './signs'
+-import { kept, refused } from './swarm/quota-rescue'
++import { kept, newest, refused } from './swarm/quota-rescue'
+ 
+ // A locked-down browser can still play in memory. A normal tab retains its
+ // free roll across reloads and keeps the trial separate from the free save.
+@@ -20,7 +20,8 @@ function storage(key: 'localStorage' | 'sessionStorage') {
+   return {
+     getItem(k: string) {
+       try {
+-        return window[key].getItem(k) ?? memory.get(k) ?? null
++        const stored = window[key].getItem(k)
++        return newest(key, k, stored) ?? stored ?? memory.get(k) ?? null
+       } catch {
+         return memory.get(k) ?? null
+       }
+diff --git a/src/swarm/quota-rescue/index.ts b/src/swarm/quota-rescue/index.ts
+index 6e802b3..78e617b 100644
+--- a/src/swarm/quota-rescue/index.ts
++++ b/src/swarm/quota-rescue/index.ts
+@@ -3,9 +3,10 @@
+ // this tab and the next page reads the older stored copy, or none. This
+ // module remembers those values, tells the player when saving stops and
+ // resumes, and asks before a page change that would drop them.
++import { Backlog } from '../retry-tab'
+ type Area = 'localStorage' | 'sessionStorage'
+ const rolls = ['sgMarketSave', 'sgSave']
+-const pending = new Map<string, string>()
++const pending = new Backlog(() => window.localStorage)
+ let tell: ((text: string) => void) | undefined
+ 
+ // The roll outranks everything else that might be waiting.
+@@ -42,16 +43,12 @@ function full(error: unknown) {
+ 
+ // One-off writes such as a trial record or the collection are never
+ // repeated by the game, so offer them again whenever space may have opened.
+-function retry() {
+-  for (const [key, value] of pending) {
+-    try {
+-      window.localStorage.setItem(key, value)
+-      pending.delete(key)
+-    } catch {
+-      /* Still full. The value stays pending. */
+-    }
+-  }
+-}
++// A key another tab has written or removed since is not replayed over it.
++const retry = () => pending.retry()
++
++/** This tab's unsaved value for a key, unless another tab's later one stands. */
++export const newest = (area: Area, key: string, stored: string | null) =>
++  area === 'localStorage' ? pending.newest(key, stored) : undefined
+ 
+ /** A write or removal reached the browser's store. */
+ export function kept(area: Area, key: string) {
