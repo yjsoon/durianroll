@@ -85,6 +85,8 @@ Run `npm run audit-roads -- /tmp/overlaps.json` to check the initial 60 cm spher
 
 ## Passengers, paws and moving cargo
 
+Pavement pickups are grouped by theme. A park group can include windfalls, frozen treats or dog toys. The same slot ID works across both mesh detail levels and reloads. Add items at the end of the registry and test the group clearance at both levels. `src/park-art.ts` supplies the small and detailed meshes, `src/crumbs.ts` handles placement and `src/cargo.ts` orients the flat ones to the shell. The 12 park pieces have four collection sets.
+
 The park label lookup uses `PolyIndex` in `src/parks.ts` on simplified outlines. `public/map/build_parks.py` intersects NParks paths with URA and NParks polygons, groups parcels and picks a line through a wide patch of small finds for each start. Gaps and holes stay outside the park. The map, route links and `?park=` outings all read the same coordinates. The outing keeps the market save separate.
 
 The six walker outfits have heights in `src/neighbours.ts`. Walkers use their usual path code until the durian is four times their height. Then their walking ID stays the same and the collection gets a regular item with the matching outfit. This keeps the motion graph out of saves. Seated diners, stallholders behind counters and passengers drawn inside vehicles remain part of their surroundings.

@@ -20,6 +20,7 @@ import { harbourTypes } from './harbour'
 import { portModel } from './ships'
 import { types, airSize } from './aviation'
 import { airModel } from './jets'
+import { parkFlat } from './park-art'
 import { forestModel, trailMarker } from './forest-art'
 import { specs, model, bus } from './props'
 import { souvenir } from './finale'
@@ -117,6 +118,18 @@ const stories: Record<number, string> = {
   127: 'The neighbourhood bakery sends you home with a hot green waffle in a paper sleeve.',
   128: 'A wide insulated bag keeps the orders warm on the trip from the stalls to the lift lobby.',
   129: 'The giant taro can grow five metres tall. Find the younger plants beside the paths near MacRitchie.',
+  130: 'Five creamy petals around a golden centre. Look down along a park path after a windy afternoon.',
+  131: 'Shiny red seeds spill out of a twisting saga pod. People used to gather them in glass jars.',
+  132: 'Each tiny flower in the cluster has four petals. Ixora shrubs often grow in hedges around Singapore.',
+  133: 'Look for the paw print on the yellow rubber. Better bring it back before the corgi notices.',
+  134: 'A slab of strawberry ice cream peeks out of pink and green bread. Eat quickly in this heat!',
+  135: 'Fold a sheet of paper into a boat. The blue hull opens along a crease down the middle.',
+  136: 'A breeze off the coast catches the four folded blades. The little red pin holds them together.',
+  137: 'A frozen treat in two colours. Start with lime and finish with mint.',
+  138: 'Three strands of cotton, two stopper knots and just enough room to share with another dog.',
+  139: 'A blue disc with a white paw print. Find one on the path at the edge of the lawn.',
+  140: 'The checked cloth hides a picnic. Two cane handles stick out of the load as it rolls.',
+  141: 'Two eyes on the sail and four bows on the tail. Try rolling along the East Coast Park paths.',
   9: 'The neighbourhood cat knows all the shady spots.',
   10: 'Smooth-coated otters travel in family groups along Singapore’s waterways.',
   11: 'A shopping trolley for the walk home from the wet market.',
@@ -232,9 +245,34 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
           ? 'Look for a small green leaf plaque and broad roots. The map lists each Heritage Tree by its NParks name and reference number. The game uses a representative 22 m tree.'
           : (stories[k] ?? caption),
       [
-        0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44, 93, 94, 95, 96, 115, 116, 117, 118, 120, 123, 124, 127,
+        ...parkFlat,
+        133,
+        0,
+        1,
+        3,
+        22,
+        23,
+        25,
+        26,
+        28,
+        37,
+        42,
+        43,
+        44,
+        93,
+        94,
+        95,
+        96,
+        115,
+        116,
+        117,
+        118,
+        120,
+        123,
+        124,
+        127,
       ].includes(k),
-      k === 123 || k === 127
+      k === 123 || k === 127 || parkFlat.includes(k)
         ? -0.21
         : k >= 98
           ? -0.62

@@ -36,6 +36,8 @@ const names: Record<string, string> = {
 }
 const key = (q: string) =>
   q.toLowerCase().trim().replace(/['’]/g, '').replace(/[–-]/g, ' ').replace(/\s+/g, ' ')
+// A slightly higher look down the path shows the first windfalls over the stem.
+export const parkPitch = 0.272
 export const parkVisits = data.flatMap(([name, start]) => {
   if (!start.length) return []
   const [x, z, yaw] = start

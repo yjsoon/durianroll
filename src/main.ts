@@ -6,7 +6,7 @@ import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
 import { flatName } from './housing'
-import { findPark } from './parks'
+import { findPark, parkPitch } from './parks'
 import { findMall } from './malls'
 import { CableRide, chosenLine } from './cable-ride'
 import { clearViewpoint, readLocation } from './location'
@@ -207,7 +207,7 @@ async function launch() {
       if (mall) view.tilt = -0.21
       if (game.walk) view.tilt = game.walk.site.pitch
       if (row) view.tilt = row.pitch
-      if (park) view.tilt = 0.165
+      if (park) view.tilt = parkPitch
       if (game.afterSchool?.name === 'kueh') view.tilt = teaPitch
       if (road?.pitch !== undefined) view.tilt = road.pitch
       if (road && game.carriage && !game.countdown && params.get('cruise') === '1') {

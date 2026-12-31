@@ -49,6 +49,10 @@ export const sets = [
   { title: 'One more turn', items: ['Spring rider', 'Playground slide', 'Air walker'] },
   { title: 'Recess games', items: ['Five stones', 'Chapteh', 'Rattan ball'] },
   { title: 'School run', items: ['Transit card', 'Folded umbrella', 'School backpack'] },
+  { title: 'Park treasures', items: ['Frangipani', 'Ixora', 'Saga seeds'] },
+  { title: 'Fetch!', items: ['Squeaky ball', 'Rope toy', 'Flying disc'] },
+  { title: 'Catch the breeze', items: ['Paper boat', 'Pinwheel', 'Diamond kite'] },
+  { title: 'Picnic break', items: ['Picnic basket', 'Rainbow bread ice cream', 'Ice pop'] },
   { title: 'Breakfast delivery', items: ['Kopi bag', 'Pandan waffle', 'Delivery bag'] },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))

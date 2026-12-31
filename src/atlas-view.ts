@@ -1,4 +1,4 @@
-import { parkVisits } from './parks'
+import { parkVisits, parkPitch } from './parks'
 import { walkNames, walks, type WalkName } from './walks'
 import { teaWays, rowViews, teaPitch } from './row-visits'
 import { blockId, flatName, type Flat } from './housing'
@@ -238,7 +238,7 @@ function destinations(g: Game): Destination[] {
       yaw,
       words,
       kind: 'park',
-      pitch: 0.165,
+      pitch: parkPitch,
       note: 'Park path · ' + (neighbourhood(x, z)?.area ?? 'Singapore'),
       source: govt + 'd_306cc1018cb733346681883ee6d73054/view',
       landing: [x, z],

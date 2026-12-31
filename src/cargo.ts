@@ -1,3 +1,4 @@
+import { parkFlat } from './park-art'
 import { keruing, petai, rhododendron, taro } from './forest-art'
 import { isLiving, isRider } from './neighbours'
 import { dabao, firstKueh } from './kueh'
@@ -46,6 +47,7 @@ export function initialSize(t: Item, d: number) {
   return clamp((t.s / d) * 1.57, 0.177, 0.337)
 }
 const flat = new Set([
+  ...parkFlat,
   93,
   94,
   95,

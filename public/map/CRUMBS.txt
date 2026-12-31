@@ -83,7 +83,8 @@ cell corner. Bits 18–21 store the path angle in sixteenths of a half
 turn. Bits 22–24 select a surface height and bits 25–27 a local theme.
 Bits 28–29 select a clear radius of 0.21, 0.56 or 0.98 metres.
 
-The 1,001,167 groups yield 3,931,406 possible items across 28 kinds.
+The 1,001,167 groups yield 3,931,406 possible items across 40 kinds.
+2,792,986 fit on the starting 60 cm durian.
 A deterministic recipe expands each group into one to six objects.
 Position and slot determine the saved ID. The simulation expands nearby
 cells on demand, caches up to 24 and retires the layer above 36 metres.

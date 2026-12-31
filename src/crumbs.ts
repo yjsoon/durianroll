@@ -51,7 +51,23 @@ const estate = [
   [120, 79, 83, 125],
   [2, 1, 37, 128],
 ]
+// Park paths have small windfalls and games rather than road litter.
+// Keep the tiny toys within reach and the kite or hamper on the verge.
 const park = [
+  [130, 131, 132, 140],
+  [131, 130, 132, 125],
+  [132, 130, 131, 140],
+  [133, 133, 138, 139],
+  [136, 135, 139, 141],
+  [137, 134, 83, 140],
+  [135, 136, 137, 141],
+  [134, 137, 126, 140],
+  [133, 130, 139, 138],
+  [130, 132, 134, 141],
+  [136, 137, 122, 141],
+  [131, 132, 130, 139],
+  [134, 135, 139, 140],
+  [137, 133, 138, 139],
   [79, 79, 83, 125],
   [121, 79, 122, 83],
   [4, 1, 83, 125],
@@ -91,6 +107,14 @@ const withFirst: Record<number, number> = {
   121: 79,
   123: 127,
   127: 2,
+  130: 132,
+  131: 130,
+  132: 131,
+  133: 133,
+  134: 137,
+  135: 136,
+  136: 135,
+  137: 134,
 }
 const choices = [street, hawker, commute, estate, park, shops, doorstep]
 
@@ -106,6 +130,28 @@ const floors = [0.041, -0.048, -0.036, -0.029, -0.014, -0.021, -0.026, 0.045]
 // longest side. Don't put a wall in front of the player at shoulder height.
 function height(k: number) {
   switch (k) {
+    case 130:
+      return 0.19
+    case 131:
+      return 0.25
+    case 132:
+      return 0.41
+    case 134:
+      return 0.55
+    case 135:
+      return 0.541
+    case 136:
+      return 0.298
+    case 137:
+      return 0.245
+    case 138:
+      return 0.28
+    case 139:
+      return 0.19
+    case 140:
+      return 0.9
+    case 141:
+      return 0.161
     case 120:
       return 0.25
     case 123:
@@ -122,7 +168,7 @@ export function streetFind(id: string, k: number, x: number, z: number, yaw: num
   const it = makeProp(id, k, x, z, yaw)
   it.pavingY = floor
   if (k >= 120) it.height = height(k) * it.s
-  if (k === 122 || k === 128) it.r = it.s * 0.48
+  if (k === 122 || k === 128 || k === 133 || k === 139) it.r = it.s * 0.48
   return it
 }
 

@@ -131,6 +131,7 @@ console.log({ groups, count, tiny, kinds: kinds.size, busiest, active, bytes })
 assert(groups > 940000 && tiny > 2100000 && count > 3100000)
 assert(bytes < 4200000 && busiest < 1250)
 for (let k = 120; k <= 128; k++) assert(kinds.has(k))
+for (let k = 130; k <= 141; k++) assert(kinds.has(k))
 
 // Neither the market nor a revisit needs a successful download for
 // the first few metres. Keep the original visit numbers and positions.
