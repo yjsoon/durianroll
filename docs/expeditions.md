@@ -1,5 +1,7 @@
 # Durian Roll • Expedition teams
 
+See [ten additional assignments](ten-teams.md) for a new round. Their branches are separate from this list.
+
 ## Paste this into a swarm coordinator
 
 > Lead six parallel Durian Roll projects in https://github.com/yjsoon/durianroll. Read docs/expeditions.md on main. Assign one lead each to sections 4–9. First check the remote heads and skip work already delivered or in progress. Record one fresh main SHA. Give every team its own checkout at that SHA, the delivery contract and their full brief. Split research, gameplay, art and playtesting within each team as capacity allows. Build and play through the change with real controls, review the recording, fix problems and replay. Return one tested branch per assignment, its base and head SHAs, tests, route links, visual evidence, measurements and honest limitations. Leave shared files in each team's tested integration patch. Push only team branches. Leave main, merges, live Site and access settings to the integrator.
