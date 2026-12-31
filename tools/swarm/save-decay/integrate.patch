@@ -1,0 +1,15 @@
+diff --git a/src/main.ts b/src/main.ts
+index c332d10..e868cd5 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -565,7 +565,9 @@ async function launch() {
+     Object.assign(game, state, { moving: false })
+     if (carriage !== undefined) joinRoad(game, carriage)
+     if (params.has('pace')) {
+-      game.countdown = preference === 'countdown' && game.elapsed < rollLimit
++      // A launch pace can't start a countdown on a roll past the limit. A
++      // countdown that already ran out there must still end on reload.
++      game.countdown = preference === 'countdown' && (game.countdown || game.elapsed < rollLimit)
+       game.quick = game.countdown || preference === 'quick'
+     }
+     if (game.countdown && !game.remaining) game.result = 'Time’s up!'
