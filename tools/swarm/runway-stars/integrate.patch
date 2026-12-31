@@ -1,0 +1,28 @@
+diff --git a/src/aerodrome.ts b/src/aerodrome.ts
+index 8a8b4c4..b78b711 100644
+--- a/src/aerodrome.ts
++++ b/src/aerodrome.ts
+@@ -12,6 +12,7 @@ import { stencil } from './stencil'
+ import type { Game } from './game'
+ import { Crew } from './swarm/apron-life/crew'
+ import { serviceLanes } from './swarm/apron-life/schedule'
++import { RunwayStars } from './swarm/runway-stars'
+ 
+ const light = 0xfefcef,
+   ink = 0x35485f,
+@@ -270,6 +271,7 @@ type Actor = { body: T.Mesh; shadow?: T.Mesh<T.BufferGeometry, T.MeshBasicMateri
+ export class Aerodrome {
+   root = new T.Group()
+   private land = new T.Group()
++  private stars = new RunwayStars(this.land)
+   private crew?: Crew
+   private high?: T.Mesh
+   private close?: T.Mesh
+@@ -356,6 +358,7 @@ export class Aerodrome {
+       if (this.high) this.high.visible = !near
+       if (this.close) this.close.visible = near
+       if (this.detail) this.detail.visible = near
++      this.stars.update(g)
+     }
+     const apron = g.air?.apron
+     if (this.land.visible && apron?.nearby(g.x, g.z, d)) {
