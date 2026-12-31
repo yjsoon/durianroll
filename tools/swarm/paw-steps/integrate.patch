@@ -1,0 +1,93 @@
+diff --git a/src/actors.ts b/src/actors.ts
+index 3ba469f..173616e 100644
+--- a/src/actors.ts
++++ b/src/actors.ts
+@@ -23,6 +23,7 @@ import { crossesBox } from './geo'
+ import type { Sightline } from './sightline'
+ import { Headlamps, isNight, reach } from './swarm/headlamps'
+ import { carriageway, onCarriageway } from './swarm/pavement'
++import { pawFrames } from './swarm/paw-steps/gait'
+ export function floorAt(it: Item) {
+   if (it.pavingY !== undefined) return it.pavingY
+   if (it.motion?.highway) return it.motion.highway.y + 0.022
+@@ -200,7 +201,7 @@ export class Actors {
+         continue
+       const simple = r > (it.k === 19 ? 69 : car ? it.s * 10 : pet ? 12 : 21)
+       const choice = person ? wardrobe(it.id) : 0
+-      const frames = person ? (simple ? 4 : 16) : it.k === sandCrab ? scuttleFrames : 12
++      const frames = person ? (simple ? 4 : 16) : it.k === sandCrab ? scuttleFrames : pawFrames(it.k)
+       const flap = pet && !!it.lift && m.flight !== undefined
+       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
+       const lunch = !!m.lunch && !simple
+diff --git a/src/habitats.ts b/src/habitats.ts
+index 6f4b8d9..81470b8 100644
+--- a/src/habitats.ts
++++ b/src/habitats.ts
+@@ -3,6 +3,7 @@ import { makeProp, type Item } from './items'
+ import { motor, pathFor, patrol } from './motion'
+ import { communityCats, villageDog, corgi, pigeon, mynah, rooster, hen } from './neighbours'
+ import type { Art } from './art'
++import { stride } from './swarm/paw-steps/gait'
+ 
+ // Paths follow surveys. Crowds and wildlife are simulated for the game.
+ // See /map/HABITATS.txt for data sources and positioning rules.
+@@ -148,7 +149,7 @@ export function corridor(c: number[], j: number, x: number, z: number) {
+       pathFor([a, b], lane),
+       speed,
+       start,
+-      t.s * (small ? 0.68 : pet ? 0.87 : pack === otters ? 0.57 : 0.78),
++      t.s * (small ? 0.68 : pet ? stride(k) : pack === otters ? 0.57 : 0.78),
+       true,
+     )
+     if (!pet && pack !== otters) {
+diff --git a/src/motion.ts b/src/motion.ts
+index ba839d3..d7cdb5d 100644
+--- a/src/motion.ts
++++ b/src/motion.ts
+@@ -1,5 +1,6 @@
+ import { sandCrab } from './sand-crab'
+ import { moveLunch } from './swarm/lunch-rush'
++import { isDog, pawTravel } from './swarm/paw-steps/gait'
+ import { counterClock } from './swarm/shop-chope'
+ import { isBird, macaque, mynah, pigeon, walkerHeight } from './neighbours'
+ import { axlePosition } from './steering'
+@@ -149,7 +150,9 @@ export function advance(
+     position(p, f, it, lane + Math.sin(t * 0.94 + m.offset) * (forage === undefined ? 0.055 : 0.029))
+     const curving = m.passLeft ? (along < len * 0.5 ? angle : -angle) : (1 - corner) * angle
+     it.yaw += (going ? 0 : Math.PI) + (going ? 1 : -1) * curving
+-    m.phase = ((m.offset + distance) * tau) / m.pace
++    // A dog's legs follow the ground it covers, not the patrol clock.
++    const walked = m.offset + distance
++    m.phase = ((isDog(it.k) ? pawTravel(walked, len, easing, f, going, corner, it.s * 0.2) : walked) * tau) / m.pace
+     m.velocity = m.speed * corner * (1 - idle)
+     if (idle > 0) {
+       it.yaw += idle * Math.sin(t * 3.26 + m.offset) * (bird ? 0.26 : 0.41)
+diff --git a/src/wildlife.ts b/src/wildlife.ts
+index 2e58a9d..e39431d 100644
+--- a/src/wildlife.ts
++++ b/src/wildlife.ts
+@@ -3,6 +3,7 @@ import { Art, white } from './art'
+ import { corgi, hen, mynah, pigeon, rooster } from './neighbours'
+ import { cityBird } from './swarm/birdwatch/birds'
+ import { flightFeathers } from './swarm/hitchhikers/wing'
++import { paw } from './swarm/paw-steps/gait'
+ 
+ // One metre in the model is one nominal item span. Right is +X and
+ // +Z is the flank closest to the camera in the collection viewer.
+@@ -120,10 +121,13 @@ export function pet(kind: number, phase?: number, riding = false) {
+         z = side * 0.103,
+         step = t + (fore * side > 0 ? Math.PI : 0)
+       const paddle = riding && fore > 0
+-      const stride = phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
++      // On the ground a planted paw stays put while the body passes over it.
++      const planted = phase !== undefined && !riding && paw(short, step)
++      const stride = planted ? planted[0] : phase === undefined ? 0 : sin(step) * (short ? 0.062 : 0.105)
+       const x = stride + (paddle ? 0.069 + 0.054 * sin(step) : 0)
+-      const high =
+-        phase === undefined
++      const high = planted
++        ? planted[1]
++        : phase === undefined
+           ? 0
+           : paddle
+             ? 0.044 + 0.048 * cos(step) + 0.022 * sin(step)
