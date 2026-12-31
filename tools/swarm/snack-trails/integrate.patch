@@ -1,0 +1,20 @@
+diff --git a/src/pavements.ts b/src/pavements.ts
+index 1131922..a9a1c53 100644
+--- a/src/pavements.ts
++++ b/src/pavements.ts
+@@ -1,6 +1,7 @@
+ import { addNeighbours } from './habitats'
+ import { lunchRush } from './swarm/lunch-rush'
+ import { walkingSigns } from './swarm/sign-trail'
++import { snackTrails } from './swarm/snack-trails'
+ import { Forest } from './forest'
+ import { FootpathFinds } from './crumbs'
+ import { flyerItems } from './flyer-plan'
+@@ -92,6 +93,7 @@ export class Pavements {
+     if (key === '-2_-1') lunchRush(add)
+     beachProps(key, add)
+     walkingSigns(key, add, makeProp)
++    snackTrails(key, add)
+     if (forest) this.forest.add(key, forest, add)
+     if (grounds) addFixtures(key, grounds, add, forest?.verge)
+     for (const p of poles(key)) add(p.x, p.z, () => [p])
