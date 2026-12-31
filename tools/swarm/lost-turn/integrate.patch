@@ -1,0 +1,121 @@
+diff --git a/src/game.ts b/src/game.ts
+index 7ce99f1..c6a6607 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -1,6 +1,7 @@
+ import { walkingLimit, type RowHouses } from './rows'
+ import { Encounters } from './swarm/wild-encounters/encounters'
+ import { KampongFlock } from './swarm/kampong-flock/flock'
++import { WallHold } from './swarm/lost-turn/wall-hold'
+ import type { CableRide } from './cable-ride'
+ import { CableTraffic, gondola, touchesCabin } from './ropeway'
+ import { Shunt } from './shunt'
+@@ -625,6 +626,7 @@ export class Game {
+   slide = new SlideRide()
+   scramble = new Scramble()
+   squeeze = new Squeeze()
++  readonly wallHold = new WallHold()
+   second = new SecondHelping()
+   streak = new Streak()
+   get chain() {
+@@ -913,7 +915,10 @@ export class Game {
+     } else {
+       const penetration = r - distance
+       const shift = mobile ? Math.min(penetration, r * 0.29) : penetration
+-      if (!mobile) this.squeeze.push(this.elapsed, nx, nz)
++      if (!mobile) {
++        this.squeeze.push(this.elapsed, nx, nz)
++        if (!t.motion && !pier && force > 0) this.wallHold.contact(nx, nz)
++      }
+       this.x += nx * shift
+       this.z += nz * shift
+       const dash = this.flick.running
+@@ -1192,6 +1197,7 @@ export class Game {
+     if (this.bank < 0.00001 || (this.d >= cap && this.sea)) this.bank = 0
+   }
+   step(dt: number, side: number, forward: number, boost = false) {
++    const previousHold = this.wallHold.begin()
+     if (this.won) {
+       this.winTime += dt
+       if (this.winTime > celebration) this.result = 'Win liao lor!'
+@@ -1318,6 +1324,8 @@ export class Game {
+       this.onDeck = true
+     const hall = this.indoors
+     const highway = this.carriage && (this.cruise || separated(this.carriage))
++    if (!hall && !highway && !this.sea && !flick.drawing && !flick.running)
++      this.wallHold.aim(aimX, aimZ, input)
+     if (!hall && !highway && this.d >= 6.23 && this.d <= 22) this.queues.touch(this)
+     const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
+     if (d < 150)
+@@ -1373,6 +1381,8 @@ export class Game {
+     if (this.stepHeight > this.roof + 0.0001)
+       this.climb = Math.min(1, this.climb + ((this.stepHeight - this.roof) / d) * 3.5)
+     this.roof = this.slide.supported ? this.stepHeight : Math.max(this.stepHeight, this.roof - d * dt * 1.48)
++    if (!this.squeeze.wading && !this.slide.supported && this.roof <= this.baseHeight + 0.0001)
++      this.wallHold.finish(previousHold, dt, this.x - oldX, this.z - oldZ, sp * input * dt)
+     if (dt > 0 && !this.cruise && !flick.running && !flick.drawing) {
+       load.run(dt, aimX, aimZ, this.x - oldX, this.z - oldZ, speed)
+     }
+diff --git a/src/guide.ts b/src/guide.ts
+index f5b56ae..76eea12 100644
+--- a/src/guide.ts
++++ b/src/guide.ts
+@@ -14,6 +14,7 @@ import { isMrt } from './mrt-data'
+ import { specs } from './props'
+ import { isLiving } from './neighbours'
+ import { upcoming } from './road-level'
++import { steerDelay } from './swarm/lost-turn/wall-hold'
+
+ export function cruiseCue(g: Game) {
+   if (!g.cruise || !g.carriage) return
+@@ -241,7 +242,7 @@ export type HitNotice = {
+   duration: number
+   turn?: number
+ }
+-export function notice(g: Game): HitNotice | undefined {
++export function notice(g: Game, allowSteer = true): HitNotice | undefined {
+   if (g.sea || g.won || g.showcase > 0) return
+   const { target, ready, won, loot } = g.second
+   if (loot && g.elapsed - won < 2.05)
+@@ -313,6 +314,8 @@ export function notice(g: Game): HitNotice | undefined {
+       duration: 2.8,
+       turn: Math.atan2(target.x - g.x, g.z - target.z) - g.yaw,
+     }
++  if (allowSteer && !ledge && !g.result && g.wallHold.held >= steerDelay)
++    return { text: 'Wall ahead · Steer to the side', kind: 'hit', age: g.wallHold.held - steerDelay, duration: Infinity }
+   const t = g.lastImpact
+   const age = g.elapsed - g.lastHit
+   if (!t || age < 0 || g.hitPower < 0.29 || g.taken.has(t.id) || t.toss?.airborne) return
+diff --git a/src/hud.ts b/src/hud.ts
+index ea9eb05..8f5b1d1 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -411,9 +411,9 @@ export class Hud {
+     p.clearRect(0, 0, 219, 78)
+     comparison(p, g, target)
+   }
+-  displayImpact() {
++  displayImpact(allowSteer: boolean) {
+     const chip = el('impact'),
+-      tag = notice(this.g)
++      tag = notice(this.g, allowSteer)
+     chip.hidden = !tag || this.paused
+     if (!tag) return
+     if (tag.turn !== undefined)
+@@ -633,7 +633,6 @@ export class Hud {
+         icon('star') + '<span>' + win.title + '</span><b>' + win.total + '/' + win.total + '</b>'
+     }
+     this.displayFinds()
+-    this.displayImpact()
+     const closeup = g.showcase > 0
+     el('hud').classList.toggle('closeup', closeup || g.won)
+     el('tips').hidden = !!meal || g.elapsed > 0.25 || g.sea || g.count > 0
+@@ -786,6 +785,8 @@ export class Hud {
+       }
+     }
+     g.tricks?.panel(g, el('timer'), target)
++    // The existing impact chip hides the target and toast while visible.
++    this.displayImpact(!this.course && !this.watching && !playing && !strolling && !g.tricks && this.lastMessage <= g.elapsed)
+     if (!this.watching && !closeup && !g.won && !el('radar').hidden) this.paintRadar(el('mini') as HTMLCanvasElement)
+   }
+   paintRadar(canvas: HTMLCanvasElement) {
