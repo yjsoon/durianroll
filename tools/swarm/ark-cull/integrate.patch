@@ -1,0 +1,61 @@
+--- a/src/swarm/mandai-wings/park.ts
++++ b/src/swarm/mandai-wings/park.ts
+@@ -1,6 +1,7 @@
+ import * as T from 'three'
+ import { Art, gem, gold, label, pipe, teal, white } from '../../art'
+ import { mulberry } from '../../geo'
++import { StaticArt } from '../ark-cull/static-art'
+ import { beds, birds, height, level } from './trail'
+
+ const timber = 0x7b4532,
+@@ -8,8 +9,8 @@
+   pink = 0xff4a84
+ const leaf = new T.OctahedronGeometry(0.5)
+
+-export function park(scene: T.Scene) {
+-  const a = new Art(),
++export function park(scene: T.Scene, lite: boolean) {
++  const a = lite ? new StaticArt() : new Art(),
+     solid = new Art(),
+     rand = mulberry(1730)
+   const foliage = [0x138477, 0x418d43, 0x93cb3f, 0x247047, 0x67b947]
+@@ -169,7 +170,7 @@
+   }
+   const foam = spray.mesh(),
+     walls = solid.mesh()
+-  scene.add(a.mesh(), walls, foam)
++  scene.add(...(a instanceof StaticArt ? a.meshes() : [a.mesh()]), walls, foam)
+   const wind = [-8, -14].map((z, i) => {
+     const group = new T.Group(),
+       colour = i ? pink : gold
+--- a/src/swarm/mandai-wings/view.ts
++++ b/src/swarm/mandai-wings/view.ts
+@@ -9,7 +9,7 @@
+ import { LoadContact } from '../../load-contact'
+ import { model } from '../../props'
+ import { tradeWinds } from '../../tropics'
+-import type { LiteRenderer } from '../../lite'
++import { LiteRenderer } from '../../lite'
+ import { makeBird } from './bird'
+ import { park } from './park'
+ import { birds, flight, level, Trail } from './trail'
+@@ -17,8 +17,8 @@
+ export class Aviary {
+   readonly scene = new T.Scene()
+   readonly camera = new T.PerspectiveCamera(62, 1, 0.034, 120)
+-  private park = park(this.scene)
+-  private flock = birds.map((_, i) => makeBird(this.scene, i))
++  private park: ReturnType<typeof park>
++  private flock: ReturnType<typeof makeBird>[]
+   private shell = durian()
+   private face = new Expression(this.shell)
+   private support = new LoadContact(this.shell)
+@@ -38,6 +38,8 @@
+     readonly g: Trail,
+     readonly renderer: LiteRenderer | T.WebGLRenderer,
+   ) {
++    this.park = park(this.scene, renderer instanceof LiteRenderer)
++    this.flock = birds.map((_, i) => makeBird(this.scene, i))
+     const sun = new T.DirectionalLight(0xfff3cc, 2.1)
+     sun.position.set(-20, 47, 30)
+     this.scene.fog = new T.Fog(0xb1e5ff, 15, 48)
