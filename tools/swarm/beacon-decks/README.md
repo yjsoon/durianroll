@@ -41,7 +41,7 @@ Far costs more than near because the game details blocks up to 118 m away for a 
 | --- | ---: |
 | Frame with nothing to repack | about 2 µs |
 | Repack after 8 m of camera travel, seven dense estates | p50 0.5, p95 0.9 ms |
-| The same, slowest single repack in each of six runs | 3 to 28 ms |
+| The same, slowest single repack in each of five runs | 3 to 28 ms |
 | First lighting of a neighbourhood, 60 estates | 16 to 27 ms at worst (14 ms before) |
 
 Three alternated 12-second rolls under 619A gave the same poses and the same 16 pickups. View p50 was 1.00 to 1.21 ms before and 1.12 to 1.25 ms after. Raster p50 was 83.9 and 82.3 ms. The ranges overlap, so no slowdown is shown or ruled out below about 0.1 ms.
