@@ -990,7 +990,7 @@ export class IslandMap {
     for (const name of ['greenery', 'park-canopy', 'infill'])
       void load<Greenery>(name)
         .then((data) => {
-          groves.add(data)
+          groves.add(data, name === 'infill')
           this.dirty = true
         })
         .catch(() => {

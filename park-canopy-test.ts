@@ -70,6 +70,22 @@ assert.deepEqual(
 assert(nearby(new Groves(road)).every((t) => parkKind(t) === undefined))
 assert.equal(groves.around(0, 0, 150).length, 0)
 
+// The original trees keep priority even when the infill download finishes first.
+const infill: Greenery = read('infill')
+const overlap = Object.keys(trees).find((key) => road[key] && infill[key])!
+const [i, j] = overlap.split('_').map(Number)
+const ids = (g: Groves) => g.around(i * 256 + 128, j * 256 + 128, 2).map(t => t.id)
+const layers = [road, trees, infill].map(layer => ({ [overlap]: layer[overlap] }))
+const expected = layers.flatMap(layer => ids(new Groves(layer)))
+for (const order of ['012', '021', '102', '120', '201', '210']) {
+  const g = new Groves()
+  for (const index of order) {
+    g.add(layers[+index], index === '2')
+    ids(g) // Decode between arrivals, as during a roll.
+  }
+  assert.deepEqual(ids(g), expected, order)
+}
+
 const park = new Groves(trees)
 function corridor(x: number, z: number, heading: number, back: number, front: number) {
   const dx = Math.sin(heading),
