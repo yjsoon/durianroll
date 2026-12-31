@@ -1,0 +1,35 @@
+# Durian Roll playtest checklist
+
+Follow these checks in the playable build after changing the map, movement or models. [README](../README.md) has controls, routes and the full test list. [Architecture](architecture.md) explains the simulation and save files.
+
+## Rolling and contact
+
+- [x] Start still at Tiong Bahru Market. Look around without moving the fruit. Roll forward until the face passes over the top and the stem goes underneath. Reverse, then roll sideways. The shell, face, stem and stuck objects must travel as one. Check both manual play and the guided roll. `427a1d4`, site 21.
+- [x] Check the travelator at both ends. Look underneath attached cups, wheels and roofs as the load turns. The centre lifts to keep the contact point on the floor. The pickup arc must clear the ground independently. Run `npm run test-load`.
+- [x] Collect a few tissues and drinks, then a stool, a table and a vehicle. Keep a varied silhouette as the diameter increases. Check expressions on bumps and in a rush.
+- [x] Find a clear stretch, hold a direction for four seconds, bank through a bend, coast and reverse. A wall should stop the buildup. Test both paces with and without boost. `ef4d121`, site 22.
+- [x] Bump the red stool in the market when small. Come back when the hint says it fits. Check the bonus, Flick, bounced fruit, golden kopi, streak expiry and personal best.
+- [x] Leave the market, reach Marina Bay Sands at 1.36 km or larger, keep rolling and collect the surrounding islands. Confirm twenty-one offshore places before the mainland. Check timed and untimed play.
+
+## Life at street level
+
+- [x] Watch a bus through a full junction. It must keep its size and use a smooth curve. Try a second heading near a stop and wait while stationary. `5be05e0`, site 21.
+- [x] Visit stop 10141 on service 33 and 03509 on service 106. Check Lush Green bus shapes, blue taxis, lane markings, signs, doors, boarding and alighting.
+- [x] Test walkers below and above four times their height. Check people at stops, duplicate pickups, clothing in the collection and moving arms and legs on the fruit. `c8a89d2`, site 22.
+- [x] Look for ginger, tuxedo, calico, silver tabby and seal-point cats. Check movement of all 19 types of living passengers on the durian against the rolling support test. `c8a89d2`, site 22.
+- [ ] Compare shopping, residential, food-centre, waterfront and forest encounters. Look for crowds outside Orchard Road malls, flocks by food centres, dogs on walks, junglefowl on grass, otters near water and long-tailed macaques at MacRitchie.
+- [ ] Follow a path of small items between marked objectives. Check a market exit, shophouses, a park and a housing estate. Keep moving traffic lanes clear.
+- [ ] Enter the MacRitchie Nature Trail and find a troop on the mapped route. Check the trail in the game, its map label and its start link.
+
+## Singapore at larger scales
+
+- [x] Check the named roads and expressways, ERP, bridges, tunnels, MRT sections, HDB void decks, conserved terraces and the shopping belt against their source notes under [public/map](../public/map).
+- [x] Fly past Changi, find Jewel and the control tower, then pick up three types of aircraft. Check ship traffic, wakes, rain trees, clouds and the skyline at the waterfront.
+- [x] Track landmark pickups in the collection. Verify that taking a landmark during play keeps the controls active. Check the changed coastline, cleared vegetation and size gates for Jurong Island and Pulau Tekong.
+- [ ] Compare the shape, windows and roofs of flats, offices and towers on the way out to the island view. Confirm picked buildings stay gone on return.
+
+## Release checks
+
+- [x] Keep the title **Durian Roll**, earlier location links, prior saves, the countdown default and Free Play.
+- [x] Keep map credits available in the game and document generated data and rebuild steps.
+- [ ] On the next integrated build, run the production entry, worker, movement, collision, route and touch tests. Recheck the two full playthroughs, the island finish, the collection, save isolation and the live version.

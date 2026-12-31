@@ -6,7 +6,7 @@ The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km.
 
 ![A spiky yellow-green durian between the tables at Tiong Bahru Market](docs/images/market.webp)
 
-[Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md)
+[Controls and modes](#play) · [Gallery](#places-to-try) · [Build and checks](#build-and-checks) · [Map data](#world-and-limitations) · [Simulation notes](docs/architecture.md) · [Playtest checklist](docs/playtest-checklist.md)
 
 ## Run locally
 
