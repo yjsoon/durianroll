@@ -154,6 +154,9 @@
     "test-lamp-posts": "node --import tsx tools/swarm/lamp-posts/test.ts",
     "test-podium-confetti": "node --import tsx tools/swarm/podium-confetti/test.ts",
     "test-rolling-pit": "node --import tsx tools/swarm/rolling-pit/test.ts",
+    "test-roadside-kiosk": "node --import tsx tools/swarm/roadside-kiosk/test.ts",
+    "test-birdwatch": "node --import tsx tools/swarm/birdwatch/test.ts",
+    "test-temple-roofs": "node --import tsx tools/swarm/temple-roofs/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

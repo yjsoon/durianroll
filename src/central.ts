@@ -5,7 +5,7 @@ import { mallModel } from './mall-art'
 import { cbdWings, cbd, cbdModel, cbdBase, cbdTower } from './cbd'
 import { polygonCuts, inPoly, type Pt } from './geo'
 import type { Game } from './game'
-import { civicByName } from './districts'
+import { standIns } from './districts'
 
 // Keep all state specific to an instance of a world here. Shared geometry
 // also lives in the guide and in souvenirs, and must survive a district jump.
@@ -36,7 +36,7 @@ export class Central {
     // The ramp reveals distant civic silhouettes together. Prime one in
     // the existing cache; replaceCivic still owns visibility and elevation.
     if (g.indoors) {
-      for (const [name, site] of civicByName) {
+      for (const [name, site] of standIns) {
         if (this.civic.has(name)) continue
         const range = Math.max(Math.abs(site.x - g.x), Math.abs(site.z - g.z))
         if (range < 620 || range > 1690) continue
@@ -110,13 +110,13 @@ export class Central {
     }
   }
   private civicShell(name: string) {
-    const mesh = civicByName.get(name)!.makeFar()
+    const mesh = standIns.get(name)!.makeFar()
     this.root.add(mesh)
     this.civic.set(name, mesh)
     return mesh
   }
   replaceCivic(name: string, visible: boolean, close: boolean, y: number) {
-    const site = civicByName.get(name)
+    const site = standIns.get(name)
     if (!site) return false
     let m = this.civic.get(name)
     const draw = visible && !close
@@ -175,7 +175,7 @@ export class Central {
     }
     for (const [name, m] of this.civic) {
       if (!m.visible) continue
-      const b = civicByName.get(name)!
+      const b = standIns.get(name)!
       if (
         Math.hypot(b.x - target.x, b.z - target.z) < length + d + b.radius &&
         crosses(b.points, b.height + m.position.y)

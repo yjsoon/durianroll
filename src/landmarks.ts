@@ -1,3 +1,4 @@
+import { temple } from './swarm/temple-roofs'
 import { flyerReplica } from './flyer-model'
 import { flyerPlan } from './flyer-plan'
 import { ionBase, ionUpper, ionCanopy, ionPosts, ionTower, ionOrigin, ionRadius } from './orchard'
@@ -950,62 +951,6 @@ function sultan(b: Batch) {
       dome(a, 24, c, 1.3)
     }
   }
-}
-
-function temple(b: Batch) {
-  const yaw = 0.497,
-    p = frame(-2, 0, yaw)
-  const roof = (x: number, z: number, y: number, w: number, d: number, rise: number) => {
-    const edge = (s: number): V[] => {
-      const points: V[] = []
-      for (const side of signs) {
-        for (let k = 0; k <= 8; k++) {
-          const u = k * 0.25 - 1
-          const h = y + rise * s ** 1.5 + 1.6 * (1 - s) * abs(u) ** 3
-          points.push(p(x + side * u * w * 0.5 * (1 - 0.55 * s), h, z + side * d * 0.5 * (1 - 0.97 * s)))
-        }
-      }
-      return points
-    }
-    let prev = edge(0)
-    for (let i = 1; i <= 3; i++) {
-      const next = edge(i / 3)
-      b.skin(prev, next, slate)
-      for (let j = 0; j < 18; j++) {
-        b.rod(prev[j], next[j], j % 9 === 0 || j % 9 === 8 ? 0.33 : 0.19, 0x708197)
-        if (i === 1) b.rod(prev[j], prev[(j + 1) % 18], 0.28, red)
-      }
-      prev = next
-    }
-    b.rod(p(x - w * 0.24, y + rise, z), p(x + w * 0.24, y + rise, z), 0.46, gold, 6)
-  }
-  b.box(-1, 0, 0, 65, 1, 35, pearl, yaw)
-  for (let i = 0; i < 3; i++) {
-    const w = 46 - i * 4,
-      d = 32 - i * 4,
-      y = 1 + i * 6.2
-    b.box(-2, y, 0, w, 6.2, d, ivory, yaw)
-    b.box(-2, y + 4.3, 0, w + 2, 1.2, d + 2, red, yaw)
-    for (const side of signs) {
-      for (let j = 0; j <= 10; j++) {
-        const [x, , z] = p(w * (j / 10 - 0.5), 0, side * (d * 0.5 + 0.5))
-        b.rod([x, y, z], [x, y + 5, z], 0.48, red, 5)
-        if (j === 10) continue
-        const [u, , v] = p(w * (j / 10 - 0.45), 0, side * (d * 0.5 + 0.1))
-        b.box(u, y + 0.7, v, w * 0.064, 3.5, 0.3, i === 0 ? 0x93302d : slate, yaw)
-      }
-    }
-    roof(0, 0, y + 5.4, w + 6, d + 6, i === 2 ? 8 : 3.8)
-  }
-  const [x, , z] = p(29, 0, 0)
-  b.box(x, 0, z, 8, 7, 32, red, yaw)
-  roof(29, 0, 7, 11, 36, 3.1)
-  for (const d of signs) {
-    const [u, , v] = p(29, 0, d * 11)
-    b.box(u, 8, v, 7, 4, 8, ivory, yaw)
-    roof(29, d * 11, 12, 9, 11, 3)
-  }
-  b.drum(-2, 27, 0, 1.23, 3.8, gold, 8, 0.13)
 }
 
 function cathedral(b: Batch) {

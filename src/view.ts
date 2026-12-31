@@ -34,7 +34,7 @@ import { parkSticker } from './park-canopy'
 import { oldRainTree } from './fig'
 import { heritageRainTree } from './heritage'
 import { parkKind } from './groves'
-import { civicByName, isSite, keepsake } from './districts'
+import { standIns, isSite, keepsake } from './districts'
 import { malls } from './malls'
 import { mallModel } from './mall-art'
 import { cbdSticker } from './cbd'
@@ -364,7 +364,7 @@ export class View {
     else if (t.k === -2 && t.id.startsWith('L')) {
       if (t.id === 'LMerlion') mesh = lionCopy(this.map.landmark(t.id))
       else
-        mesh = pocketLandmark(t.name) ?? civicByName.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
+        mesh = pocketLandmark(t.name) ?? standIns.get(t.name)?.makeFar() ?? this.map.landmark(t.id).clone()
       this.sightline.restore(mesh)
       mesh.visible = true
       mesh.position.set(0, 0, 0)

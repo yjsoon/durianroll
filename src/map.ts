@@ -86,7 +86,7 @@ import { marketFloor } from './market-shell'
 import { streetGroup, flats, market, road, world, local, start, hallLocal } from './market'
 import { model, smallModel, openBox } from './props'
 import { Relief } from './relief'
-import { attractions, civicByName, cityItems } from './districts'
+import { attractions, standIns, cityItems } from './districts'
 import { Central } from './central'
 import { malls } from './malls'
 import { mallFacade } from './mall-art'
@@ -471,7 +471,7 @@ export class IslandMap {
           !this.pendingLandmarks.has(l.id) ||
           // Civic sites use a stand-in at a distance. Only construct the
           // detailed facade shortly before the switch in update().
-          (civicByName.has(l.name) &&
+          (standIns.has(l.name) &&
             (l.name.startsWith('Changi Terminal')
               ? d > 440 || !near(x, z, l.x, l.z, 1690)
               : d >= 280 || !near(x, z, l.x, l.z, 830))) ||
