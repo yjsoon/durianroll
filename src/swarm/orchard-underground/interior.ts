@@ -12,6 +12,31 @@ import { walkerHeight } from '../../neighbours'
 import { clamp, smooth } from '../../geo'
 import { doors, height, lost, type Route } from './route'
 import { Station } from './station'
+import { StationBoom } from './boom'
+
+// Use the same per-instance coverage channel as street traffic in both
+// renderers. The closest commuters dissolve as a whole, preserving pose.
+function commuterMaterial() {
+  const ink = mat.clone()
+  ink.userData.coverage = true
+  ink.customProgramCacheKey = () => 'orchard-passenger-fade'
+  ink.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'varying float coverage;\n' +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        'vColor.xyz = color.xyz; coverage = instanceColor.r;',
+      )
+    shader.fragmentShader =
+      'varying float coverage;\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        if (coverage < 0.999 && coverage < fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00583))))) discard;`,
+      )
+  }
+  return ink
+}
 
 // Four stride samples per outfit. Passengers leave the centre of each door free
 // for alighting before the side queues start to board.
@@ -19,15 +44,17 @@ class Commuters {
   root = new T.Group()
   batches: T.InstancedMesh[] = []
   pose = new T.Object3D()
+  tint = new T.Color()
   shades = new T.InstancedMesh(
     new T.CircleGeometry(0.28, 10).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x405563, transparent: true, opacity: 0.24 }),
     64,
   )
   constructor() {
+    const ink = commuterMaterial()
     for (const style of [0, 3, 5, 1])
       for (let j = 0; j < 5; j++) {
-        const m = new T.InstancedMesh(walker(style, (j * Math.PI) / 2, j === 4), mat, 32)
+        const m = new T.InstancedMesh(walker(style, (j * Math.PI) / 2, j === 4), ink, 32)
         m.userData.height = walkerHeight(style)
         m.frustumCulled = false
         this.batches.push(m)
@@ -39,6 +66,9 @@ class Commuters {
   update(v: View, r: Route) {
     const g = v.game,
       time = r.time
+    const dx = v.camera.position.x - g.x,
+      ds = -v.camera.position.z - r.s,
+      length2 = dx * dx + ds * ds
     for (const m of this.batches) m.count = 0
     this.shades.count = 0
     const add = (i: number, x: number, s: number, yaw: number, walk: boolean, deck = height(s)) => {
@@ -49,13 +79,19 @@ class Commuters {
         if (Math.abs(Math.cos(yaw)) > 0.55) s += dodge * Math.sign(s - r.s || 1)
         else x += dodge * Math.sign(x - g.x || 1)
       }
+      const u = clamp(((x - g.x) * dx + (s - r.s) * ds) / length2, 0, 1)
+      const offset = Math.hypot(x - g.x - u * dx, s - r.s - u * ds)
+      const coverage = smooth(0.45, 0.86, offset)
+      if (coverage < 0.03) return
       const m = this.batches[(i % 4) * 5 + (walk ? Math.floor(time * 6 + i) % 4 : 4)]
       const p = this.pose
       p.position.set(x, deck + 0.04, -s)
       p.scale.setScalar(m.userData.height)
       p.rotation.y = yaw
       p.updateMatrix()
+      m.setColorAt(m.count, this.tint.setScalar(coverage))
       m.setMatrixAt(m.count++, p.matrix)
+      if (coverage < 0.5) return
       p.scale.set(1.08, 1, 0.8)
       p.updateMatrix()
       this.shades.setMatrixAt(this.shades.count++, p.matrix)
@@ -137,13 +173,14 @@ class Commuters {
     }
     for (const m of this.batches) {
       m.visible = m.count > 0
-      if (m.count) m.instanceMatrix.needsUpdate = true
+      if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor!.needsUpdate = true
     }
     this.shades.instanceMatrix.needsUpdate = true
   }
 }
 
 export class Interior {
+  private boom = new StationBoom()
   scene = new T.Scene()
   station: Station
   crowd = new Commuters()
@@ -177,36 +214,14 @@ export class Interior {
       camera = v.camera,
       d = (v.d += (g.d - v.d) * (1 - Math.exp(-9 * dt)))
     const floor = r.floor(g.x)
-    const platform = r.services.find((t) => Math.abs(r.s - t.centre) < 9 && t.side * g.x > 0)
-    const car = platform && Math.abs(g.x) > platform.edge ? platform : undefined
-    const cab = r.lift || car
     const pitch = clamp(0.44 + v.tilt, 0.16, 1.14),
       ux = Math.sin(g.yaw),
       uz = Math.cos(g.yaw)
     const portrait = clamp((0.95 - camera.aspect) * 2, 0, 1)
-    const reach = (cab ? 2.24 : 2.91) * v.zoom * (0.56 + d * 0.54) * (1 - portrait * 0.13)
     const forward = r.s + uz * 1.3
-    let dist = reach * Math.cos(pitch)
+    const dist = this.boom.resolve(r, g.x, ux, uz, d, pitch, v.zoom * (1 - portrait * 0.13), dt)
     const slope = r.lift || g.x > 2 ? 0 : (height(r.s + 1.25) - height(r.s - 1.25)) / 2.5
-    const lens = clamp(0.53 * d + reach * Math.sin(pitch) - slope * uz * dist, 0.74, cab ? 2.09 : 3.15)
-    // A physical wall behind the camera shortens the boom. At contact, lift
-    // the eye and rely on the game's sightline cut for small posts and riders.
-    const edge = platform ? platform.edge - 0.19 : 5.8
-    const bounds = r.lift
-      ? [2.4, 4.2]
-      : car
-        ? g.x > 0
-          ? [car.edge + 0.29, car.edge + 2.92]
-          : [-car.edge - 2.92, -car.edge - 0.29]
-        : [-edge, edge]
-    if (Math.abs(ux) > 0.001)
-      dist = Math.min(dist, Math.max(0.12, ((ux > 0 ? bounds[0] : bounds[1]) - g.x) / -ux))
-    if (r.lift) dist = Math.min(0.87, dist)
-    const enclosed = car || r.away
-    if (enclosed && Math.abs(uz) > 0.001)
-      dist = Math.min(dist, Math.max(0.12, (r.s - enclosed.centre + Math.sign(uz) * 8.23) / uz))
-    const y = floor + Math.max(lens, dist < 1.4 ? 1.45 : 0)
-    camera.position.set(g.x - ux * dist, y, g.z + uz * dist)
+    camera.position.set(g.x - ux * dist, this.boom.y, g.z + uz * dist)
     camera.lookAt(
       g.x + ux * dist * 0.28,
       floor + d * 0.54 + dist * 0.21 + (height(forward) - floor) * 0.23,

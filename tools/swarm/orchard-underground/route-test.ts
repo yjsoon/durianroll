@@ -1,10 +1,52 @@
 import assert from 'node:assert/strict'
 import { Game, canTake } from '../../../src/game'
 import { MRT } from '../../../src/mrt-data'
-import { Route, start, clearance } from '../../../src/swarm/orchard-underground/route'
+import { Route, start, clearance, ramps, partition } from '../../../src/swarm/orchard-underground/route'
 import { exit7 } from '../../../src/swarm/orchard-underground/rail'
+import { StationBoom } from '../../../src/swarm/orchard-underground/boom'
 
 const samples: number[] = []
+// A rolling turn just off the escalator used to leave the eye behind a
+// striped panel. Check the two recorded turns and rotate through all
+// six landings in both directions at portrait, landscape and long zoom.
+{
+  const r = new Route()
+  for (const t of r.services) t.schedule(false)
+  for (const [s, yaw, d] of [
+    [33.84, 0.627, 0.7],
+    [81.38, -0.63, 0.84],
+  ]) {
+    r.s = s
+    const length = new StationBoom().resolve(r, 0, Math.sin(yaw), Math.cos(yaw), d, 0.44, 1, 1 / 30)
+    assert.ok(Math.abs(length * Math.sin(yaw)) < 1.2 && length > 1.4)
+  }
+  for (const at of ramps)
+    for (const direction of [1, -1])
+      for (const zoom of [0.87, 1, 2.15]) {
+        const boom = new StationBoom()
+        for (let j = 0; j <= 120; j++) {
+          r.s = at + 3 + direction * (j - 60) * 0.095
+          r.time += 1 / 30
+          const angle = j * 0.057 - 4.5
+          const u = Math.sin(angle),
+            v = Math.cos(angle)
+          const length = boom.resolve(r, 0, u, v, 0.84, 0.44, zoom, 1 / 30)
+          for (let t = 0; t <= length; t += 0.04) {
+            if (Math.abs(r.s - t * v - at - 3) > 3.15) continue
+            for (const [px, w] of partition) assert.ok(Math.abs(-u * t - px) > w / 2 + 0.04)
+          }
+        }
+      }
+  for (const t of r.services) {
+    r.s = t.centre
+    const eye = () => new StationBoom().resolve(r, (t.edge - 0.8) * t.side, -t.side, 0, 0.75, 0.44, 1, 1 / 30)
+    t.phase = 0
+    assert.ok(eye() < 0.65)
+    t.phase = 2
+    assert.ok(eye() > 2)
+  }
+}
+
 function player(hz: number, diameter = 0.6) {
   const g = new Game(),
     r = new Route()
