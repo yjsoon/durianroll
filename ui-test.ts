@@ -40,6 +40,8 @@ if (!mode) {
     'port',
     'faber',
     'sentosa',
+    'walks',
+    'catWalk',
     'kueh',
     'hoops',
     'football',
@@ -107,6 +109,8 @@ if (
     'port',
     'faber',
     'sentosa',
+    'walks',
+    'catWalk',
     'kueh',
     'hoops',
     'football',
@@ -235,13 +239,17 @@ const initialQuery =
 const afterSchool = ['kueh', 'hoops', 'football', 'slide'].includes(mode)
 const rideMode = ['faber', 'sentosa'].includes(mode)
 const query =
-  mode === 'terrace'
-    ? '?row=Koon+Seng+Road'
-    : rideMode
-      ? '?cable=' + mode
-      : afterSchool
-        ? '?play=' + mode
-        : initialQuery
+  mode === 'walks'
+    ? '?walk=macritchie'
+    : mode === 'catWalk'
+      ? '?walk=cats'
+      : mode === 'terrace'
+        ? '?row=Koon+Seng+Road'
+        : rideMode
+          ? '?cable=' + mode
+          : afterSchool
+            ? '?play=' + mode
+            : initialQuery
 let changed = ''
 const location = {
   href: 'https://game.invalid/' + query,
@@ -1110,6 +1118,52 @@ if (rideMode) {
     ride.line.title,
     'touch, pause, arrows, ' + g.count + ' bells, personal best, haul and save isolation passed',
   )
+  process.exit(0)
+}
+if (mode === 'walks' || mode === 'catWalk') {
+  const g = game!,
+    w = g.walk!,
+    cats = mode === 'catWalk'
+  assert(g.outing && w && !g.countdown && !g.indoors)
+  assert.equal(w.name, cats ? 'cats' : 'macritchie')
+  assert.match($('firstTip').textContent, cats ? /five cats/i : /three macaques/i)
+  assert.match($('target').textContent, cats ? /cat/i : /fallen fruit/i)
+  if (cats) assert.equal($('timer').querySelectorAll('.thumb').length, 5)
+  $('challenge').click()
+  action('Neighbourhood walks')
+  assert.equal(document.querySelectorAll('button.walk-row').length, 7)
+  action('Back')
+  assert.match($('menu').textContent, /Time trials/)
+  close()
+  key('keydown', 'KeyW')
+  for (let i = 0; i < 490 && !w.done; i++) {
+    await step(1, 1000 / 20)
+    if (cats && !w.done && !(i % 5)) {
+      await step(2, 1000 / 20)
+      if (!w.done) assert.equal($('timer').querySelectorAll('.packed').length, w.count)
+    }
+  }
+  key('keyup', 'KeyW')
+  await step(4, 50)
+  assert(w.done)
+  assert.equal(data.get('sgWalk_' + w.name), '1')
+  assert.match($('timer').textContent, /\+500/)
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('pause').click()
+  action('Neighbourhood walks')
+  assert.equal(document.querySelectorAll('button.walk-row.explored').length, 1)
+  action('Back')
+  if (cats) {
+    action('Back to my roll')
+    assert(!changed.includes('walk='))
+  } else {
+    action('Neighbourhood walks')
+    action('Community cats')
+    assert(changed.includes('walk=cats') && !changed.includes('macritchie'))
+  }
+  assert(changed)
+  assert.equal(data.get('sgMarketSave'), existing)
+  console.log('Walk complete', w.name, w.completed, w.count, 'back, tick, save and navigation OK')
   process.exit(0)
 }
 if (mode === 'kueh') {

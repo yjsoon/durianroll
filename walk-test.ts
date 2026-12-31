@@ -1,0 +1,110 @@
+// Load the same map as the game, with the tile worker reading from disk.
+// No injected animals, steering assistance, forced pickups or growth.
+import assert from 'node:assert/strict'
+import { createCanvas } from '@napi-rs/canvas'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { Scene } from 'three'
+import { finishTiles } from './tiles-test'
+import { Game } from './src/game'
+import { clearViewpoint } from './src/location'
+import { isRider } from './src/neighbours'
+import { walkName, walkNames, Walk, walkAward } from './src/walks'
+import { objective } from './src/guide'
+import { badge } from './src/finds'
+import { specs } from './src/props'
+import type { Item } from './src/items'
+
+const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
+class DiskWorker {
+  onmessage: any
+  postMessage(name: string) {
+    this.onmessage({ data: { name, data: read(name) } })
+  }
+}
+Object.assign(globalThis, { Worker: DiskWorker, document: { createElement: () => createCanvas(8, 8) } })
+const { IslandMap } = await import('./src/map')
+const g = new Game(),
+  map = new IslandMap(new Scene(), g, read('overview'), read('sky').sky)
+await map.init()
+g.outing = true
+g.quick = g.countdown = g.cinematic = false
+let tick = 0
+for (const bad of [null, '', 'constructor', 'toString', '__proto__', 'cat']) assert(!walkName(bad))
+for (const name of walkNames) {
+  assert.equal(walkName(name), name)
+  const runs: string[] = []
+  for (const [hz, idle, boost] of [
+    [60, 0, 0],
+    [30, 5.37, 0],
+    [60, 11.21, 1],
+    [45, 28.31, 0],
+  ]) {
+    const walk = (g.walk = new Walk(name))
+    const {
+      start: { x, z, yaw, d },
+    } = walk.site
+    for (const k of walk.site.kinds) assert(badge(specs[k][0]), specs[k][0])
+    g.count = g.elapsed = g.bank = g.streetTime = g.points = g.vx = g.vz = 0
+    g.traction.momentum = 0
+    g.moving = false
+    g.book.clear()
+    g.taken.clear()
+    g.d = d
+    g.yaw = yaw
+    g.streetTime = idle
+    await map.jump(x, z, true)
+    clearViewpoint(g)
+    for (let i = 0; i < 2; i++) {
+      await finishTiles()
+      map.update(tick++)
+    }
+    assert(walk.nearby(g))
+    assert(!walk.done)
+    const initial = objective(g, 0)
+    assert(initial, name + ' needs an initial marker')
+    const along = (initial.x - x) * Math.sin(yaw) - (initial.z - z) * Math.cos(yaw)
+    assert(along > 0, name + ' marker behind player at ' + idle + 's, ' + JSON.stringify(initial))
+    const caught: Item[] = []
+    let first = -1,
+      bonus = 0,
+      endId = ''
+    const pick = walk.pick.bind(walk)
+    walk.pick = (game, t) => {
+      const n = walk.count
+      const score = game.points
+      pick(game, t)
+      if (walk.count > n) {
+        if (first < 0) first = Math.hypot(game.x - x, game.z - z)
+        assert(game.taken.has(t.id))
+        caught.push(t)
+        if (walk.done) endId = t.id
+      }
+      bonus += game.points - score
+    }
+    for (let i = 0; i < 25 * hz; i++) {
+      g.step(1 / hz, 0, 1, !!boost)
+      if (i % 6 === 0) {
+        map.update((tick += 6 / hz))
+        await finishTiles()
+        const mark = walk.target(g)
+        if (mark?.id) assert(!g.taken.has(mark.id), 'marker points to already collected neighbour')
+      }
+      if (walk.done && g.elapsed - walk.completed > 0.4) break
+    }
+    const label = name + ' idle ' + idle + 's at ' + hz + 'Hz, ' + caught.map((t) => t.name).join(' / ')
+    assert(walk.done, label)
+    assert(first > 0, label + ' collected at spawn')
+    assert.equal(walk.lastId, endId)
+    assert.equal(bonus, walkAward)
+    assert.equal(new Set(caught.map((t) => t.id)).size, walk.site.kinds.length)
+    assert.equal(walk.target(g), undefined)
+    assert.equal(walk.mask, 2 ** walk.count - 1)
+    if (name === 'orchard') assert(caught.every((t) => isRider(t.k)))
+    else assert.deepEqual(caught.map((t) => t.k).sort(), [...walk.site.kinds].sort())
+    if (name === 'cats') assert(g.count > 80, 'snacks between cats')
+    if (name === 'macritchie') assert(g.d >= 3.76)
+    runs.push(walk.completed.toFixed(2) + 's (' + g.count + ')')
+  }
+  console.log(name, runs.join(' · '))
+}

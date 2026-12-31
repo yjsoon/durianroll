@@ -1,0 +1,216 @@
+import type { Game } from './game'
+import type { Item } from './items'
+import type { GoalPoint } from './guide'
+import { macRitchieStart } from './forest'
+import { world, theta } from './market'
+import {
+  isRider,
+  firstRider,
+  macaque,
+  seal,
+  tuxedo,
+  calico,
+  silver,
+  villageDog,
+  corgi,
+  rooster,
+  hen,
+  pigeon,
+  mynah,
+} from './neighbours'
+
+// Viewpoints on existing streets and trails. A visit changes only the
+// start, framing and objective. The people, animals and snacks live here
+// during a regular roll too.
+const street = (x: number, z: number, d: number, yaw: number) => ({ x, z, d, yaw, hall: false })
+type Visit = {
+  title: string
+  area: string
+  intro: string
+  task: string
+  cheers: string
+  start: ReturnType<typeof street>
+  pitch: number
+  kinds: number[]
+  icon: number
+}
+export const walks = {
+  macritchie: {
+    title: 'Monkey trail',
+    area: 'MacRitchie',
+    intro: 'Gather the fallen fruit, then roll up three macaques.',
+    task: '3 macaques',
+    cheers: 'The whole troop!',
+    start: macRitchieStart,
+    pitch: 0.162,
+    kinds: [macaque, macaque, macaque],
+    icon: macaque,
+  },
+  cats: {
+    title: 'Community cats',
+    area: 'Seng Poh Road',
+    intro: 'Find five cats with different coats along the market.',
+    task: '5 coats',
+    cheers: 'All five coats!',
+    start: { ...world(-18, -4.9), d: 2.53, yaw: Math.PI / 2 - theta, hall: false },
+    pitch: 0.257,
+    kinds: [9, seal, tuxedo, calico, silver],
+    icon: calico,
+  },
+  orchard: {
+    title: 'Shopping spree',
+    area: 'Orchard Road',
+    intro: 'Roll along the pavement. The first shoppers fit at 6.24 m.',
+    task: '8 shoppers',
+    cheers: 'Eight aboard!',
+    start: street(-2321.38, -2029.5, 6.02, -0.98684),
+    pitch: 0.137,
+    kinds: Array<number>(8).fill(firstRider),
+    icon: firstRider + 2,
+  },
+  dogs: {
+    title: 'Dog run',
+    area: 'Bishan–Ang Mo Kio Park',
+    intro: 'Pick up a corgi and a Singapore Special in the park.',
+    task: '2 breeds',
+    cheers: 'Both good dogs!',
+    start: street(-891.27, -8534.58, 3.88, 2.005),
+    pitch: 0.244,
+    kinds: [corgi, villageDog],
+    icon: villageDog,
+  },
+  birds: {
+    title: 'Birdwatching',
+    area: 'Bukit Ho Swee',
+    intro: 'Find a pigeon and a Javan myna between the blocks.',
+    task: '2 birds',
+    cheers: 'Birds of a feather!',
+    start: street(-3218.5, -357.48, 1.39, 1.976),
+    pitch: 0.16,
+    kinds: [pigeon, mynah],
+    icon: mynah,
+  },
+  chickens: {
+    title: 'Junglefowl',
+    area: 'Outram',
+    intro: 'Look for a rooster and hen pecking in the grass.',
+    task: 'A pair',
+    cheers: 'Hen and rooster!',
+    start: street(-1923.3, 72.2, 2.95, -1.264),
+    pitch: 0.24,
+    kinds: [rooster, hen],
+    icon: rooster,
+  },
+  otters: {
+    title: 'Otter family',
+    area: 'Bayfront',
+    intro: 'Follow the water towards the Helix Bridge. Roll up four otters.',
+    task: '4 otters',
+    cheers: 'Family outing!',
+    start: street(369.83, -195.32, 3.45, 1.625),
+    pitch: 0.176,
+    kinds: [10, 10, 10, 10],
+    icon: 10,
+  },
+} satisfies Record<string, Visit>
+
+export type WalkName = keyof typeof walks
+export const walkNames = Object.keys(walks) as WalkName[]
+export const walkName = (name: string | null) =>
+  name && Object.hasOwn(walks, name) ? (name as WalkName) : undefined
+export const walkKey = (name: WalkName) => 'sgWalk_' + name
+export const walkAward = 500
+
+export class Walk {
+  readonly site: Visit
+  readonly pictures: boolean
+  readonly f: number
+  readonly c: number
+  mask = 0
+  count = 0
+  completed = -Infinity
+  lastId?: string
+  private tracking?: string
+  constructor(readonly name: WalkName) {
+    this.site = walks[name]
+    this.pictures = new Set(this.site.kinds).size > 1
+    this.f = Math.sin(this.site.start.yaw)
+    this.c = Math.cos(this.site.start.yaw)
+  }
+  get done() {
+    return this.count === this.site.kinds.length
+  }
+  get status() {
+    if (this.done) return this.site.cheers + ' +' + walkAward
+    return (this.pictures ? '' : this.site.title + ' · ') + this.count + '/' + this.site.kinds.length
+  }
+  nearby(g: Game) {
+    const { x, z } = this.site.start
+    return g.d < 22 && !g.indoors && Math.hypot(g.x - x, g.z - z) < 147
+  }
+  private slot(k: number) {
+    if (k === -4 || isRider(k)) k = firstRider
+    const kinds = this.site.kinds
+    for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(this.mask & (1 << i))) return i
+    return -1
+  }
+  // Called only for real contacts, after the global taken-ID check.
+  pick(g: Game, t: Item) {
+    if (this.done || !this.nearby(g)) return
+    const i = this.slot(t.k)
+    if (i < 0) return
+    this.mask |= 1 << i
+    this.count++
+    if (this.done) {
+      this.lastId = t.id
+      this.completed = g.elapsed
+      g.points += walkAward
+    }
+  }
+  target(g: Game): GoalPoint | undefined {
+    if (this.done || !this.nearby(g)) return
+    const { start } = this.site
+    const along = (g.x - start.x) * this.f - (g.z - start.z) * this.c
+    if (
+      (this.name === 'macritchie' && g.d < 3.76 && along < 10) ||
+      (this.name === 'orchard' && g.d < 6.24 && along < 13)
+    ) {
+      const lead = this.name === 'macritchie' ? 10 : 14
+      return {
+        name: this.name === 'macritchie' ? 'Fallen fruit' : 'Past Paragon',
+        x: start.x + this.f * lead,
+        z: start.z - this.c * lead,
+      }
+    }
+    // Aim down the path before considering a U-turn. Keep the same
+    // moving individual in view when two walkers cross.
+    let best: Item | undefined,
+      score = Infinity
+    for (const t of g.actors) {
+      if (this.slot(t.k) < 0 || !t.motion || t.motion.fade < 0.65 || t.indoor || !g.eligible(t)) continue
+      const dx = t.x - g.x,
+        dz = t.z - g.z
+      if (Math.abs(dx) > 130 || Math.abs(dz) > 130) continue
+      const forward = dx * this.f - dz * this.c
+      const side = Math.abs(dx * this.c + dz * this.f)
+      const rank =
+        Math.hypot(dx, dz) +
+        side * 1.15 +
+        (forward < -0.5 ? 32 : 0) +
+        (t.id === 'troop/4' || t.id === 'troop/5' ? 21 : 0) -
+        (this.tracking === t.id ? 3 : 0)
+      if (rank < score) {
+        best = t
+        score = rank
+      }
+    }
+    this.tracking = best?.id
+    if (best)
+      return {
+        x: best.x,
+        z: best.z,
+        id: best.id,
+        name: best.k === -4 ? 'Shopper' : best.k === macaque ? 'Macaque' : best.name,
+      }
+  }
+}

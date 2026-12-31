@@ -1,6 +1,7 @@
 import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
+import { Walk, walkName } from './walks'
 import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
@@ -38,6 +39,11 @@ async function launch() {
   if (!watching && !game.spotting && params.get('port') === '1') {
     game.portRun = new PortRun()
     here = portStart
+  }
+  const stroll = !watching && !game.spotting && !here ? walkName(params.get('walk')) : undefined
+  if (stroll) {
+    game.walk = new Walk(stroll)
+    here = game.walk.site.start
   }
   const yard = !watching && !game.spotting && !here ? sessionName(params.get('play')) : undefined
   if (yard) {
@@ -92,6 +98,9 @@ async function launch() {
   else if (game.cableRide) {
     el('loadtext').textContent = game.cableRide.session
     el('firstTip').textContent = game.cableRide.intro
+  } else if (game.walk) {
+    el('loadtext').textContent = game.walk.site.area + ' · ' + game.walk.site.title
+    el('firstTip').textContent = game.walk.site.intro
   } else if (game.afterSchool) {
     el('loadtext').textContent = game.afterSchool.site.area + ' · ' + game.afterSchool.site.title
     el('firstTip').textContent = game.afterSchool.intro
@@ -189,6 +198,7 @@ async function launch() {
       view.arrive()
       if (street) view.tilt = -0.05
       if (mall) view.tilt = -0.21
+      if (game.walk) view.tilt = game.walk.site.pitch
       if (row) view.tilt = row.pitch
       if (game.afterSchool?.name === 'kueh') view.tilt = teaPitch
       if (road?.pitch !== undefined) view.tilt = road.pitch
@@ -198,6 +208,7 @@ async function launch() {
       }
     } else {
       game.afterSchool = undefined
+      game.walk = undefined
       game.outing = false
       game.countdown = !game.trial && (!preference || preference === 'countdown')
       game.quick = game.countdown || preference === 'quick'
@@ -293,6 +304,7 @@ async function launch() {
         'sign',
         'mall',
         'row',
+        'walk',
         'road',
         'carriage',
         'cruise',
@@ -321,6 +333,7 @@ async function launch() {
       'postal',
       'mall',
       'row',
+      'walk',
       'road',
       'carriage',
       'cruise',
@@ -330,6 +343,11 @@ async function launch() {
     ])
       url.searchParams.delete(k)
     if (game.outing) session.removeItem('sgTrial')
+    if (walkName(mode)) {
+      session.removeItem('sgTrial')
+      url.searchParams.delete('trial')
+      url.searchParams.set('walk', mode)
+    }
     if (chosenLine(mode)) {
       session.removeItem('sgTrial')
       url.searchParams.delete('trial')
@@ -476,6 +494,7 @@ async function launch() {
   }
   if (game.cableRide) hud.notify(game.cableRide.intro)
   else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')
+  else if (game.walk) hud.notify(game.walk.site.intro)
   else if (game.afterSchool) hud.notify(game.afterSchool.intro)
   else if (yard) hud.notify('The play area is unavailable. Try again or keep exploring.')
   else if (game.portRun) hud.notify('Catch the ferry, then go for cargo. Follow the gold marker.')

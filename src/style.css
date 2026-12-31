@@ -2171,3 +2171,39 @@ button.geocard {
   .tea-tray {gap:1px}
   .tea-tray i.thumb {width:clamp(16px,5.2vw,24px);height:clamp(16px,5.2vw,24px)}
 }
+
+.walk-row {
+  display: grid;
+  grid-template-columns: 43px 1fr 20px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 13px 8px 9px;
+  border-radius: 22px;
+  text-align: left;
+}
+.walk-row .thumb {
+  width: 43px;
+  height: 43px;
+  background-color: #e5f3eb;
+}
+.walk-row small {
+  display: block;
+  font: 800 14px/1.25 Nunito, sans-serif;
+  color: #176466;
+}
+.walk-row strong {
+  text-align: center;
+  font-size: 24px;
+}
+.walk-row.explored .thumb { background-color: var(--gold) }
+.walk-row.explored strong { color: #116a68 }
+@media (max-width: 440px) {
+  .walk-row {
+    gap: 7px;
+    padding: 6px;
+    grid-template-columns: 38px 1fr 16px;
+    font-size: 17px;
+  }
+  .walk-row .thumb { width: 38px; height: 38px }
+  .walk-row small { font-size: 12px }
+}

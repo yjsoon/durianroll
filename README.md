@@ -25,11 +25,20 @@ Open the address printed by Vite. For deployment, run `npm run build` and serve 
 
 A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
 
+Choose **Neighbourhood walks** from Pause or Time trials for seven short, untimed visits. The pictures light up when a new coat, breed or bird joins the roll. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. All seven groups also live in the ordinary game.
+
 | Route | What to expect |
 | --- | --- |
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
+| `/?walk=macritchie` | Gather fallen fruit at the Prunus trail junction, then roll up three long-tailed macaques |
+| `/?walk=cats` | Pick up five different community cats along Seng Poh Road |
+| `/?walk=orchard` | Grow past 6.24 m in the crowd near Paragon and roll up eight shoppers |
+| `/?walk=dogs` | Meet a corgi and a Singapore Special in Bishan–Ang Mo Kio Park |
+| `/?walk=birds` | Find a rock pigeon and a Javan myna at Bukit Ho Swee |
+| `/?walk=chickens` | Look for the junglefowl hen and rooster in Outram |
+| `/?walk=otters` | Gather four otters by the water at Bayfront |
 | `/?play=kueh` | Pick up four kinds of kueh on Joo Chiat Road and bring them back to the takeaway box |
 | `/?row=Koon+Seng+Road` | Face the pastel houses in Katong. Turn around to see the other row |
 | `/?row=Joo+Chiat+Road` | Roll freely along a five-foot way, one of 75 kueh trails |
@@ -157,6 +166,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
 | `npm run test-skyline` | Match roofs and building uses, exchange buildings at different distances and check removal, frustum culling and re-entry |
 | `npm run test-crumbs` | Walk every regional pickup pack, check road clearances, HDB arrivals, radar markers and eight sample rolls |
+| `npm run test-walks` | Roll all seven neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
 | `npm run test-forest` | Check MacRitchie windfalls, macaque movement, butterflies, boardwalks, water and all seven forest tiles |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |

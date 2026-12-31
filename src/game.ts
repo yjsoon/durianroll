@@ -6,6 +6,7 @@ import { Delivery } from './spill'
 import { Flick } from './flick'
 import { Traction } from './traction'
 import { Play, isMatchBall } from './kick'
+import type { Walk } from './walks'
 import type { AfterSchool } from './after-school'
 import { SlideRide } from './slide-ride'
 import { Scramble } from './scramble'
@@ -238,6 +239,7 @@ export class Game {
   cableRide?: CableRide
   cables?: CableTraffic
   afterSchool?: AfterSchool
+  walk?: Walk
   readonly queues = new Queues()
   actors: Item[] = []
   stock: Item[] = opening()
@@ -692,6 +694,7 @@ export class Game {
     if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
     if (t.toss?.drink) this.delivery.catchDrink(this, t)
     this.taken.add(t.id)
+    this.walk?.pick(this, t)
     this.count++
     if (this.flick.running) this.flick.collect(this, t)
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)

@@ -1,5 +1,7 @@
 import { cableLines } from './ropeway'
 import { pastries, giftBox } from './kueh'
+import { walkKey, walks, walkNames } from './walks'
+import { specs } from './props'
 import { walkingLimit } from './rows'
 import { sessions, type Session } from './after-school'
 import { freePass, passTone } from './erp'
@@ -68,6 +70,32 @@ const paths: Record<string, string> = {
 }
 export const icon = (k: string) =>
   `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${paths[k]}</svg>`
+// Build the miniature checklist only when a slot changes.
+function checklist(board: HTMLElement, stamp: number, text: string, names: readonly string[]) {
+  if (board.dataset.tray === String(stamp)) return
+  board.dataset.tray = String(stamp)
+  board.innerHTML =
+    '<span>' +
+    text +
+    '</span><span class="tea-tray">' +
+    names
+      .map((name, j) => {
+        const had = !!(stamp & (1 << j))
+        return (
+          '<i class="thumb' +
+          (had ? ' packed' : '') +
+          '" role="img" aria-label="' +
+          name +
+          (had ? ' collected' : ' missing') +
+          '" style="' +
+          badgeStyle(name) +
+          '"></i>'
+        )
+      })
+      .join('') +
+    '</span>'
+}
+
 export const el = (id: string) => document.getElementById(id)!
 const escapeHTML = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const btn = (id: string, text: string, k = id) =>
@@ -104,6 +132,8 @@ export class Hud {
   travelling = false
   watching = false
   panel = ''
+  private walksFrom = 'pause'
+  private seenOnWalk = 0
   sound = saves.getItem('sgSound') !== 'off'
   ctx?: AudioContext
   ambient?: Ambience
@@ -395,6 +425,10 @@ export class Hud {
   picked(t: Item) {
     const g = this.g
     this.lastGrowth = g.elapsed
+    if (g.walk?.lastId === t.id && !this.watching) {
+      saves.setItem(walkKey(g.walk.name), '1')
+      this.notify('Walk complete · Keep rolling or pause for another walk.')
+    }
     if (!this.watching && (t.k !== -1 || isSite(t))) {
       const code = ticket(t)
       if (code) this.guide[code] = true
@@ -418,6 +452,10 @@ export class Hud {
     if (g.result && !this.paused && !this.watching) {
       this.show('result')
       return
+    }
+    if (g.walk && g.walk.count !== this.seenOnWalk) {
+      this.seenOnWalk = g.walk.count
+      this.lastMap = -1
     }
     if (t - this.lastMap < 0.08 && g.sea === this.inStrait) {
       // Read a charge or a reward on the exact frame it happens.
@@ -537,6 +575,27 @@ export class Hud {
       g.play.moving.has(liveShot.item.id) &&
       g.elapsed - g.play.kicked < (liveShot.basket ? 1.8 : 1.05)
     el('hud').classList.toggle('inFlight', inFlight)
+    const walk = g.walk
+    const strolling = walk?.nearby(g)
+    if (walk) {
+      const board = el('timer')
+      const on = strolling && (!walk.done || g.elapsed - walk.completed < 4)
+      board.classList.toggle('won', !!on && walk.done)
+      board.classList.add('fixture')
+      if (on && walk.pictures && !walk.done) {
+        if (board.dataset.tray !== String(walk.mask))
+          checklist(
+            board,
+            walk.mask,
+            walk.status,
+            walk.site.kinds.map((k) => specs[k][0]),
+          )
+      } else {
+        if (board.dataset.tray !== undefined) delete board.dataset.tray
+        const text = on ? walk.status : ''
+        if (board.textContent !== text) board.textContent = text
+      }
+    }
     const yard = g.afterSchool
     const playing = yard && Math.hypot(g.x - yard.start.x, g.z - yard.start.z) < 65 && !g.indoors
     if (yard) {
@@ -544,31 +603,14 @@ export class Hud {
       board.classList.toggle('won', !!playing && yard.done && !yard.missed)
       board.classList.add('fixture')
       if (playing && yard.name === 'kueh' && !yard.done) {
-        // Rebuild the five tiny pictures only on a new flavour or box.
         const stamp = yard.flavours + (yard.boxed ? 16 : 0)
-        if (board.dataset.tray !== String(stamp)) {
-          board.dataset.tray = String(stamp)
-          board.innerHTML =
-            '<span>' +
-            yard.status +
-            '</span><span class="tea-tray">' +
-            [...pastries, giftBox]
-              .map(([name], j) => {
-                const had = !!(stamp & (1 << j))
-                return (
-                  '<i class="thumb' +
-                  (had ? ' packed' : '') +
-                  '" role="img" aria-label="' +
-                  name +
-                  (had ? ' collected' : ' missing') +
-                  '" style="' +
-                  badgeStyle(name) +
-                  '"></i>'
-                )
-              })
-              .join('') +
-            '</span>'
-        }
+        if (board.dataset.tray !== String(stamp))
+          checklist(
+            board,
+            stamp,
+            yard.status,
+            [...pastries, giftBox].map(([name]) => name),
+          )
       } else {
         if (board.dataset.tray !== undefined) delete board.dataset.tray
         board.textContent = playing ? yard.status : ''
@@ -584,7 +626,7 @@ export class Hud {
       }
     }
     this.displayComparison()
-    if (this.course || playing || !this.showRoute || this.watching || g.cruise)
+    if (this.course || playing || strolling || !this.showRoute || this.watching || g.cruise)
       this.directions.reset(g.sea && !this.course)
     else this.directions.read(g)
     const objective =
@@ -655,7 +697,15 @@ export class Hud {
       w = canvas.width,
       h = canvas.height
     const inside = g.indoors
-    const range = inside ? Math.max(7, 6 * g.d) : g.sea ? 22000 : g.cruise ? 174 : Math.max(87, g.d * 7)
+    const range = inside
+      ? Math.max(7, 6 * g.d)
+      : g.sea
+        ? 22000
+        : g.cruise
+          ? 174
+          : g.walk?.nearby(g) && !g.walk.done
+            ? Math.max(36, g.d * 6)
+            : Math.max(87, g.d * 7)
     const k = w / (2 * range)
     const cx = g.x,
       cz = g.z
@@ -800,6 +850,7 @@ export class Hud {
     const fix =
       this.course ??
       g.afterSchool?.target(g) ??
+      g.walk?.target(g) ??
       g.portRun?.focus ??
       (g.air?.focus ? g.air.byId.get(g.air.focus) : undefined)
     if (fix) {
@@ -1173,6 +1224,7 @@ export class Hud {
     this.museum = undefined
     let mount = () => {}
     this.dialog.classList.toggle('map-open', which === 'map')
+    if (which === 'walks') this.walksFrom = this.panel || 'pause'
     this.panel = which
     this.paused = true
     this.ambient?.quiet()
@@ -1198,6 +1250,16 @@ export class Hud {
         'split planes',
       )
     const seePile = () => action('On my durian', () => this.show('haul'), 'pile-link')
+    const stroll = () =>
+      action(
+        '<b>Neighbourhood walks</b><span>' +
+          walkNames.filter((n) => saves.getItem(walkKey(n))).length +
+          '/' +
+          walkNames.length +
+          '</span>',
+        () => this.show('walks'),
+        'split',
+      )
     const school = () =>
       action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
@@ -1252,36 +1314,40 @@ export class Hud {
         action('Back', () => this.show('challenge'), 'plain')
     } else if (which === 'pause') {
       title = 'Take five, lah'
-      const goal = g.afterSchool
-        ? g.afterSchool.brief
-        : g.trial
-          ? 'Reach <b>' +
-            format(g.trial.target) +
-            '</b> in ' +
-            time(g.trial.time) +
-            '. Your main roll is saved.'
-          : g.portRun && !g.sea
-            ? g.portRun.count(g) === 4
-              ? 'Manifest complete! Look for an ocean carrier or head for Marina Bay Sands.'
-              : 'Pick up the ferry, a stack, a quay crane and a feeder ship. Collect smaller loads to grow. Still to find · ' +
-                cargoManifest.filter((name) => !g.book.has(name)).join(' · ')
-            : g.spotting
-              ? g.jetCount < 3
-                ? 'Catch three kinds of plane. Start with the small jets. Follow the gold marker to your next one.'
-                : 'All three jets! Try the control tower at 324 m or Jewel at 832 m.'
-              : g.sea
-                ? 'Follow the compass to each island. Save the mainland for last.'
-                : g.taken.has('LMarina Bay Sands')
-                  ? 'Reach 1.6 km to start island hopping.'
-                  : g.indoors
-                    ? 'Roll over food in the aisle, then go down the ramp to Seng Poh Road.'
-                    : g.d < 16
-                      ? 'Try the footpaths for trolleys, shared bikes and ice cream carts.'
-                      : g.d < 48
-                        ? 'Look for cars and street lamps. Buses fit at 48 m.'
-                        : g.d < 220
-                          ? 'Roll towards Chinatown. Start with the shophouses and trains.'
-                          : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
+      const goal = g.walk
+        ? g.walk.done
+          ? g.walk.site.title + ' ✓ · Try another walk or keep exploring.'
+          : g.walk.site.intro
+        : g.afterSchool
+          ? g.afterSchool.brief
+          : g.trial
+            ? 'Reach <b>' +
+              format(g.trial.target) +
+              '</b> in ' +
+              time(g.trial.time) +
+              '. Your main roll is saved.'
+            : g.portRun && !g.sea
+              ? g.portRun.count(g) === 4
+                ? 'Manifest complete! Look for an ocean carrier or head for Marina Bay Sands.'
+                : 'Pick up the ferry, a stack, a quay crane and a feeder ship. Collect smaller loads to grow. Still to find · ' +
+                  cargoManifest.filter((name) => !g.book.has(name)).join(' · ')
+              : g.spotting
+                ? g.jetCount < 3
+                  ? 'Catch three kinds of plane. Start with the small jets. Follow the gold marker to your next one.'
+                  : 'All three jets! Try the control tower at 324 m or Jewel at 832 m.'
+                : g.sea
+                  ? 'Follow the compass to each island. Save the mainland for last.'
+                  : g.taken.has('LMarina Bay Sands')
+                    ? 'Reach 1.6 km to start island hopping.'
+                    : g.indoors
+                      ? 'Roll over food in the aisle, then go down the ramp to Seng Poh Road.'
+                      : g.d < 16
+                        ? 'Try the footpaths for trolleys, shared bikes and ice cream carts.'
+                        : g.d < 48
+                          ? 'Look for cars and street lamps. Buses fit at 48 m.'
+                          : g.d < 220
+                            ? 'Roll towards Chinatown. Start with the shophouses and trains.'
+                            : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
       const mode = g.trial
         ? ''
         : g.spotting
@@ -1299,7 +1365,7 @@ export class Hud {
             )
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${format(g.d / 4)}</b></p>
    <p>${goal}</p>
-   ${action('Resume', resume, 'primary')}${g.afterSchool ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${mode}
+   ${action('Resume', resume, 'primary')}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? stroll() : ''}${mode}
    ${
      !g.trial && !g.spotting && !g.outing && !g.sea
        ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {
@@ -1366,7 +1432,7 @@ export class Hud {
          action('Bugis · 22s', () => this.switchMode('bugis')) +
          action('Void deck · 18s', () => this.switchMode('deck'))
    }
-   ${g.outing && !g.afterSchool ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
+   ${g.outing && !g.afterSchool && !g.walk ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
    ${!g.outing && !g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
    ${g.trial ? action('End trial', () => this.show('end')) : action('Start over', () => this.show('reset'))}${action('Map data & credits', () => this.show('credits'), 'plain')}`
     } else if (which === 'reset' || which === 'end') {
@@ -1383,6 +1449,35 @@ export class Hud {
         '</p>' +
         action('Keep rolling', resume, 'primary') +
         action(which === 'end' ? 'Back to free roll' : 'Restart roll', fresh)
+    } else if (which === 'walks') {
+      const from = this.walksFrom
+      title = 'Neighbourhood walks'
+      body =
+        '<p>Roll up the locals at your own pace. Your main roll stays saved.</p>' +
+        walkNames
+          .map((key) => {
+            const { title, area, icon, task } = walks[key]
+            const found = !!saves.getItem(walkKey(key))
+            return action(
+              '<i aria-hidden="true" class="thumb" style="' +
+                badgeStyle(specs[icon][0]) +
+                '"></i>' +
+                '<span><b>' +
+                title +
+                '</b><small>' +
+                area +
+                ' · ' +
+                task +
+                '</small></span>' +
+                (found
+                  ? '<strong aria-label="Complete">✓</strong>'
+                  : '<strong aria-hidden="true">›</strong>'),
+              () => this.switchMode(key),
+              'walk-row' + (found ? ' explored' : ''),
+            )
+          })
+          .join('') +
+        action('Back', () => this.show(from), 'plain')
     } else if (which === 'school') {
       title = 'After school'
       body =
@@ -1434,6 +1529,7 @@ export class Hud {
             planeHunt() +
             portHunt() +
             cableMenu() +
+            stroll() +
             school())
     } else if (which === 'result' && g.timedOut) {
       title = 'Time’s up!'
