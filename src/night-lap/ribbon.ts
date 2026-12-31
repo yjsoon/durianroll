@@ -140,6 +140,12 @@ function wall(
     a.pt(x, -0.025), b.pt(x, -0.025), b.pt(x, h), a.pt(x, h),
     side > 0 ? 1 - u0 : u0, side > 0 ? 1 - u1 : u1, lit)
   stripe(panels, a, b, x, x + side * 0.44, h, lamp ? 0xf3f6ff : concrete)
+  // Looking across an inner hairpin you see the rear of the opposite
+  // advertising wall. Give the steel backing its own blank outer face.
+  if ((a.s>2825 && a.s<3004) || (a.s>3410 && a.s<3530) || (a.s>1802 && a.s<1953)) {
+    const rear=x+side*.44
+    panels.quad(a.pt(rear,-.19),b.pt(rear,-.19),b.pt(rear,h),a.pt(rear,h),0x4f6081)
+  }
   if (!showNet) return
   const rail = x + side * 0.22
   const crest = 3.38

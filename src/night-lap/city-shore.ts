@@ -36,6 +36,22 @@ function park(b: Batch, x: number, z: number, h: number, rand: () => number) {
     b.quad(p, q, o, a, i % 2 === 1 ? base : 0x163846, green)
     b.tri(a, o, [x + 0.2, h, z - 0.31], i % 2 ? 0x2e595b : green, 0x488e83)
   }
+  // Split the crown into paired, overlapping sprays. Lit caps and a
+  // darker underside keep a rain tree silhouette along floodlit streets.
+  for (let side = 0; side < 2; side++) {
+    const angle = d + side * 2.81
+    const cx = cos(angle) * radius * 0.53,
+      cz = sin(angle) * radius * 0.53
+    const yh = h * (side ? 0.764 : 0.817),
+      radius2 = radius * (side ? 0.64 : 0.56)
+    const tint = side ? 0x286258 : 0x376c6d
+    for (let i = 0; i < 5; i++) {
+      const p = v(point(i + 0.5, radius2, cx, cz), yh),
+        q = v(point(i + 1.5, radius2, cx, cz), yh)
+      b.tri([x + cx * 0.84, h * 0.51, z + cz * 0.84], p, q, base, tint)
+      b.tri(p, q, [x + cx * 1.13, yh + h * 0.129, z + cz * 1.13], i % 2 ? tint : green, 0x699981)
+    }
+  }
   // A few smaller, off-centre branches break the silhouette of the row.
   if (h > 8) {
     const cx = cos(d) * radius * 0.49,
