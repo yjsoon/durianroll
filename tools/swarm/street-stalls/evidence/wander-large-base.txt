@@ -1,0 +1,10 @@
+80 runs, 160 minutes of play
+start m | runs | km | stalls | left by reversing | runs locked for good | seconds wading
+10 | 20 | 84.7 | 43 | 36 | 1 | 0.0
+16 | 20 | 153.0 | 19 | 19 | 0 | 0.0
+25 | 20 | 203.4 | 20 | 12 | 1 | 0.0
+40 | 20 | 304.4 | 13 | 4 | 1 | 0.0
+Stalls by shape: {"head-on":3,"corner":92,"glancing":0}
+seed 7 from 10 m: pinned at -3358.1, -43.0 at 50.93 m after 50.1 s by b53018 b53021 b53022
+seed 1 from 25 m: pinned at -3307.1, -27.3 at 55.87 m after 33.0 s by b53021 b53022 b53092
+seed 3 from 40 m: pinned at -2915.3, 279.2 at 68.58 m after 22.5 s by b57261 b57224 b57285
