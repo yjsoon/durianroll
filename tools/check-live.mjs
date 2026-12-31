@@ -17,7 +17,12 @@ async function walk(dir = '') {
   return paths
 }
 const files = await walk()
-const routes = ['', '?pace=free', '?trip=night-lap', '?f1=1', '?night=1', '?watch=full', '?trip=little-india']
+const trips = files.flatMap((file) => {
+  const match = file.match(/^trips\/([a-z-]+)[.]webp$/)
+  return match ? ['?trip=' + match[1]] : []
+})
+assert(trips.includes('?trip=night-lap') && trips.length >= 16, 'Missing trip cards')
+const routes = ['', '?pace=free', '?f1=1', '?night=1', '?watch=full', ...trips]
 const queue = routes.slice()
 for (const file of files) {
   if (file === 'index.html') continue
@@ -27,6 +32,8 @@ for (const file of files) {
     [
       'map/overview.bin',
       'map/sky.bin',
+      'map/life.bin',
+      'map/turns.bin',
       'map/-2_0.bin',
       'map/canopy.bin',
       'map/LAP.txt',
@@ -45,10 +52,15 @@ for (const file of files) {
   )
     queue.push(file)
 }
-assert(
-  queue.some((f) => f.startsWith('assets/load.worker-')),
-  'Map worker missing in dist',
-)
+const loader = files.find((f) => f.startsWith('assets/load.worker-'))
+assert(loader, 'Map worker missing in dist')
+const workerCode = await readFile(join('dist', loader), 'utf8')
+for (const name of ['sky', 'life', 'turns']) {
+  const packed = files.filter((f) => new RegExp('^assets/' + name + '-[a-f0-9]{16}[.]bin$').test(f))
+  assert.equal(packed.length, 1, 'Missing or duplicate pack ' + name)
+  assert(workerCode.includes('/' + packed[0]), 'Stale pack URL for ' + name)
+  assert(queue.includes(packed[0]) && queue.includes('map/' + name + '.bin'), 'Verify all formats of ' + name)
+}
 assert(files.includes('map/-2_0.bin'), 'Market tile missing in dist')
 const mime = {
   '.html': /^text\/html$/,
@@ -79,7 +91,10 @@ async function check(path) {
   const ext = extname(file)
   const type = r.headers.get('content-type')?.split(';')[0].trim().toLowerCase() || ''
   if (mime[ext]) assert.match(type, mime[ext])
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
   const policy = r.headers.get('cache-control') || ''
+  if (file === 'index.html') assert.match(policy, /\b(no-cache|max-age=0|no-store)\b/i)
   if (path.startsWith('assets/')) {
     if (hasRules) {
       assert.match(policy, /\bimmutable\b/i)
@@ -127,6 +142,14 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 4 }, worker))
+// This must be an actual 404. A fallback to index.html for a stale map
+// would make a map worker try to decompress HTML after a release.
+const absent = await fetch(new URL('/map/missing-release-probe.bin', host), {
+  redirect: 'error',
+  signal: AbortSignal.timeout(25_000),
+})
+await absent.body?.cancel()
+assert.equal(absent.status, 404, 'Missing map file must return 404')
 console.log(
   host.href,
   queue.length - errors.length,
@@ -138,7 +161,7 @@ console.log(
   (total / 1e6).toFixed(2),
   'MB decoded,',
   injected,
-  'HTML responses with Cloudflare Insights',
+  'HTML responses with Cloudflare Insights, missing map returned 404',
 )
 if (errors.length) {
   console.error(errors.slice(0, 12).join('\n'))

@@ -45,7 +45,7 @@ async function make(manualChunks: unknown, edit?: Edit) {
     root,
     configFile: false,
     logLevel: 'silent',
-    plugins: [plugin],
+    plugins: [...(config.plugins ?? []), plugin],
     build: { write: false, rollupOptions: { output: { manualChunks: manualChunks as never } } },
   })
   assert(edited, 'edited ' + edit)
@@ -67,6 +67,10 @@ async function make(manualChunks: unknown, edit?: Edit) {
       imports: item.imports,
       modules: item.moduleIds,
     })
+  }
+  for (const layer of ['sky','turns','life']) {
+    const packed = new RegExp('^assets/' + layer + '-[a-f0-9]{16}[.]bin$')
+    assert.equal(assets.filter((name) => packed.test(name)).length, 1)
   }
   return { chunks, assets: assets.sort(), html }
 }

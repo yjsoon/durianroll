@@ -3,9 +3,12 @@
  * or API key is required. Covers coalescing, corrupt responses and retry. */
 import assert from 'node:assert/strict'
 import { Worker as Thread } from 'node:worker_threads'
+import { gunzipSync } from 'node:zlib'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { load } from './src/map-loader'
+import { reviveSky } from './src/sky-wire'
+import { reviveTurns } from './src/turns-wire'
 import type { Overview, Sky, Chunk } from './src/game'
 import type { SurveyData } from './src/survey'
 import { audioFiles } from './src/ambience'
@@ -29,15 +32,51 @@ import type { ForestData } from './src/forest'
 const assets = 'dist/assets'
 const filename = readdirSync(assets).find((f) => /^load\.worker-.*\.js$/.test(f))
 assert(filename, 'Run npm run build before testing the worker')
+const packs = ['sky', 'turns', 'life'] as const
+const production = readFileSync(resolve(assets, filename), 'utf8')
+const wire = new Map<string, string>()
+for (const name of packs) {
+  const files = readdirSync(assets).filter((file) =>
+    new RegExp('^' + name + '-[0-9a-f]{16}[.]bin$').test(file),
+  )
+  assert.equal(files.length, 1, name + ' pack')
+  const url = '/assets/' + files[0]
+  assert(production.includes(url), name + ' pack must be referenced by the worker')
+  wire.set(name, url)
+}
 const counts = new Map<string, number>()
 const server = `
 const {workerData,parentPort}=require('node:worker_threads')
 const {readFile}=require('node:fs/promises')
 const {gunzipSync}=require('node:zlib')
 globalThis.self=globalThis
-globalThis.postMessage=m=>parentPort.postMessage(m)
+const urls=new Map()
+globalThis.postMessage=(m,options)=>{
+  if (urls.has(m.name)) {
+    m.urls=urls.get(m.name)
+    urls.delete(m.name)
+    if (m.rows) {
+      if (options?.transfer?.[0]!==m.rows.buffer) throw Error('Missing transfer')
+      parentPort.postMessage(m,options.transfer)
+      if (m.rows.byteLength!==0) throw Error('Retained transfer buffer for '+m.name)
+      return
+    }
+  }
+  parentPort.postMessage(m)
+}
 let transient=true
 globalThis.fetch=async(url,{signal})=>{
+  const name=url.split('/').at(-1).split(/[-.]/)[0]
+  if(workerData.packs.includes(name)){
+    if(!urls.has(name)) urls.set(name,[])
+    urls.get(name).push(url)
+  }
+  if(url.startsWith('/assets/')){
+    if(workerData.mode==='missing')return new Response(null,{status:404})
+    if(workerData.mode==='invalid')return new Response('<html>missing pack</html>')
+    if(workerData.mode==='short')return new Response(gunzipSync(await readFile('dist'+url)).subarray(0,40))
+    if(workerData.mode==='plain')return new Response(gunzipSync(await readFile('dist'+url)))
+  }
   if(url==='/map/missing.bin')return new Response(null,{status:404})
   if(url==='/map/brief.bin'){
     if(transient){transient=false;return new Response(null,{status:503})}
@@ -57,10 +96,22 @@ let current: Transport
 class Transport {
   onmessage: any
   onerror: any
-  thread = new Thread(server, { eval: true, workerData: { module: resolve(assets, filename!) } })
-  constructor() {
+  thread: Thread
+  constructor(url: URL | string) {
+    const mode = typeof url === 'string' ? url : 'gzip'
+    this.thread = new Thread(server, {
+      eval: true,
+      workerData: { module: resolve(assets, filename!), mode, packs },
+    })
     current = this
-    this.thread.on('message', (data) => this.onmessage({ data }))
+    this.thread.on('message', (data) => {
+      if (mode === 'gzip' && wire.has(data.name)) {
+        if (data.name === 'sky') assert(data.rows instanceof Int16Array)
+        if (data.name === 'turns') assert(data.rows instanceof Int32Array)
+        assert.deepEqual(data.urls, [wire.get(data.name)])
+      }
+      this.onmessage({ data })
+    })
     this.thread.on('error', (e) => {
       console.error(e)
       this.onerror(e)
@@ -99,6 +150,40 @@ try {
     load<JunctionData>('junctions'),
     load<import('./src/housing').Flat[]>('housing'),
   ])
+  const results = { sky, life, turns: await load('turns') }
+  for (const name of packs) {
+    const path = '/map/' + name + '.bin'
+    const source = readFileSync('public' + path)
+    assert(source.equals(readFileSync('dist' + path)), 'Unchanged canonical ' + name)
+    const reference = JSON.parse(gunzipSync(source).toString())
+    assert.deepEqual(results[name], reference, 'Exact decoded ' + name)
+    for (const mode of ['plain', 'missing', 'invalid', 'short']) {
+      const saved = current!
+      const probe = new Transport(mode)
+      try {
+        const reply: any = await new Promise((resolve, reject) => {
+          probe.onmessage = ({ data }: MessageEvent) => resolve(data)
+          probe.onerror = reject
+          probe.postMessage(name)
+        })
+        if (mode === 'plain') {
+          assert.deepEqual(reply.urls, [wire.get(name)])
+          const decoded =
+            name === 'sky' ? reviveSky(reply.rows) : name === 'turns' ? reviveTurns(reply.rows) : reply.data
+          assert.deepEqual(decoded, reference, 'Plain pack ' + name)
+        } else {
+          assert.deepEqual(reply.urls, [wire.get(name), path])
+          assert.deepEqual(reply.data, reference, 'Canonical fallback ' + name + ' ' + mode)
+        }
+      } finally {
+        probe.terminate()
+        current = saved
+      }
+    }
+    const bytes = statSync('dist' + wire.get(name)).size
+    assert(bytes < source.length)
+    console.log(name, source.length, 'to', bytes, 'gzip bytes, exact match and fallback verified')
+  }
   const roofline = await load<import('./src/roof-data').RoofRecord[]>('roofline')
   assert(roofline.length > 15000 && roofline.every(([i]) => sky.sky[i]))
   const beaches = await load<import('./src/beaches').BeachData>('beaches')
@@ -241,5 +326,5 @@ try {
     'buildings. Plain and compressed responses, duplicate requests, 404, 503, corrupt data and asset inventory passed.',
   )
 } finally {
-  current!.terminate()
+  current?.terminate()
 }

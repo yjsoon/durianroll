@@ -1,3 +1,6 @@
+import { reviveTurns } from './turns-wire'
+import { reviveSky } from './sky-wire'
+
 // Multiple consumers (e.g. a jump and a background load) share the same
 // response. A permanent failure must release every waiter and the menu.
 type Job = {
@@ -10,7 +13,7 @@ const pending = new Map<string, Job>()
 let worker: Worker | undefined
 function start() {
   const service = new Worker(new URL('./load.worker.ts', import.meta.url), { type: 'module' })
-  service.onmessage = ({ data: { name, data, error, retry } }) => {
+  service.onmessage = ({ data: { name, data, rows, error, retry } }) => {
     const job = pending.get(name)
     if (!job) return
     if (error && retry !== false && job.attempts < 2) {
@@ -24,7 +27,11 @@ function start() {
     }
     pending.delete(name)
     if (error) job.reject(new Error('Failed to load ' + name + ' (' + error + ')'))
-    else job.resolve(data)
+    else if (rows) {
+      // Keep one transferable buffer on the worker boundary, with ordinary
+      // writable arrays in gameplay and no lookup cost on subsequent frames.
+      job.resolve(name === 'sky' ? reviveSky(rows) : reviveTurns(rows))
+    } else job.resolve(data)
   }
   service.onerror = service.onmessageerror = () => {
     if (service !== worker) return

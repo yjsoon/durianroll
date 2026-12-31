@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite'
+import { packedMap } from './tools/pack-map'
 import { apart } from './tools/swarm/travel-cache/chunks'
 
 // Keep Three's rendering code cacheable when new streets, pickups or UI
 // ship. Vite adds the module preload links to the site entry point.
 export default defineConfig({
+  plugins: [packedMap()],
   build: {
     rollupOptions: {
       output: {

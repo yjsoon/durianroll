@@ -170,6 +170,31 @@ Run `npm run test-pile` to check this without a GPU. It compares transformed ver
 
 The moving shell keeps the resting seat of each piece separate from its landing arc and ground compression. Save this seat. Otherwise a series of saves on a downhill run slowly flattens the pile. A slim piece shows its broad side where possible. `src/haul.ts` clones the pose and child geometry references for the turntable, settles partly landed pieces and releases the floor constraint. The clone never reparents a live mesh. The depth mask in `src/collection.ts` gives `src/postcard.ts` a transparent portrait, including wheel spokes and the holes between landmarks. Only the button press produces the full 1440 × 1080 card. Export runs locally with no upload, screen readback or second WebGL context.
 
+## Opening the game
+
+The HTML contains the first view of Marina Bay. The buildings, bumboat, Flyer and Supertrees use one inline SVG. The night race and saved night preference change its colours before the game module runs. The main loading screen moves that same node into the trip panel. If the module fails or takes longer than 15 seconds, the page offers a manual retry at the same URL. It never starts a second roll or clears browser storage. After launch, the app owns recovery for missing map files, trip modules and WebGL interruptions.
+
+The market loads the overview, building index and traffic network first. After that, `startStreets` asks the worker for the arrival tile or the two home tiles and their local detail. The responses can arrive while the main thread builds the scene. Each saved promise is consumed once, including early failures. `IslandMap` then owns normal tile eviction and retries. A saved roll waits for the destination and canopy together before checking the doorway. Standalone trips like Night Lap skip the island loader.
+
+### Download sizes
+
+The Vite plugin in [pack-map.ts](../tools/pack-map.ts) generates three fingerprinted files at build time. These are the gzip sizes in bytes for the current map. They exclude the app, other tiles, fonts and sound.
+
+| Data | Canonical JSON | Packed | Saved |
+| --- | ---: | ---: | ---: |
+| Building footprints, heights and styles | 1,473,250 | 787,659 | 46.5% |
+| Roads, stops and traffic | 1,544,235 | 958,577 | 37.9% |
+| Bus routes and turns | 1,295,383 | 506,952 | 60.9% |
+| **Total** | **4,312,868** | **2,253,188** | **47.8%** |
+
+- The [skyline](../src/sky-wire.ts) uses signed position deltas and exact residuals for the rotated footprint bounds. Heights are measured in decimetres.
+- The [road network](../src/life-wire.ts) reuses names and reversed lines on the wire. Each road gets an independent array when decoded.
+- [Bus turns](../src/turns-wire.ts) encode consecutive edge IDs in runs. Stop codes keep their leading zeroes and services keep their letter suffixes.
+
+The worker passes the building rows and bus routes across the thread boundary in transferable buffers. The main thread restores the ordinary writable arrays once. The road network is decoded and validated in the worker. Any mismatch against the canonical data stops the build. Development, older clients and fallback requests can still use the original gzip JSON files under [public/map](../public/map). These are the sources to inspect or update. The names of the packed files depend on their bytes.
+
+Use `npm run build` followed by `npm run test-worker` to compare both paths for every field, check the transfer and test missing, invalid, truncated and already decompressed responses. Run `node --expose-gc --import tsx tools/bench-map.ts 5` for five trials per file and format. Add `sky`, `life` or `turns` to measure just one layer. The benchmark uses fresh Node workers with the gzip bytes already in memory. It reports median milliseconds, including separate CPU figures for the worker and main thread. Use browser measurements for network latency and frame rate.
+
 ## Map layers and performance
 
 - `src/road-directory.ts` indexes the named street segments on the first street pick. Map taps use the visible road width and distinguish a surface street from a tunnel below. Enable Roads at zoom 1.9 or higher, or zoom beyond 9 in the general view. `src/atlas-view.ts` requests distant footprints after 115 ms, with up to four requests in flight and ten cached preview chunks. Preview tiles cannot add pickups, alter traffic or evict the player's live chunks.

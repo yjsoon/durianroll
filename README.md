@@ -260,6 +260,8 @@ These images come from local renders of the game. The replay overlay is compact.
 
 [Independent tasks and branch instructions](docs/parallel-tasks.md) cover new art, transit data and route testing.
 
+[Opening the game](docs/architecture.md#opening-the-game) explains how the worker loads the city, how the three largest map downloads are packed and how to benchmark them.
+
 Run `npm run test-pile` to check attachment transforms, the packed GPU data, recycling and transparent material fallback.
 
 The game uses TypeScript, Vite and Three.js. See [how the simulation and renderer fit together](docs/architecture.md) before changing collision, map data or the collection. Run `npm test` and `npm run build` before sharing changes.
