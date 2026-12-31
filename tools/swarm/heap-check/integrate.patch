@@ -1,0 +1,14 @@
+diff --git a/src/hud.ts b/src/hud.ts
+index 0196663..5d9ea27 100644
+--- a/src/hud.ts
++++ b/src/hud.ts
+@@ -350,6 +350,9 @@ export class Hud {
+       if (list.children[i] !== card) list.insertBefore(card, list.children[i] ?? null)
+     })
+     for (const child of existing.values()) child.remove()
++    // Each card's click handler keeps this scope. Left in the map, the
++    // cards just removed would stay reachable through the newest card.
++    existing.clear()
+   }
+   displayComparison() {
+     const g = this.g,
