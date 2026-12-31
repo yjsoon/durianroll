@@ -147,8 +147,10 @@ export async function launchRiver() {
     boost = false,
     last = performance.now()
   const stick = el('stick'),
-    thumb = stick.firstElementChild as HTMLElement
+    thumb = stick.firstElementChild as HTMLElement,
+    stickPointers = new Map<number, PointerEvent>()
   function reset() {
+    stickPointers.clear()
     pointer = look = press = -1
     side = forward = 0
     boost = false
@@ -233,7 +235,6 @@ export async function launchRiver() {
   addEventListener('keyup', (e) => keys.delete(e.code))
   addEventListener('pointerdown', audio)
   const move = (e: PointerEvent) => {
-    if (e.pointerId !== pointer) return
     const rect = stick.getBoundingClientRect(),
       dx = e.clientX - rect.left - rect.width / 2,
       dy = e.clientY - rect.top - rect.height / 2
@@ -243,12 +244,27 @@ export async function launchRiver() {
     thumb.style.transform = `translate(${34 * side}px,${-34 * forward}px)`
   }
   stick.onpointerdown = (e) => {
-    pointer = e.pointerId
-    stick.setPointerCapture(pointer)
-    move(e)
+    stick.setPointerCapture(e.pointerId)
+    stickPointers.set(e.pointerId, e)
+    if (pointer === -1) {
+      pointer = e.pointerId
+      move(e)
+    }
   }
-  stick.onpointermove = move
-  stick.onlostpointercapture = () => {
+  stick.onpointermove = (e) => {
+    if (!stickPointers.has(e.pointerId)) return
+    stickPointers.set(e.pointerId, e)
+    if (e.pointerId === pointer) move(e)
+  }
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = (e) => {
+    if (!stickPointers.delete(e.pointerId) || e.pointerId !== pointer) return
+    // Map order keeps the earliest remaining contact in control.
+    const next = stickPointers.values().next().value
+    if (next) {
+      pointer = next.pointerId
+      move(next)
+      return
+    }
     pointer = -1
     side = forward = 0
     thumb.style.transform = ''

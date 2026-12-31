@@ -5,6 +5,7 @@ import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
 import { saves } from '../../saves'
+import { releaseBuffers } from '../phone-mile'
 import { Ferry, period } from './trip'
 import { Crossing } from './view'
 import './southern-ferry.css'
@@ -321,6 +322,7 @@ export async function launchFerry() {
     e.preventDefault()
     lost = true
     pause()
+    if (renderer instanceof WebGLRenderer) releaseBuffers(renderer, view.scene)
   })
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false

@@ -464,6 +464,7 @@ function checkShell() {
   assert(tour.closest > 0.87 && tour.away < -0.81, 'face must travel over the top and away from the camera')
   assert(tour.upright > 0.91 && tour.under < -0.87, 'stem should pass underneath the durian')
 }
+let paintingPause = false
 const paint = LiteRenderer.prototype.render
 LiteRenderer.prototype.render = function (...args) {
   if (watchShell && frames < 128 && this.backdrop === undefined) {
@@ -482,7 +483,7 @@ LiteRenderer.prototype.render = function (...args) {
     tour.upright = Math.max(tour.upright, top.y)
     tour.under = Math.min(tour.under, top.y)
   }
-  if (mode === 'haul' && this.backdrop !== undefined) paint.apply(this, args)
+  if (paintingPause || (mode === 'haul' && this.backdrop !== undefined)) paint.apply(this, args)
   frames++
 }
 let game: Game
@@ -725,6 +726,17 @@ if (custom || specials[mode]) {
   pause.click()
   assert(dialog.open)
   const paused = status()
+  if (mode === 'kallang-wave') {
+    const c = backings.get(canvas)
+    // Resizing the backing clears it even when simulation is suspended.
+    c.getContext('2d').clearRect(0, 0, c.width, c.height)
+    paintingPause = true
+    window.dispatchEvent(new window.Event('resize'))
+    paintingPause = false
+    const restored = backings.get(canvas)
+    const data = restored.getContext('2d').getImageData(restored.width >> 1, restored.height >> 1, 1, 1).data
+    assert(data[3], 'blank stadium after rotating a paused phone')
+  }
   await step(5, 100)
   assert.equal(status(), paused, 'simulation changed during pause')
   const resume = () => (custom ? panel.querySelector(custom.resume).click() : action('Resume'))
@@ -762,6 +774,19 @@ if (riverMode) {
   })
   $('rr-pause').dispatchEvent(space)
   assert.equal(space.defaultPrevented, false)
+  const stick = $('rr-stick')
+  stick.getBoundingClientRect = () => ({ left: 10, top: 10, width: 100, height: 100 })
+  const finger = (pointerId: number, clientX: number) => ({ pointerId, pointerType: 'touch', clientY: 60, clientX })
+  const offset = () => stick.firstElementChild.style.transform
+  stick.onpointerdown(finger(1, 94))
+  stick.onpointerdown(finger(2, 60))
+  stick.onpointermove(finger(2, 26))
+  assert.equal(offset(), 'translate(34px,0px)')
+  stick.onpointerup(finger(1, 94))
+  stick.onlostpointercapture(finger(1, 94))
+  assert.equal(offset(), 'translate(-34px,0px)')
+  stick.onpointercancel(finger(2, 26))
+  assert.equal(offset(), '')
   const start = $('rr-score').textContent
   key('keydown', 'KeyW')
   key('keydown', 'ShiftLeft')

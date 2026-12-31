@@ -3,7 +3,7 @@ import * as T from 'three'
 // Three r180 replaces its GL caches on restore. Release the old cache
 // listeners while the lost context still owns them. Disposal does not
 // discard the CPU arrays, image sources or the objects on the fruit.
-export function releaseBuffers(renderer: T.WebGLRenderer, scene: T.Scene, shell: T.Object3D) {
+export function releaseBuffers(renderer: T.WebGLRenderer, scene: T.Scene, shell?: T.Object3D) {
   const buffers = new Set<T.BufferGeometry | T.Texture | T.Material | T.WebGLRenderTarget>()
   function visit(obj: T.Object3D) {
     if (obj instanceof T.DirectionalLight && obj.shadow.map) buffers.add(obj.shadow.map)
@@ -21,7 +21,7 @@ export function releaseBuffers(renderer: T.WebGLRenderer, scene: T.Scene, shell:
   }
   scene.traverse(visit)
   // Jewel and Orchard borrow the shell in their own scenes.
-  if (shell.parent instanceof T.Scene && shell.parent !== scene) shell.parent.traverse(visit)
+  if (shell?.parent instanceof T.Scene && shell.parent !== scene) shell.parent.traverse(visit)
   for (const buffer of buffers) buffer.dispose()
 }
 
