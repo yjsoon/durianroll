@@ -15,6 +15,8 @@ export class AfterDark {
   readonly sky = nightSky()
   readonly street = new LampGlow()
   readonly bay: BayLights
+  private weekend?: import('./weekend').RaceWeekend
+  private requested = false
   private active = false
   private cloud: T.MeshBasicMaterial
   private indoor = -1
@@ -61,6 +63,7 @@ export class AfterDark {
       if (v.wake) v.wake.surface.mesh.material.color.setHex(this.active ? 0x538fca : 0xffffff)
       v.setFruitLighting(this.active)
       if (!this.active) {
+        this.weekend?.hide()
         sunlight.color.setHex(0xfff1d2)
         sunlight.intensity = 2
         fill.color.setHex(0xfffaff)
@@ -90,6 +93,24 @@ export class AfterDark {
     this.street.root.visible = !g.sea && !g.indoors && !g.cableRide
     if (this.street.root.visible) this.street.update(map, camera, g.visual)
     this.bay.root.visible = !g.won && !g.cableRide && !g.indoors && !g.sea
+    if (this.weekend) this.weekend.update(g, map, camera)
+    else if (
+      this.bay.root.visible &&
+      !this.requested &&
+      g.visual <= 36 &&
+      Math.abs(g.x - 930) <= 240 &&
+      Math.abs(g.z + 730) <= 334
+    ) {
+      // Defer the course data until a night visitor approaches the pits.
+      this.requested = true
+      void import('./weekend')
+        .then(({ RaceWeekend }) => {
+          this.weekend = new RaceWeekend(scene)
+        })
+        .catch(() => {
+          /* Scenery is optional if the connection drops. */
+        })
+    }
     if (this.bay.root.visible) {
       this.bay.update(camera, g.streetTime, this.hidden, g.steady)
       map.strait.wind.harbour.value.set(
