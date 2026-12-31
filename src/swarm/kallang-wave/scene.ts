@@ -13,6 +13,7 @@ export class Arena {
   readonly scene = new T.Scene()
   private sight = new Sightline()
   private stands = new T.Group()
+  private canopy = new T.Group()
   private wave = bowl(this.stands)
   private lamps = new T.Mesh(new Art()
     .box(0xffdc25, 0, 2.57, -52.5, 7.8, 0.22, 0.2)
@@ -36,7 +37,7 @@ export class Arena {
     this.scene.add(v.sky, v.sunlight, new T.HemisphereLight(0xfffaff, 0xc3d6ff, 1.92),
       v.shell, v.shadow, v.match.root, v.sparks.mesh, v.ride.burst, this.focus, this.lamps)
     // Cut away obstructions between camera and fruit, never the floor under its shadow.
-    this.scene.add(ground(this.stands), this.stands, roof(), skyline())
+    this.scene.add(ground(this.stands, this.canopy), this.stands, roof(), skyline())
     this.snacks = [trip.goal, ...trip.snacks].map(item => {
       const mesh = new T.Mesh(model(item.k), mat)
       mesh.position.set(item.x, 0.03, item.z)
@@ -90,6 +91,9 @@ export class Arena {
     positionCargo(v.stickers, d, false, g)
     v.support.place(v.grounding, v.stickers, d, dt, false)
     v.pile?.update()
+    // The high lap camera can look straight through the tunnel roof at
+    // the finish. Open the canopy before it obscures the lane and cargo.
+    this.canopy.visible = z < 48 || cam.position.y < 6.6
     this.sight.update(cam, shell.position, d)
     v.renderer.render(this.scene, cam)
   }

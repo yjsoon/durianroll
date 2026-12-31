@@ -147,6 +147,9 @@ export class Ferry {
   get pieces() {
     return this.food.filter((o) => this.g.taken.has(o.id)).length
   }
+  get needsBasket() {
+    return !this.g.taken.has(this.food[0].id)
+  }
   get tide() {
     return this.g.streetTime % 40
   }
@@ -230,7 +233,13 @@ export class Ferry {
       this.cue(this.food.includes(o) ? 'stamp' : 'pop')
     }
     if (this.aboard && b.dock >= 0) {
-      if (b.dock === 1 && this.onboardFrom === 0) this.sailed = true
+      if (b.dock === 1 && this.onboardFrom === 0) {
+        this.sailed = true
+        // Players can free-steer around the basket. Offer a spare on the
+        // landing, using the same pickup and points, never a free award.
+        if (this.needsBasket) Object.assign(this.food[0], { x: 0, z: 15 })
+        this.route = Math.max(this.route, 1)
+      }
       if (b.dock === 0 && this.onboardFrom === 1 && this.stamped >= 0) this.homeward = true
       this.onboardFrom = b.dock
     }
@@ -271,10 +280,11 @@ export class Ferry {
     if (this.homeward) return home
     if ((this.aboard && b.dock < 0) || this.chasing) return [b.x, b.z]
     if (!this.sailed) {
-      if (!g.taken.has(this.food[0].id)) return basket
+      if (this.needsBasket) return basket
       if (b.dock !== 0 && this.available(this.cat)) return [this.cat.x, this.cat.z]
       return b.dock === 0 ? city : waiting
     }
+    if (this.needsBasket) return [this.food[0].x, this.food[0].z]
     if (this.stamped >= 0) {
       if (g.streetTime - this.stamped < 3) return picnic
       if (this.back >= walk.length - 1) return b.dock === 1 ? island : [0, 12]

@@ -27,15 +27,16 @@ export function launch() {
   g.steady = steady === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : steady === 'on'
   canvas.id = 'view'
   canvas.tabIndex = -1
+  canvas.setAttribute('aria-label', 'Bird Paradise low trail and canopy walk')
   document.body.prepend(canvas)
   const root = document.getElementById('root')!
   const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
   root.innerHTML = `<main id="mandai">
-    <button class="log" aria-label="Bird log and trail map"><strong>Bird Paradise</strong><span></span>
+    <button class="log" aria-haspopup="dialog" aria-label="Bird log and trail map"><strong>Bird Paradise</strong><span></span>
       <div>${birds.map((b) => `<svg viewBox="0 0 40 24" aria-label="${b.name}" style="color:#${b.colour.toString(16)}"><path d="M6 19Q9 1 36 2L29 9H23L27 12Q20 20 6 19Z"/><path d="M2 22L22 11" stroke="#163649" stroke-width="2"/></svg>`).join('')}</div>
     </button>
     <div class="tools"><button class="sound" aria-label="Sound"></button><button class="pause" aria-label="Pause">${icon('pause')}</button></div>
-    <button class="aim"><i>↑</i><div><strong></strong><span></span></div></button>
+    <button class="aim" aria-keyshortcuts="R"><i aria-hidden="true">↑</i><div><strong></strong><span></span></div></button>
     <button class="turn" aria-label="Turn around">${icon('replay')}</button><div class="thumb" hidden><i></i></div>
     <dialog aria-label="Feathers over Mandai"><h2>Feathers over Mandai</h2><p class="summary"></p>
       <div class="row"><button class="resume">Resume</button><button class="exit">Back to my roll</button></div>
@@ -47,7 +48,7 @@ export function launch() {
         <div><p>Keep each bird in view up close for a stamp. Missed one? Wait by its branch.</p>
         ${birds.map((b) => `<div class="species">${b.name}</div>`).join('')}<p>Teal: low loop<br>Gold: canopy and gust</p></div></div>
       <p>After the stamp, climb from the falls. Ride the pink gust back and steer through the hoop.</p>
-      <p>${touch ? 'Drag left half to roll, farther to boost. Drag right half to look. Tap the arrow to face a perch.' : 'WASD / arrows to roll · Shift to boost · Q/E or drag to look · R to face a perch · T to turn · Esc to pause'}</p>
+      <p>${touch ? 'Drag left half to roll, farther to boost. Drag right half to look. Tap the arrow to face the next turn or perch.' : 'WASD / arrows to roll · Shift to boost · Q/E or drag to look · R to face the next turn or perch · T to turn · Esc to pause'}</p>
       <div class="row"><button class="steady"></button><button class="restart">Restart</button></div>
       <a href="/swarm/mandai-wings/SOURCES.txt" target="_blank" rel="noopener">Illustrated route · Sources and credits</a>
     </dialog></main>`
@@ -174,6 +175,7 @@ export function launch() {
   })
   addEventListener('keyup', (e) => keys.delete(e.code || e.key))
   canvas.onpointerdown = (e) => {
+    if (menu.open) return
     enable()
     canvas.setPointerCapture(e.pointerId)
     if (e.pointerType !== 'mouse' && e.clientX < innerWidth / 2) {
@@ -234,17 +236,23 @@ export function launch() {
       marks[i].classList.toggle('seen', g.seen.has(i))
     })
     const summary = `${stamped ? '✓ ' : ''}${g.seen.size}/3 birds · ${g.count} fruit`
-    if (tally.textContent !== summary) tally.textContent = summary
+    if (tally.textContent !== summary) {
+      tally.textContent = summary
+      button('log').setAttribute('aria-label', 'Bird log and trail map, ' + summary)
+    }
     const bird = birds[next]
-    let target: { x: number; z: number } = bird ?? { x: 6, z: g.upper ? -14 : -23 }
+    const face = touch ? 'Tap' : 'R'
+    const sight = g.sightline(next)
+    let target: { x: number; z: number } = sight
     let heading = bird ? `${bird.name} · ${Math.round(distance)} m` : 'Mandai stamped!'
-    let hint = bird ? `${bird.cue} · ${touch ? 'tap' : 'R'} to face perch` : 'From the falls, ride pink back'
+    let hint = sight.cue
     if (g.reverseWon) {
       heading = 'Reverse glide complete'
       hint = 'Keep exploring'
     } else if (!g.moving) hint = touch ? 'Drag up on the left to roll' : '↑ Roll · keep birds in view'
-    else if (bird && g.z > 3 && !g.upper) hint = '↑ Low loop  ·  → Canopy'
-    else if (bird && g.upper && g.z > -8) hint = 'Aim for the gold gust'
+    else if (bird && g.focus[next] > 0) hint = 'Hold the bird in view…'
+    else if (bird && sight.perch) hint = `Stop · ${face} to face the perch`
+    else if (bird && !hint) hint = `${bird.cue} · ${face} to line up`
     if (g.streetTime < g.until) heading = g.notice
     if (g.streetTime < g.missedUntil) {
       heading = 'Missed the gust'

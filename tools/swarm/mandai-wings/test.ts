@@ -74,11 +74,13 @@ for (const hz of [20, 30, 60]) {
   assert.equal(g.roof, 0)
   assert(g.fruit.filter((t) => t.lift === height).every((t) => !g.taken.has(t.id)))
   low.to(0, -8)
+  assert(g.sightline(1).perch, 'look towards the perch at the low observation point')
   low.watch(1)
   assert(!g.stamped)
   low.to(0, -19)
   low.watch(2)
   assert(g.stamped)
+  assert(g.sightline(-1).z < -22, 'pass the divider before turning onto the high path')
   assert.deepEqual([...g.seen], [0, 1, 2])
   low.proof('falls')
   low.to(-5.5, -19)
@@ -99,6 +101,7 @@ for (const hz of [20, 30, 60]) {
   high.proof('spur')
   assert.equal(h.roof, height)
   assert(h.fruit.some((t) => t.lift === height && h.taken.has(t.id)))
+  assert(h.sightline(1).perch, 'view the hornbill from the bridge')
   high.watch(1)
   high.to(6, -6)
   high.to(7.2, -6)
@@ -145,6 +148,7 @@ const fixture = roll(30, true),
   { g, view } = fixture
 g.x = -4.9
 g.z = -2
+assert(g.sightline(0).x < -4 && g.sightline(0).z > 2, 'go around the blind')
 g.yaw = Math.atan2(birds[0].x - g.x, g.z - birds[0].z)
 view.update(0)
 assert(!view.visible(0))

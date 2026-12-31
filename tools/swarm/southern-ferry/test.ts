@@ -57,6 +57,27 @@ for (const hz of [20, 30, 60]) {
   roll(36)
   assert(r.returned && r.homeward && g.z < -235 && !g.won && !g.countdown)
 
+  // Free steer around the basket, up the ramp and onto the ferry.
+  // Re-enable the guide after sailing and finish via the spare on the jetty.
+  const bypass = new Ferry(rings)
+  bypass.guide = false
+  for (const [x, z] of [[61, -240], [61, -233], [65, -232], [65, -220]]) {
+    for (let i = 0; i < hz * 2; i++) {
+      const dx = bypass.g.x - x, dz = z - bypass.g.z, length = Math.hypot(dx, dz)
+      if (length < 0.6) break
+      const scale = Math.max(1.7, length)
+      bypass.step(1 / hz, dx / scale, dz / scale, true)
+    }
+  }
+  assert(bypass.aboard && bypass.needsBasket)
+  while (bypass.g.streetTime < 12) bypass.step(1 / hz)
+  bypass.guide = true
+  while (bypass.g.streetTime < 33) bypass.step(1 / hz, 0, 1, true)
+  assert(bypass.sailed && bypass.needsBasket)
+  assert.deepEqual(bypass.target, [0, 15])
+  while (bypass.g.streetTime < 68) bypass.step(1 / hz, 0, 1, true)
+  assert(!bypass.needsBasket && bypass.stamped > 0 && bypass.pieces === 3)
+
   const late = new Ferry(rings),
     missed = new Ferry(rings),
     dry = new Ferry(rings),

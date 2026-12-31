@@ -356,7 +356,12 @@ if (tripMode)
       },
     },
   })
-const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+const touchTrip = ['mandai-wings', 'southern-ferry', 'kallang-wave'].includes(mode)
+const matchMedia = (query = '') => ({
+  matches: touchTrip && /pointer:\s*coarse/.test(query),
+  addEventListener() {},
+  removeEventListener() {},
+})
 Object.assign(window, { matchMedia, localStorage: storage, sessionStorage: storage, location })
 Object.assign(document, { fonts: { ready: Promise.resolve() } })
 Object.assign(window.HTMLElement.prototype, {
@@ -591,15 +596,58 @@ if (custom || specials[mode]) {
   const status = () => panel.textContent
   const before = status()
   if (mode === 'junction-rally') panel.querySelector('.drive').click()
-  key('keydown', 'KeyW')
-  key('keydown', 'ShiftLeft')
-  await step(production ? 8 : 52, 1000 / 30)
-  key('keyup', 'KeyW')
-  key('keyup', 'ShiftLeft')
+  if (touchTrip) {
+    const ferry = mode === 'southern-ferry'
+    const stick = ferry ? $('sf-stick') : canvas
+    const touch = { pointerId: 8, pointerType: 'touch', clientX: 70, clientY: 625 }
+    if (ferry) {
+      assert(panel.classList.contains('phone'))
+      stick.getBoundingClientRect = () => ({ left: 13, top: 568, width: 114, height: 114 })
+      $('sf-boost').onpointerdown({ ...touch, pointerId: 9 })
+    }
+    stick.onpointerdown(touch)
+    stick.onpointermove({ ...touch, clientY: 539 })
+    await step(production ? 8 : 52, 1000 / 30)
+    stick.onpointercancel(touch)
+    if (ferry) {
+      $('sf-boost').onpointerup({ ...touch, pointerId: 9 })
+      assert.equal(stick.firstElementChild.style.transform, '')
+    } else assert(panel.querySelector('.thumb, .stick').hidden)
+  } else {
+    key('keydown', 'KeyW')
+    key('keydown', 'ShiftLeft')
+    await step(production ? 8 : 52, 1000 / 30)
+    key('keyup', 'KeyW')
+    key('keyup', 'ShiftLeft')
+  }
   if (!production) {
     assert(game?.outing && !game.countdown && !game.trial, 'clock or trial leaked into ' + mode)
     assert(!game.won)
-    if (mode === 'southern-ferry') {
+    if (mode === 'mandai-wings') {
+      const log = panel.querySelector('.log')
+      const aim = panel.querySelector('.aim')
+      assert.match(log.textContent, /1\/3 birds/)
+      log.click()
+      assert(dialog.open && dialog.querySelector('.here').getAttribute('cy'))
+      assert.equal(dialog.querySelectorAll('.species.seen').length, 1)
+      panel.querySelector('.resume').click()
+      for (const [count, stop] of [[2, -8], [3, -19]]) {
+        // Use the actual wayfinding button to follow the low loop, then
+        // face the branch and wait through a flight if necessary.
+        aim.click()
+        key('keydown', 'KeyW')
+        for (let i = 0; i < 100 && game.z > stop + 0.4; i++) await step(1, 100)
+        key('keyup', 'KeyW')
+        await step(5, 100)
+        assert(Math.abs(game.z - stop) < 1.5, 'missed the lookout')
+        key('keydown', 'KeyR')
+        key('keyup', 'KeyR')
+        for (let i = 0; i < 120 && !log.textContent.includes(count + '/3'); i++) await step(1, 100)
+        assert(log.textContent.includes(count + '/3'), 'missing bird ' + count)
+      }
+      assert.equal(data.get('sgTrip/mandai-wings'), '1')
+      assert.match(aim.textContent, /falls/)
+    } else if (mode === 'southern-ferry') {
       assert.match(status(), /1\/3/)
       assert(game.book.has('Picnic basket'))
       key('keydown', 'KeyW')

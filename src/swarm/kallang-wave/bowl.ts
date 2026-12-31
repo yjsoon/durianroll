@@ -137,7 +137,7 @@ export function skyline() {
   return a.mesh(false)
 }
 
-export function ground(root: T.Group) {
+export function ground(root: T.Group, canopy: T.Group) {
   const b = new Art(), walls = new Art()
   b.ground(0x3f9d70, 0, -0.04, 0, 154, 154)
   court(b, 0, 0, Math.PI / 2, 105, 68, 3, 0)
@@ -176,11 +176,14 @@ export function ground(root: T.Group) {
       walls.box(white, s * 4.8, 1.3, 77 + 2.8 * j, 0.2, 0.88, 0.22, 0, 0, 0.56)
     }
   }
-  walls.box(0x39617a, 0, 7.2, 83, 11, 0.4, 15)
-  for (let z = 77; z <= 90; z += 3) walls.box(white, 0, 6.94, z, 7, 0.14, 0.34)
-  walls.box(ink, 0, 5.9, 77, 10, 2, 0.5)
-  label(root, 'NATIONAL STADIUM', 0, 5.9, 77.3, 9.7, 1.6, '#163649', '#ffdd56')
-  label(root, 'CC6  •  STADIUM', 0, 5.9, 76.7, 9.7, 1.6, '#163649', '#ffdd56', Math.PI)
+  const cover = new Art()
+  cover.box(0x39617a, 0, 7.2, 83, 11, 0.4, 15)
+  for (let z = 77; z <= 90; z += 3) cover.box(white, 0, 6.94, z, 7, 0.14, 0.34)
+  cover.box(ink, 0, 5.9, 77, 10, 2, 0.5)
+  label(canopy, 'NATIONAL STADIUM', 0, 5.9, 77.3, 9.7, 1.6, '#163649', '#ffdd56')
+  label(canopy, 'CC6  •  STADIUM', 0, 5.9, 76.7, 9.7, 1.6, '#163649', '#ffdd56', Math.PI)
+  canopy.add(cover.mesh(false))
+  root.add(canopy)
   label(root, 'KALLANG', 14, 1, -73.9, 11, 1.55, '#163649', '#fff4d7', -0.186)
   root.add(walls.mesh(false))
   return b.mesh(false)

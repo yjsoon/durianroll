@@ -15,6 +15,8 @@ export async function launch() {
   const t = new Stadium(), g = t.game
   const v = new View(g, new URLSearchParams(location.search).has('lite') ? new LiteRenderer() : undefined)
   const arena = new Arena(t, v), canvas = v.renderer.domElement
+  const touch = matchMedia('(pointer: coarse)').matches
+  canvas.setAttribute('aria-label', 'Kallang Wave stadium and running track')
   const initial = saves.getItem('sgSteady')
   g.steady = initial === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : initial === 'on'
   const root = document.getElementById('root')!
@@ -123,7 +125,7 @@ export async function launch() {
       if (!e.repeat) freeze(!t.paused)
       return
     }
-    if (t.paused || e.target instanceof HTMLButtonElement) return
+    if (t.paused || (e.target instanceof HTMLButtonElement && e.code === 'Space')) return
     enable()
     if (e.code === 'KeyT' && !e.repeat) turn.start()
     if (e.code === 'KeyR') { turn.cancel(); v.centreCamera() }
@@ -161,7 +163,7 @@ export async function launch() {
       lx = e.clientX; ly = e.clientY
     }
   }
-  canvas.onlostpointercapture = e => {
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = (e: PointerEvent) => {
     if (e.pointerId === move) { move = -1; dx = dy = 0; stick.hidden = true }
     if (e.pointerId === look) look = -1
   }
@@ -191,7 +193,7 @@ export async function launch() {
       const score = t.hits && !t.lit ? `${t.remaining.toFixed(1)} s` : t.caught ? 'Ball ✓' : `${Math.round(g.d * 100)} cm`
       const detail = `${score}  ·  Lap ${lap}%`
       if (stats.textContent !== detail) stats.textContent = detail
-      const hint = t.hint
+      const hint = touch && !g.moving ? 'Drag up on the left to boost' : t.hint
       if (tip.textContent !== hint) tip.textContent = hint
       banks.forEach((el, i) => el.classList.toggle('on', i < t.hits))
     }

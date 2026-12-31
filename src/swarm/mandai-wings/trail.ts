@@ -98,6 +98,36 @@ export class Trail extends Game {
     for (let x = 0; x <= 3; x++) add(x, -6, height)
   }
 
+  // Aim for a clear observation spot before turning to the branch.
+  // Walking straight at a perch can strand players against the reed bed,
+  // under the deck, or too close to see past their own cargo.
+  sightline(next: number) {
+    const { x, z, upper } = this
+    const go = (x: number, z: number, cue = '', perch = false) => ({ x, z, cue, perch })
+    if (x < -3 && z > -16.5 && z < 3.5)
+      return go(-5.5, next === 0 ? 5.6 : -19, 'Go around the reeds')
+    if (upper && x < 4.3) {
+      if (next === 1 && x < 1.4) return go(birds[1].x, birds[1].z, '', true)
+      return go(6, -6, 'Rejoin the high path')
+    }
+    if (next < 0) {
+      if (x < 4.5 && z > -22.9) return go(0, -23.6, 'Head to the falls')
+      if (x < 4.5) return go(6, -23.6, 'Turn onto the high path')
+      if (z > -14) return go(6, -16, 'Go past pink, then turn')
+      return go(6, -14, 'Centre on the pink gust')
+    }
+    if (upper && next === 1 && z > -7.2) {
+      if (Math.abs(z + 6) > 0.5) return go(6, -6, 'Turn at the bridge')
+      return go(0, -6, 'Look from the bridge')
+    }
+    if (upper) return go(6, -23.6, z > -8 ? 'Aim for the gold gust' : 'Down to the falls')
+    if (x > 2 && z < -22) return go(0, -23.6, 'Cross below the falls')
+    if (x > 2 && z >= 4) return go(0, 5.6, 'Join the low loop')
+    const stop = [5.6, -8, -19][next], bird = birds[next]
+    if (Math.hypot(x, z - stop) < 1.6) return go(bird.x, bird.z, '', true)
+    return go(0, stop)
+  }
+
   observe(i: number, visible: boolean, dt: number) {
     if (this.seen.has(i)) return
     this.focus[i] = visible ? this.focus[i] + Math.min(dt, 0.1) : 0

@@ -33,6 +33,7 @@ export async function launchFerry() {
     canvas = renderer.domElement
   canvas.id = 'view'
   canvas.tabIndex = -1
+  canvas.setAttribute('aria-label', 'Ferry to St John’s Island and Lazarus Bay')
   document.body.prepend(canvas)
   const root = document.getElementById('root')!
   root.innerHTML = `<main id="ferry" class="${touch ? 'phone' : ''}">
@@ -62,8 +63,12 @@ export async function launchFerry() {
     audio: AudioContext | undefined
   function listen() {
     if (!sound || !window.AudioContext || r.paused) return
-    audio ??= new AudioContext()
-    if (audio.state === 'suspended') void audio.resume().catch(() => {})
+    try {
+      audio ??= new AudioContext()
+      if (audio.state === 'suspended') void audio.resume().catch(() => {})
+    } catch {
+      /* The guide works without audio. */
+    }
   }
   r.cue = (cue) => {
     if (!sound || !audio) return
@@ -109,7 +114,7 @@ export async function launchFerry() {
   let side = 0,
     forward = 0,
     stickId = -1,
-    boost = false,
+    boostId = -1,
     look = -1,
     lx = 0,
     ly = 0
@@ -123,7 +128,7 @@ export async function launchFerry() {
   function pause() {
     centre()
     look = -1
-    boost = false
+    boostId = -1
     keys.clear()
     pad.release()
     r.paused = true
@@ -176,6 +181,7 @@ export async function launchFerry() {
   addEventListener('keyup', (e) => keys.delete(e.code))
   const key = (...codes: string[]) => Number(codes.some((k) => keys.has(k)))
   stick.onpointerdown = (e) => {
+    if (r.paused || stickId !== -1) return
     listen()
     stick.setPointerCapture((stickId = e.pointerId))
     steer(e)
@@ -191,21 +197,25 @@ export async function launchFerry() {
     thumb.style.transform = `translate(${side * 36}px,${-forward * 36}px)`
   }
   stick.onpointermove = steer
-  stick.onlostpointercapture = centre
-  el('boost').onpointerdown = (e) => {
-    el('boost').setPointerCapture(e.pointerId)
-    boost = true
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = (e: PointerEvent) => {
+    if (e.pointerId === stickId) centre()
   }
-  el('boost').onlostpointercapture = () => {
-    boost = false
+  const boost = el('boost')
+  boost.onpointerdown = (e) => {
+    if (r.paused || boostId !== -1) return
+    boost.setPointerCapture((boostId = e.pointerId))
+  }
+  boost.onpointerup = boost.onpointercancel = boost.onlostpointercapture = (e: PointerEvent) => {
+    if (e.pointerId === boostId) boostId = -1
   }
   canvas.onpointerdown = (e) => {
+    if (r.paused || look !== -1) return
     canvas.setPointerCapture((look = e.pointerId))
     lx = e.clientX
     ly = e.clientY
   }
-  canvas.onlostpointercapture = () => {
-    look = -1
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = (e: PointerEvent) => {
+    if (e.pointerId === look) look = -1
   }
   canvas.onpointermove = (e) => {
     if (e.pointerId !== look) return
@@ -256,6 +266,7 @@ export async function launchFerry() {
         if (g.z < 21 && Math.abs(g.x) < 5 && b.dock !== 1) return `City ferry in ${wait}s · ${fast} to hurry`
         return 'Back to St John’s for the city ferry'
       }
+      if (r.needsBasket) return 'Pick up a spare basket on the jetty'
       if (packed < 2) return 'Find ice cream on St John’s'
       if (!r.crossed) return 'Cross the causeway'
       if (packed < 3) return 'Ice pop at the far end of the bay'
@@ -263,6 +274,7 @@ export async function launchFerry() {
       return r.washedOut ? 'Tide’s in! Follow the beach to the mat' : 'Follow the beach back to the mat'
     }
     const tip = hint()
+    el('guide').setAttribute('aria-pressed', String(r.guide))
     el('beach').hidden = !fork || !r.low
     for (const [id, text] of Object.entries({
       place,
@@ -290,7 +302,7 @@ export async function launchFerry() {
       const turn = pad.yaw + key('KeyE') - key('KeyQ')
       if (turn) r.guide = false
       g.yaw += turn * dt * 2
-      const rush = boost || pad.boost || !!key('ShiftLeft', 'ShiftRight', 'Space')
+      const rush = boostId !== -1 || pad.boost || !!key('ShiftLeft', 'ShiftRight', 'Space')
       started ||= !!(x || z)
       const wait =
         r.aboard ||
@@ -328,7 +340,7 @@ export async function launchFerry() {
     if (document.hidden) pause()
   })
   addEventListener('pagehide', (e) => {
-    if (e.persisted) return
+    if (e.persisted) return pause()
     cancelAnimationFrame(raf)
     void audio?.close()
     view.dispose()
