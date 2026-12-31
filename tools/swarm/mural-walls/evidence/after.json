@@ -1,0 +1,248 @@
+[
+  {
+    "subject": "kopi",
+    "trace": [
+      {
+        "frame": 0,
+        "x": -2851.9,
+        "z": 312.1,
+        "d": 0.76,
+        "yaw": 1.415287490442202,
+        "elapsed": 0,
+        "count": 0,
+        "scene": {
+          "objects": 1003,
+          "meshes": 338,
+          "geometries": 338,
+          "textures": 25,
+          "triangles": 294871
+        }
+      },
+      {
+        "frame": 30,
+        "x": -2851.3810030298387,
+        "z": 312.01863443748584,
+        "d": 0.76,
+        "yaw": 1.415287490442202,
+        "elapsed": 0.9999999999999984,
+        "count": 0,
+        "scene": {
+          "objects": 1021,
+          "meshes": 338,
+          "geometries": 338,
+          "textures": 25,
+          "triangles": 297610
+        }
+      },
+      {
+        "frame": 60,
+        "x": -2850.791601220122,
+        "z": 311.92623118168365,
+        "d": 0.76,
+        "yaw": 1.415287490442202,
+        "elapsed": 1.999999999999995,
+        "count": 0,
+        "scene": {
+          "objects": 1024,
+          "meshes": 335,
+          "geometries": 335,
+          "textures": 25,
+          "triangles": 297306
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "frame": 0,
+        "controls": {
+          "forward": 0.43
+        }
+      }
+    ],
+    "pickups": [],
+    "stalls": [],
+    "captures": [
+      {
+        "frame": 24,
+        "rasterMs": 518.5098780000003,
+        "calls": 424,
+        "triangles": 195552
+      }
+    ],
+    "mapBytes": 10253544,
+    "updateMs": {
+      "n": 30,
+      "p50": 1.3,
+      "p95": 2.573
+    },
+    "viewMs": {
+      "n": 30,
+      "p50": 1.235,
+      "p95": 2.31
+    }
+  },
+  {
+    "subject": "kueh",
+    "trace": [
+      {
+        "frame": 0,
+        "x": -1311.5,
+        "z": 292,
+        "d": 0.76,
+        "yaw": 1.3500121764176138,
+        "elapsed": 0,
+        "count": 0,
+        "scene": {
+          "objects": 1125,
+          "meshes": 383,
+          "geometries": 383,
+          "textures": 13,
+          "triangles": 356631
+        }
+      },
+      {
+        "frame": 30,
+        "x": -1310.9874157174831,
+        "z": 291.884954082573,
+        "d": 0.76,
+        "yaw": 1.3500121764176138,
+        "elapsed": 0.9999999999999984,
+        "count": 0,
+        "scene": {
+          "objects": 1140,
+          "meshes": 383,
+          "geometries": 383,
+          "textures": 13,
+          "triangles": 365759
+        }
+      },
+      {
+        "frame": 60,
+        "x": -1310.4052965123292,
+        "z": 291.75430154348237,
+        "d": 0.76,
+        "yaw": 1.3500121764176138,
+        "elapsed": 1.999999999999995,
+        "count": 0,
+        "scene": {
+          "objects": 1151,
+          "meshes": 382,
+          "geometries": 382,
+          "textures": 13,
+          "triangles": 365583
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "frame": 0,
+        "controls": {
+          "forward": 0.43
+        }
+      }
+    ],
+    "pickups": [],
+    "stalls": [],
+    "captures": [
+      {
+        "frame": 24,
+        "rasterMs": 273.72328200000084,
+        "calls": 687,
+        "triangles": 177510
+      }
+    ],
+    "mapBytes": 11701784,
+    "updateMs": {
+      "n": 30,
+      "p50": 2.272,
+      "p95": 5.399
+    },
+    "viewMs": {
+      "n": 30,
+      "p50": 4.101,
+      "p95": 8.123
+    }
+  },
+  {
+    "subject": "moon",
+    "trace": [
+      {
+        "frame": 0,
+        "x": -1340.5,
+        "z": 318.3,
+        "d": 0.76,
+        "yaw": 2.743657584135086,
+        "elapsed": 0,
+        "count": 0,
+        "scene": {
+          "objects": 1060,
+          "meshes": 361,
+          "geometries": 359,
+          "textures": 12,
+          "triangles": 339786
+        }
+      },
+      {
+        "frame": 30,
+        "x": -1340.2964240023698,
+        "z": 318.78428816110875,
+        "d": 0.76,
+        "yaw": 2.743657584135086,
+        "elapsed": 0.9999999999999984,
+        "count": 0,
+        "scene": {
+          "objects": 1072,
+          "meshes": 361,
+          "geometries": 359,
+          "textures": 12,
+          "triangles": 347660
+        }
+      },
+      {
+        "frame": 60,
+        "x": -1340.065231782922,
+        "z": 319.334272717844,
+        "d": 0.76,
+        "yaw": 2.743657584135086,
+        "elapsed": 1.999999999999995,
+        "count": 0,
+        "scene": {
+          "objects": 1073,
+          "meshes": 362,
+          "geometries": 360,
+          "textures": 12,
+          "triangles": 347656
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "frame": 0,
+        "controls": {
+          "forward": 0.43
+        }
+      }
+    ],
+    "pickups": [],
+    "stalls": [],
+    "captures": [
+      {
+        "frame": 24,
+        "rasterMs": 124.3190770000001,
+        "calls": 507,
+        "triangles": 161028
+      }
+    ],
+    "mapBytes": 11701784,
+    "updateMs": {
+      "n": 30,
+      "p50": 1.432,
+      "p95": 4.195
+    },
+    "viewMs": {
+      "n": 30,
+      "p50": 1.932,
+      "p95": 5.83
+    }
+  }
+]
