@@ -1,0 +1,145 @@
+#hud.listening :is(#pace, #challenge, #target, #service, #location, #finds, #scaleChart) {
+  display: none;
+}
+#soundwalk {
+  position: absolute;
+  top: var(--gap);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 14px 7px 9px;
+  color: var(--paper);
+  background: #163649;
+  border: 3px solid var(--paper);
+  box-shadow:
+    0 4px 0 #143448,
+    0 6px 16px #11203145;
+  border-radius: 33px 18px 18px 33px;
+  font:
+    600 18px Fredoka,
+    sans-serif;
+  white-space: nowrap;
+}
+#soundwalk .dial {
+  --beat: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #163649;
+  background: rgb(255 calc(207 + var(--beat) * 46) calc(54 + var(--beat) * 126));
+  border-radius: 50%;
+  font-size: 26px;
+  box-shadow: 0 0 0 3px rgb(255 220 94 / calc(0.1 + 0.75 * var(--beat)));
+}
+#soundwalk .dial svg {
+  width: 38px;
+  height: 38px;
+}
+#soundwalk .track {
+  min-width: 156px;
+}
+#soundwalk .track span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+#soundwalk strong {
+  color: #ffda55;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#soundwalk small {
+  display: block;
+  font:
+    800 13px Nunito,
+    sans-serif;
+  color: #aeebe1;
+}
+#soundwalk .album {
+  border-left: 1px solid #ffffff48;
+  padding-left: 10px;
+  text-align: center;
+  font-size: 13px;
+}
+#soundwalk .album div {
+  display: flex;
+  margin-top: 3px;
+  gap: 3px;
+}
+#soundwalk i {
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--paper);
+}
+#soundwalk i:empty {
+  border: 1.5px dashed #7aa3aa;
+  background: #0d293b;
+}
+#soundwalk i svg {
+  width: 19px;
+  height: 19px;
+}
+@media (max-width: 930px) {
+  #soundwalk {
+    padding: 5px 10px 5px 6px;
+    gap: 7px;
+    font-size: 16px;
+    border-width: 2px;
+  }
+  #soundwalk .track {
+    min-width: 141px;
+  }
+  #soundwalk .dial {
+    width: 36px;
+    height: 36px;
+  }
+  #soundwalk .dial svg {
+    width: 31px;
+    height: 31px;
+  }
+  #soundwalk .album {
+    padding-left: 7px;
+    font-size: 12px;
+  }
+  #soundwalk .album div {
+    gap: 2px;
+  }
+  #soundwalk i {
+    width: 17px;
+    height: 17px;
+  }
+  #soundwalk i svg {
+    width: 15px;
+    height: 15px;
+  }
+  #hud.listening :is(#combo, #impact, .logo) {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #soundwalk {
+    top: calc(var(--gap) + 58px);
+  }
+  #hud.listening #count {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  #soundwalk .album div {
+    gap: 0;
+  }
+  #soundwalk .track {
+    min-width: 132px;
+  }
+  #soundwalk {
+    gap: 5px;
+    font-size: 14px;
+  }
+}
