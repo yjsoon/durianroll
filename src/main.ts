@@ -29,6 +29,7 @@ setup()
 async function launch() {
   const options = new URLSearchParams(location.search)
   const visitor = options.get('trip') ?? (options.get('tricks') === '1' ? 'trick-lines' : null)
+  if (visitor === 'supertrees') return (await import('./swarm/supertrees')).launchGrove()
   if (visitor === 'skyville') return (await import('./swarm/skyville')).launch()
   if (visitor === 'container-port') return (await import('./swarm/container-port')).launchPort()
   if (visitor === 'seletar') return (await import('./swarm/seletar')).launchSeletar()

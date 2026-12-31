@@ -63,6 +63,12 @@ export const trips = [
     caption: 'Make three iced drinks with milk, ice and a squeeze of lime.',
     area: 'Tiong Bahru Market',
   },
+  {
+    id: 'supertrees',
+    title: 'Supertree Grove',
+    caption: 'Hunt orchids, cross the Skyway and splash into the lily pond.',
+    area: 'Gardens by the Bay',
+  },
 ] as const
 export type DayTrip = (typeof trips)[number]['id']
 export const isTrip = (value: string | null): value is DayTrip => trips.some((t) => t.id === value)

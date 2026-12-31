@@ -242,6 +242,7 @@ export class Game {
   readonly traction = new Traction()
   readonly play = new Play()
   orchard?: import('./swarm/orchard-underground/route').Route
+  grove?: import('./swarm/supertrees/grove').Grove
   counter = false
   rally?: import('./swarm/junction-rally/rally').Rally
   tekka?: import('./swarm/little-india/market').Market
@@ -1233,12 +1234,13 @@ export class Game {
       this.slide.push(this, dt, forward < -0.2)
       this.x = clamp(this.x + this.vx * dt, -29800, 27500)
       this.z = clamp(this.z + this.vz * dt, -21900, 15000)
-      if (this.orchard?.resolve(this, dt)) {
-        if (!this.orchard.frameChanged && dt > 0) {
+      if (this.grove || this.orchard?.resolve(this, dt)) {
+        this.grove?.resolve(dt, oldX, oldZ)
+        if (!this.orchard?.frameChanged && dt > 0) {
           const dx = this.x - oldX,
             dz = this.z - oldZ
           if (!flick.running && !flick.drawing) load.run(dt, aimX, aimZ, dx, dz, speed)
-          load.sample(this.elapsed, dt, d, dx, dz, 0, false, false)
+          load.sample(this.elapsed, dt, d, dx, dz, 0, false, !!this.grove && this.waterContact)
         }
         return
       }
