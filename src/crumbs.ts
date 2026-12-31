@@ -307,6 +307,18 @@ export class FootpathFinds {
     this.ready.set(id, batch)
     return batch
   }
+  // The tile at the market entrance spans both sides of the breakfast
+  // queue. Decode a square at a time before stepping onto the pavement.
+  *warmExit(x: number, z: number) {
+    if (!this.breakfast) {
+      this.breakfast = breakfastFinds()
+      yield
+    }
+    for (let i = Math.floor((x - 42) / 64); i <= Math.floor((x + 42) / 64); i++)
+      for (let j = Math.floor((z - 42) / 64); j <= Math.floor((z + 42) / 64); j++) {
+        if (!this.ready.has(i * 2048 + j) && this.cell(i, j)) yield
+      }
+  }
   around(x: number, z: number, d: number) {
     const items: Item[] = []
     if (d > 36) return items

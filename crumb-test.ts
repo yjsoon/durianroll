@@ -9,10 +9,13 @@ import { createCanvas } from '@napi-rs/canvas'
 import { Scene } from 'three'
 import { Game, canTake } from './src/game'
 import type { Item } from './src/items'
-import { theta, world } from './src/market'
+import { aisle, theta, world } from './src/market'
+import { keruing, petai, rhododendron } from './src/forest-art'
+import sites from './src/arrivals.json'
 import { radarPickups } from './src/radar'
 import { region } from './src/regions'
 import { FootpathFinds, decodeCrumbs } from './src/crumbs'
+import { Pavements } from './src/pavements'
 import survey from './src/street-files.json'
 import { floorAt } from './src/actors'
 import { model, smallModel } from './src/props'
@@ -135,10 +138,45 @@ for (let k = 130; k <= 141; k++) assert(kinds.has(k))
 
 // Neither the market nor a revisit needs a successful download for
 // the first few metres. Keep the original visit numbers and positions.
-for (const visit of traffic.visits) {
+for (const [n, visit] of traffic.visits.entries()) {
+  if (sites[n][5] === 3) {
+    assert.deepEqual(
+      visit.items.map((t) => t.k),
+      [keruing, keruing, rhododendron, keruing, petai, keruing, rhododendron],
+    )
+    assert(visit.items.every((t) => t.pavingY === undefined && traffic.verge.allows(t)))
+    continue
+  }
   const extra = visit.items.filter((t) => t.pavingY !== undefined)
   assert.equal(extra.length, 5)
   assert(extra.every((t) => traffic.verge.allows(t)))
+}
+// A cold jump and an approach through the market must produce the
+// same moving walkers, rail sections and small items. Also stream in a
+// late tile and evict another while a preparation pass is in progress.
+{
+  const warm = new Pavements(),
+    cold = new Pavements()
+  for (const key of ['-2_0', '-2_-1']) {
+    const survey = read('streets/' + key)
+    const cells = read('crumbs/' + region(key))[key]
+    for (const paths of [cold, warm]) {
+      paths.add(key, survey)
+      paths.crumbs.add(key, cells)
+    }
+    assert(warm.warmExit())
+  }
+  warm.remove('-2_-1')
+  cold.remove('-2_-1')
+  let cells = 0
+  while (warm.warmExit()) assert(++cells < 30)
+  assert(cells > 2)
+  for (const u of [20, 35, 48]) {
+    const { x, z } = aisle(u, 0)
+    const items = warm.around(x, z, 3.8)
+    assert(items.some((t) => t.motion))
+    assert.deepEqual(items, cold.around(x, z, 3.8))
+  }
 }
 const queue = new FootpathFinds().around(-2603, 43, 3.35)
 assert(queue.length > 20)

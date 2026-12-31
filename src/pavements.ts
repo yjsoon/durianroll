@@ -6,7 +6,7 @@ import { addFixtures } from './grounds'
 import { Junctions, type JunctionData } from './junctions'
 import { poles } from './wayfinding'
 import { makeProp, type Item } from './items'
-import { local } from './market'
+import { aisle, local } from './market'
 import { pathFor, patrol, position } from './motion'
 import { hash, mulberry } from './geo'
 import type { SurveyData } from './survey'
@@ -26,6 +26,7 @@ export class Pavements {
   readonly junctions = new Junctions()
   tiles = new Map<string, Map<number, Bucket>>()
   private mapped = new Set<string>()
+  private exit?: Generator<void>
   hasNeighbours(x: number, z: number) {
     return this.mapped.has(tileAt(x, z))
   }
@@ -53,6 +54,7 @@ export class Pavements {
     return this.tiles.has(tileAt(x, z))
   }
   remove(id: string) {
+    this.exit = undefined
     this.mapped.delete(id)
     this.crumbs.remove(id)
     this.tiles.delete(id)
@@ -71,6 +73,7 @@ export class Pavements {
     }: Pick<SurveyData, 'bollard' | 'rail' | 'foot' | 'grounds' | 'habitat' | 'forest'>,
   ) {
     const cells = new Map<number, Bucket>()
+    this.exit = undefined
     this.tiles.set(key, cells)
     const add = (x: number, z: number, make: Feature) => {
       const i = grid(Math.floor(x / cellSize), Math.floor(z / cellSize))
@@ -159,6 +162,24 @@ export class Pavements {
         })
       }
     }
+  }
+  // The player can turn back before leaving the hall. Cache the same
+  // path objects as around() without starting any patrol or animation.
+  private *prepareExit() {
+    const { x, z } = aisle(32, 0)
+    yield* this.crumbs.warmExit(x, z)
+    const r = 151 // 114 m visibility, 17 m overlap and the length of the ramp
+    for (let i = Math.floor((x - r) / cellSize); i <= Math.floor((x + r) / cellSize); i++)
+      for (let j = Math.floor((z - r) / cellSize); j <= Math.floor((z + r) / cellSize); j++)
+        for (const tile of this.tiles.values()) {
+          const b = tile.get(grid(i, j))
+          if (!b || b.items) continue
+          b.items = b.features.flatMap((fn) => fn())
+          yield
+        }
+  }
+  warmExit() {
+    return !(this.exit ??= this.prepareExit()).next().done
   }
   around(x: number, z: number, d: number) {
     const items = this.crumbs.around(x, z, d)

@@ -434,6 +434,7 @@ export class IslandMap {
         this.marketReady = true
       }
       if (this.warmFrame % 5 === 3 && this.shopfronts?.warmExit()) return
+      if (this.warmFrame % 5 === 4 && this.game.pavements.warmExit()) return
     }
     if (this.warmFrame % 4 === 0 && this.game.d > 1 && this.highway?.warmExit()) return
     if (this.warmFrame % 2 === 0 && this.central.warm(this.game)) return
