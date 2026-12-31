@@ -48,7 +48,15 @@ export function savedObject(key: string) {
   }
 }
 
-type Sticker = { p: number[]; q: number[]; s: number; d: number; item: Item }
+type Sticker = {
+  p: number[]
+  q: number[]
+  s: number
+  d: number
+  item: Item
+  at?: number
+  reclaimed?: boolean
+}
 const vector = (a: unknown, n: number): a is number[] =>
   Array.isArray(a) && a.length === n && a.every(Number.isFinite)
 // Old saves may refer to an obsolete model. Skip that sticker without
@@ -241,6 +249,7 @@ export function readRoll(slot: string, g: Game) {
       : [],
     taken,
     rotation: vector(s.rotation, 4) ? s.rotation : undefined,
+    water: vector(s.water, 6) ? s.water : undefined,
     sticky: Array.isArray(s.sticky)
       ? (s.sticky.slice(-maxCargo) as Sticker[]).filter((o) => validSticker(g, o))
       : undefined,

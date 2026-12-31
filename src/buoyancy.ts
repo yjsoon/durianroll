@@ -50,6 +50,24 @@ export class Buoyancy {
     this.wet = false
     this.x = this.z = Infinity
   }
+  // Remember a heave in progress. Recompute contact from the current
+  // shoreline after inventory and map restoration. A saved splash cannot
+  // create water under dry ground or restore horizontal movement.
+  save() {
+    if (this.wet) return [this.depth, this.velocity, this.roll, this.bankLift, this.cargo, this.submerged]
+  }
+  restore(g: Game, water: number[]) {
+    if (water.length !== 6 || !water.every(Number.isFinite) || !this.shore.contact(g)) return
+    this.reset()
+    this.update(g)
+    this.depth = clamp(water[0], 0, 0.488)
+    this.velocity = clamp(water[1], -2, 2)
+    this.roll = clamp(water[2], -0.024, 0.024)
+    this.bankLift = clamp(water[3], 0, 1)
+    this.cargo = clamp(water[4], 0, 0.061)
+    this.submerged = clamp(water[5], 0, 0.464)
+    this.resistance = smooth(0, 0.24, this.submerged) * smooth(110, 16, g.visual)
+  }
   update(g: Game) {
     const t = g.streetTime,
       d = g.visual

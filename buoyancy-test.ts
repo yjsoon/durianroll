@@ -112,6 +112,33 @@ for (const size of [0.6, 2.2, 36, 155, 1900, 16000, 206026]) {
   sim.update(g)
   assert(sim.wet && sim.submerged > 0.18)
 }
+// Resume during the first downward stroke. The first paused draw must
+// have the old waterline, without giving the player a second launch.
+for (const size of [2, 9200]) {
+  const live = make(size, -0.2)
+  live.step(1 / 60, 0, 0)
+  live.x = 0.1
+  live.step(1 / 60, 0, 0)
+  const pose = live.buoyancy!.save()!
+  assert(pose && live.buoyancy!.submerged < 0.1)
+  const back = make(size, live.x)
+  back.streetTime = live.streetTime
+  const sim = back.buoyancy!
+  sim.restore(back, pose)
+  assert(back.waterContact && sim.wet)
+  const wake = new Wake(water, [], sim)
+  wake.update(back, 0)
+  assert.equal(wake.immersion, live.buoyancy!.submerged)
+  assert.equal(back.vx, 0)
+  assert.equal(back.vz, 0)
+  back.step(1 / 60, 0, 0)
+  assert(sim.submerged > pose[5] && !back.moving && back.elapsed === 0)
+  const land = make(size, -10)
+  land.buoyancy!.restore(land, pose)
+  assert(!land.waterContact && !land.buoyancy!.wet)
+  assert.equal(land.buoyancy!.save(), undefined)
+}
+
 const overview = JSON.parse(gunzipSync(readFileSync('public/map/overview.bin')).toString()) as Overview
 const coast = new Shore(overview, [...lotusPools, flyerPool])
 const garden = make(0.6, 803)

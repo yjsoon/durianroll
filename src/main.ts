@@ -336,6 +336,7 @@ async function launch() {
         count,
         elapsed,
         streetTime: game.streetTime,
+        water: game.buoyancy?.save(),
         onDeck: game.onDeck,
         carriage: game.carriage?.road.id,
         landmarks,
@@ -349,6 +350,8 @@ async function launch() {
           q: (o.userData.finalRot ?? o.quaternion).toArray(),
           d: o.userData.d,
           s: o.userData.original,
+          at: o.userData.at,
+          reclaimed: o.userData.reclaimed || undefined,
         })),
       }),
     )
@@ -534,6 +537,7 @@ async function launch() {
       matchWins,
       rotation,
       sticky,
+      water,
       trail,
       finds,
       carriage,
@@ -572,6 +576,7 @@ async function launch() {
       game.underLink = undefined
     }
     map.dirty = true
+    if (water) game.buoyancy?.restore(game, water)
     if (rotation && sticky) {
       view.shell.quaternion.fromArray(rotation).normalize()
       for (const saved of sticky) {
@@ -588,6 +593,8 @@ async function launch() {
         }
         o.userData.d = saved.d
         o.userData.original = saved.s
+        if (typeof saved.at === 'number' && saved.at >= 0 && saved.at <= game.elapsed) o.userData.at = saved.at
+        o.userData.reclaimed = saved.reclaimed === true
       }
       view.sparks.clear()
       view.pop = 0
