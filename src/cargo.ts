@@ -1,5 +1,5 @@
 import { parkFlat } from './park-art'
-import { representative, trophy } from './swarm/cargo-tumble/trophies'
+import { representative, skylinePin, trophy } from './swarm/cargo-tumble/trophies'
 import { keruing, petai, rhododendron, taro } from './forest-art'
 import { isLiving, isRider } from './neighbours'
 import { dabao, firstKueh } from './kueh'
@@ -41,7 +41,7 @@ export function initialSize(t: Item, d: number) {
   if (t.k === -8 || t.k === -10) return 0.365
   if (t.k === -6 || t.k === -7) return 0.275
   if (t.k === -5) return 0.191
-  if (t.k === -2) return clamp((t.s / d) * 1.29, 0.175, 0.319)
+  if (t.k === -2) return clamp((t.s / d) * 1.29, skylinePin(t.id) ? 0.246 : 0.175, 0.319)
   if (t.k === -1) return clamp((t.s / d) * 1.3, isSite(t) ? 0.21 : 0.167, 0.32)
   if ([13, 15, 16, 19, 21, 35, 47, 48, 50, 52, 54, 55, 56, 57].includes(t.k))
     return clamp((t.s / d) * 1.68, 0.208, 0.361)
@@ -115,6 +115,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
     }
   }
   if (doubles >= (t.k === -12 ? 1 : cap)) {
+    if (first < 0) return -2
     const data = list[first].userData
     if (
       (time - data.at < 4 || ((isLiving(t.k) || favorite.has(t.k)) && time - data.at < 11)) &&
@@ -135,7 +136,7 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
   for (let i = 0; i < list.length; i++) {
     const data = list[i].userData,
       a = data.item as Item
-    if (a.k === -3 || a.id === 'LMarina Bay Sands' || representative(list, i)) continue
+    if (a.k === -3 || (a.k === -2 && skylinePin(a.id)) || representative(list, i)) continue
     const age = Math.max(0, time - data.at)
     const same = (copies.get(souvenirKey(a)) ?? 1) > 1
     const value =
@@ -144,15 +145,14 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
       (age < 4 ? 4 : 0) +
       (data.reclaimed && age < 12 ? 6 : 0) +
       i * 0.035 +
-      (a.k === -1 && !isSite(a) ? 2 : 0) +
-      (a.k === -2 && a.id === 'market' ? 1.5 : 0) -
+      (a.k === -1 && !isSite(a) ? 2 : 0) -
       (same ? 3 : 0)
     if (value < score) {
       index = i
       score = value
     }
   }
-  return index
+  return index < 0 ? -2 : index
 }
 
 // Keep a permanent patch clear for the face and leave the stem a hinge.
@@ -234,7 +234,7 @@ export function landing(
   obj.userData.direction = obj.position.clone()
   const long = t.k === -12 || t.k === -8 || t.k === -7 || t.k === 19
   obj.position.multiplyScalar(
-    trophy(t.k) ? 0.548 : alive
+    trophy(t.k) || (t.k === -2 && skylinePin(t.id)) ? 0.548 : alive
       ? 0.536
       : narrow.has(t.k) || (t.k >= keruing && t.k <= taro) || t.k === 123
         ? 0.523
@@ -313,7 +313,7 @@ export function positionCargo(list: T.Object3D[], d: number, winning: boolean, g
               : it.k === -8
                 ? 0.286
                 : it.k === -2
-                  ? 0.192
+                  ? skylinePin(it.id) ? 0.246 : 0.192
                   : it.k === 19
                     ? 0.222
                     : it.k === -1

@@ -1,5 +1,14 @@
 import type { Object3D } from 'three'
 
+// The market, Merlion and the six pocket models have recognisable outlines
+// even at island scale. Include MBS here so a new pylon or CBD tower can
+// never displace a favourite. These eight occupy the normal 86 seats.
+const skyline = new Set([
+  'market', 'LMerlion', 'LMarina Bay Sands', 'LSingapore Flyer', 'LArtScience Museum',
+  'LION Orchard', 'LSupertree Grove', 'LJewel Changi Airport',
+])
+export const skylinePin = (id: string) => skyline.has(id)
+
 // One representative of each scale. Keep the first until the player wins
 // a rematch; duplicates still rotate out on the usual family cooldown.
 export const trophy = (k: number) => k === 2 || k === 8 || k === 13

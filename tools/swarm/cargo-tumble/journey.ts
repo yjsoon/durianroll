@@ -38,7 +38,13 @@ class Sample extends LiteRenderer {
 const g = new Game(), driver = new Driver(g, true), renderer = new Sample(), v = new View(g, renderer)
 const map = v.map = new IslandMap(v.scene, g, read('overview'), read('sky').sky)
 await map.init()
-g.pickup = t => v.attach(t)
+const keepsakes = new Set<string>()
+const expected = ['market', 'LMerlion', 'LArtScience Museum', 'LMarina Bay Sands',
+  'LION Orchard', 'LSupertree Grove', 'LSingapore Flyer', 'LJewel Changi Airport']
+g.pickup = t => {
+  v.attach(t)
+  if (t.k === -2 && expected.includes(t.id)) keepsakes.add(t.id)
+}
 const p = new T.Vector3()
 
 // Side elevation in the direction of travel. Use the actual transformed
@@ -103,6 +109,13 @@ for (let i = 0; i < 400 * 20 && !driver.done; i++) {
   if (trophy?.visible) seen++
   if (g.sea && !g.won && trophy?.visible) sea++
   largest = Math.max(largest, v.stickers.length)
+  if (!process.argv.includes('--base')) {
+    for (const id of keepsakes) {
+      const pin = v.stickers.find(o => o.userData.item.id === id)
+      assert(pin?.visible, 'lost skyline miniature ' + id)
+      if (!pin.userData.flying && !pin.userData.finalRot) assert(pin.scale.x >= 0.246)
+    }
+  }
   if (i % 20 === 0 && !g.won) {
     const grade = v.grounding
     const h = (v.shell.position.y - grade.floor) / v.d
@@ -159,5 +172,7 @@ console.log({ seen, frames, sea, leg, drop, largest, low, high, worst, sampled, 
 assert(g.won && g.collectedIslands === 22 && largest <= 86)
 if (!process.argv.includes('--base')) {
   assert.equal(seen, frames)
+  assert.deepEqual(keepsakes, new Set(expected))
+  console.log(keepsakes.size, 'landmarks stayed attached until the end')
   assert(leg && drop > 0 && sea && worst < 1e-5)
 }
