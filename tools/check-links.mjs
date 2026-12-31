@@ -1,13 +1,48 @@
 // Run against source on a branch or `node tools/check-links.mjs dist` after building.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { parseHTML } from 'linkedom'
 import { loadImage } from '@napi-rs/canvas'
+import { parseConfigFileTextToJson } from 'typescript'
 const built = process.argv[2] === 'dist'
 const assets = built ? 'dist' : 'public'
 const address = 'https://durianroll.tk.sg/'
+
+// The same command runs before the Amp release worker invokes Wrangler.
+// Accept JSONC comments and trailing commas. Keep config values out of logs.
+const file = 'wrangler.jsonc'
+const { config, error } = parseConfigFileTextToJson(file, readFileSync(file, 'utf8'))
+assert(!error && config, 'Cannot read the Cloudflare configuration')
+assert(config.name === 'durianroll', 'Unexpected production Worker')
+assert(config.workers_dev === false && config.preview_urls === false, 'Unexpected public preview hostname')
+assert(
+  !('route' in config) &&
+    isDeepStrictEqual(config.routes, [{ pattern: new URL(address).hostname, custom_domain: true }]),
+  'Expected a single custom domain at ' + address,
+)
+assert(
+  !('main' in config) && isDeepStrictEqual(config.assets, { directory: './dist' }),
+  'Expected a static release from dist with ordinary 404s',
+)
+if (built) {
+  // Only fingerprinted files can safely inherit the one-year cache rule.
+  const headers = readFileSync('dist/_headers', 'utf8')
+  assert(headers === readFileSync('public/_headers', 'utf8'), 'Stale cache rules')
+  let path
+  const pinned = []
+  for (const line of headers.split(/\r?\n/)) {
+    if (line.startsWith('/')) path = line.trim()
+    if (/^\s*cache-control:.*\bimmutable\b/i.test(line)) pinned.push(path)
+  }
+  assert.deepEqual(pinned, ['/assets/*'], 'Only fingerprinted files can be immutable')
+  for (const entry of readdirSync('dist/assets', { withFileTypes: true })) {
+    const hashed = /-(?:[\w-]{8}\.(?:js|css|woff2?)|[a-f0-9]{16}\.bin)$/
+    assert(entry.isFile() && hashed.test(entry.name), 'Unversioned asset ' + entry.name)
+  }
+}
 const html = readFileSync(built ? 'dist/index.html' : 'index.html', 'utf8')
 const { document } = parseHTML(html)
 function attr(tag, field) {
