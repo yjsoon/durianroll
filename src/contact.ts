@@ -220,6 +220,17 @@ function architecture(t: Item, x: number, z: number, reach: number): Contact[] |
         if (dx * dx + dz * dz > (r + reach + 1) ** 2) continue
         hits.push(circle(dx, dz, r, 0.49), circle(dx, dz, 0.37, 6.2))
       }
+    if (reach > 20.72) {
+      // Use the same local origin and orientation as the roof lettering.
+      // The physics frame uses the inverse sign of Batch.box's rotation.
+      const { x, z, yaw, span, top } = wheel.sign
+      hits.push({ ...box(u, v, x, z, -yaw, span, 0.69, top), bottom: 20.72 })
+      if (reach > 21)
+        for (const [x, z, yaw] of wheel.vents) {
+          if (Math.abs(u - x) > reach + 4 || Math.abs(v - z) > reach + 4) continue
+          hits.push({ ...box(u, v, x, z, -yaw, 5.55, 3.72, 22.69), bottom: 21 })
+        }
+    }
     // Intersection of the player's height and the lower arc, in the
     // plane of the wheel. Do not give a small fruit a 165 m wall.
     if (reach > wheel.hub - wheel.outer) {

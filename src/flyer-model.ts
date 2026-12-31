@@ -2,7 +2,7 @@
 // terminal footprints reference the Fly Around SG site model and OSM
 // relations r7227094, r7227093 and r7227092. See /map/MARINA.txt.
 import * as T from 'three'
-import { flyerPlan as f, flyerYaw, terminalPoint, entrance, exit, courtBeds, stays } from './flyer-plan'
+import { flyerPlan as f, terminalPoint, entrance, exit, courtBeds, stays } from './flyer-plan'
 import type { Batch } from './landmarks'
 import type { Pt } from './geo'
 import { stencil } from './stencil'
@@ -102,10 +102,8 @@ function gardenWalk(b: Batch) {
 function crownSign(b: Batch) {
   // Fit the slight curve of the southern terrace. Text reads left to
   // right from the promenade. Its normal points out towards the bay.
-  const a = -0.093,
-    x = 1.23,
-    z = 35.31,
-    c = cos(a),
+  const { x, z, yaw: a } = f.sign
+  const c = cos(a),
     s = sin(a)
   const on = (u: number, h: number, v: number): V => [x + u * c - v * s, h, z + u * s + v * c]
   for (const u of [-14, -7, 0, 7, 14]) {
@@ -360,14 +358,7 @@ function terraces(b: Batch, detail: number) {
   crownSign(b)
   // Roof vents and louvres follow the wide eastern wing. Colour blocks
   // separate the roof equipment from the planted courtyard below.
-  for (const [x, z, angle] of [
-    [35, 24, -0.3],
-    [44, 17, -0.6],
-    [49, 7, -1.22],
-    [49, -6, -1.47],
-    [-22, 30, 0.05],
-    [-28, 29, 0.23],
-  ]) {
+  for (const [x, z, angle] of f.vents) {
     b.box(x, 21, z, 5.55, 1.35, 3.72, 0x95b4bb, angle)
     b.box(x, 22.35, z, 5.41, 0.16, 3.58, shell, angle)
     for (const d of sides)
@@ -379,7 +370,7 @@ function masts(b: Batch, detail: number) {
   for (const sign of sides) {
     const v = sign * f.column
     const [x, z] = terminalPoint(0, v)
-    b.drum(x, 0, z, f.post, f.hub, enamel, detail ? 14 : 6, 1.36)
+    b.drum(x, 0, z, detail === 2 ? f.post - 0.06 : f.post, f.hub, enamel, detail ? 14 : 6, 1.36)
     b.rod(frame(0, f.hub, v - 1.15), frame(0, f.hub, v + 1.15), 2.54, silver, detail ? 14 : 6)
     if (detail < 2) continue
     b.rod(frame(0, f.hub, v + sign * 1.16), frame(0, f.hub, v + sign * 1.27), 2.04, signal, 16)
@@ -398,6 +389,28 @@ function masts(b: Batch, detail: number) {
     b.rod(frame(Math.sign(u) * 1.33, f.hub + 0.41, Math.sign(v) * (f.column + 0.54)), socket, 0.113, steel, 4)
   }
 }
+// One coherent shape per drum, including on the rolling pile. At gallery
+// scale, stronger line weights keep the truss and stays readable.
+function smallPod(b: Batch, u: number, y: number, pocket: boolean) {
+  const n = pocket ? 8 : 12
+  const panel = (v: number, r: number): V[] =>
+    Array.from({ length: n }, (_, i) => frame(u + r * cos((i * turn) / n), y + r * sin((i * turn) / n), v))
+  const face = pocket ? 3.82 : 3.18
+  const tint = pocket
+    ? [glass, shell, shell, glass, navy, signal, signal, navy]
+    : [glass, sky, shell, shell, sky, glass, 0x18406a, signal, enamel, enamel, signal, 0x18406a]
+  const radius = pocket ? 2.07 : 2.029
+  b.skin(panel(-face, radius), panel(face, radius), tint)
+  for (const d of sides) {
+    const end = panel(d * 3.82, pocket ? 2.07 : 1.43)
+    if (!pocket) b.skin(panel(d * face, radius), end, [turquoise, shell, sky, glass, glass, sky])
+    b.cap(d < 0 ? end : end.reverse(), navy)
+    const on = (a: number, h: number) => frame(u + a, y + h, 3.84 * d)
+    b.quad(on(-0.77, 0.61), on(0.77, 0.61), on(0.77, -0.61), on(-0.77, -0.61), signal)
+  }
+  if (!pocket) b.skin(panel(-0.132, 2.07), panel(0.132, 2.07), enamel)
+}
+
 // The always-available miniature and the lighter pile copy share the
 // wheel's pose, footprint and scale with its live counterpart.
 export function flyerReplica(b: Batch, pocket = false) {
@@ -405,27 +418,35 @@ export function flyerReplica(b: Batch, pocket = false) {
   terraces(b, detail)
   masts(b, detail)
   const p = (i: number, v: number, r = f.rim): V =>
-    frame(r * cos((i * turn) / 28), f.hub + r * sin((i * turn) / 28), v)
+    frame(r * cos((i * turn) / f.capsules), f.hub + r * sin((i * turn) / f.capsules), v)
   b.rod(frame(0, f.hub, -f.column), frame(0, f.hub, f.column), 2.14, enamel, 10)
-  for (let j = 0; j < 28; j++) {
+  for (let j = 0; j < f.capsules; j++) {
     for (const d of sides) {
       b.rod(p(j, 3 * d), p(j + 1, 3 * d), 0.87, shell, pocket ? 3 : 5)
-      if (!pocket || d === 1) b.rod(frame(0, f.hub, 7 * d), p(j, 3 * d), 0.24, silver, 3)
+      if (!pocket || d === 1) b.rod(frame(0, f.hub, 7 * d), p(j, 3 * d), pocket ? 0.24 : 0.31, silver, 3)
     }
-    b.rod(p(j, -3), p(j + 1, 3), 0.42, silver, 3)
-    const [x, y, z] = p(j, 0, f.cabin)
-    b.box(x, y - 1.95, z, 3.84, 3.9, 7.32, glass, -flyerYaw)
-    b.box(x, y + 1.03, z, 4.03, 0.94, 7.68, enamel, -flyerYaw)
-    b.box(x, y - 2, z, 3.98, 0.73, 7.68, signal, -flyerYaw)
-    if (detail) b.box(x, y - 1.76, z, 4.04, 3.38, 0.247, enamel, -flyerYaw)
+    b.rod(p(j, -3), p(j + 1, 3), 0.42, steel, 3)
+    const a = (j * turn) / f.capsules
+    smallPod(b, f.cabin * cos(a), f.hub + f.cabin * sin(a), pocket)
+  }
+  if (pocket) return
+  crownSign(b)
+  for (const [u, v] of stays)
+    b.rod(frame(0, f.hub, Math.sign(v) * f.column), frame(u, 21, v), 0.193, steel, 3)
+  const { x, z, r } = f.pond
+  b.drum(x, 0, z, r, 0.32, turquoise, 10)
+  for (const [x, z, r] of courtBeds) {
+    b.drum(x, 0, z, 0.35, 5.4, shadow, 4)
+    b.orb(x, 5.4, z, r, 1.43, r, 0x8ab939, 5, 2)
   }
 }
+
 export function flyerBase(b: Batch) {
   terraces(b, 2)
   masts(b, 2)
 }
 export function rimModel(b: Batch) {
-  const n = 84,
+  const n = f.capsules * 3,
     h = f.halfWidth
   const p = (a: number, r: number, v: number): V => [r * cos(a), r * sin(a), v]
   // Four longitudinal trusses and the cable ties.
@@ -445,7 +466,7 @@ export function rimModel(b: Batch) {
     if (i % 3) continue
     for (const side of sides)
       for (const e of sides) {
-        const wire = a + PI / 28
+        const wire = a + PI / f.capsules
         b.rod(
           p(wire + 0.42 * e, 2, side * 8),
           p(wire + 0.027 * e, f.rim - 0.23, side * 2.66),
@@ -455,7 +476,7 @@ export function rimModel(b: Batch) {
         )
         b.rod(
           p(a + e * 0.028, f.rim + 0.33, side * 2.46),
-          p(a + e * 0.007, f.rim + 1.91, side * 1.52),
+          p(a + e * 0.006, f.cabin - 2.09, side * 1.52),
           0.16,
           shell,
           5,
@@ -468,45 +489,84 @@ export function rimModel(b: Batch) {
     b.rod([0, 0, side * 5.2], [0, 0, side * 7.13], 1.93, shell, 16)
   }
 }
-// All 28 cabins share a single rounded, level mesh. One longitudinal
-// section for the glass per panel, with an opaque roof, seals and belly.
+// All 28 capsules share one drum with level windows, white hoops and
+// a warm signal at either end. Consecutive sections share their edges
+// so the aluminium seals stay attached even when viewed end-on.
 export function podModel(b: Batch) {
   const n = 16
-  const loop = (z: number, r: number): V[] =>
+  const ring = (z: number, r: number): V[] =>
     Array.from({ length: n }, (_, i) => [r * cos((i * turn) / n), r * sin((i * turn) / n), z])
   const colours = [
-    glass,
-    0x318da2,
+    0x256889,
+    0x3599b0,
     sky,
     shell,
     shell,
     sky,
-    0x318da2,
-    glass,
-    0x245070,
+    0x3599b0,
+    0x256889,
+    0x225071,
     navy,
     signal,
     enamel,
     enamel,
     signal,
     navy,
-    0x245070,
+    0x225071,
   ]
-  b.skin(loop(-3.2, 1.97), loop(3.2, 1.97), colours)
+  let last = ring(-3.27, 2.07)
   for (let k = -3; k <= 3; k++) {
     const z = (k * 3.2) / 3,
-      w = Math.abs(k) === 3 ? 0.1 : 0.042
-    b.skin(loop(z - w, 2.063), loop(z + w, 2.063), k === 0 ? silver : shell)
-    if (Math.abs(k) !== 3) continue
-    const d = Math.sign(k)
-    b.skin(loop(z, 1.968), loop(z + 0.383 * d, 1.711), colours)
-    const end = loop(z + 0.65 * d, 1.025)
-    b.skin(loop(z + 0.383 * d, 1.711), end, [glass, sky, turquoise, glass, sky])
-    b.cap(end, navy)
-    b.box(0, -0.494, z + 0.673 * d, 1.08, 0.989, 0.082, signal)
-    b.box(0, -0.069, z + 0.731 * d, 0.76, 0.138, 0.053, shell)
+      w = Math.abs(k) === 3 ? 0.07 : k === 0 ? 0.077 : 0.043
+    if (k > -3) {
+      const pane = ring(z - w, 2.07)
+      b.skin(last, pane, colours)
+      last = pane
+    }
+    const next = ring(z + w, 2.07)
+    b.skin(last, next, k === 0 ? silver : shell)
+    last = next
   }
-  b.box(0, 1.898, 0, 0.85, 0.153, 6.48, whiteRoof)
-  b.box(0.41, 2.047, 1.2, 0.141, 0.021, 0.64, warm)
+  for (const d of sides) {
+    const face = (z: number, r: number) => ring(z * d, r)
+    b.skin(face(3.27, 2.07), face(3.623, 1.71), colours)
+    const end = face(3.84, 0.95)
+    b.skin(face(3.623, 1.71), end, [glass, sky, turquoise, glass, sky])
+    b.cap(d < 0 ? end : end.reverse(), navy)
+    // The painted disc and a tiny wing motif sit inside the end pane.
+    const point = (x: number, y: number, z: number): V => [x, y, z * d]
+    const badge = Array.from({ length: 10 }, (_, i) =>
+      point(0.708 * cos((i * turn) / 10), 0.708 * sin((i * turn) / 10), 3.865),
+    )
+    b.cap(badge, signal)
+    for (let i = 0; i < 3; i++) {
+      const x = i * 0.136 - 0.182,
+        y = i * 0.162 - 0.193
+      b.quad(
+        point(x - 0.212, y, 3.904),
+        point(x + 0.283, y, 3.904),
+        point(x + 0.192, y + 0.093, 3.904),
+        point(x - 0.325, y + 0.093, 3.904),
+        shell,
+      )
+    }
+    // Highlights and a waist rail along the dark band at seat height.
+    const side = (a: number, z: number): V => [
+      d * 2.077 * (1 - Math.abs(sin(a)) * Math.tan(PI / n)),
+      2.077 * sin(a),
+      z,
+    ]
+    b.quad(side(-0.32, -3.212), side(-0.273, -3.212), side(-0.273, 3.212), side(-0.32, 3.212), warm)
+    for (let j = -3; j < 3; j++) {
+      const u = (j * 3.2) / 3
+      b.quad(
+        side(0.356, u + 0.133),
+        side(0.356, u + 0.919),
+        side(0.293, u + 0.919),
+        side(0.236, u + 0.133),
+        0x70cbda,
+      )
+    }
+  }
+  b.box(0, 1.97, 0, 0.436, 0.087, 5.89, shell)
 }
-const whiteRoof = 0xf6ffff

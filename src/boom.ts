@@ -1,4 +1,4 @@
-import { flyerPlan, flyerWalls, flyerCeiling, flyerRoofs } from './flyer-plan'
+import { flyerPlan, flyerWalls, flyerCeiling, flyerRoofs, flyerCourt, flyerLintel } from './flyer-plan'
 import { outsideGate } from './market'
 import { nearPart } from './passages'
 import { deckLimit } from './void-deck'
@@ -99,6 +99,9 @@ export class Boom {
         if (through || emerging) {
           this.clearance = flyerCeiling(x, z, x - this.dz * radius, z + this.dx * radius, d)
           this.test(flyerWalls, 21)
+        } else if (inPoly(x, z, flyerCourt)) {
+          this.test(flyerWalls, 21)
+          this.test(flyerLintel, 21)
         } else {
           // Keep the descending camera clear of each terrace in turn.
           for (const { h, loop } of flyerRoofs) this.test(loop, h)

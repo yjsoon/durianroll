@@ -19,6 +19,15 @@ export const flyerPlan = {
   column: 13.55,
   post: 1.83,
   halfCabin: 3.94,
+  sign: { x: 1.23, z: 35.31, yaw: -0.093, span: 32.04, top: 24.435 },
+  vents: [
+    [35, 24, -0.3],
+    [44, 17, -0.6],
+    [49, 7, -1.22],
+    [49, -6, -1.47],
+    [-22, 30, 0.05],
+    [-28, 29, 0.23],
+  ],
   // Leave extra space above the playable clearance for spikes and cargo.
   entry: { x: -6, half: 5.6, height: 5.21, soffit: 6 },
   pad: { x: 22.45, z: 16.34, width: 9.58, depth: 8.2, rise: 21 },
@@ -100,10 +109,13 @@ export const entrance = mouth(flyerPlan.floors[0].points, left, right)
 export const exit = mouth(flyerPlan.inner, right, left)
 export const passage = entrance.path.concat(exit.path)
 
-export const flyerWalls: Pt[] = passage.map(([x, z]) => [x + flyerPlan.x, z + flyerPlan.z])
+const world = ([x, z]: Pt): Pt => [x + flyerPlan.x, z + flyerPlan.z]
+export const flyerWalls = passage.map(world)
+export const flyerCourt = flyerPlan.inner.map(world)
+export const flyerLintel = [entrance.first, entrance.last, exit.first, exit.last].map(world)
 export const flyerRoofs = flyerPlan.floors.map(({ h, points }) => ({
   h,
-  loop: points.map(([x, z]): Pt => [x + flyerPlan.x, z + flyerPlan.z]),
+  loop: points.map(world),
 }))
 const centre = flyerPlan.x + entry.x
 const north = flyerPlan.z + Math.min(exit.first[1], exit.last[1])

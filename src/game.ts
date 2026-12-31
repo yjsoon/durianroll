@@ -971,6 +971,18 @@ export class Game {
         this.take(t)
       return
     }
+    if (t.id === 'LSingapore Flyer') {
+      // The slabs, masts and wheel share one footprint. A large body
+      // sometimes reaches all of them on the same step. Discount any
+      // outward motion already provided by a previous contact normal.
+      const x = this.x,
+        z = this.z
+      for (const hit of hits) {
+        hit.distance += Math.max(0, (this.x - x) * hit.nx + (this.z - z) * hit.nz)
+        this.resolve(t, hit)
+      }
+      return
+    }
     for (const hit of hits) this.resolve(t, hit)
   }
   buildingSize(i: number) {

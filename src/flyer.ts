@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mat } from './art'
 import { Batch } from './landmarks'
 import { flyerPlan as f, flyerYaw, flyerLift } from './flyer-plan'
 import { flyerBase, freightDeck, rimModel, podModel } from './flyer-model'
@@ -17,9 +18,14 @@ export class Flyer {
   readonly wheel = new T.Group()
   readonly rim: T.Mesh
   readonly pods: T.InstancedMesh
-  private placement = new T.Matrix4()
+  private readonly miniature: T.Object3D
+  private readonly initial = Array.from({ length: f.capsules }, (_, i) => {
+    const a = (i * Math.PI * 2) / f.capsules
+    return [f.cabin * Math.cos(a), f.cabin * Math.sin(a)]
+  })
   private previous = NaN
   constructor(readonly root: T.Group) {
+    this.miniature = root.getObjectByName('Flyer miniature')!
     const tower = part('Marina Promenade terminal', flyerBase)
     this.rim = part('Observation wheel', rimModel)
     const pod = part('Flyer capsule', podModel)
@@ -41,17 +47,23 @@ export class Flyer {
     this.previous = time
     const angle = ((time % f.period) * Math.PI * 2) / f.period
     this.rim.rotation.z = angle
+    // Only the XY translation changes. Retain the identity basis of
+    // each instance so the pods stay upright at every bearing.
+    const c = Math.cos(angle),
+      s = Math.sin(angle)
+    const transforms = this.pods.instanceMatrix
     for (let i = 0; i < f.capsules; i++) {
-      const a = angle + (i * 2 * Math.PI) / f.capsules
-      this.placement.makeTranslation(f.cabin * Math.cos(a), f.cabin * Math.sin(a), 0)
-      this.pods.setMatrixAt(i, this.placement)
+      const x = this.initial[i][0],
+        y = this.initial[i][1]
+      transforms.array[i * 16 + 12] = c * x - s * y
+      transforms.array[i * 16 + 13] = s * x + c * y
     }
-    this.pods.instanceMatrix.needsUpdate = true
+    transforms.needsUpdate = true
   }
   update(g: Game, range: number) {
     const near = range < 900 && g.visual < 204
     this.assembly.visible = near
-    this.root.getObjectByName('Flyer miniature')!.visible = !near
+    this.miniature.visible = !near
     if (near) {
       this.turn(g.streetTime)
       const rise = g.roof > 0.064 ? flyerLift(g.x, g.z, g.d, g.roof, 0) : 0
@@ -68,7 +80,9 @@ export class Flyer {
 }
 export function flyerCopy(root: T.Group) {
   const out = new T.Group()
-  const mesh = root.getObjectByName('Flyer miniature')!.clone()
+  const mesh = root.getObjectByName('Flyer miniature')!.clone() as T.Mesh
+  // Do not inherit a live sightline cut from a distant, visited site.
+  mesh.material = mat
   mesh.visible = true
   out.add(mesh)
   return out

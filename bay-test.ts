@@ -2,6 +2,9 @@
 import { Wake } from './src/wake'
 import { polygon, surfaces } from './src/contact'
 import { Boom } from './src/boom'
+import { flyerCopy } from './src/flyer'
+import { pocketLandmark } from './src/landmarks'
+import { Sightline } from './src/sightline'
 import {
   flyerPlan as f,
   flyerHeadroom,
@@ -20,7 +23,7 @@ import assert from 'node:assert/strict'
 import { createCanvas } from '@napi-rs/canvas'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
-import { Mesh, Raycaster, Scene, Vector3 } from 'three'
+import { Box3, Matrix4, Mesh, Raycaster, Scene, Vector3 } from 'three'
 import { finishTiles } from './tiles-test'
 import { Game, makeProp, type Item } from './src/game'
 let simulateFailure = false
@@ -272,3 +275,96 @@ console.log(
   highest,
   'm terrace',
 )
+
+// The wheel has one shared capsule mesh. Test the full swept cylinder,
+// not just the phase we happened to arrive at. Its low arc must stay
+// over the open courtyard, inside the glass and above the pool.
+const pods = spin.pods
+assert.equal(pods.count, 28)
+assert.equal(f.period, 240)
+assert.equal(f.hub + f.outer, 165)
+for (const mesh of [terminal, pods, spin.rim]) {
+  const attrs = mesh.geometry.attributes
+  for (const k of ['position', 'normal', 'color']) assert(attrs[k].array.every(Number.isFinite))
+  const n = attrs.normal
+  for (let i = 0; i < n.count; i++) assert(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) > 0.99)
+}
+const p = pods.geometry.getAttribute('position')
+for (let i = 0; i < p.count; i++) {
+  assert(Math.abs(p.getZ(i)) <= f.halfCabin)
+  assert(Math.hypot(p.getX(i), p.getY(i)) <= f.outer - f.cabin + 1e-5)
+}
+for (let i = -100; i <= 100; i++) {
+  const a = i * 0.005
+  if (f.hub - f.outer * Math.cos(a) > 22) continue
+  const u = f.outer * Math.sin(a)
+  for (const v of [-f.halfCabin, 0, f.halfCabin]) {
+    const [x, z] = terminalPoint(u, v)
+    assert(polygon(x, z, f.inner, 0).distance < -0.31, 'clear the top terrace')
+  }
+}
+const pose = new Matrix4()
+const identity = new Matrix4()
+const centres = new Set<number>()
+for (const t of [0, 0.5, 1, 1.25, 7, 60, 119.95, 120, 171, 180, 239.99, 240, 1791.62]) {
+  spin.turn(t)
+  const phase = ((t % 240) * Math.PI) / 120
+  assert(Math.abs(spin.rim.rotation.z - phase) < 1e-6)
+  const rev = pods.instanceMatrix.version
+  spin.turn(t)
+  assert.equal(pods.instanceMatrix.version, rev, 'no upload for a paused frame')
+  centres.clear()
+  for (let i = 0; i < pods.count; i++) {
+    pods.getMatrixAt(i, pose)
+    const a = phase + (i * Math.PI) / 14
+    const centre = new Vector3().setFromMatrixPosition(pose)
+    assert(Math.abs(centre.x - f.cabin * Math.cos(a)) < 1e-5)
+    assert(Math.abs(centre.y - f.cabin * Math.sin(a)) < 1e-5)
+    assert.equal(centre.z, 0)
+    assert(pose.setPosition(0, 0, 0).equals(identity), 'level floor')
+    centres.add(Math.atan2(centre.y, centre.x))
+  }
+  assert.equal(centres.size, 28)
+}
+for (const [x, z] of f.vents)
+  assert(at(x, z, 23).some((hit) => hit.top > 22 && hit.bottom === 21 && hit.distance < 0))
+assert(at(f.sign.x, f.sign.z, 22).some((hit) => hit.top === f.sign.top && hit.distance < 0))
+
+// Changing distance switches to a single miniature. A gallery visit
+// must never hide the live wheel, inherit its sightline cut or edit its
+// transform. Pile geometry has a separate, more limited budget.
+const mini = site.getObjectByName('Flyer miniature') as Mesh
+spin.update(g, 900)
+assert(!spin.assembly.visible && mini.visible)
+new Sightline().use(mini)
+spin.update(g, 899)
+assert(spin.assembly.visible && !mini.visible)
+const model = flyerCopy(site)
+assert.equal(model.children.length, 1)
+const copy = model.children[0] as Mesh
+assert(copy.visible && !mini.visible && copy !== mini)
+assert(copy.geometry === mini.geometry && copy.material !== mini.material)
+const pile = pocketLandmark(flyer.name)!
+for (const o of [model, pile]) {
+  const bounds = new Box3().setFromObject(o, true)
+  assert(Math.abs(bounds.max.y - 165) < 1e-4)
+  assert(bounds.min.y >= -0.001)
+}
+assert((pile.children[0] as Mesh).geometry.attributes.position.count / 3 < 2400)
+g.d = 204
+spin.update(g, 22)
+assert(!spin.assembly.visible && mini.visible)
+g.d = 659.999
+assert(!g.eligible(flyer))
+const beforeX = g.x,
+  beforeZ = g.z
+g.contact(flyer)
+assert(!g.taken.has(flyer.id))
+assert(Math.hypot(g.x - beforeX, g.z - beforeZ) < g.d * 0.5, 'one correction for overlapping contacts')
+g.d = 660
+assert(g.eligible(flyer))
+g.contact(flyer)
+map.update(tick++)
+assert(g.taken.has(flyer.id) && !site.visible)
+assert(copy.visible && !g.won)
+console.log(pods.count, 'level Flyer capsules in one instance batch, 240 s rotation, 660 m pickup')
