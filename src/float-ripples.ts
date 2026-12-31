@@ -1,10 +1,11 @@
 import type { Object3D } from 'three'
 import { Foam } from './foam'
+import { ball, ring } from './beach-finds'
 import { clamp, smooth } from './geo'
 import type { Game } from './game'
 import type { Item } from './items'
 
-type FloatItem = Pick<Item, 'k' | 'id' | 'x' | 'z' | 'yaw' | 's'> & { afloat?: number }
+type FloatItem = Pick<Item, 'k' | 'id' | 'x' | 'z' | 'yaw' | 's' | 'lift' | 'afloat'>
 const tau = Math.PI * 2
 const sample = () => ({ x: 0, z: 0, d: 0, speed: 0, at: -10 })
 const spacing = 0.08
@@ -115,6 +116,14 @@ export class FloatRipples {
     q.x = drift * wave + push * x
     q.z = drift * 0.62 * chop + push * z
     q.y = Math.min(0.064, s * 0.14) * (0.31 * wave + 0.21 * chop + 0.46 * crest)
+    // A floating toy yields beneath the submerged part of the rind. Measure
+    // the overlap after wake drift so the miniature and its foam move together.
+    if (g.waterContact && (it.k === ball || it.k === ring) && it.lift !== undefined) {
+      const span = 0.5 * (s + g.visual)
+      const press = smooth(span, 0.42 * span, Math.hypot(dx + q.x, dz + q.z))
+      const rim = (it.k === ball ? 1 : 0.285) * s + it.lift
+      q.y -= press * (q.y + 0.65 * rim)
+    }
     const tilt = boat ? 0.22 : 0.15
     q.tiltZ = tilt * (0.41 * chop + 0.91 * (z * Math.sin(it.yaw) - x * Math.cos(it.yaw)))
     q.tiltX = tilt * (0.36 * wave + 0.8 * z) - q.tiltZ * Math.sin(it.yaw)
@@ -123,7 +132,7 @@ export class FloatRipples {
     const fade = smooth(9 + 16 * s, 4 + 9 * s, dist) * smooth(13, 5, g.visual)
     if (fade > 0.02) {
       const y = 0.009 + 0.012 * smooth(1.88 * g.visual, 0.7 * g.visual, dist)
-      const radius = s * (boat ? 0.35 : it.k === 150 ? 0.407 : 0.512)
+      const radius = s * (boat ? 0.35 : it.k === ball ? 0.407 : 0.512)
       const cx = it.x + q.x,
         cz = it.z + q.z
       const w = Math.max(0.009, s * 0.046)

@@ -63,6 +63,21 @@ for (const toy of toys) {
   for (const hz of [20, 30, 120]) assert(Math.abs(a.peak - pass(toy, hz, 0.57).peak) < 0.004)
 }
 
+// The same stationary toy yields under the swimming fruit, not a dry one.
+for (const [i, lift] of [[1, -0.068], [2, -0.057]]) {
+  const it = Object.freeze({ ...toys[i], lift })
+  const r = new FloatRipples(new T.Scene())
+  const g = new Game()
+  Object.assign(g, { x: it.x, z: it.z, d: 0.64 })
+  const idle = { ...r.place(it, g) }
+  g.waterContact = true
+  const dip = { ...r.place(it, g) }
+  assert(dip.y < idle.y - 0.04 && dip.y > -it.s)
+  assert.deepEqual(r.place(it, g), dip)
+  g.waterContact = false
+  assert.deepEqual(r.place(it, g), idle)
+}
+
 const scene = new T.Scene()
 scene.fog = new T.Fog(0xbdeeff, 32, 76)
 scene.background = new T.Color(0x39bed2)
