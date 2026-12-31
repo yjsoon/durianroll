@@ -71,7 +71,7 @@ async function launch() {
   const film = requested.get('watch')
   let tour = isStreetTour(film) ? film : undefined
   const params = tour ? new URLSearchParams(streetStarts[tour]) : requested
-  const preference = params.get('pace') ?? saves.getItem('sgPace')
+  const preference = params.get('pace') === 'turbo' ? 'quick' : params.get('pace') ?? saves.getItem('sgPace')
   const full = params.get('watch') === 'full'
   let watching = !!tour || full || params.get('watch') === 'mbs'
   if (markDemoReturn(requested, watching, saves.getItem)) {
@@ -170,7 +170,7 @@ async function launch() {
   const roll = guardRoll(slot)
   if (trial !== null) game.trial = trials[Number(trial)]
   game.countdown =
-    !watching && !game.spotting && !game.outing && !game.trial && (!preference || preference === 'countdown')
+    !watching && !game.spotting && !game.outing && !game.trial && preference === 'countdown'
   game.quick = !outing && (game.countdown || preference === 'quick')
   // Shared night links change the view for this visit only. A race has
   // its own permanent night sky and never changes the ordinary preference.
@@ -237,7 +237,7 @@ async function launch() {
       game.cableRide = undefined
       here = undefined
       game.outing = false
-      game.countdown = !preference || preference === 'countdown'
+      game.countdown = preference === 'countdown'
       game.quick = game.countdown || preference === 'quick'
       await map.init()
       await map.jump(-4066.7, 1452, true)
@@ -319,7 +319,7 @@ async function launch() {
       game.afterSchool = undefined
       game.walk = undefined
       game.outing = false
-      game.countdown = !game.trial && (!preference || preference === 'countdown')
+      game.countdown = !game.trial && preference === 'countdown'
       game.quick = game.countdown || preference === 'quick'
     }
   }
@@ -327,7 +327,7 @@ async function launch() {
     tour = undefined
     watching = false
     game.outing = false
-    game.countdown = !preference || preference === 'countdown'
+    game.countdown = preference === 'countdown'
     game.quick = game.countdown || preference === 'quick'
   }
   const save = (leaving = false) => {
@@ -339,9 +339,10 @@ async function launch() {
       roll.clear()
       return
     }
-    // A one-off pace in a launch URL is lost on a trip, even before the
-    // player takes the first step. Keep it with this roll, not their defaults.
-    if (game.trial || (!game.moving && game.elapsed === 0 && !(leaving && params.has('pace')))) return
+    // Don't create a slot for an untouched game. A rally or one-off pace
+    // can start before movement, and ending a saved rally must stick too.
+    if (game.trial) return
+    if (!game.moving && !game.elapsed && !roll.hasProgress && !game.rallyClock && !(leaving && params.has('pace'))) return
     const { x, z, d, bank, yaw, count, elapsed, landmarks, sea, collectedIslands } = game
     // An idle tab never writes, and a tab the player has left never
     // replaces a roll that another tab has since continued.
@@ -353,6 +354,7 @@ async function launch() {
         drinks: game.delivery.saveDrinks(),
         countdown: game.countdown,
         quick: game.quick,
+        rallyClock: game.rallyClock,
         finds: game.finds,
         trail: game.trail.strokes,
         bestChain: game.bestChain,
@@ -601,6 +603,7 @@ async function launch() {
       // A launch pace can't start a countdown on a roll past the limit. A
       // countdown that already ran out there must still end on reload.
       game.countdown = preference === 'countdown' && (game.countdown || game.elapsed < rollLimit)
+      if (game.countdown) game.rallyClock = undefined
       game.quick = game.countdown || preference === 'quick'
     }
     if (game.countdown && !game.remaining) game.result = 'Time’s up!'
@@ -972,7 +975,7 @@ async function launch() {
   addEventListener('blur', () => {
     inFocus = false
     pad.release()
-    if ((usingPad || game.countdown) && game.moving && !watch && !hud.paused) pause()
+    if ((usingPad || game.countdown || game.rallyClock?.target) && game.moving && !watch && !hud.paused) pause()
     else clear()
   })
   // Another tab continued or reset this roll while the player was away.
