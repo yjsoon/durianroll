@@ -19,7 +19,7 @@ for (const part of lamps(far).children as THREE.Mesh[]) {
 }
 ```
 
-- Units are metres, with ground at y=0 and the road along Z. The bay spans z = -11.7 to 11.7, the lamps hang near x = -5.4, and clear it by 9.5 m. Their halos reach down to 8.3 m.
+- Units are metres, with ground at y=0 and the road along Z. The bay spans z = -11.7 to 11.7, and the lamps hang near x = -5.4, 9.5 m above the road. Their halos reach down to 8.3 m.
 - For the left side of the road, yaw the bay by π. A negative scale would reverse the faces.
 - Every call shares geometry and materials. Do not dispose them per bay.
 - The truss is straight. On a bend, yaw each bay to the road's tangent at its post. Joins open on the outside of the bend and overlap on the inside, so use the outside on tight corners.
