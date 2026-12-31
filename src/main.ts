@@ -15,6 +15,7 @@ import { clearViewpoint, readLocation, rollLink } from './location'
 import { TrialGhost } from './ghost'
 import { saves, session, readCollection, readRoll, inventory } from './saves'
 import { restoreResume, saveResume } from './swarm/rail-resume'
+import { markDemoReturn } from './swarm/return-ticket'
 import { announce, hold } from './swarm/quota-rescue'
 import { guardRoll, keepGuide, progress } from './swarm/parallel-save'
 import { PortRun, portStart } from './port-run'
@@ -68,6 +69,12 @@ async function launch() {
   const preference = params.get('pace') ?? saves.getItem('sgPace')
   const full = params.get('watch') === 'full'
   let watching = !!tour || full || params.get('watch') === 'mbs'
+  if (markDemoReturn(requested, watching, saves.getItem)) {
+    // Carry the selected roll into any trip opened from a demonstration.
+    const url = new URL(location.href)
+    url.search = requested.toString()
+    window.history?.replaceState(null, '', url.href)
+  }
   game.spotting = !watching && params.get('changi') === '1'
   let here = (watching && !tour) || game.spotting ? undefined : readLocation(params)
   if (!watching && !game.spotting && params.get('port') === '1') {
