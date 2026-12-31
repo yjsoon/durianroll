@@ -204,6 +204,7 @@
     "test-pavement": "node --import tsx tools/swarm/pavement/test.ts",
     "test-retry-tab": "node --import tsx tools/swarm/retry-tab/test.ts",
     "test-river-lanterns": "node --import tsx tools/swarm/river-lanterns/test.ts",
+    "test-turnout": "node --import tsx tools/swarm/turnout/test.ts",
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {

@@ -21,6 +21,7 @@ async function load(fixed: boolean) {
   }
   if (fixed !== integrated)
     execFileSync('git', ['apply', ...(fixed ? [] : ['-R']), resolve('tools/swarm/turnout/integrate.patch')], {
+      stdio: 'inherit',
       cwd: dir,
       env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() },
     })
