@@ -134,7 +134,7 @@ export class Ambience {
   private rate = 1
   private tracks = new Map<Bed, GainNode>()
   private fx = new Map<Effect, AudioBuffer>()
-  private master: GainNode
+  readonly master: GainNode
   private cues = new Cues()
   private active = false
   private target = { market: 0, street: 0, waves: 0 }
@@ -201,6 +201,10 @@ export class Ambience {
     if (!this.active) return
     const next = levels(g),
       now = this.ctx.currentTime
+    if (g.soundwalk) {
+      next.market *= 0.32
+      next.street *= 0.32
+    }
     for (const id of beds) {
       if (Math.abs(next[id] - this.target[id]) > 0.001 || (next[id] === 0 && this.target[id] !== 0)) {
         this.tracks.get(id)?.gain.setTargetAtTime(next[id], now, 0.44)
@@ -216,6 +220,8 @@ export class Ambience {
       this.roll?.gain.setTargetAtTime(loop.gain, now, 0.046)
       this.sound = loop.gain
     }
-    this.cues.sample(g, now, (id, gain) => this.once(id, gain))
+    this.cues.sample(g, now, (id, gain) => {
+      if (!g.soundwalk || id !== 'brake') this.once(id, gain)
+    })
   }
 }

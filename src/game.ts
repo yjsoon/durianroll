@@ -192,6 +192,7 @@ export class Game {
   underLink?: Passage
   pavements = new Pavements()
   bank = 0
+  soundwalk?: import('./swarm/soundwalk/walk').Walk
   x = start.x
   z = start.z
   vx = 0
@@ -1126,6 +1127,7 @@ export class Game {
     const rates = this.fast ? [0.102, 0.168, 0.048, 0.48] : [0.068, 0.085, 0.025, 0.25]
     const rate = rates[this.sea ? 3 : inside ? 0 : this.d < 22 ? 1 : 2]
     const cap = Math.min(
+      this.soundwalk?.ceiling ?? Infinity,
       inside ? marketLimit : this.sea ? finalSize : 1600,
       this.tunnel ? 4.5 - this.roof : Infinity,
       this.underBlock ? deckLimit - this.roof : Infinity,

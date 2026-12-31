@@ -185,10 +185,10 @@ export class Hud {
     }
     this.setSound()
     this.setPace()
-    if (g.tricks) {
+    if (g.tricks || g.counter || g.tekka || g.soundwalk) {
       el('challenge').hidden = true
-      el('location').title = 'Trick lines · How to play'
-      el('map').setAttribute('aria-label', 'Trick lines · How to play')
+      el('location').title = 'Day trip · How to play'
+      el('map').setAttribute('aria-label', 'Day trip · How to play')
     }
     if (g.cableRide) {
       el('hud').classList.add('cable')
@@ -230,7 +230,15 @@ export class Hud {
   setPace() {
     const button = el('pace')
     button.hidden =
-      !!this.g.trial || this.watching || this.g.spotting || !!this.g.cableRide || !!this.g.tricks
+      !!this.g.trial ||
+      this.watching ||
+      this.g.spotting ||
+      !!this.g.cableRide ||
+      !!this.g.tricks ||
+      !!this.g.tekka ||
+      this.g.counter ||
+      !!this.g.soundwalk ||
+      !!this.g.rally
     if (button.hidden) return
     button.innerHTML =
       icon(this.g.countdown ? 'timer' : 'pace') +
@@ -248,7 +256,8 @@ export class Hud {
     button.setAttribute('aria-label', button.textContent + ' · ' + button.title)
   }
   togglePace() {
-    if (this.g.orchard || this.g.tricks || this.g.tekka || this.g.counter || this.g.rally) return
+    if (this.g.orchard || this.g.tricks || this.g.tekka || this.g.counter || this.g.rally || this.g.soundwalk)
+      return
     if (this.watching || this.g.trial || this.g.spotting || this.g.cableRide) return
     const g = this.g
     if (g.quick) g.freePlay()
@@ -531,7 +540,9 @@ export class Hud {
     el('district').title = area?.title ?? this.dist
     el('location').setAttribute(
       'aria-label',
-      g.tricks ? 'Trick lines · How to play' : 'Map · ' + this.dist + (area ? ' · ' + area.title : ''),
+      g.tricks || g.tekka || g.counter || g.soundwalk
+        ? 'Day trip · How to play'
+        : 'Map · ' + this.dist + (area ? ' · ' + area.title : ''),
     )
     const cruise = el('cruise')
     cruise.hidden = !g.carriage || g.d > 3.9 || !!g.trial || g.spotting || this.watching
@@ -1246,11 +1257,8 @@ export class Hud {
   show(which: string, launch?: Destination, ride?: Arrival) {
     const g = this.g
     const cable = g.cableRide
-    if (
-      (g.orchard || g.tricks || g.tekka || g.counter) &&
-      !['book', 'haul', 'credits', 'trips'].includes(which)
-    )
-      which = 'pause'
+    const miniTrip = g.orchard || g.tricks || g.tekka || g.counter || g.soundwalk
+    if (miniTrip && !['book', 'haul', 'credits', 'trips'].includes(which)) which = 'pause'
     if (cable && ['map', 'challenge', 'transit', 'school', 'share', 'reset'].includes(which)) which = 'pause'
     if (which === 'challenge' && g.trial) which = 'end'
     this.museum = undefined
@@ -1307,20 +1315,24 @@ export class Hud {
       action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
       fresh = () => this.restart()
-    if ((g.orchard || g.tricks || g.tekka || g.counter) && which === 'pause') {
-      title = g.tricks
-        ? 'Trick lines'
-        : g.tekka
-          ? 'Last orders at Tekka'
-          : g.counter
-            ? 'Kopi Lab'
-            : 'Orchard Underground'
+    if (miniTrip && which === 'pause') {
+      title = g.soundwalk
+        ? 'Soundwalk'
+        : g.tricks
+          ? 'Trick lines'
+          : g.tekka
+            ? 'Last orders at Tekka'
+            : g.counter
+              ? 'Kopi Lab'
+              : 'Orchard Underground'
       body =
-        (g.tricks?.instructions ??
-          g.tekka?.instructions ??
-          (g.counter
-            ? '<p>Roll over each cup, then follow the arrow on its ticket. Give the bandung and kopi peng milk and ice. Sugarcane takes lime and ice. Missed something? Double back along the aisle.</p>'
-            : g.orchard!.instructions(g))) +
+        (g.soundwalk
+          ? '<p>' + g.soundwalk.intro + '</p>'
+          : (g.tricks?.instructions ??
+            g.tekka?.instructions ??
+            (g.counter
+              ? '<p>Roll over each cup, then follow the arrow on its ticket. Give the bandung and kopi peng milk and ice. Sugarcane takes lime and ice. Missed something? Double back along the aisle.</p>'
+              : g.orchard!.instructions(g)))) +
         action('Resume', resume, 'primary') +
         (g.orchard?.inside
           ? action('Lift to street', () => {

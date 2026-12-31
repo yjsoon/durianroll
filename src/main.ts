@@ -91,6 +91,12 @@ async function launch() {
     game.tekka = new tekka.Market(() => stampTrip('little-india'))
     el('firstTip').textContent = tekka.intro
   }
+  const listening = visitor === 'soundwalk' ? await import('./swarm/soundwalk') : undefined
+  if (listening) {
+    here = listening.entry
+    game.soundwalk = listening.begin(game)
+    el('firstTip').textContent = game.soundwalk.intro
+  }
   const counter = visitor === 'kopi-lab'
   if (counter) {
     // A new counter run uses the usual market spawn and never reads or writes the current roll.
@@ -587,6 +593,7 @@ async function launch() {
   else if (line) hud.notify('Cable car view unavailable. Explore Faber Peak on foot.')
   else if (interior) hud.notify('Changi Airport · ' + game.count + ' finds aboard')
   else if (tricks) hud.notify(tricks.intro)
+  else if (listening) hud.notify('Follow the arrow · Roll close when the beat lights up')
   else if (tekka) hud.notify(tekka.intro)
   else if (counter) hud.notify('Three drinks to make. Roll over the cup, then the ingredients.')
   else if (game.walk) hud.notify(game.walk.site.intro)
@@ -621,6 +628,7 @@ async function launch() {
   )
     hud.notify('Your earlier street roll is in the pause menu.')
   if (game.trial) hud.notify(game.trial.title + ' · Roll to start!')
+  const listen = listening?.mount(game, hud)
   const market = tekka?.mount(view, game.tekka!, hud)
   const rallyFrame = rally?.mount(game, view, hud)
   const orchard = trip?.mount(game, view, hud, game.orchard!, view.pile)
@@ -949,6 +957,7 @@ async function launch() {
       if (orchard) orchard.frame(dt, t, document.hidden ? 0 : realFrame)
       else {
         market?.()
+        listen?.()
         rallyFrame?.()
         view.draw(dt, t, document.hidden ? 0 : realFrame)
         hud.update(t)
