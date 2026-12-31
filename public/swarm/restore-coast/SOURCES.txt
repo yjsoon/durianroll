@@ -1,0 +1,14 @@
+Restore Coast source notes
+
+The recovery code reuses Durian Roll's releaseBuffers helper in
+src/swarm/phone-mile/index.ts. No geometry, images, map data or audio are added.
+Credits for the existing Mandai and Southern Ferry trips are unchanged.
+
+Three.js r180 (MIT, three.js authors): WebGLRenderer registers loss and restore
+listeners during construction and creates new GL caches on restore. WebGLGeometries,
+WebGLObjects and WebGLTextures attach resource disposal callbacks for their caches.
+https://github.com/mrdoob/three.js/blob/r180/src/renderers/WebGLRenderer.js
+https://github.com/mrdoob/three.js/tree/r180/src/renderers/webgl
+
+The Chromium regression uses the standard WEBGL_lose_context test extension.
+https://registry.khronos.org/webgl/extensions/WEBGL_lose_context/
