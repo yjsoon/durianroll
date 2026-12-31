@@ -1,0 +1,373 @@
+{
+  "revision": "72a340aee4ffc42cc30f81b549a27c3d0de8803b",
+  "renderer": "Chromium Lite, 720x450 at 2x DPR",
+  "laps": [
+    {
+      "id": "second-helping",
+      "hz": 60,
+      "first": [
+        0.25,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        18.916666666666668,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.016666666666666666,
+          ""
+        ],
+        [
+          1.0833333333333333,
+          "Kopitiam stool · Collect at 1.84 m"
+        ],
+        [
+          2.5,
+          ""
+        ],
+        [
+          4.5,
+          "▲Kopitiam stool · Can take now!"
+        ],
+        [
+          6.75,
+          "Got it! Kopitiam stool  +250"
+        ],
+        [
+          8.75,
+          ""
+        ]
+      ],
+      "count": [
+        19,
+        "152 picked up"
+      ],
+      "pictures": [
+        "ready",
+        "bonus",
+        "exit"
+      ]
+    },
+    {
+      "id": "late-ramp-turn",
+      "hz": 30,
+      "first": [
+        0.2,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        15.6,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.03333333333333333,
+          ""
+        ],
+        [
+          1.1,
+          "Kopitiam stool · Collect at 1.84 m"
+        ],
+        [
+          2.5,
+          ""
+        ],
+        [
+          4.5,
+          "▲Kopitiam stool · Can take now!"
+        ],
+        [
+          7.3,
+          ""
+        ]
+      ],
+      "count": [
+        15.6,
+        "110 picked up"
+      ],
+      "pictures": [
+        "ramp",
+        "exit"
+      ]
+    },
+    {
+      "id": "wrong-way",
+      "hz": 20,
+      "first": [
+        0.6,
+        "BandungPink and icy!"
+      ],
+      "exit": [
+        25.2,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.05,
+          ""
+        ],
+        [
+          12.1,
+          "Kopitiam stool · Collect at 1.84 m"
+        ],
+        [
+          13.4,
+          ""
+        ],
+        [
+          15.5,
+          "▲Kopitiam stool · Can take now!"
+        ],
+        [
+          18.3,
+          ""
+        ]
+      ],
+      "count": [
+        25.2,
+        "110 picked up"
+      ],
+      "pictures": [
+        "rear-wall",
+        "exit"
+      ]
+    },
+    {
+      "id": "seats-overshoot",
+      "hz": 30,
+      "first": [
+        0.3,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        17.8,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.03333333333333333,
+          ""
+        ],
+        [
+          1.5,
+          "▲Catch the kopi peng!"
+        ],
+        [
+          2.5,
+          "Hawker table · Collect at 4.3 m"
+        ],
+        [
+          2.9,
+          ""
+        ]
+      ],
+      "count": [
+        17.8,
+        "113 picked up"
+      ],
+      "pictures": [
+        "toss",
+        "exit"
+      ]
+    },
+    {
+      "id": "straight",
+      "hz": 20,
+      "first": [
+        0.2,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        14.2,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.05,
+          ""
+        ],
+        [
+          1.1,
+          "Kopitiam stool · Collect at 1.84 m"
+        ],
+        [
+          2.5,
+          ""
+        ],
+        [
+          4.5,
+          "▲Kopitiam stool · Can take now!"
+        ],
+        [
+          7.3,
+          ""
+        ]
+      ],
+      "count": [
+        14.3,
+        "107 picked up"
+      ],
+      "pictures": [
+        "exit"
+      ]
+    },
+    {
+      "id": "hesitate",
+      "hz": 20,
+      "first": [
+        1.2,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        15.9,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.05,
+          ""
+        ],
+        [
+          2.7,
+          "Kopitiam stool · Collect at 1.84 m"
+        ],
+        [
+          4.1,
+          ""
+        ],
+        [
+          6.1,
+          "▲Kopitiam stool · Can take now!"
+        ],
+        [
+          9,
+          ""
+        ]
+      ],
+      "count": [
+        15.9,
+        "105 picked up"
+      ],
+      "pictures": [
+        "exit"
+      ]
+    },
+    {
+      "id": "counter-glance",
+      "hz": 30,
+      "first": [
+        0.3,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        14.6,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.03333333333333333,
+          ""
+        ]
+      ],
+      "count": [
+        14.6,
+        "108 picked up"
+      ],
+      "pictures": [
+        "exit"
+      ]
+    },
+    {
+      "id": "counter-overshoot",
+      "hz": 30,
+      "first": [
+        0.3,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        17.2,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.03333333333333333,
+          ""
+        ]
+      ],
+      "count": [
+        17.2,
+        "104 picked up"
+      ],
+      "pictures": [
+        "exit"
+      ]
+    },
+    {
+      "id": "seats-glance",
+      "hz": 20,
+      "first": [
+        0.3,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        14.4,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.05,
+          ""
+        ],
+        [
+          1.4,
+          "Kopitiam stool · Collect at 1.84 m"
+        ],
+        [
+          2.7,
+          ""
+        ],
+        [
+          4.8,
+          "▲Kopitiam stool · Can take now!"
+        ],
+        [
+          7.6,
+          ""
+        ]
+      ],
+      "count": [
+        14.4,
+        "109 picked up"
+      ],
+      "pictures": [
+        "exit"
+      ]
+    },
+    {
+      "id": "boost-then-lift",
+      "hz": 20,
+      "first": [
+        0.2,
+        "Chope tissueSeat taken!"
+      ],
+      "exit": [
+        13.2,
+        "Seng Poh Road · Turn left for Tiong Bahru Road"
+      ],
+      "impact": [
+        [
+          0.05,
+          ""
+        ]
+      ],
+      "count": [
+        13.2,
+        "111 picked up"
+      ],
+      "pictures": [
+        "exit"
+      ]
+    }
+  ]
+}
