@@ -1,3 +1,4 @@
+import { walkNames, walks, type WalkName } from './walks'
 import { teaWays, rowViews, teaPitch } from './row-visits'
 import { blockId, flatName, type Flat } from './housing'
 import { ionVisit } from './orchard'
@@ -33,6 +34,7 @@ type Kind =
   | 'monument'
   | 'sign'
   | 'terrace'
+  | 'walk'
   | 'shop'
   | 'block'
   | 'road'
@@ -42,6 +44,7 @@ export type Destination = {
   z: number
   kind: Kind
   route?: number
+  walk?: WalkName
   roadKey?: string
   ramp?: number
   metres?: number
@@ -100,6 +103,7 @@ const colors: Record<Kind, string> = {
   tree: '#3f842b',
   monument: '#954027',
   terrace: '#0e7972',
+  walk: '#8a4724',
   shop: '#8754ae',
   block: '#c34935',
   sign: '#067352',
@@ -196,6 +200,31 @@ function destinations(g: Game): Destination[] {
       words,
       id: taken ? undefined : id,
       note: 'Shopping · ' + (taken ? 'Collected' : 'Collect at ' + requirement(g.buildingSize(m.index) * 4)),
+    })
+  }
+  const aliases: Record<WalkName, string> = {
+    macritchie: 'long tailed macaques monkeys prunus petai reservoir nature trail mac ritchie',
+    cats: 'tiong bahru market ginger calico tuxedo silver tabby seal point',
+    orchard: 'paragon crowds people shoppers pedestrians',
+    dogs: 'corgi singapore special dogs park bishan ang mo kio',
+    birds: 'birds myna mynah pigeons',
+    chickens: 'chickens roosters hens',
+    otters: 'otters marina bay helix bridge',
+  }
+  for (const walk of walkNames) {
+    const { title, area, task, start, pitch } = walks[walk]
+    const { x, z, yaw } = start
+    pins.push({
+      name: walk === 'macritchie' ? 'MacRitchie Nature Trail' : title,
+      walk,
+      kind: 'walk',
+      x,
+      z,
+      yaw,
+      pitch,
+      words: (title + ' ' + area + ' ' + aliases[walk]).toLowerCase(),
+      note: area + ' · ' + task,
+      landing: [x, z],
     })
   }
   for (const p of heritage) {
@@ -743,6 +772,7 @@ export class AtlasView {
         !selected(t) &&
         ((t.kind === 'rail' && this.zoom < 4.2) ||
           (t.kind === 'tower' && this.zoom < 11) ||
+          (t.kind === 'walk' && this.zoom < 5) ||
           (t.kind === 'mall' && this.zoom < 19) ||
           (t.kind === 'tree' && this.zoom < 18) ||
           (t.kind === 'monument' && this.zoom < 13))

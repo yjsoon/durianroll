@@ -1918,6 +1918,7 @@ button.geocard {
 .legend span:nth-child(6)::before {
   background: #954027;
 }
+#selection #launchWalk,
 #selection #driveLink {
   display: inline-block;
   min-height: 26px;
@@ -1931,6 +1932,8 @@ button.geocard {
   border-radius: 8px;
   margin-left: 4px;
 }
+#selection #launchWalk:hover,
+#selection #launchWalk:focus-visible,
 #selection #driveLink:hover,
 #selection #driveLink:focus-visible {
   background: #fff2a5;

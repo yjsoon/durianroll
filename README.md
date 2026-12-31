@@ -25,7 +25,7 @@ Open the address printed by Vite. For deployment, run `npm run build` and serve 
 
 A new roll starts with a four-minute **Countdown**. The first movement starts the clock. Press **F** or tap the clock for **Free Play**, which counts up with slower growth and movement. Switching preserves elapsed time and pickups. At zero, choose **Continue in Free Play** to keep the same durian. Escape pauses both clocks. Your last mode choice is remembered on this device.
 
-Choose **Neighbourhood walks** from Pause or Time trials for seven short, untimed visits. The pictures light up when a new coat, breed or bird joins the roll. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. All seven groups also live in the ordinary game.
+Choose **Neighbourhood walks** from Pause or Time trials for seven short, untimed visits. The pictures light up when a new coat, breed or bird joins the roll. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. All seven groups also live in the ordinary game. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
 | --- | --- |

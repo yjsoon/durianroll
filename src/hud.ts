@@ -1058,7 +1058,9 @@ export class Hud {
           : 6.3
       const large = (kind === 'terrace' || highway) && g.d > limit
       const link =
-        (place.roadKey || kind === 'terrace') && !g.trial ? roadLink(location.href, place) : undefined
+        (place.roadKey || kind === 'terrace' || place.walk) && !g.trial
+          ? roadLink(location.href, place)
+          : undefined
       const go = !large && !g.sea && !g.trial && g.showcase === 0
       card.innerHTML =
         '<div><strong>' +
@@ -1087,6 +1089,7 @@ export class Hud {
             ' ↗</a>'
           : '') +
         (link ? '<button id="driveLink" type="button">Route link</button>' : '') +
+        (place.walk && go ? '<button id="launchWalk" type="button">Start walk</button>' : '') +
         '</div>' +
         (g.trial || place.locked
           ? ''
@@ -1094,6 +1097,7 @@ export class Hud {
         (go
           ? '<button class="primary" id="goTo">' + (kind === 'stop' ? 'Services' : 'Jump') + '</button>'
           : '')
+      if (place.walk && go) el('launchWalk').onclick = () => this.switchMode(place.walk!)
       if (link) el('driveLink').onclick = () => this.show('share', place)
       if (!g.trial && !place.locked)
         el('track').onclick = () => {
@@ -1138,11 +1142,13 @@ export class Hud {
         input.placeholder =
           kind === 'road'
             ? 'PIE, CTE Exit 2 or Orchard Rd'
-            : kind === 'terrace'
-              ? 'Joo Chiat Road or Pagoda Street'
-              : kind === 'mall'
-                ? 'Tangs, Bugis+ or Jurong Point'
-                : 'Place, road or postal code'
+            : kind === 'walk'
+              ? 'MacRitchie, dogs or otters'
+              : kind === 'terrace'
+                ? 'Joo Chiat Road or Pagoda Street'
+                : kind === 'mall'
+                  ? 'Tangs, Bugis+ or Jurong Point'
+                  : 'Place, road or postal code'
         if (output.hidden) return
         if ((kind === 'block' || kind === 'deck') && !this.map.housing) {
           output.textContent = 'Loading block addresses…'
@@ -1854,7 +1860,7 @@ export class Hud {
           ? ''
           : '<div class="legend"><span>Hawker centre</span><span>Landmark</span><span>Bus stop</span><span>MRT</span><span>Heritage tree</span><span>Monument</span><span>Expressway</span><span>Tunnel</span></div>' +
             '<input id="atlasSearch" type="search" aria-label="Search the Singapore map" placeholder="Place, road or postal code">' +
-            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="mall">Malls</button><button data-places="shop">Shops</button><button data-places="terrace">Shophouses</button><button data-places="sign">Signs</button></div>' +
+            '<div class="place-types" role="group" aria-label="Filter map places"><button data-places="all">All</button><button data-places="road">Roads</button><button data-places="walk">Walks</button><button data-places="block">Flats</button><button data-places="deck">Void decks</button><button data-places="tree">Trees</button><button data-places="monument">Monuments</button><button data-places="mall">Malls</button><button data-places="shop">Shops</button><button data-places="terrace">Shophouses</button><button data-places="sign">Signs</button></div>' +
             '<div id="placeMatches" hidden></div>') +
         '<p class="mapHint">' +
         (disabled
@@ -1925,11 +1931,13 @@ export class Hud {
             '</b><br>' +
             escapeHTML(launch.note ?? '') +
             '</p><p>' +
-            (launch.ramp !== undefined
-              ? 'Start in Cruise and take this exit.'
-              : launch.route !== undefined
-                ? 'Start in Cruise on this approach.'
-                : 'Start with a fresh durian at this viewpoint.') +
+            (launch.walk
+              ? walks[launch.walk].intro
+              : launch.ramp !== undefined
+                ? 'Start in Cruise and take this exit.'
+                : launch.route !== undefined
+                  ? 'Start in Cruise on this approach.'
+                  : 'Start with a fresh durian at this viewpoint.') +
             ' This link keeps your saved roll separate.</p>'
           : '<p>Give someone a fresh durian at this location, size and heading. The link keeps your collection, clock and save private.</p>'
       body =

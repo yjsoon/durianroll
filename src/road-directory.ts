@@ -52,11 +52,12 @@ export const roadWords = (t: string) =>
 // A tap farther along that same road must still use a location link.
 export function roadLink(base: string, place: Destination) {
   const row = place.kind === 'terrace'
-  if (!place.roadKey && !row) return
+  if (!place.roadKey && !row && !place.walk) return
   const url = new URL(base)
   url.search = ''
   url.hash = ''
-  if (row) url.searchParams.set('row', place.name)
+  if (place.walk) url.searchParams.set('walk', place.walk)
+  else if (row) url.searchParams.set('row', place.name)
   else url.searchParams.set('road', place.roadKey!)
   if (place.route !== undefined) url.searchParams.set('cruise', '1')
   if (place.ramp !== undefined) url.searchParams.set('exit', '1')

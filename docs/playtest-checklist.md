@@ -17,16 +17,16 @@ Follow these checks in the playable build after changing the map, movement or mo
 - [x] Visit stop 10141 on service 33 and 03509 on service 106. Check Lush Green bus shapes, blue taxis, lane markings, signs, doors, boarding and alighting.
 - [x] Test walkers below and above four times their height. Check people at stops, duplicate pickups, clothing in the collection and moving arms and legs on the fruit. `c8a89d2`, site 22.
 - [x] Look for ginger, tuxedo, calico, silver tabby and seal-point cats. Check movement of all 19 types of living passengers on the durian against the rolling support test. `c8a89d2`, site 22.
-- [ ] Compare shopping, residential, food-centre, waterfront and forest encounters. Look for crowds outside Orchard Road malls, flocks by food centres, dogs on walks, junglefowl on grass, otters near water and long-tailed macaques at MacRitchie.
-- [ ] Follow a path of small items between marked objectives. Check a market exit, shophouses, a park and a housing estate. Keep moving traffic lanes clear.
-- [ ] Enter the MacRitchie Nature Trail and find a troop on the mapped route. Check the trail in the game, its map label and its start link.
+- [x] Compare shopping, residential, food-centre, waterfront and forest encounters. Look for crowds outside Orchard Road malls, flocks by food centres, dogs on walks, junglefowl on grass, otters near water and long-tailed macaques at MacRitchie. `3a0bd96`, `1d79eeb`. Run `npm run test-habitats` and `npm run test-walks`.
+- [x] Follow a path of small items between marked objectives. Check a market exit, shophouses, a park and a housing estate. Keep moving traffic lanes clear. `1e89a9a`. Run `npm run test-crumbs`.
+- [x] Enter the MacRitchie Nature Trail and find a troop on the mapped route. Check the trail in the game, its map label and its start link at `/?walk=macritchie`. `ae77522`. Try `node --import tsx ui-test.ts walks` and `node --import tsx ui-test.ts catWalk`.
 
 ## Singapore at larger scales
 
 - [x] Check the named roads and expressways, ERP, bridges, tunnels, MRT sections, HDB void decks, conserved terraces and the shopping belt against their source notes under [public/map](../public/map).
 - [x] Fly past Changi, find Jewel and the control tower, then pick up three types of aircraft. Check ship traffic, wakes, rain trees, clouds and the skyline at the waterfront.
 - [x] Track landmark pickups in the collection. Verify that taking a landmark during play keeps the controls active. Check the changed coastline, cleared vegetation and size gates for Jurong Island and Pulau Tekong.
-- [ ] Compare the shape, windows and roofs of flats, offices and towers on the way out to the island view. Confirm picked buildings stay gone on return.
+- [x] Compare the shape, windows and roofs of flats, offices and towers on the way out to the island view. Confirm picked buildings stay gone on return. `cd0dc6f`, `abdc5d3`. Run `npm run test-skyline` and `npm run test-district-roads`.
 
 ## Release checks
 
