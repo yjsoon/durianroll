@@ -1,0 +1,32 @@
+Last ferry to Lazarus • game geography, not navigation or travel advice
+Checked 31 December 2026
+
+Map © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+shore.json is a derived database under ODbL 1.0, available here alongside
+this notice: https://opendatacommons.org/licenses/odbl/1-0/
+The game's /map/overview.bin comes from Fly Around SG by garfield-oo7 and
+contributors. See /map/CREDITS.txt for the snapshot and upstream downloads.
+Rebuild from the repo root: node tools/swarm/southern-ferry/shore.mjs
+
+Visitor facts only (no copied pictures, text or timetable; the publishers
+retain rights to their respective material):
+Singapore Land Authority, Lazarus Island and the bay
+https://www.sla.gov.sg/articles/lazarus-island
+National Parks Board, St John's Island Trail guide, landing and causeway
+https://www.nparks.gov.sg/docs/default-source/parks-docs/sisters-islands-marine-park/st-johns-island-trail-guide.pdf
+Marina South Ferries, public departure and changed landing arrangements
+https://marinasouthferries.com/products/marina-south-pier-lazarus
+
+We illustrate the classic Marina South Pier → St John's main jetty → walk
+east across the causeway → crescent beach route. The operator lists a
+diversion to Pulau Seringat from April 2025. Check current operator guidance.
+
+X east, Z south in metres from 1.285 N, 103.856 E (111291.6 m per degree
+longitude, 110574.6 per degree latitude). Four shoreline rings keep north up;
+local (x,z) = ((X+852)/10,(Z-6810)/10) about the St John's landing. The
+causeway spans the facing spits near (-490,7007) and (-460,6961) in survey
+metres. The walk and dry beach trace are hand drawn and widened for play.
+The mainland is pulled closer, roughly north-northeast at (65,-220) local.
+The skyline, boat, stops, 22-second passage, 40-second tide, sandbar,
+current, finds and picnic are illustrations or inventions. Do not try
+walking across the bay. All scenery is drawn in code and sound is synthesised.
