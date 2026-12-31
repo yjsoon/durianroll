@@ -8,11 +8,23 @@
 4. `src/boom.ts` checks the centre and edges of the camera path before placing the lens. `src/flight.ts` animates a notable pickup towards its slot, and `src/cargo.ts` chooses that slot on the rotating fruit. The face, stalk, leaf and raised patch share the shell’s rotation. Looking around never turns the fruit.
 5. `src/hud.ts` updates the location, size, compass, radar, collection and menus. `film.ts` draws the equivalent overlays for the offline capture tool. Both use the same names, captions and scale rules.
 
+## Replays
+
+Live steering accepts at most 120 ms in one display frame. In `src/watch.ts`, a replay instead uses up to 750 ms of presentation time and feeds the driver at a constant 60 Hz. It runs at most 90 simulation ticks at 2× before returning to the browser. The shell rolls after each tick. The camera and HUD update once for the resulting pose. Resuming consumes at most one thirtieth of a second of wall time, so a hidden tab or a menu cannot jump ahead in the route. The quality controller sees real frame intervals at all three speeds.
+
+## Lighting and the Marina Bay race
+
+The normal game reads the local `sgNight` preference, with `?night=1` or `?night=0` taking precedence for the current visit. `src/night` builds lights in groups, including windows, the bay and the event on the pit straight. Night scenery follows the current scale, visible tiles and collected buildings. The sun and night sky share the same gameplay, controls, map and save.
+
+The separate `night-lap` trip always opens at night. Its [mapped centreline](../src/night-lap/centreline.json) comes from OpenStreetMap relation 421263. The [source and rebuild notes](../public/map/LAP.txt) explain the measured length and official 19-turn layout. Distances follow the curve in metres. `src/night-lap/race.ts` runs at 120 Hz with lateral steering, braking, a slipstream, boost and vehicle contact. It places 102 snacks in 34 trios. Five simulated rivals share the track. The player starts behind them and receives a stamp on finishing. Models, opponents, race pace and timing are fictional.
+
+`src/night-lap/ghost.ts` stores the best lap in `sgMarinaLap1`. Four bytes per sample at 20 Hz capture the pose along the circuit. The ghost has no collision body and can be hidden. It cannot replace either the main roll or a street visit. The local best, settings, stamps and rolls belong to the current browser origin.
+
 ## Day trips
 
 `src/day-trips.ts` holds the small menu records and the per-trip completion key `sgTrip/<id>`. The cards in `public/trips/` load when the panel opens. `tripLink` starts with a clean query and keeps only the optional street return slot. Switching from the ordinary game saves the active roll. Each trip is a new outing with its own clock. `leaveTrip` removes a stale trial and goes back to the same slot. Stamps persist locally through the storage adapter. They do not replace the player's saved game.
 
-Each of the fifteen outings is selected in `src/main.ts`. The registry loads independently from the trip controllers. The stamp book filters the cards in place, preserving the caller and return slot. The coordinates define three ways to enter a trip.
+Each of the sixteen outings is selected in `src/main.ts`. The registry loads independently from the trip controllers. The stamp book filters the cards in place, preserving the caller and return slot. Each kind of trip has its own entry point. The same trip record supplies the title during loading and recovery.
 
 - Orchard starts at the public NS22 Exit 7 point. On entry the game switches to interior coordinates, positive along the passage as Z decreases. The station controller resolves the six changes of level, gates, doors and rides. The rolling shell, pile and orientation move between the street scene and the station. The first interior frame skips rotation for the coordinate change. Camera sweeps shorten at partitions and closed screens and can extend through open doors. The postcard reads the train or station name while underground. `Route.completed` requires a ride, transfer and exit at the opposite end. Four lost-and-found categories are a separate bonus.
 - Jewel draws arrivals, the connecting bridge, terrace and fountain before starting the outdoor map. Its scripted dimensions are local to the airport scene. Collect both gold bags, three orchids and a Skytrain sighting for a stamp. On departure the original view and cargo move to a mapped Changi start. The temporary input handlers, audio and indoor scene are released. The roll remains an untimed outing.

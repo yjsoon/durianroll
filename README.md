@@ -31,13 +31,19 @@ A new roll starts with a four-minute **Countdown**. The first movement starts th
 
 Open **Pause → Watch & play** for eight short rides. Take over with a movement key, the left stick, **A** on a controller or **Play now**. Return to your saved roll from Pause. A ride starts muted and accepts a sound change without overwriting your normal sound preference. The two longer guided runs are also here. Use **B** on a controller to leave a replay.
 
-Choose **Day trips** from Pause or Time trials. The fifteen outings have their own clocks. Filter by **To try** or **Stamped**. You can collect one stamp per trip and keep exploring or choose **Back to my roll**. The programme remembers your market or street slot. Departures, interiors, course layouts and timing challenges are illustrated or simulated. See the [trip sources](public/trips/SOURCES.txt) for real places and data.
+Press **N** or use **Pause → Switch to night** to turn on the street lamps. Look up at the office floors around Raffles Place, then roll past the floodlit pit building at Marina Bay. Your day or night setting stays on this browser. A shared night link works for one visit.
+
+**Marina Bay Night Lap** is always under lights. Start with **Enter** or **W**. You accelerate automatically. Use **A/D** or the arrow keys to steer, **S/↓** to brake and **Space** to boost. On a phone, drag sideways and use the two pedals. On a controller, steer with the stick or D-pad, brake with B or LT and boost with A or RT. Slip in behind a rival for charge. Sweep all three snacks in a row for a bigger kick. Finishing earns a stamp in any position. Try to beat your own ghost next time.
+
+Choose **Day trips** from Pause or Time trials. The sixteen outings have their own clocks. Filter by **To try** or **Stamped**. You can collect one stamp per trip and keep exploring or choose **Back to my roll**. The programme remembers your market or street slot. Departures, interiors, course layouts and timing challenges are illustrated or simulated. See the [trip sources](public/trips/SOURCES.txt) for real places and data.
 
 Choose **Neighbourhood walks** from Pause or Time trials for nine short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all nine groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
 | --- | --- |
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
+| `/?night=1`, `/?night=0` | Try the usual roll at night or in daylight for this visit |
+| `/?trip=night-lap` | Start sixth and chase five cars around Marina Bay in a single night lap. Return to your saved roll from the race menu |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=countdown` | Use the four-minute clock with the time already played deducted |
 | `/?trip=orchard-underground` | Start outside Exit 7 at ION. Take a train out and back, transfer between NS22 and TE14, then roll out the other end |
@@ -293,8 +299,12 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-streets`, `npm run test-shops`, `npm run test-corners` | Signals, footbridges, ERP frames, direction signs, storefronts and traffic separation |
 | `npm run test-passages` | Covered road limits, detours around a central pier, 14 additional drives, banked growth, viewpoint and camera clearance |
 | `npm run test-malls` | Retail walls, plaza, floor heights, collection, jump points and near and distant models |
-| `npm run test-bundle` | After `npm run build`, boot the actual game and all fifteen day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
-| `npm run test-trips` | Check the stamp book filters, all fifteen source launches, room or road inputs, pause, exit and save isolation |
+| `npm run test-lap-route`, `npm run test-lap-race` | Check the 19 turns, sector times, overtaking, contact, finish and local best lap |
+| `npm run test-lap-city`, `npm run test-lap-road`, `npm run test-lap-paddock` | Check the race geometry, visibility, lamps and starting grid |
+| `npm run test-bay-lights`, `npm run test-night-memory`, `npm run test-lap-weekend` | Check the everyday night scene, its memory budget and the pit straight |
+| `npm run test-trip-rescue`, `npm run test-trip-quota` | Check all the loading screens, network recovery and trips under storage pressure |
+| `npm run test-bundle` | After `npm run build`, boot the actual game and all sixteen day trips with local files and the software renderer. Check which hashed modules load, controls, pause and save-slot return |
+| `npm run test-trips` | Check the stamp book filters, all sixteen source launches, room or road inputs, pause, exit and save isolation |
 | `npm run test-skyville`, `npm run test-tekka`, `npm run test-supertrees` | Door contacts across floors, deliveries and shutter timing, paths above and below the deck |
 | `npm run test-container-port`, `npm run test-seletar`, `npm run test-junction-rally` | Crane and tug circuits, flypasts and repeat passes, signed expressway ramps and recovery choices |
 | `npm run test-kopi-lab`, `npm run test-soundwalk`, `npm run test-trick-lines` | Iced and hot orders, sealed cups and resuming, audio and visual routes, kerb jumps and landings |

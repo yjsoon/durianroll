@@ -62,7 +62,7 @@ endorse this audit.
 
 ## Check the vehicles as well as the stop list
 
-[Service 33 at Blk 18](https://roll-lah-singapore.yjsoon.chatgpt.site/?bus=33&stop=10141) heads to Kent Ridge. [Across the road at Blk 1](https://roll-lah-singapore.yjsoon.chatgpt.site/?bus=33&stop=10149) the destination is Bedok. Try the same query strings on a local build. Both are simulated arrivals.
+[Service 33 at Blk 18](https://durianroll.tk.sg/?bus=33&stop=10141) heads to Kent Ridge. [Across the road at Blk 1](https://durianroll.tk.sg/?bus=33&stop=10149) the destination is Bedok. Try the same query strings on a local build. Both are simulated arrivals.
 
 | Blk 18 · 10141 | Blk 1 · 10149 |
 |---|---|
