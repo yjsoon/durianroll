@@ -9,12 +9,15 @@ Base `393f45c672927f6fa18b41a82d8a9c506a6693f1`, branch `swarm/landing`. Review 
 ## Implementation
 
 - [`src/swarm/landing/index.ts`](../../../src/swarm/landing/index.ts) exports `direct(here, chunks)`. It returns the arrival and its tile key when the start is finite, under 56 m, on an existing tile and off both home tiles. Otherwise it returns nothing and the first load is unchanged.
-- `IslandMap.init(network, away?)` waits for `away.key` in place of the two home tiles and skips its closing `update(0)`. That paint happens at the market position and would stream the home tiles in the background. `jump()` already paints the arrival.
+- `startStreets(map, diameter, away?)` posts the chosen files after the overview, network and skyline arrive, before the main thread builds the 3D scene. Each initial survey and chunk promise is used once. This preserves the worker’s retry rules, including when it has already resolved a request. A restored roll starts its saved chunk while the canopy settles.
+- `IslandMap.init(network, away?, first?)` waits for `away.key` in place of the two home tiles and skips its closing `update(0)`. That paint happens at the market position and would stream the home tiles in the background. `jump()` already paints the arrival.
 - `launch` passes `direct(here, data.chunks)` on the ordinary `init` call. At that point `here` is final for Tekka, trick lines, walks, after-school sessions, malls, rows, parks and `?at=` links, and the code always jumps to it next.
 
-Unchanged, by design: the market start and saved rolls, Soundwalk and Orchard (both on home tiles), the 196 m port start, any start of 56 m or more, road, postcode, bus and sign starts (resolved after `init`), plane spotting, cable rides and their fallback, the Jewel handoff, and the standalone trips with their own launch. The 56 m limit keeps the direct request to exactly the files `jump()` would ask for, so no start gains a download.
+The existing tile selection also applies to the market start and saved rolls, Soundwalk and Orchard (both on home tiles), the 196 m port start, any start of 56 m or more, road, postcode, bus and sign starts (resolved after `init`), plane spotting, cable rides and their fallback, the Jewel handoff, and the standalone trips with their own launch. The 56 m limit keeps the direct request to exactly the files `jump()` would ask for, so no start gains a download.
 
-## Performance
+## Original direct arrival measurements
+
+These measurements predate the packed road and skyline files. The current landing test resolves worker requests before scene construction to check that a fast response cannot cause a second download.
 
 `?trip=little-india`, cold cache, first load until the street is idle. Compressed bytes are the `.bin` files on disk. Requests and compressed bytes were measured in both the offline runner and Chrome; the other rows come from the offline runner.
 

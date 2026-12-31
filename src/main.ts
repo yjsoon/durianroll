@@ -25,7 +25,7 @@ import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
 import { Hud, setup, el, showLaunchError } from './hud'
 import { View } from './view'
-import { load, IslandMap } from './map'
+import { load, IslandMap, startStreets } from './map'
 import { clamp } from './geo'
 import type { Network } from './traffic'
 import { isSite } from './districts'
@@ -222,6 +222,10 @@ async function launch() {
   view.ferryTour = tour === 'ferry'
   const [data, { sky }, network] = await dataLoading
   el('loadtext').textContent = 'Loading buildings and streets…'
+  const startAt = interior ? undefined : direct(here, data.chunks)
+  // Only ask for the confirmed starting tiles. The worker can fetch and
+  // unpack them while the main thread builds the hall and city meshes.
+  const firstMap = game.cableRide ? undefined : startStreets(data, game.d, startAt)
   const map = new IslandMap(view.scene, game, data, sky)
   view.map = map
   if (game.cableRide) {
@@ -244,7 +248,7 @@ async function launch() {
       game.outing = true
       view.arrive()
     }
-  } else await map.init(network, interior ? undefined : direct(here, data.chunks))
+  } else await map.init(network, startAt, firstMap)
   if (!game.port) game.portRun = undefined
   if (game.spotting) {
     game.d = view.d = planeHunt.diameter
@@ -615,8 +619,10 @@ async function launch() {
     hud.lastGrowth = game.elapsed
     view.homeYaw = game.yaw
     view.d = game.visual
-    await map.canopy?.settle()
-    await map.request(Math.floor(game.x / 2048) + '_' + Math.floor(game.z / 2048))
+    await Promise.all([
+      map.canopy?.settle(),
+      map.request(Math.floor(game.x / 2048) + '_' + Math.floor(game.z / 2048)),
+    ])
     if (!game.indoors && game.d <= deckLimit) {
       await map.prepareAddress(game.x, game.z)
       game.underBlock = game.deckAt(game.x, game.z, game.d)

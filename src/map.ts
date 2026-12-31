@@ -366,6 +366,70 @@ function terrain(r: number[], y: number, color: number) {
   m.receiveShadow = true
   return m
 }
+// The worker shares in-flight requests only. Hand these promises directly
+// to the first tile loads, even when the downloads beat scene construction.
+// Delete on consumption so evicted tiles can be released and fetched again.
+class StreetFiles {
+  private crumbs = new Regions<Crumbs>('crumbs')
+  private habitats = new Regions<Habitat>('habitats')
+  private details = new Map<string, ReturnType<StreetFiles['detail']>>()
+  private chunks = new Map<string, Promise<Chunk>>()
+  private detail(key: string) {
+    return Promise.all([
+      load<SurveyData>('streets/' + key),
+      walkKeys.has(key) ? load<Walkway[]>('footways/' + key).catch(() => undefined) : undefined,
+      groundKeys.has(key) ? load<Grounds>('grounds/' + key).catch(() => undefined) : undefined,
+      this.habitats.get(key),
+      forestKeys.has(key) ? load<ForestData>('forest/' + key).catch(() => undefined) : undefined,
+      this.crumbs.get(key),
+    ])
+  }
+  warm(key: string, map: Overview, d: number) {
+    if (d < 68 && streetKeys.has(key)) {
+      const detail = this.detail(key)
+      // Register a handler now. surveyTile and request still see the
+      // original rejections and retain their own fallback/retry policies.
+      void detail.catch(() => {})
+      this.details.set(key, detail)
+    }
+    if (!map.chunks.includes(key)) return
+    const chunk = load<Chunk>(key)
+    void chunk.catch(() => {})
+    this.chunks.set(key, chunk)
+  }
+  survey(key: string) {
+    const job = this.details.get(key)
+    this.details.delete(key)
+    return job ?? this.detail(key)
+  }
+  chunk(key: string) {
+    const job = this.chunks.get(key)
+    this.chunks.delete(key)
+    return job ?? load<Chunk>(key)
+  }
+}
+
+function streetData() {
+  return {
+    relief: load<{ h: number[][] }>('relief').catch(() => undefined),
+    junctions: load<JunctionData>('junctions').catch(() => undefined),
+    roads: Promise.all([
+      load<ExpressData>('expressways').catch(() => undefined),
+      load<PassageRow[]>('passages').catch((): PassageRow[] => []),
+      load<HarbourData>('harbour').catch(() => undefined),
+      load<Streetscape>('rows').catch(() => undefined),
+      load<import('./bus-path').TurnAtlas>('turns').catch(() => undefined),
+    ]),
+  }
+}
+
+export function startStreets(map: Overview, d: number, away?: Landing) {
+  const data = streetData()
+  const streets = new StreetFiles()
+  for (const key of away ? [away.key] : home) streets.warm(key, map, d)
+  return { ...data, streets }
+}
+
 export class IslandMap {
   beaches?: Beaches
   private beachLoad?: Promise<void>
@@ -706,18 +770,10 @@ export class IslandMap {
     })
     return this.beachLoad
   }
-  private crumbs = new Regions<Crumbs>('crumbs')
-  private habitats = new Regions<Habitat>('habitats')
+  private streets = new StreetFiles()
   private async surveyTile(key: string) {
     try {
-      const [data, paths, yard, habitat, forest, crumbs] = await Promise.all([
-        load<SurveyData>('streets/' + key),
-        walkKeys.has(key) ? load<Walkway[]>('footways/' + key).catch(() => undefined) : undefined,
-        groundKeys.has(key) ? load<Grounds>('grounds/' + key).catch(() => undefined) : undefined,
-        this.habitats.get(key),
-        forestKeys.has(key) ? load<ForestData>('forest/' + key).catch(() => undefined) : undefined,
-        this.crumbs.get(key),
-      ])
+      const [data, paths, yard, habitat, forest, crumbs] = await this.streets.survey(key)
       if (paths) data.walks = paths
       if (yard) data.grounds = yard
       if (habitat) data.habitat = habitat
@@ -770,7 +826,7 @@ export class IslandMap {
     if (beach) await beach
   }
   private async loadChunk(key: string) {
-    const c = await load<Chunk>(key)
+    const c = await this.streets.chunk(key)
     this.chunks.set(key, c)
     this.skyD = 0
     this.dirty = true
@@ -826,29 +882,30 @@ export class IslandMap {
     this.ready = true
     return scene
   }
-  async init(network?: Network, away?: Landing) {
-    void load<{ h: number[][] }>('relief')
+  async init(network?: Network, away?: Landing, first?: ReturnType<typeof startStreets>) {
+    if (first) this.streets = first.streets
+    const data = first ?? streetData()
+    void data.relief
       .then((data) => {
+        if (!data) return
         this.relief = new Relief(data.h, this.game.trail)
         this.scene.add(this.relief.mesh)
       })
       .catch(() => {
         /* Keep flat terrain if the height layer is unavailable. */
       })
-    const extra = load<JunctionData>('junctions')
-      .then(({ poles, corners }) => {
+    const extra = data.junctions
+      .then((j) => {
+        if (!j) return
+        const { poles, corners } = j
         this.game.pavements.loadHeads(poles)
         this.dirty = true
         return corners
       })
       .catch(() => undefined)
-    const [life, highways, passages, port, fronts, turns] = await Promise.all([
+    const [life, [highways, passages, port, fronts, turns]] = await Promise.all([
       network ?? load<Network>('life'),
-      load<ExpressData>('expressways').catch(() => undefined),
-      load<PassageRow[]>('passages').catch((): PassageRow[] => []),
-      load<HarbourData>('harbour').catch(() => undefined),
-      load<Streetscape>('rows').catch(() => undefined),
-      load<import('./bus-path').TurnAtlas>('turns').catch(() => undefined),
+      data.roads,
       // A direct arrival waits for its own tile, not the market's two.
       Promise.all(
         away

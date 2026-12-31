@@ -37,17 +37,25 @@ async function arrive(place: Start, away?: Landing, stalls = false) {
       createElement: () => Object.assign(createCanvas(8, 8), { style: {} }),
     },
   })
-  const { IslandMap, load } = await import('../../../src/map')
+  const { IslandMap, load, startStreets } = await import('../../../src/map')
   const { View } = await import('../../../src/view')
   const game = new Game()
   game.outing = true
   game.quick = game.countdown = false
   const view = new View(game, new LiteRenderer())
   const [overview, { sky }] = await Promise.all([load<any>('overview'), load<any>('sky')])
+  const began = performance.now()
+  const first = startStreets(overview, game.d, away)
+  const early = new Set(loads.map(([name]) => name))
+  for (const key of away ? [away.key] : home) {
+    assert.ok(early.has(key) && early.has('streets/' + key), 'request the arrival tile before scene construction')
+  }
+  // Resolve the worker jobs early. The no-duplicates check must still
+  // pass when the loader has already dropped its in-flight entries.
+  await new Promise((done) => setImmediate(done))
   const map = new IslandMap(view.scene, game, overview, sky)
   view.map = map
-  const began = performance.now()
-  await map.init(undefined, away)
+  await map.init(undefined, away, first)
   const duringInit = loads.length
   game.d = view.d = place.d
   game.yaw = place.yaw
