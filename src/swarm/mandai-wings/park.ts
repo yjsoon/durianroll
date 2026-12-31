@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Art, gem, gold, label, pipe, teal, white } from '../../art'
 import { mulberry } from '../../geo'
+import { StaticArt } from '../ark-cull/static-art'
 import { beds, birds, height, level } from './trail'
 
 const timber = 0x7b4532,
@@ -8,8 +9,8 @@ const timber = 0x7b4532,
   pink = 0xff4a84
 const leaf = new T.OctahedronGeometry(0.5)
 
-export function park(scene: T.Scene) {
-  const a = new Art(),
+export function park(scene: T.Scene, lite: boolean) {
+  const a = lite ? new StaticArt() : new Art(),
     solid = new Art(),
     rand = mulberry(1730)
   const foliage = [0x138477, 0x418d43, 0x93cb3f, 0x247047, 0x67b947]
@@ -169,7 +170,7 @@ export function park(scene: T.Scene) {
   }
   const foam = spray.mesh(),
     walls = solid.mesh()
-  scene.add(a.mesh(), walls, foam)
+  scene.add(...(a instanceof StaticArt ? a.meshes() : [a.mesh()]), walls, foam)
   const wind = [-8, -14].map((z, i) => {
     const group = new T.Group(),
       colour = i ? pink : gold

@@ -4,6 +4,7 @@ import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { LiteRenderer } from '../../lite'
 import { saves } from '../../saves'
+import { releaseBuffers } from '../phone-mile'
 import { birds, Trail } from './trail'
 import { Aviary } from './view'
 import './style.css'
@@ -297,6 +298,7 @@ export function launch() {
     e.preventDefault()
     lost = true
     pause()
+    if (renderer instanceof WebGLRenderer) releaseBuffers(renderer, view.scene)
   })
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false

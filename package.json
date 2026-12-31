@@ -121,6 +121,7 @@
     "test-peel-island": "node --import tsx tools/swarm/peel-island/test.ts",
     "test-apron-life": "node --import tsx tools/swarm/apron-life/test.ts",
     "test-keepsakes": "node --import tsx tools/swarm/keepsakes/test.ts",
+    "test-ark-cull": "node --import tsx tools/swarm/ark-cull/test.ts --integrated",
     "test-mandai-wings": "node --import tsx tools/swarm/mandai-wings/test.ts",
     "test-southern-ferry": "node --import tsx tools/swarm/southern-ferry/test.ts",
     "test-kallang-wave": "node --import tsx tools/swarm/kallang-wave/test.ts",

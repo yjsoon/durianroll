@@ -9,7 +9,7 @@ import { Grounding } from '../../grounding'
 import { LoadContact } from '../../load-contact'
 import { model } from '../../props'
 import { tradeWinds } from '../../tropics'
-import type { LiteRenderer } from '../../lite'
+import { LiteRenderer } from '../../lite'
 import { makeBird } from './bird'
 import { park } from './park'
 import { birds, flight, level, Trail } from './trail'
@@ -17,8 +17,8 @@ import { birds, flight, level, Trail } from './trail'
 export class Aviary {
   readonly scene = new T.Scene()
   readonly camera = new T.PerspectiveCamera(62, 1, 0.034, 120)
-  private park = park(this.scene)
-  private flock = birds.map((_, i) => makeBird(this.scene, i))
+  private park: ReturnType<typeof park>
+  private flock: ReturnType<typeof makeBird>[]
   private shell = durian()
   private face = new Expression(this.shell)
   private support = new LoadContact(this.shell)
@@ -38,6 +38,8 @@ export class Aviary {
     readonly g: Trail,
     readonly renderer: LiteRenderer | T.WebGLRenderer,
   ) {
+    this.park = park(this.scene, renderer instanceof LiteRenderer)
+    this.flock = birds.map((_, i) => makeBird(this.scene, i))
     const sun = new T.DirectionalLight(0xfff3cc, 2.1)
     sun.position.set(-20, 47, 30)
     this.scene.fog = new T.Fog(0xb1e5ff, 15, 48)
