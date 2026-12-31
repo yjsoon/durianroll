@@ -1,10 +1,44 @@
-# Kopi Lab · three orders on the ordinary roll
+# Kopi Lab at Tiong Bahru Market
 
-Open [Free Play at Tiong Bahru](/?kopi=lab&pace=free) on a patched build, or add `?kopi=lab` to a fresh countdown roll. This uses your normal market save. Use a fresh browser profile to try the opening without resetting an existing roll. Omit `kopi` for the original game. No new day trip, menu, item kind or dependency.
+Choose [Kopi Lab](/?trip=kopi-lab) in Day trips to roll from 60 cm without a timer. You earn the stamp after three iced drinks. Stay for three optional hot orders or head down the market ramp whenever you like. The trip leaves your current roll alone.
 
-Hold W or push the stick forward. Collect a pink bandung, brown kopi peng or green sugarcane. Roll over the chevrons: **milk + ice** for either milky drink, **lime + ice** for cane, in either order. The first cup you picked up gets first dibs. The ticket points to an available ingredient. Hold `=` briefly to watch the liquid bank inside the rotating cup. Each finished drink gets a chime and sparks. After 3/3, keep rolling.
+For an ordinary game with the iced orders, use [Free Play](/?kopi=lab&pace=free) or [your current pace](/?orders=kopi). Both links use the same market save as an ordinary roll. Unfinished drinks keep their ingredients. Only the Day trip offers the hot round.
 
-Try two lines: drive straight until the stool, cut left with A for the lime, then D back across the blue ice. Or miss the lime, keep going until the ticket disappears, and reverse with S and boost. Escape pauses. No extra interaction button. Orders add no points, growth or time. Only the first attached glass per flavour is animated; the liquid uses a clipped surface with approximate volume, not a fluid simulation. Steady motion removes lag. The ticket and saucers leave after 14 m down the aisle; liquid updates stop outside the hall. This is an opening challenge, not a citywide supply system.
+## Follow the ticket
+
+Hold W or push the stick forward. Aim left of the loose stool for the lime, then cut right for the ice. The first cup you picked up gets first dibs. An order can take its two ingredients in either order. If you miss a saucer, double back. On a keyboard S backs up without turning the camera.
+
+| Ticket | First pickup | Next stop | Finish |
+| --- | --- | --- | --- |
+| Bandung | Pink cup | Milk | Ice |
+| Kopi peng | Brown cup | Milk | Ice |
+| Sugarcane | Green cup | Lime | Ice |
+| Kopi O kosong | Coffee pot | Black, no sugar | Bell |
+| Kopi | Coffee pot | Sweetened condensed milk | Bell |
+| Kopi C siew dai | Coffee pot | Evaporated milk, then the small spoon | Bell |
+| Kopi C kosong | Coffee pot | Evaporated milk, skip the spoon | Bell |
+
+The last customer accepts either preparation. *Peng* means iced, *O* leaves out milk, *C* uses evaporated milk, *kosong* skips added sugar and *siew dai* asks for less sugar. The spoon represents a smaller serving for gameplay. The amount varies by stall.
+
+Find the teal pot along the aisle. On your return, steer towards the tin or bell shown on the ticket. The arrow and distance follow the camera. The pot and bell are about 12 metres apart. The arrows over their saucers stay visible as you grow. On the third return, take the detour for less sugar or go straight back to the bell to serve kopi C kosong. Waiting on the bell cannot serve a drink twice.
+
+## Reproduce from the integrated checkout
+
+Run these with Node 24 from the repository root. The old `integrate.patch` is a historical artifact of the original team submission. The current game includes the hooks.
+
+```sh
+node --import tsx tools/swarm/kopi-lab/test.ts
+node --import tsx tools/swarm/kopi-lab/hot-test.ts
+node --import tsx tools/swarm/kopi-lab/cup-test.ts
+node --import tsx tools/swarm/kopi-lab/resume-test.ts
+for t in drinks counter delivery ramp pile mechanics; do npm run test-$t || exit 1; done
+```
+
+Add an optional output directory after `hot-test.ts` for 640 × 360 Lite frames at ticket changes. The route test rolls with the real axes. All six orders took 29.6–29.9 seconds at 20, 30 and 60 Hz on the tested route. A second 20 Hz run with steady motion skipped sugar. The 30 Hz replay without orders matched all ordinary pickups, points, elapsed time and diameters. The three hot orders only update the in-memory ticket and effects. At most two single-mesh markers are visible in the bonus round and five are reused. No extra textures or dependencies are needed.
+
+The stock spill and delivery systems still handle loose drinks knocked off tables. An attached tumbler is sealed, so its liquid can bank or invert without spilling. The clipped surface approximates volume. It rotates through a half-turn even if the cup inverts in a single frame. The bonus refills the attached kopi tumbler if present. If cargo evicts the cup, the ticket still works and the next attached kopi can display the brew. The inventory test covers a partial order, eviction, recollection and restoring a completed ordinary roll.
+
+## Original iced round captures
 
 | Original at 69 cm | Same input with orders |
 | --- | --- |
@@ -12,31 +46,14 @@ Try two lines: drive straight until the stool, cut left with A for the lime, the
 
 ![Bandung on the shell at 1.1, 2.0 and 2.9 seconds: picked up, milk, ice](pour.webp)
 
-## Reproduce from swarm/kopi-lab
-
-Node 24, repository root. The patch is the only change to `src/main.ts` and `src/view.ts`. The first run uses the unmodified game. The second writes 12 paired original/straight Lite frames, a steering sequence, input changes, item IDs, timing and scene JSON. The existing route harness starts on the deck at 60 cm with an untimed clock. Only axes and boost change after entry.
-
-```sh
-node tools/expeditions/preflight.mjs kopi-lab 3e3f56aa45cc2d679c3250e54584e0625a5a3c44
-git apply --check tools/swarm/kopi-lab/integrate.patch
-npm ci
-node --import tsx tools/swarm/kopi-lab/test.ts .amp/in/orb-backup/unpatched --baseline
-git apply tools/swarm/kopi-lab/integrate.patch
-npm run build
-node --import tsx tools/swarm/kopi-lab/test.ts .amp/in/orb-backup/clean-replay
-npm test
-for t in drinks pile load combo audio bundle market ramp; do npm run test-$t || exit 1; done
-npm run local
-```
-
-## Playtest, 31 December 2026
+## Original iced round playtest, 31 December 2026
 
 - Steered: 6 distinct additions, all three served at 20, 30 and 60 Hz. Straight: 5 additions, missed lime, same 45 ordinary pickups and 4,050 points as without orders. All 12 unpatched baseline PNGs matched the disabled feature byte for byte.
 - Reverse and boost: 20 round trips across the 14 m boundary, one reused group of three batches, no duplicate serves. The last lime completed the set at 3.79 m. Whole scene: 900 objects on first exit and 907 on return, including changing market traffic and cargo. The lab removes all four station nodes on exit. From 860 m away at street level, 340 m and 436 m starts both crossed the market without activating orders. Only the latter collected the building.
 - WebGL: 768 × 460 CSS pixels at DPR 2. Fresh Free Play, W held, `=` through 0.4 s, pause at 2.3 s, resume W, A from 2.9 to 3.7 s, D until 4.6 s. Four paused ticks produced zero draws and retained “Add ice”. All served by 5.4 s. Resized to 390 × 844; ticket clear of pause and cargo. Reload after completion restored the collection without another serve. These are Chromium checks, not a physical phone test.
 - The early WebGL frames showed milk sinking through the tiles. The base used deck height rather than the indoor prop floor. Raised stations 7.2 cm and enlarged the chevrons. Replayed the same approach: the orange saucer and carton are both visible, the cup fills in two steps, and the score still matches. An earlier cue pointed behind the starting camera; it now favours a nearby forward target but will point back for the missed lime.
 
-## Cost on two Intel Xeon 2.60 GHz vCPUs
+## Original iced round cost on two Intel Xeon 2.60 GHz vCPUs
 
 Node 24.24, Lite 640 × 360, 9 s at 30 Hz. Times in ms, p50 / p95: 240 simulation updates and 229 non-raster view updates after the first second; 12 raster samples including startup. Draw counts below are Lite mesh submissions at frame 105. Fresh processes for unpatched and off; on ran second in the patched process, so its warmer caches do **not** establish a speedup.
 

@@ -18,7 +18,7 @@
 #kopiOrder svg { grid-row: span 2; width: 36px; margin-left: 3px }
 #kopiOrder small { font: 900 12px Nunito; text-transform: uppercase; letter-spacing: 1px; white-space: pre }
 #kopiOrder strong { padding: 0 9px 3px 0 }
-#kopiOrder span {
+#kopiOrder > span {
   grid-column: span 2;
   display: flex;
   align-items: center;
@@ -30,7 +30,7 @@
   font-size: 17px;
 }
 #kopiOrder i { font: normal 20px/1 sans-serif; color: var(--gold); rotate: -90deg }
-#kopiOrder.served span { background: #00775e }
+#kopiOrder.served > span { background: #00775e }
 #kopiOrder.served i { rotate: none }
 #hud:has(#kopiOrder:not([hidden])) #finds { margin-top: 98px }
 @media (max-width: 850px), (max-height: 520px) {
@@ -42,3 +42,14 @@
 @media (max-width: 640px) and (max-height: 510px) {
   #kopiOrder { top: 133px; transform: scale(.72) }
 }
+#kopiOrder .steam, #kopiOrder.hot .straw { display: none }
+#kopiOrder.hot .steam { display: initial }
+#kopiOrder.hot { min-width: 194px }
+#kopiOrder em {
+  grid-column: span 2;
+  font: 800 14px/1.25 Nunito, sans-serif;
+  padding: 2px 10px 0;
+  color: var(--navy);
+}
+#hud:has(#kopiOrder.hot:not([hidden])) #finds { margin-top: 118px }
+#kopiOrder small span:last-child { text-transform: none }

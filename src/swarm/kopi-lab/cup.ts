@@ -34,6 +34,7 @@ const top = bottom.map(p => p.clone().setY(0.71))
 const faces = [bottom, top, ...bottom.map((p, i) => [p, bottom[(i + 1) % 12], top[(i + 1) % 12], top[i]])]
 const cut = [new T.Vector3(), new T.Vector3()], anchor = new T.Vector3(), up = new T.Vector3()
 const polygon: T.Vector3[] = []
+const impulse = new T.Quaternion(), rotation = new T.Quaternion()
 const inverse = new T.Quaternion(), foam = new T.Color(0xffedb0)
 const unlit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
 
@@ -66,16 +67,24 @@ export class Cup {
     this.xyz.setXYZ(this.count, v.x, v.y, v.z)
     this.rgb.setXYZ(this.count++, color.r * shade, color.g * shade, color.b * shade)
   }
-  update(view: View, parts: number, dt: number) {
+  update(view: View, parts: number, dt: number, hot?: { tint: number; level: number }) {
     const pivot = this.glass.parent!
     const { steady, traction } = view.game
     inverse.multiplyQuaternions(view.shell.quaternion, pivot.quaternion).invert()
     // Lag roll and bank a little on hard steering. Orbit alone has no effect.
     up.set(steady ? 0 : 0.38 * traction.lean, 1, steady ? 0 : 0.42 * traction.brake)
       .normalize().applyQuaternion(inverse)
-    const target = 0.24 + parts * 0.31
+    if (hot) this.tint.setHex(hot.tint)
+    const target = hot?.level ?? 0.24 + parts * 0.31
     const snap = steady || !dt
-    this.surface.lerp(up, snap ? 1 : 1 - Math.exp(-13 * dt)).normalize()
+    // Lerp can leave a suddenly inverted drink stuck at the base. Rotate
+    // along the shortest arc, including a half-turn after a hard tumble.
+    if (snap) this.surface.copy(up)
+    else {
+      impulse.setFromUnitVectors(this.surface, up)
+      rotation.identity().slerp(impulse, 1 - Math.exp(-13 * dt))
+      this.surface.applyQuaternion(rotation).normalize()
+    }
     this.level += (target - this.level) * (snap ? 1 : 1 - Math.exp(-9 * dt))
     // Approximate the volume with the projected half-depth of an inscribed
     // ellipsoid. Unlike a local-Y scale this stays filled on inversion.

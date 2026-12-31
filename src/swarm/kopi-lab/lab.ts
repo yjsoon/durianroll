@@ -4,6 +4,7 @@ import { canTake, type Item } from '../../game'
 import { aisle, deck, hallLocal, heading } from '../../market'
 import type { View } from '../../view'
 import { Cup } from './cup'
+import { HotRound, type Stop } from './hot'
 
 type Part = 'Ice' | 'Lime' | 'Milk'
 const recipes = [
@@ -67,6 +68,9 @@ export type Ticket = {
   served: number
   tint: number
   fill: number
+  bonus?: boolean
+  note?: string
+  metres?: number
 }
 
 export class KopiLab {
@@ -88,9 +92,10 @@ export class KopiLab {
   private targets: Item[]
   private ready = false
   private dirty = true
+  private bonus?: HotRound
   private served = 0
   get total() {
-    return this.served
+    return this.served + (this.bonus?.served ?? 0)
   }
   private last = -10
   private latest?: Order
@@ -98,7 +103,7 @@ export class KopiLab {
 
   constructor(
     private view: View,
-    private pour: (order: string, part: Part, complete: boolean) => void,
+    private pour: (order: string, part: Part | Stop, complete: boolean) => void,
   ) {
     this.root.name = 'Kopi • saucers'
     this.targets = view.game.stock.filter((t) => t.indoor && !t.table && recipes.some((r) => t.k === r.kind))
@@ -140,8 +145,12 @@ export class KopiLab {
   // not a second scoring prop or a shortcut through the growth curve.
   roll() {
     const g = this.view.game
-    if (this.served === 3 || !g.indoors || !canTake(g.d, span)) return
+    if (!g.indoors || !canTake(g.d, span)) return
     if (!this.ready) this.restore()
+    if (this.served === 3) {
+      this.bonus?.roll()
+      return
+    }
     const reach = g.visual * 0.51 + 0.065
     for (const s of this.supplies) {
       if (s.used || Math.abs(g.x - s.x) > reach || Math.hypot(g.x - s.x, g.z - s.z) > reach) continue
@@ -182,10 +191,26 @@ export class KopiLab {
     if (inside) {
       if (!this.ready) this.restore()
       for (const r of this.orders) {
-        if (r.cup?.glass.parent?.parent) r.cup.update(this.view, r.parts.size, dt)
+        if (!r.cup) continue
+        if (r.cup.glass.parent?.parent) {
+          r.cup.update(this.view, r.parts.size, dt, r.kind === 2 ? this.bonus?.drink : undefined)
+        } else if (r.cup.glass.parent) {
+          // A full peel evicted the pivot. Keep the recipe for a new
+          // pickup and remove saucers that can no longer be used.
+          r.cup.glass.removeFromParent()
+          this.dirty = true
+        }
       }
     }
-    if (!inside || hallLocal(g.x, g.z).u > 14 || (this.served === 3 && g.elapsed - this.last > 3)) {
+    // The original challenge still ends at the stamp. Only the dedicated
+    // day trip offers the optional second round on the same aisle.
+    if (g.counter && inside && this.served === 3 && !this.bonus && g.elapsed - this.last >= 1.2) {
+      this.bonus = new HotRound(this.view, this.pour)
+      this.root.add(this.bonus.root)
+    }
+    const bonus = this.bonus?.cue()
+    const closed = this.served === 3 && (this.bonus ? !bonus : g.elapsed - this.last > 3)
+    if (!inside || closed || hallLocal(g.x, g.z).u > (this.bonus ? 23 : 14)) {
       if (this.root.parent) {
         this.root.removeFromParent()
         this.ticket?.()
@@ -194,7 +219,7 @@ export class KopiLab {
     }
     if (!this.root.parent) this.view.scene.add(this.root)
     if (this.dirty) this.refresh()
-    if (this.ticket) this.ticket(this.cue())
+    if (this.ticket) this.ticket(bonus ?? this.cue())
   }
 
   private cue(): Ticket | undefined {
