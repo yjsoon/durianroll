@@ -3,6 +3,7 @@ import { Ambience } from '../../ambience'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
 import { Controller } from '../../controller'
+import { leaveTrip, stampTrip } from '../../day-trips'
 import { saves } from '../../saves'
 import { LiteRenderer } from '../../lite'
 import { River, gap, quayNames } from './river'
@@ -21,7 +22,8 @@ export async function launchRiver() {
   const river = new River(await response.json()),
     g = new Run(river, params.get('return') === 'giant')
   const steady = saves.getItem('sgSteady')
-  g.steady = steady === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : steady === 'on'
+  g.steady =
+    steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
   let renderer: WebGLRenderer | LiteRenderer
   try {
     // Chromium can expose WebGL via a very slow software driver. Let the
@@ -39,7 +41,7 @@ export async function launchRiver() {
     canvas = renderer.domElement
   canvas.id = 'view'
   document.body.prepend(canvas)
-  const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
+  const touch = !!window.matchMedia?.('(pointer:coarse)').matches || navigator.maxTouchPoints > 0
   root.innerHTML = `<main id="river" class="${touch ? 'phone' : ''}">
     <button id="rr-route" aria-label="Route and cargo (M)"><b id="rr-place"></b><span id="rr-score"></span><i><em id="rr-progress"></em></i></button>
     <div class="rr-buttons"><button id="rr-audio" aria-label="Toggle sound"></button><button id="rr-pause" aria-label="Pause (Esc)">${icon('pause')}</button></div>
@@ -78,14 +80,18 @@ export async function launchRiver() {
     sound = saves.getItem('sgSound') !== 'off'
   function audio() {
     if (!sound || !window.AudioContext) return
-    if (!ctx) {
-      ctx = new AudioContext()
-      ambient = new Ambience(ctx)
+    try {
+      if (!ctx) {
+        ctx = new AudioContext()
+        ambient = new Ambience(ctx)
+      }
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+    } catch {
+      /* Sound may be unavailable inside an embedded browser. */
     }
-    if (ctx.state === 'suspended') void ctx.resume()
   }
   function settings() {
-    el('steady').textContent = g.steady ? 'Motion: low' : 'Motion: full'
+    el('steady').textContent = g.steady ? 'Steady camera' : 'Full motion'
     el('audio').innerHTML = icon(sound ? 'sound' : 'mute')
     el('audio').setAttribute('aria-pressed', String(sound))
   }
@@ -154,7 +160,7 @@ export async function launchRiver() {
     if (dialog.open) return
     reset()
     ambient?.quiet()
-    void ctx?.suspend()
+    void ctx?.suspend().catch(() => {})
     el('pin').setAttribute('cx', String(g.x))
     el('pin').setAttribute('cy', String(g.z))
     el('total').textContent =
@@ -172,6 +178,7 @@ export async function launchRiver() {
     dialog.scrollTop = 0
   }
   function resume() {
+    if (lost) return
     dialog.close()
     reset()
     last = performance.now()
@@ -183,10 +190,7 @@ export async function launchRiver() {
   }
   el('pause').onclick = el('route').onclick = pause
   el('resume').onclick = resume
-  el('exit').onclick = () => {
-    url.search = params.get('save') === 'street' ? '?save=street' : ''
-    location.replace(url)
-  }
+  el('exit').onclick = () => leaveTrip()
   el('new').onclick = () => location.reload()
   el('giant').onclick = () => {
     if (g.giant) params.delete('return')
@@ -277,7 +281,12 @@ export async function launchRiver() {
   }
   const key = (...names: string[]) => +names.some((n) => keys.has(n))
   let moved = false
+  let completed = false
   function hud() {
+    if (!completed && (g.delivered || (g.giant && g.returned))) {
+      completed = true
+      stampTrip('river-run')
+    }
     const t = g.streetTime,
       wet = g.waterContact,
       next = g.manifest.find((m) => !g.taken.has(m.id))
@@ -324,12 +333,19 @@ export async function launchRiver() {
       if (node.textContent !== value) node.textContent = value
     progress.style.width = `${100 * clamp(g.s / river.course.length, 0, 1)}%`
   }
-  let raf = 0
+  let raf = 0,
+    lost = false,
+    slow = 0
   function frame(now: number) {
     const dt = clamp((now - last) * 0.001, 0, 0.15)
     last = now
+    if (lost) {
+      raf = requestAnimationFrame(frame)
+      return
+    }
     pad.poll()
-    if (pad.edge(9) || pad.dropped) dialog.open ? resume() : pause()
+    if (pad.dropped) pause()
+    else if (pad.edge(9)) dialog.open ? resume() : pause()
     if (dialog.open) {
       if (pad.active) pad.menu(dialog, dt)
     } else {
@@ -347,13 +363,31 @@ export async function launchRiver() {
       const n = Math.ceil(dt * 90)
       for (let i = 0; i < n; i++)
         view.step(dt / n, a, b, boost || pad.boost || !!key('Space', 'ShiftLeft', 'ShiftRight'))
+      slow = dt > 1 / 26 ? slow + 1 : 0
+      const ratio = renderer.getPixelRatio()
+      if (slow >= 12 && ratio > 0.64) {
+        renderer.setPixelRatio(Math.max(0.64, ratio * 0.72))
+        slow = 0
+      }
       view.draw(dt)
       hud()
       ambient?.update(g, sound)
     }
     raf = requestAnimationFrame(frame)
   }
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    lost = true
+    pause()
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false
+    last = performance.now()
+    view.resize()
+    view.draw(0)
+  })
   addEventListener('resize', () => {
+    if (lost) return
     view.resize()
     view.draw(0)
   })

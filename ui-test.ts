@@ -28,6 +28,7 @@ if (!mode) {
   for (const name of [
     'controls',
     'dayTrips',
+    'river',
     'jewel',
     'orchard',
     'trial',
@@ -172,7 +173,15 @@ if (mode === 'invalid') {
   data.set('sgGuide', '["one", "two"]')
   data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), d: 0, step: null }))
 }
-const tripMode = mode === 'jewel' || mode === 'orchard'
+const riverMode = mode === 'river'
+if (riverMode)
+  Object.assign(globalThis, {
+    fetch: async (path: string) => {
+      assert.equal(path, '/swarm/river-run/river.json')
+      return new Response(readFileSync('public' + path), { status: 200 })
+    },
+  })
+const tripMode = mode === 'jewel' || mode === 'orchard' || riverMode
 if (tripMode) {
   data.set('sgMarketSave', existing)
   data.set('sgSave', 'remember-street-slot')
@@ -253,7 +262,9 @@ const initialQuery =
 const afterSchool = ['kueh', 'hoops', 'football', 'slide'].includes(mode)
 const rideMode = ['faber', 'sentosa'].includes(mode)
 const query = tripMode
-  ? '?trip=' + (mode === 'jewel' ? 'jewel-interior' : 'orchard-underground') + '&save=street'
+  ? '?trip=' +
+    (mode === 'jewel' ? 'jewel-interior' : riverMode ? 'river-run' : 'orchard-underground') +
+    '&save=street'
   : mode === 'beachWalk'
     ? '?walk=siloso'
     : mode === 'walks'
@@ -417,14 +428,14 @@ if (production) {
     })
   await import('./dist' + entry)
 } else await import('./src/main.ts')
-for (const panel of ['hud', 'splash']) {
+for (const panel of riverMode ? [] : ['hud', 'splash']) {
   const brand = $(panel).querySelector('.logo')!
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
   assert.equal(Array.from(brand.querySelectorAll('span'), (s) => s.textContent).join(' '), 'Durian Roll')
 }
 const launched = async () => {
   const deadline = performance.now() + 12000
-  while (!callbacks.length && performance.now() < deadline && $('retry').hidden)
+  while (!callbacks.length && performance.now() < deadline && $('retry')?.hidden !== false)
     await new Promise((resolve) => setTimeout(resolve, 4))
 }
 if (tripMode) await launched()
@@ -440,7 +451,7 @@ if (mode === 'network') {
   process.exit(0)
 }
 assert(callbacks.length, $('loadtext')?.textContent)
-assert($('splash').hidden && (mode === 'jewel' ? $('hud').hidden : !$('hud').hidden))
+if (!riverMode) assert($('splash').hidden && (mode === 'jewel' ? $('hud').hidden : !$('hud').hidden))
 let now = performance.now()
 const step = async (n: number, ms = 1000 / 30) => {
   for (let i = 0; i < n; i++) {
@@ -463,6 +474,47 @@ const close = () => $('close').click()
 const jump = async () => {
   for (let n = 0; n < 50 && $('menu').open; n++) await wait()
   assert(!$('menu').open, 'jump did not resume')
+}
+if (riverMode) {
+  assert($('river') && $('rr-score').textContent.includes('0/4 cargo'))
+  assert.equal(document.querySelectorAll('#view').length, 1)
+  const start = $('rr-score').textContent
+  key('keydown', 'KeyW')
+  key('keydown', 'ShiftLeft')
+  await step(185)
+  key('keyup', 'ShiftLeft')
+  key('keyup', 'KeyW')
+  assert.notEqual($('rr-score').textContent, start)
+  assert.match($('rr-score').textContent, /1\/4 cargo/)
+  $('rr-pause').click()
+  const dialog = $('river').querySelector('dialog')
+  assert(dialog.open)
+  const paused = $('rr-score').textContent
+  window.dispatchEvent(new window.Event('resize'))
+  await step(25)
+  assert.equal($('rr-score').textContent, paused)
+  $('rr-resume').click()
+  $('view').dispatchEvent(new window.Event('webglcontextlost', { cancelable: true }))
+  await step(5)
+  assert(dialog.open)
+  $('rr-resume').click()
+  assert(dialog.open)
+  $('view').dispatchEvent(new window.Event('webglcontextrestored'))
+  $('rr-resume').click()
+  assert(!dialog.open)
+  key('keydown', 'KeyW')
+  key('keydown', 'ShiftLeft')
+  await step(1300, 100)
+  assert.equal(data.get('sgTrip/river-run'), '1')
+  assert.match($('rr-score').textContent, /4\/4 cargo/)
+  $('rr-pause').click()
+  $('rr-exit').click()
+  assert.equal(new URL(changed).search, '?save=street')
+  assert(!data.has('sgTrial'))
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert.equal(data.get('sgSave'), 'remember-street-slot')
+  console.log('River, pause, context restoration, 4 parcels, day stamp and exit OK')
+  process.exit(0)
 }
 if (mode === 'dayTrips') {
   const { trips, tripLink, isTrip, stampTrip } = await import('./src/day-trips')

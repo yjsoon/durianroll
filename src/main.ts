@@ -27,10 +27,11 @@ import { findArrival, stopView } from './bus-stops'
 import { Watch } from './watch'
 setup()
 async function launch() {
+  const visitor = new URLSearchParams(location.search).get('trip')
+  if (visitor === 'river-run') return (await import('./swarm/river-run')).launchRiver()
   const game = new Game()
   // A standalone interior runs before the outdoor map starts. On departure
   // the same player, renderer and rolling cargo continue at the airport.
-  const visitor = new URLSearchParams(location.search).get('trip')
   let interior: View | undefined
   if (visitor === 'jewel-interior') {
     const { play } = await import('./swarm/jewel-interior')

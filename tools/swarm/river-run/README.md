@@ -1,6 +1,6 @@
 # Singapore River Run
 
-After applying the patch, open [the river](http://localhost:4173/?trip=river-run) or pause a regular roll and choose **Singapore River Run**. Hold ↑ and Shift. The guide turns with the bank, but you control the speed and can steer off at any time.
+Open `/?trip=river-run` or choose **Pause → Day trips → Singapore River Run**. Hold ↑ and Shift. The guide turns with the bank, but you control the speed and can steer off at any time.
 
 ![Robertson Quay, looking towards Alkaff Bridge](robertson.png)
 
@@ -12,15 +12,13 @@ WASD or arrows steer, Shift/Space boosts, B winds a flick, Q/E or drag orbits, w
 
 ## Integration
 
-Branch `swarm/river-run`, based on [`c160550367f817788d02df6f09e82b80e377e7fc`](https://github.com/yjsoon/durianroll/commit/c160550367f817788d02df6f09e82b80e377e7fc). The committed branch contains only the three excursion folders. In a disposable checkout, apply [integrate.patch](integrate.patch) once. When combining outings, keep one early `trip` dispatcher in `launch`, one `switchMode` query setter and one menu entry per outing. No dependency changes.
+Branch `swarm/river-run`, based on [`c160550367f817788d02df6f09e82b80e377e7fc`](https://github.com/yjsoon/durianroll/commit/c160550367f817788d02df6f09e82b80e377e7fc). Main includes this trip. The original [integration patch](integrate.patch) records the changes for the isolated feature branch. When combining outings, keep one early `trip` dispatcher in `launch`, one `switchMode` query setter and one menu entry per outing. No dependency changes.
 
-The shared launch path used to have no continuous trade trail or scheduled river service. This outing loads its own corridor instead of overlaying a second set of bridges, boats and shops on the island. It reuses `Game`, the durian, cargo animation, 4× rule, buoyancy, camera, both renderers, Cavenagh and the hotel. The entire document changes on entry/exit. Main mode saves before leaving; the river writes only the shared sound and motion preferences. Outing progress is deliberately temporary. IDs start with `river-run/`; [local kinds](../../../src/swarm/river-run/boats.ts) 401–405 never enter the island catalogue or saves.
+The shared launch path used to have no continuous trade trail or scheduled river service. This outing loads its own corridor instead of overlaying a second set of bridges, boats and shops on the island. It reuses `Game`, the durian, cargo animation, 4× rule, buoyancy, camera, both renderers, Cavenagh and the hotel. The entire document changes on entry/exit. Main mode saves before leaving; the river saves a Day trips stamp and shares the sound and motion preferences. Outing progress is deliberately temporary. IDs start with `river-run/`; [local kinds](../../../src/swarm/river-run/boats.ts) 401–405 never enter the island catalogue or saves.
 
 ## Reproduce from the repository root
 
 ```sh
-git apply --check tools/swarm/river-run/integrate.patch
-git apply tools/swarm/river-run/integrate.patch
 npm ci --no-fund --no-audit
 python3 tools/swarm/river-run/pack.py
 git diff --exit-code -- public/swarm/river-run/river.json

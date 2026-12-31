@@ -108,7 +108,8 @@ try {
       0,
     )
     await page.click('#pause')
-    await page.getByRole('button', { name: 'Singapore River Run' }).click()
+    await page.getByRole('button', { name: /Day trips/ }).click()
+    await page.getByRole('button', { name: /Singapore River Run/ }).click()
     await ready(page)
     const stored = await readSlots(page)
     assert(JSON.parse(stored[street ? 0 : 1]).elapsed > 0, 'Main game did not save before navigation')
