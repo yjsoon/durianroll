@@ -28,6 +28,7 @@ import { Watch } from './watch'
 setup()
 async function launch() {
   const visitor = new URLSearchParams(location.search).get('trip')
+  if (visitor === 'seletar') return (await import('./swarm/seletar')).launchSeletar()
   if (visitor === 'river-run') return (await import('./swarm/river-run')).launchRiver()
   const game = new Game()
   // A standalone interior runs before the outdoor map starts. On departure
