@@ -1,5 +1,7 @@
 # Durian Roll contributions
 
+Ready for a larger build? [Six full Singapore excursions](expeditions.md) can run in parallel on separate branches.
+
 Pick one prompt per agent. Give each a fresh clone. These tasks have independent paths, so the game can keep shipping while art, data and tests are reviewed.
 
 ## Start each prompt with this
