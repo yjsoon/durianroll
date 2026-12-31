@@ -168,7 +168,7 @@ function roadTest(frameStep: number, challenge?: number) {
     routes = new Set<string>()
   a.pickup = (item) => {
     assert(!ids.has(item.id), 'duplicate ' + item.id)
-    assert(item.k !== -4, 'pedestrian collected')
+    assert(item.k !== -4, 'a walker must keep their outfit as a rider')
     assert(canTake(a.d, item.s), item.name + ' at ' + format(a.d))
     ids.add(item.id)
     if (item.indoor) food.add(item.name)
@@ -298,12 +298,18 @@ const positions = people.map((p) => [p.x, p.z])
 for (let n = 0; n < 120; n++) auto.step(1 / 60, 0, 0)
 assert.equal(auto.elapsed, 0)
 assert(people.every(({ x, z }, i) => Math.hypot(x - positions[i][0], z - positions[i][1]) > 0.1))
-for (const p of people) {
-  p.s = 0.01
-  auto.take(p)
-}
+for (const p of people) auto.take(p)
 assert.equal(auto.count, 0)
 assert.equal(auto.d, 0.6)
+for (const p of people) {
+  auto.d = 4 * p.s - 0.001
+  assert(!auto.eligible(p))
+  auto.d = 4 * p.s
+  assert(auto.eligible(p))
+  auto.take(p)
+  auto.take(p)
+}
+assert.equal(auto.count, people.length)
 console.log(
   'Verified moving crowd, no player movement on idle and confirmed bus service directions, arrivals and departures.',
 )

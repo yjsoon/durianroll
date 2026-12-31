@@ -252,7 +252,7 @@ function parasol(a: Art, x: number, y: number, z: number) {
   a.add(g, 0xffffff, 0, 0, 0)
 }
 
-export function walker(style: number, phase: number, waiting = false): T.BufferGeometry {
+export function walker(style: number, phase: number, waiting = false, riding = false): T.BufferGeometry {
   const s = style,
     a = new Art(),
     [skin, , shirt, pants, shoe] = outfits[s]
@@ -270,8 +270,10 @@ export function walker(style: number, phase: number, waiting = false): T.BufferG
     const forward = t * sign,
       step = Math.max(0, lift * sign)
     const z = sign * 0.061
-    const ankleX = forward * (running ? 0.202 : skirt ? 0.103 : 0.152) - (running ? 0.071 * step : 0)
-    const ankleY = 0.053 + step * (running ? 0.137 : 0.055)
+    const ankleX = riding
+      ? 0.038 + 0.171 * forward
+      : forward * (running ? 0.202 : skirt ? 0.103 : 0.152) - (running ? 0.071 * step : 0)
+    const ankleY = riding ? 0.102 + 0.054 * step : 0.053 + step * (running ? 0.137 : 0.055)
     // Inverse kinematics keeps the stance foot on the road as the pelvis bobs.
     const span = Math.hypot(ankleX, hip - ankleY)
     const bend = Math.sqrt(Math.max(0.0001, (running ? 0.211 : 0.197) ** 2 - span * span * 0.25)) / span
@@ -312,41 +314,56 @@ export function walker(style: number, phase: number, waiting = false): T.BufferG
       cup = s === 3 && sign === -1
     const ax = hx - forward * (running ? 0.065 : 0.014),
       az = (width - 0.003) * sign
-    const upper = shade ? 0.16 : bag ? -0.21 : cup ? -0.22 : -forward * (running ? 0.88 : 0.54) - 0.13
-    const lower = shade ? 1.78 : bag ? 0.32 : cup ? 1.16 : upper + (running ? 1.46 : 0.33)
+    const wave = riding && !shade && !bag && !cup
+    const swing = Math.sin(phase * 2 + sign)
+    const upper = wave
+      ? 1.69 + 0.42 * forward
+      : shade
+        ? 0.16
+        : bag
+          ? -0.21
+          : cup
+            ? -0.22
+            : -forward * (running ? 0.88 : 0.54) - 0.13
+    const lower = wave
+      ? 2.64 + 0.54 * swing
+      : shade
+        ? 1.78
+        : bag
+          ? 0.32
+          : cup
+            ? 1.16
+            : upper + (running ? 1.46 : 0.33)
     const ex = ax + 0.145 * Math.sin(upper),
       ey = sy - 0.145 * Math.cos(upper),
-      ez = az + 0.034 * sign
+      ez = az + (wave ? 0.094 : 0.034) * sign
     const wx = ex + 0.136 * Math.sin(lower),
       wy = ey - 0.136 * Math.cos(lower),
-      wz = ez + 0.02 * sign
-    // Rounded shoulders and independent elbow and wrist angles.
-    stack(
-      a,
-      running ? skin : shirt,
-      [
-        [ex, ey - 0.018, ez, 0.035],
-        [ax * 0.48 + ex * 0.52, sy * 0.48 + ey * 0.52, (az + ez) * 0.5, 0.047],
-        [ax, sy, az, 0.049],
-        [ax, sy + 0.029, az, 0.026],
-      ],
-      7,
-      true,
-    )
+      wz = ez + (wave ? 0.045 + 0.048 * swing : 0.02) * sign
+    // An upraised arm has no vertical section to loft. Turn the
+    // sleeve all the way around the shoulder and cap both ends.
+    const elbow: XYZ = [ex, ey, ez]
+    if (wave) {
+      const cloth = running ? skin : shirt
+      stroke(a, cloth, [ax, sy, az], elbow, 0.093)
+      a.add(pebble, cloth, ax, sy, az, 0.096)
+      a.add(pebble, cloth, ex, ey, ez, 0.087)
+    } else
+      stack(
+        a,
+        running ? skin : shirt,
+        [
+          [ex, ey - 0.018, ez, 0.035],
+          [ax * 0.48 + ex * 0.52, sy * 0.48 + ey * 0.52, (az + ez) * 0.5, 0.047],
+          [ax, sy, az, 0.049],
+          [ax, sy + 0.029, az, 0.026],
+        ],
+        7,
+        true,
+      )
     const v: XYZ = [wx, wy, wz]
-    const rod = new T.CylinderGeometry(0.031, 0.039, Math.hypot(wx - ex, wy - ey, wz - ez), 7, 1, true)
-    a.add(
-      rod,
-      skirt ? shirt : skin,
-      (ex + wx) * 0.5,
-      (ey + wy) * 0.5,
-      (ez + wz) * 0.5,
-      1,
-      1,
-      1,
-      0,
-      Math.atan2(ex - wx, wy - ey),
-    )
+    stroke(a, skirt ? shirt : skin, elbow, v, 0.072)
+    a.add(pebble, skirt ? shirt : skin, ex, ey, ez, 0.073)
     a.add(pebble, skin, ...v, 0.071, 0.086, 0.068)
     if (bag) groceries(a, ...v)
     if (shade) parasol(a, ...v)

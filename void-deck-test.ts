@@ -1,4 +1,5 @@
 /** Exhaustive centreline and prop checks, plus rolling trials at street scale. */
+import { isCat } from './src/neighbours'
 import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
@@ -45,7 +46,7 @@ for (const row of g.housing.rows) {
   assert(deck && deck === g.deck(i))
   assert(blockDestination(row, g)!.note!.includes('Open void deck'))
   assert.equal(deck.piers.filter((p) => p.lift).length, 1)
-  assert(deck.goods.some((t) => t.id.startsWith('vd' + i + '/') && t.k === 9 && t.motion))
+  assert(deck.goods.some((t) => t.id.startsWith('vd' + i + '/') && isCat(t.k) && t.motion))
   assert(deck.goods.some((t) => t.k === -4 && t.motion))
   for (const t of deck.goods) {
     assert(!ids.has(t.id))

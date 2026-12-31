@@ -29,6 +29,8 @@ import { AirTraffic, isAir } from './aviation'
 import { SetProgress } from './sets'
 import { fillFraction } from './estate'
 import { Trail } from './trail'
+import { Queues } from './boarding'
+import { aboard, isAnimal, walkerHeight } from './neighbours'
 import { box, polygon, support, surfaces, yields, pressedHeight, type Contact } from './contact'
 import { malls, mallSkip, setMallHeights } from './malls'
 import { cbdWings, cbd, cbdBase, cbdTower, cbdSkip, setCbdHeights } from './cbd'
@@ -236,12 +238,14 @@ export class Game {
   cableRide?: CableRide
   cables?: CableTraffic
   afterSchool?: AfterSchool
+  readonly queues = new Queues()
   actors: Item[] = []
   stock: Item[] = opening()
   private objects: Item[] = []
   set items(items: Item[]) {
     this.objects = items
     this.play.refresh(items)
+    this.queues.refresh(items)
     this.afterSchool?.refresh(items)
     this.actors = items.filter((it) => it.motion)
     this.moveActors(0)
@@ -291,6 +295,7 @@ export class Game {
       if (it.motion?.highway) this.motorwayTraffic?.move(it, this, dt)
       else moveTraffic(it, this.streetTime, dt, this)
     }
+    this.queues.advance(this)
   }
   refresh(chunks: Chunk[]) {
     if (this.indoors && hallLocal(this.x, this.z).u < 20) {
@@ -648,7 +653,11 @@ export class Game {
       }
   }
   eligible(t: Item) {
-    if (t.k === -4 || t.toss?.airborne || this.taken.has(t.id)) return false
+    if (t.k === -4) {
+      const style = t.motion?.walk
+      if (style === undefined || walkerHeight(style) !== t.s) return false
+    }
+    if (t.toss?.airborne || this.taken.has(t.id)) return false
     if (t.k !== -3) return canTake(this.d, t.s)
     const island = this.islands.find((i) => i.id === t.id)
     return (
@@ -673,6 +682,7 @@ export class Game {
   }
   take(t: Item) {
     if (!this.eligible(t)) return
+    if (t.k === -4) t = aboard(t)
     if (t.k === -3) t = this.islands.find((i) => i.id === t.id)!
     if (this.second.target && this.second.claim(this, t)) this.points += returnBonus
     if (t.toss?.drink) this.delivery.catchDrink(this, t)
@@ -761,7 +771,7 @@ export class Game {
     if (t.k === 12 || t.k === 36) this.delivery.cast(this, t, nx, nz, distance)
     const step = top - this.baseHeight
     const small = t.k >= 0
-    const mobile = isAir(t) || (t.k === ship && 'moving' in t) || (t.motion && t.k !== 9 && t.k !== 10)
+    const mobile = isAir(t) || (t.k === ship && 'moving' in t) || (t.motion && !isAnimal(t.k))
     // The fixed seats are close enough to the table to form a wedge.
     // A durian tall enough to reach the seat can roll up it. It must
     // still grow past 1.8 metres before the seat actually comes away.
@@ -864,7 +874,6 @@ export class Game {
   }
   contact(t: Item) {
     if (
-      t.k === -4 ||
       t.toss?.airborne ||
       (t.motion && t.motion.fade < 0.27) ||
       this.taken.has(t.id) ||
@@ -874,6 +883,12 @@ export class Game {
       return
     const d = this.visual
     const dist = Math.hypot(t.x - this.x, t.z - this.z)
+    if (t.k === -4) {
+      // Before the four-times threshold they make room on the path.
+      // Afterwards the same centre and physical body radius drive the catch.
+      if (dist <= this.reach(t) && canTake(this.d, t.s)) this.take(t)
+      return
+    }
     if (t.k === gondola) {
       if (touchesCabin(dist, this.baseHeight, d, t)) this.take(t)
       return
@@ -1177,12 +1192,13 @@ export class Game {
       this.onDeck = true
     const hall = this.indoors
     const highway = this.carriage && (this.cruise || separated(this.carriage))
+    if (!hall && !highway && this.d >= 6.23 && this.d <= 22) this.queues.touch(this)
     const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
     if (d < 150)
       for (const t of this.items) {
         if (
           !!t.indoor !== hall ||
-          t.k === -4 ||
+          (t.k === -4 && !canTake(this.d, t.s)) ||
           Math.abs(t.x - this.x) > t.r * 1.6 + extent ||
           Math.abs(t.z - this.z) > t.r * 1.6 + extent
         )

@@ -1,6 +1,6 @@
 # Durian Roll
 
-Roll a 60 cm durian through the upstairs food centre at Tiong Bahru Market. Pick up a packet of tissues, a kopi peng and a plate of chwee kueh, then head down the ramp to Seng Poh Road. Objects can stick when their size is at most one quarter of the durian’s diameter. People step aside and cannot be collected.
+Roll a 60 cm durian through the upstairs food centre at Tiong Bahru Market. Pick up a packet of tissues, a kopi peng and a plate of chwee kueh, then head down the ramp to Seng Poh Road. Objects can stick when their size is at most one quarter of the durian’s diameter. Walkers step aside while you’re small. At 6.24 m you can pick up the market auntie, and at 7.16 m you can take a whole queue at a bus stop. Watch them wave and kick as they roll past.
 
 The SkyPark sets Marina Bay Sands’ size at 340 m, so it first fits at 1.36 km. Collect the hotel and grow to 1.6 km to start island hopping. Pick up 21 named offshore islands and finish with mainland Singapore. Bonuses help you reach each new threshold at sea. Above 1.9 km, the visible model grows logarithmically to leave room for the coastline. The number in the HUD and the island comparison chart still use the actual diameter.
 
@@ -154,6 +154,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |
 | `npm run test-cbd`, `npm run test-civic`, `npm run test-rail` | Model bounds, walls, street access, gate sizes and continued play after collection |
 | `npm run test-market` | Check 3,456 landscape and portrait camera angles in the market and on the ramp. Check the stall counts and clearances. |
+| `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |
 | `npm run test-load` | Follow the face, stem and attached models through full rolls and check their vertices against the floor and travelator |
 | `npm run test-feel` | Turn back for the first stool, see the hint and earn the bonus at five simulation rates. Check roof limits, the ramp, the stall-side path and the loaded durian’s movement. |
 | `npm run test-mechanics`, `npm run test-combo`, `npm run test-ghost` | Collision and size boundaries, completion in each mode, inventory migration, streak scoring and trial replay |

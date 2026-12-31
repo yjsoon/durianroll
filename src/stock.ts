@@ -1,3 +1,4 @@
+import { communityCats } from './neighbours'
 import { mandarin, pomelo, melon, pineapple } from './fruit'
 import { aisle, world, hallYaw, theta } from './market'
 import { makeProp, type Item } from './items'
@@ -211,7 +212,7 @@ export function opening() {
   ])
     put(k, f, r, y)
   for (const [j, side] of [-5, 24, 59, 80].entries()) {
-    const cat = put(9, side, -4.84)
+    const cat = put(communityCats[j], side, -4.84)
     cat.motion = motor(
       pathFor([world(side, -4.84), world(side + 6.85, -5.28)]),
       0.45,

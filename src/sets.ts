@@ -38,6 +38,10 @@ export const sets = [
   },
   { title: 'Tea time', items: ['Kueh lapis', 'Ang ku kueh', 'Ondeh ondeh', 'Kueh salat'] },
   { title: 'Fruit basket', items: ['Pomelo', 'Watermelon', 'Pineapple', 'Mandarin orange'] },
+  { title: 'Nine lives', items: ['Tuxedo cat', 'Calico cat', 'Silver tabby', 'Seal-point cat'] },
+  { title: 'Birdwatching', items: ['Rock pigeon', 'Javan myna', 'Junglefowl rooster', 'Junglefowl hen'] },
+  { title: 'A walk in the park', items: ['Corgi', 'Singapore Special', 'Long-tailed macaque'] },
+  { title: 'All aboard', items: ['Market auntie', 'Kopi uncle', 'Parasol walker', 'Commuter'] },
   { title: 'One more turn', items: ['Spring rider', 'Playground slide', 'Air walker'] },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))

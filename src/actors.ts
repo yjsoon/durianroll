@@ -5,6 +5,7 @@ import { roadModel } from './vehicles'
 import { BusDoors, doorFraction } from './bus-body'
 import { Passengers } from './passengers'
 import { walker } from './people'
+import { isAnimal } from './neighbours'
 import { animal } from './animals'
 import { mat } from './art'
 import { tau } from './motion'
@@ -90,7 +91,6 @@ const tint = new T.Color()
 export class Actors {
   root = new T.Group()
   passengers = new Passengers()
-  private docked: Item[] = []
   doors = new BusDoors()
   groups = new Map<string, T.InstancedMesh>()
   private routes = new Map<string, T.InstancedMesh>()
@@ -107,7 +107,6 @@ export class Actors {
     this.root.add(this.shades, this.passengers.root, this.doors.mesh)
   }
   update(g: Game, cam: T.Vector3, floor = g.roof) {
-    this.docked.length = 0
     this.doors.begin()
     for (const o of this.active) {
       o.visible = false
@@ -126,7 +125,7 @@ export class Actors {
     for (const it of g.actors) {
       const m = it.motion!,
         person = it.k === -4,
-        pet = it.k === 9 || it.k === 10,
+        pet = isAnimal(it.k),
         car = !person && !pet
       if (g.taken.has(it.id) || m.fade <= 0.01 || (!!it.indoor !== indoors && !exiting)) continue
       const rx = it.x - g.x,
@@ -214,7 +213,6 @@ export class Actors {
       if (atStop) {
         // Let the air suspension dip slightly towards the kerb.
         ob.rotation.x = -0.019 * doorFraction(m.boarding!)
-        this.docked.push(it)
       }
       ob.scale.setScalar(s)
       ob.updateMatrix()
@@ -248,7 +246,7 @@ export class Actors {
         if (this.routes.size <= 14) break
       }
     this.doors.end()
-    this.passengers.update(g, cam, this.docked)
+    this.passengers.update(g, cam)
     this.shades.visible = this.shades.count > 0
     this.shades.instanceMatrix.clearUpdateRanges()
     if (this.shades.count) this.shades.instanceMatrix.addUpdateRange(0, this.shades.count * 16)

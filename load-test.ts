@@ -10,6 +10,8 @@ import { durian, Expression } from './src/durian'
 import { initialSize, landing, positionCargo } from './src/cargo'
 import { Ride } from './src/roll-feel'
 import { Grounding } from './src/grounding'
+import { joinRide, animateRiders, riderPose } from './src/riders'
+import { isLiving, firstRider, macaque } from './src/neighbours'
 import { LoadContact } from './src/load-contact'
 
 Object.assign(globalThis, { document: { createElement: () => createCanvas(16, 16) } })
@@ -71,6 +73,7 @@ function roll(d: number, kinds: number[], hall: boolean) {
     piece.name = it.name
     piece.add(new T.Mesh(k === 19 ? bus('33', 'Bedok') : model(k)))
     piece.userData = { item: it, d, at: 0, original: initialSize(it, d) }
+    if (isLiving(k)) joinRide(piece, it.id, k)
     piece.scale.setScalar(piece.userData.original)
     landing(piece, shell, list, it, 0, 0, -1, d, 0.32)
     shell.add(piece)
@@ -89,6 +92,7 @@ function roll(d: number, kinds: number[], hall: boolean) {
     shell.position.set(g.x, terrain + height + offset + d * 0.511, g.z)
     ride.shape(g, shell, d, 0.041 * Math.cos(i * 0.01) ** 8, cam)
     expression.update(g, g.elapsed, dt)
+    animateRiders(list, g.elapsed)
     positionCargo(list, d, false, g)
     if (list.length && i === 251) {
       // A free piece passing below the equator cannot lever the fruit up.
@@ -129,7 +133,26 @@ roll(0.6, [], true)
 roll(0.64, [1, 2, 3, 4, 22], true)
 roll(2.82, [2, 9, 7, 8, 1, 8], true)
 roll(51, [19, 9, 18, 15, 13, 20, 11], false)
+const riders = [9, 10, ...Array.from({ length: macaque - firstRider + 1 }, (_, i) => i + firstRider)]
+for (const k of riders) {
+  const a = riderPose(k, 0)
+  const b = riderPose(k, 5)
+  assert.equal(a, riderPose(k, 0))
+  const p = a.attributes.position,
+    q = b.attributes.position
+  assert.equal(p.count, q.count, 'moving vertex count at ' + k)
+  let moving = 0
+  for (let i = 0; i < p.count; i++) {
+    const dist = Math.hypot(p.getX(i) - q.getX(i), p.getY(i) - q.getY(i), p.getZ(i) - q.getZ(i))
+    assert(Number.isFinite(dist))
+    if (dist > 0.032) moving++
+  }
+  assert(moving > p.count * 0.05, 'still rider at ' + k + ' ' + moving + '/' + p.count)
+  assert.deepEqual(a.attributes.color.array, b.attributes.color.array, 'markings shift at ' + k)
+}
+roll(7.24, riders, false)
 assert(touched > 100)
+console.log('Checked moving limbs, coat colours and ground support on', riders.length, 'animated riders.')
 console.log(
   'Verified rolling face, sideways stem, unchanged cargo and ' +
     total.toLocaleString('en-US') +

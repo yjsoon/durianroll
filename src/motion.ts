@@ -1,3 +1,4 @@
+import { walkerHeight } from './neighbours'
 import { axlePosition } from './steering'
 import type { Pavements } from './pavements'
 import { lightLimit } from './wayfinding'
@@ -51,7 +52,7 @@ export function patrol(
   offset: number,
   indoor: boolean,
 ): Item {
-  const s = [1.56, 1.75, 1.61, 1.66, 1.6, 1.79][style],
+  const s = walkerHeight(style),
     stride = s * ([1, 4].includes(style) ? 0.81 : style === 2 ? 0.42 : 0.61)
   const motion = motor(pathFor([a, b]), speed, offset, stride, true)
   motion.walk = style
@@ -79,7 +80,8 @@ export function advance(
     it.yaw += (going ? 0 : Math.PI) + (going ? 1 : -1) * (1 - corner) ** 2 * Math.PI * 0.5
     m.phase = ((going ? f : 2 * len - f) * tau) / m.pace
     m.velocity = m.speed * corner
-    if (it.k === -4) {
+    if (it.k === -4 && it.s * 4 <= player.d + 1e-7) m.fade = 1
+    else if (it.k === -4) {
       const radius = player.d * 0.6 + 0.62,
         dx = it.x - player.x,
         dz = it.z - player.z,

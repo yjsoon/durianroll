@@ -1,3 +1,4 @@
+import { isRider, isBird, tuxedo, isAnimal } from './neighbours'
 import * as T from 'three'
 import { Art, cream, white, ink, gold, teal, red, cone } from './art'
 // Collectibles that belong to a particular part of the estate. Geometry
@@ -20,6 +21,8 @@ const yardFraction = [
   0.46, 0.65, 0.19, 0.23, 0.19, 0.067, 0.109, 0.115, 0.88, 0.4, 0.31, 0.12, 0.8, 0.6, 0.04, 0.014, 0.024,
 ]
 export function fillFraction(k: number) {
+  if (isRider(k)) return 0.103
+  if (k >= tuxedo && isAnimal(k)) return isBird(k) ? 0.26 : 0.42
   if (k === 91 || k === 92) return 0.195
   if (k >= 70) return yardFraction[k - 70] ?? 1
   if (k === -12) return 0.52

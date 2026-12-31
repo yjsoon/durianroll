@@ -1,3 +1,4 @@
+import { isLiving, isRider } from './neighbours'
 import { dabao, firstKueh } from './kueh'
 import * as T from 'three'
 import { gold, cream, white, ink, Art } from './art'
@@ -12,12 +13,13 @@ import type { Item } from './items'
 // push them below a pixel. Buildings remain in scale before contact.
 export const maxCargo = 86
 export function rarity(t: Item) {
+  if (isLiving(t.k)) return 6
   if (t.k === -16 || t.k === -12) return 6
   if (t.k === -13) return 5
   if (t.k === -3) return 10
   if (t.id === 'LMarina Bay Sands') return 9
   if (t.k === -2 || t.k === -8 || t.k === -9) return 7
-  if (t.k === -10 || t.k === -6 || t.k === 48 || t.k === 19 || t.k === 10 || t.k === 9) return 6
+  if (t.k === -10 || t.k === -6 || t.k === 48 || t.k === 19) return 6
   if (isSite(t) || t.k === -7 || t.k === 13 || t.k === 15 || t.k === 2) return 5
   if (isMrt(t) || t.k >= 45 || [1, 5, 6, 11, 17, 18, 22, 24, 43].includes(t.k)) return 4
   if (t.k === -1 || t.k === 16 || t.k === 21 || t.k === 35) return 3
@@ -26,6 +28,7 @@ export function rarity(t: Item) {
 }
 export function initialSize(t: Item, d: number) {
   if (t.id === 'LMarina Bay Sands') return 0.365
+  if (isLiving(t.k)) return clamp((t.s / d) * 1.48, isRider(t.k) ? 0.236 : 0.212, 0.326)
   if (t.k === -16) return 0.356
   if (t.k === -3) return 0.318
   if (t.k === -12) return 0.431
@@ -37,7 +40,7 @@ export function initialSize(t: Item, d: number) {
   if (t.k === -5) return 0.191
   if (t.k === -2) return clamp((t.s / d) * 1.29, 0.175, 0.319)
   if (t.k === -1) return clamp((t.s / d) * 1.3, isSite(t) ? 0.21 : 0.167, 0.32)
-  if ([9, 10, 13, 15, 16, 19, 21, 35, 47, 48, 50, 52, 54, 55, 56, 57].includes(t.k))
+  if ([13, 15, 16, 19, 21, 35, 47, 48, 50, 52, 54, 55, 56, 57].includes(t.k))
     return clamp((t.s / d) * 1.68, 0.208, 0.361)
   return clamp((t.s / d) * 1.57, 0.177, 0.337)
 }
@@ -47,6 +50,7 @@ const favorite = new Set([1, 2, 6, 9, 10, 13, 15, 17, 19, 24, 45, 48, -6, -7, -8
 // evicting the small pickups players watched land a second ago.
 export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = false): number {
   const family = (a: Item) => {
+    if (isRider(a.k)) return 'riders'
     if (a.k === -1) return isSite(a) ? 'CBD' : 'block'
     if (a.k === -2 || a.k === -3) return a.id
     // A full stand of short-haul planes mustn't cost the player their
@@ -56,19 +60,21 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
   }
   const incoming = family(t)
   const cap =
-    t.k === -15
-      ? 9
-      : incoming === 'block'
-        ? 17
-        : incoming === 'CBD'
-          ? 12
-          : t.k === -5
-            ? 4
-            : t.k === 17 || t.k === 18
-              ? 5
-              : t.k === -7
-                ? 4
-                : 3
+    incoming === 'riders'
+      ? 6
+      : t.k === -15
+        ? 9
+        : incoming === 'block'
+          ? 17
+          : incoming === 'CBD'
+            ? 12
+            : t.k === -5
+              ? 4
+              : t.k === 17 || t.k === 18
+                ? 5
+                : t.k === -7
+                  ? 4
+                  : 3
   let doubles = 0,
     first = -1
   for (let i = 0; i < list.length; i++) {
@@ -80,7 +86,11 @@ export function trimCargo(list: T.Object3D[], t: Item, time: number, priority = 
   }
   if (doubles >= (t.k === -12 ? 1 : cap)) {
     const data = list[first].userData
-    if ((time - data.at < 4 || (favorite.has(t.k) && time - data.at < 11)) && !isSite(t) && !priority)
+    if (
+      (time - data.at < 4 || ((isLiving(t.k) || favorite.has(t.k)) && time - data.at < 11)) &&
+      !isSite(t) &&
+      !priority
+    )
       return -2
     return first
   }

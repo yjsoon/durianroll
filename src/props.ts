@@ -17,6 +17,8 @@ import { vehicle, roadModel } from './vehicles'
 import { moreCars, roadVehicle } from './fleet'
 import { snack } from './snacks'
 import { animal } from './animals'
+import { walker } from './people'
+import { neighbours, wildlife, isRider, isAnimal, firstRider, tuxedo } from './neighbours'
 import { husk } from './durian'
 import * as T from 'three'
 import { Art, white, cream, gold, red, ink, teal, gem, cone, tree } from './art'
@@ -80,6 +82,8 @@ export const specs = [
   ['Jade bell', 0.51, 'Right on time!'],
   ...pastries,
   giftBox,
+  ...neighbours,
+  ...wildlife,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -89,6 +93,11 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (isRider(k) || isAnimal(k)) {
+    const shape = isRider(k) ? walker(k - firstRider, 0.7, true) : animal(k)
+    cache.set(k, shape)
+    return shape
+  }
   if (k >= firstKueh && k <= dabao) {
     const made = k === dabao ? takeaway() : kueh(k)
     cache.set(k, made)
@@ -287,10 +296,6 @@ export function model(k: number) {
         for (const u of [-1, 1]) a.box(0x871e22, j * 0.326, 0.045, u * 0.326, 0.127, 0.07, 0.127)
       }
       break
-    case 9:
-    case 10:
-      cache.set(k, animal(k))
-      return cache.get(k)!
     case 11:
       for (let j of [-1, 1]) {
         wheel(-0.12, 0.113, j * 0.21, 0.22)
@@ -361,6 +366,7 @@ const beaker = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
 const top = new T.CylinderGeometry(0.5, 0.5, 1, 8)
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (k >= tuxedo || isRider(k)) return model(k)
   if (k === 32 || (k >= 70 && k < 70 + outside.length)) return yardModel(k, true)
   if (k === 35) return shelter(9, true)
   if (k >= 63 && k < 63 + cornerSpecs.length) return cornerArt(k, true)

@@ -31,6 +31,8 @@ import { portModel } from './ships'
 import { isAir } from './aviation'
 import { airModel } from './jets'
 import { isMrt, mrtModel } from './mrt'
+import { animateRiders, joinRide } from './riders'
+import { isLiving } from './neighbours'
 import { homeModel, initialSize, landing, positionCargo, trimCargo } from './cargo'
 import { signGeometry, signMaterial } from './signs'
 import { Finale, souvenir } from './finale'
@@ -272,7 +274,6 @@ export class View {
     if (!restoring) {
       if (t.indoor && g.d < 3.43) this.drinks.burst(g, t)
       this.wake?.scoop(g, t)
-      if (t.k === -4) return
       if (!hero && ((t.k === -1 && this.last > g.elapsed - 0.078) || t.s < g.visual * 0.024)) return
       if (g.sea && t.k !== -3 && t.s < g.visual * 0.013 && t.k !== -8 && !hero && !isSite(t) && !isAir(t))
         return
@@ -360,7 +361,8 @@ export class View {
     }
     obj.scale.setScalar(obj.userData.original)
     landing(obj, this.shell, this.stickers, t, g.yaw, g.vx, g.vz, this.d, duration)
-    this.pile?.add(obj)
+    if (isLiving(t.k)) joinRide(obj, t.id, t.k)
+    else this.pile?.add(obj)
     this.shell.add(obj)
     this.stickers.push(obj)
     if (restoring) return
@@ -393,8 +395,7 @@ export class View {
                   t.k === 19 ||
                   t.k === -6 ||
                   t.k === -7 ||
-                  t.k === 9 ||
-                  t.k === 10 ||
+                  isLiving(t.k) ||
                   t.k === 48) &&
                 g.elapsed - this.lastHighlight > 1.72)
       if (highlight && t.k === -9) this.lastPlane = g.elapsed
@@ -443,6 +444,7 @@ export class View {
     this.shell.scale.setScalar(d * (1 + this.pop + ride.impact * 0.035))
     this.expression.update(g, t, dt)
     placeFlights(this.flights, this.shell, cam, dt, t, false)
+    animateRiders(this.stickers, t)
     positionCargo(this.stickers, d, false, g)
     this.pile?.update()
     this.sparks.update(dt, d)
@@ -679,6 +681,7 @@ export class View {
     if (this.victory) this.victory.pose(g.winTime)
     this.expression.update(g, t, dt)
     placeFlights(this.flights, this.shell, cam, dt, t, g.won)
+    animateRiders(this.stickers, t)
     positionCargo(this.stickers, d, g.won, g)
     this.support.place(this.grounding, this.stickers, d, dt, wet || g.sea || g.won || g.showcase > 0)
     g.ghost?.sample(g, this.shell.position.y, this.shell.quaternion)

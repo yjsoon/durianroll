@@ -1,3 +1,4 @@
+import { isAnimal } from './neighbours'
 import { ionBase, ionCanopy, ionUpper, ionPosts, ionTower } from './orchard'
 import {
   bollardPositions,
@@ -27,7 +28,7 @@ export type Contact = { distance: number; nx: number; nz: number; top: number; b
 // the ordinary 4× threshold to come off the ground.
 const flexible = new Set([7, 9, 10, 11, 13, 14, 17, 18, 20, 31, 32, 33, 39, 40, 41, 63, 64, 65])
 export function yields(t: Item, d: number) {
-  return (t.s < d * 1.2 || t.r < d * 0.115) && flexible.has(t.k)
+  return (t.s < d * 1.2 || t.r < d * 0.115) && (flexible.has(t.k) || isAnimal(t.k))
 }
 export const pressedHeight = (d: number, height: number) => Math.min(height, d * 0.18)
 export function polygon(x: number, z: number, points: Pt[], top: number): Contact {

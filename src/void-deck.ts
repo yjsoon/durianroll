@@ -1,3 +1,4 @@
+import { communityCats } from './neighbours'
 import { box, type Contact } from './contact'
 import { inPoly, mulberry, type Pt } from './geo'
 import type { Flat } from './housing'
@@ -109,7 +110,7 @@ export function planDeck(home: Flat | undefined, points?: Pt[]) {
       prop([2, 24, 4, 1, 3][(id + j) % 5], -0.1 * side, v + 0.16)
     }
   }
-  const cat = prop(9, -wide * 1.34, 2.55)
+  const cat = prop(communityCats[id % communityCats.length], -wide * 1.34, 2.55)
   cat.motion = motor(
     pathFor([position(-wide * 1.33, 1.45), position(-wide * 1.33, Math.min(12, length - 1.5))]),
     0.57,

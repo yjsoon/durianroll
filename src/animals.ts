@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Art, cream, white } from './art'
+import { isCat, isBird, tuxedo, calico, seal, silver, macaque, villageDog, corgi } from './neighbours'
+import { bird, pet, monkey } from './wildlife'
 
 const amber = 0xff9c34,
   stripe = 0xc75620,
@@ -107,6 +109,7 @@ type Position = [number, number, number]
 type Gait = {
   cat: boolean
   phase: number
+  carried: boolean
   spine: T.Matrix4
 }
 const { sin, cos, PI } = Math
@@ -130,7 +133,7 @@ function posePart(a: Art, first: number, matrix: T.Matrix4) {
   }
 }
 
-function gait(cat: boolean, phase: number): Gait {
+function gait(cat: boolean, phase: number, carried: boolean): Gait {
   // Body weight rocks from one diagonal to the other, with two rises per stride.
   const lift = cat ? 0.007 - 0.009 * cos(phase * 2 - 0.45) : 0.01 - 0.013 * cos(phase * 2 - 0.25)
   const spine = pivot(
@@ -140,7 +143,7 @@ function gait(cat: boolean, phase: number): Gait {
     (cat ? 0.037 : 0.057) * cos(phase),
     (cat ? 0.031 : 0.061) * sin(phase * 2 - 0.6),
   )
-  return { cat, phase, spine }
+  return { cat, phase, spine, carried }
 }
 
 function tail(path: Knot[], motion?: Gait) {
@@ -186,7 +189,7 @@ function segment(a: Art, color: number, from: T.Vector3, to: T.Vector3, thicknes
   a.add(round, color, mid.x, mid.y, mid.z, thickness, length + thickness * 0.68, depth, r.y, r.z, r.x)
 }
 
-function legs(a: Art, { cat, phase, spine }: Gait) {
+function legs(a: Art, { cat, phase, spine, carried }: Gait) {
   const stride = cat ? 0.44 : 0.39
   const stance = cat ? 0.59 : 0.54
   for (const side of [-1, 1])
@@ -195,9 +198,14 @@ function legs(a: Art, { cat, phase, spine }: Gait) {
       const clock = phase / (2 * PI) + (side > 0 ? 0.5 : 0) - (fore ? (cat ? 0.24 : 0.415) : 0)
       const t = clock - Math.floor(clock)
       const swing = Math.max(0, (t - stance) / (1 - stance))
-      const reach = stride * (stance / 2 - t + swing * swing * (3 - 2 * swing))
-      const lift = sin(PI * swing) ** 2
-      const bend = -0.53 * lift * sin(2 * PI * swing)
+      // Aboard the fruit there is no stance phase. Curl the toes and
+      // paddle the paws through the air when the ground drops away.
+      const kick = 2 * PI * t
+      const reach = carried
+        ? (fore ? 0.074 : -0.036) + (cat ? 0.115 : 0.082) * cos(kick)
+        : stride * (stance / 2 - t + swing * swing * (3 - 2 * swing))
+      const lift = carried ? 0.76 + 0.7 * sin(kick) : sin(PI * swing) ** 2
+      const bend = carried ? 0.42 * sin(kick - 1.12) : -0.53 * lift * sin(2 * PI * swing)
       const x = (cat ? (fore ? 0.218 : -0.196) : fore ? 0.19 : -0.201) + reach
       const y = (cat ? 0.051 : 0.04) + lift * (cat ? 0.073 : 0.061)
       const z = side * ((cat ? 0.115 : 0.127) + lift * 0.018)
@@ -259,13 +267,22 @@ function legs(a: Art, { cat, phase, spine }: Gait) {
     }
 }
 
-function tabby(a: Art, motion?: Gait) {
+function tabby(a: Art, k: number, motion?: Gait) {
   const body = [-0.046, 0.291, 0],
     torso = [0.335, 0.204, 0.202]
   a.add(form, amber, -0.046, 0.291, 0, 0.67, 0.408, 0.404)
   a.add(round, white, 0.064, 0.192, 0, 0.476, 0.239, 0.305, 0, 0.19)
   a.add(round, white, 0.205, 0.327, 0, 0.237, 0.305, 0.308, 0, 0.28)
-  for (const dx of [-0.57, -0.18, 0.19]) marking(a, body, torso, 0, dx, 0.105, -1.58, 1.58, 12, false)
+  if (k === 9 || k === silver) {
+    for (const dx of [-0.57, -0.18, 0.19]) marking(a, body, torso, 0, dx, 0.105, -1.58, 1.58, 12, false)
+  } else if (k === calico) {
+    // Asymmetrical saddle and flank patches stand proud of the white coat.
+    a.add(round, 0xed8a29, -0.195, 0.376, 0.039, 0.379, 0.26, 0.34, 0.22, -0.32)
+    a.add(round, 0x373044, 0.055, 0.387, -0.094, 0.267, 0.195, 0.247, 0.29, -0.1)
+    a.add(round, 0x413343, -0.251, 0.31, 0.122, 0.187, 0.217, 0.167, -0.2, 0.18)
+    a.add(round, 0xea8031, 0.053, 0.364, 0.143, 0.165, 0.208, 0.158, 0.21, 0.14)
+    a.add(round, 0xed8a29, -0.178, 0.308, -0.142, 0.19, 0.172, 0.136)
+  }
   if (motion) posePart(a, 0, motion.spine)
   sweep(
     a,
@@ -303,18 +320,7 @@ function tabby(a: Art, motion?: Gait) {
     }
   const collar = a.p.length
   // Turquoise collar, brass bell and dark bell slot.
-  a.add(
-    new T.CylinderGeometry(0.168, 0.17, 0.055, 16, 1, true),
-    0x009281,
-    0.189,
-    0.346,
-    0,
-    1,
-    1,
-    1,
-    0,
-    -0.45,
-  )
+  a.add(new T.CylinderGeometry(0.168, 0.17, 0.055, 16, 1, true), 0x009281, 0.189, 0.346, 0, 1, 1, 1, 0, -0.45)
   const bell = a.p.length
   a.add(new T.TorusGeometry(0.025, 0.008, 4, 8), 0xffb715, 0.341, 0.287, 0, 1, 1, 1, 1.1)
   a.add(round, 0xffb715, 0.353, 0.23, 0, 0.101, 0.106, 0.105)
@@ -378,7 +384,7 @@ function lutra(a: Art, motion?: Gait) {
     }
 }
 
-function face(cat: boolean, motion?: Gait) {
+function face(cat: boolean, k: number, motion?: Gait) {
   const a = new Art()
   const fur = cat ? amber : shell
   a.add(form, fur, 0, 0, 0, 0.45, 0.404, 0.534)
@@ -416,8 +422,14 @@ function face(cat: boolean, motion?: Gait) {
           pivot([-0.02, 0.108, 0.146 * s], [0, 0, 0], 0, 0.088 * s * cos(motion.phase + 0.3 * s), -twitch),
         )
       }
-      for (const h of [-0.19, 0.025])
-        marking(a, [0, 0, 0], [0.225, 0.202, 0.267], 1, h, 0.074, 2.12 * s, 0.99 * s, 6)
+      if (k === calico || k === seal) {
+        const mask = k === seal ? 0x563b3c : s > 0 ? 0xff9939 : 0x332c3e
+        a.add(round, mask, 0.093, 0.042, 0.129 * s, 0.26, 0.246, 0.222, -0.28 * s, 0.18)
+        if (k === seal) a.add(round, mask, 0.158, 0.025, 0, 0.196, 0.254, 0.34)
+      }
+      if (k === 9 || k === silver)
+        for (const h of [-0.19, 0.025])
+          marking(a, [0, 0, 0], [0.225, 0.202, 0.267], 1, h, 0.074, 2.12 * s, 0.99 * s, 6)
     } else {
       a.add(round, sable, -0.074, 0.068, 0.219 * s, 0.118, 0.121, 0.097)
       a.add(small, 0xd18465, -0.032, 0.071, 0.235 * s, 0.047, 0.074, 0.053)
@@ -465,7 +477,11 @@ function face(cat: boolean, motion?: Gait) {
       5,
     )
   }
-  if (cat)
+  if (cat && k === tuxedo) {
+    a.add(round, white, 0.201, -0.016, 0, 0.09, 0.126, 0.126)
+    a.add(round, white, 0.209, 0.039, 0, 0.054, 0.073, 0.067)
+  }
+  if (cat && (k === 9 || k === silver))
     for (const i of [-1, 0, 1])
       marking(
         a,
@@ -502,15 +518,18 @@ function face(cat: boolean, motion?: Gait) {
   return a.geo()
 }
 
-export function animal(k: number, phase?: number): T.BufferGeometry {
+export function animal(k: number, phase?: number, carried = false): T.BufferGeometry {
+  if (k === macaque) return monkey(phase)
+  if (isBird(k)) return bird(k, phase, carried)
+  if (k === villageDog || k === corgi) return pet(k, phase, carried)
   const a = new Art(),
-    cat = k === 9,
-    motion = phase === undefined ? undefined : gait(cat, phase)
-  if (cat) tabby(a, motion)
+    cat = isCat(k),
+    motion = phase === undefined ? undefined : gait(cat, phase, carried)
+  if (cat) tabby(a, k, motion)
   else lutra(a, motion)
   const head = a.p.length
   a.add(
-    face(cat, motion),
+    face(cat, k, motion),
     0xffffff,
     cat ? 0.232 : 0.303,
     cat ? 0.534 : 0.396,
@@ -538,5 +557,46 @@ export function animal(k: number, phase?: number): T.BufferGeometry {
       ),
     )
   }
+  if (k !== 9 && cat) {
+    // Make calico patches stick to vertex IDs. Projecting markings
+    // from a moving paw or ear on each frame makes the colours crawl.
+    const coat = motion && coats.get(k)
+    if (coat && coat.length === a.c.length) a.c = coat
+    else {
+      dye(a, k, head)
+      if (motion) coats.set(k, a.c)
+    }
+  }
   return a.geo()
+}
+
+// Recolour the baked coat, keeping pads, whiskers, catchlights, socks
+// and ear linings intact. Every marking follows its mesh at every pose.
+const coats = new Map<number, number[]>()
+function dye(a: Art, k: number, head: number) {
+  const [fur, bands, iris, collar] =
+    k === tuxedo
+      ? [0x302f3e, 0x393449, 0x85cf65, 0xe63a4f]
+      : k === calico
+        ? [0xfff9ef, 0xe88023, 0x87bd53, 0x3f75d9]
+        : k === seal
+          ? [0xf6e1b9, 0x593d3b, 0x55c6ff, 0x9e59d5]
+          : [0xbac6d4, 0x495167, 0x95d739, 0xf33f70]
+  const ink = new T.Color()
+  for (let j = 0; j < a.c.length; j += 3) {
+    const c = ink.fromArray(a.c, j).getHex()
+    let paint = c
+    if (c === amber) {
+      const x = a.p[j],
+        y = a.p[j + 1],
+        z = a.p[j + 2]
+      paint = fur
+      if (k === calico && j >= head && y > 0.636) paint = z > 0 ? 0xe7802d : 0x3f3340
+      if (k === calico && j < head && x < -0.34) paint = 0x423441
+      if (k === seal && (j >= head ? y > 0.667 : x < -0.344 || y < 0.18)) paint = bands
+    } else if (c === stripe) paint = bands
+    else if (c === 0x8f4e25) paint = iris
+    else if (c === 0x009281) paint = collar
+    if (paint !== c) ink.setHex(paint).toArray(a.c, j)
+  }
 }

@@ -83,6 +83,23 @@ const stories: Record<number, string> = {
   5: 'Look for the bright pink skin and the green tips on the scales.',
   6: 'A second durian! This one is small enough to stick to the first.',
   8: 'Red plastic stools stack neatly under a kopitiam awning.',
+  98: 'She has just finished the morning shop. One hand on the groceries, one hand waving.',
+  99: 'Look for the running cap on the paths around the parks.',
+  100: 'A little sunshade goes a long way on an afternoon walk.',
+  101: 'Still holding on to the takeaway kopi, bag and all.',
+  102: 'A second lap around the park, this time on a durian.',
+  103: 'Find a crowd outside a station or along the Orchard Road shopping belt.',
+  104: 'A black coat, white bib and four little socks. Try a quiet estate path.',
+  105: 'Each side has a different pattern. Roll the model over to see the other patches.',
+  106: 'Look for dark stripes on silver around the void decks.',
+  107: 'Dark ears, dark paws, pale fur and bright blue eyes.',
+  108: 'The name Singapore Special is often used for a local mixed-breed dog. Look near park paths.',
+  109: 'Short legs, upright ears and a very determined walk.',
+  110: 'That flash of green and purple at the neck belongs to a rock pigeon.',
+  111: 'A black crest, yellow bill and white wing patches. A familiar face around the hawker centre.',
+  112: 'The red junglefowl rooster has copper feathers and a fan of curved, dark green tail feathers.',
+  113: 'Brown streaks on a hen blend into the leaf litter near the edges of parks.',
+  114: 'Look along the MacRitchie Nature Trail. In real life, give wild macaques space and keep food out of sight.',
   9: 'The neighbourhood cat knows all the shady spots.',
   10: 'Smooth-coated otters travel in family groups along Singapore’s waterways.',
   11: 'A shopping trolley for the walk home from the wet market.',
@@ -194,7 +211,11 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
           ? 'Look for a small green leaf plaque and broad roots. The map lists each Heritage Tree by its NParks name and reference number. The game uses a representative 22 m tree.'
           : (stories[k] ?? caption),
       [0, 1, 3, 22, 23, 25, 26, 28, 37, 42, 43, 44, 93, 94, 95, 96].includes(k),
-      [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k) ? -0.57 : 0.16,
+      k >= 98
+        ? -0.62
+        : [9, 10, 13, 15, 16, 19, 21, 47, 48, 50, 52, 53, 54, 55, 56, 57].includes(k)
+          ? -0.57
+          : 0.16,
     )
   }
   add(

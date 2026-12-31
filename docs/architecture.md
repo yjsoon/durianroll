@@ -81,6 +81,14 @@ Run `npm run audit-roads -- /tmp/overlaps.json` to check the initial 60 cm spher
 
 `Traffic` indexes service approaches independently of the street furniture. At a stationary camera it resamples vehicles every 1.65 seconds without reloading scenery. `giveWay` forecasts a merging coach from its curve before the paths become parallel. Timing, merging and local fleet counts are game approximations. See [BUS_TURNS.txt](../public/map/BUS_TURNS.txt) for data sources, units and coverage.
 
+## Passengers, paws and moving cargo
+
+The six walker outfits have heights in `src/neighbours.ts`. Walkers use their usual path code until the durian is four times their height. Then their walking ID stays the same and the collection gets a regular item with the matching outfit. This keeps the motion graph out of saves. Seated diners, stallholders behind counters and passengers drawn inside vehicles remain part of their surroundings.
+
+`src/boarding.ts` runs the bus queue, including both door paths, in simulation time. Passenger coordinates are transformed by the stop yaw and the actual offset of the pole. Each waiting or alighting passenger can only join the roll once per stop. Hiding a mesh close to the camera has no effect on the queue or the pickup.
+
+`src/riders.ts` gives each passenger and animal its own phase and cadence on the fruit. Eighteen poses per model are cached on demand. The support solver reads the current pose before solving floor contact, so a waving hand or a paddling paw can be the point that lifts the shell. These passengers are drawn separately from the static pile.
+
 ## Expressway simulation
 
 - `src/expressways.ts` indexes directed OSM segments in 256 m cells. One route metre corresponds to one metre along its polyline. Headings are clockwise from north. The perpendicular offset is positive to the right. A shared endpoint allows a handover between through routes. A connector references vertices on the source and receiving alignments. A missing receiver returns control at the end of the slip road. A direct turn references the destination without making a zero-length segment. Shared ramp tails get a single traffic stream.

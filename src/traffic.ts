@@ -1,3 +1,4 @@
+import { isAnimal, communityCats } from './neighbours'
 import { BusCourse, type TurnAtlas } from './bus-path'
 import { roadKind, singleDeck } from './fleet'
 import { poleHeight, type Platform } from './platform'
@@ -288,7 +289,7 @@ export class Traffic {
         add(14, 3, 0, -0.82)
       } else add(38, 0, 0, -0.94)
       if (rand() > 0.53) {
-        const pet = add(9, 10, 3.71)
+        const pet = add(communityCats[(cluster + i) % communityCats.length], 10, 3.71)
         pet.motion = motor(
           pathFor([endpoint(f - 4, side - 0.04), endpoint(f + 6, side - 0.04)]),
           0.42,
@@ -365,7 +366,7 @@ export class Traffic {
         let limit = it.s < 0.4 ? (d < 3 ? 66 : 24) : it.s < 1 ? 64 : it.s < 3 ? Math.max(78, d * 5) : reach
         if ((d > 32 && it.s < 0.025 * d) || (d > 14 && it.k === -4)) continue
         if (it.motion) {
-          if (it.k === -4 || it.k === 9) {
+          if (it.k === -4 || isAnimal(it.k)) {
             if (Math.hypot(it.motion.path.line[0] - x, it.motion.path.line[1] - z) > 90) continue
           } else {
             limit += 42

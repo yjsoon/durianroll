@@ -51,6 +51,13 @@ function support(root: T.Object3D, shell: T.Group, ground: Grounding, limit: num
   const ramp = ground.ramp
   for (const part of parts(root)) {
     if (!part.node.visible) continue
+    // A rider changes pose without moving its root on the shell.
+    if (root.userData.rider && part.points !== part.node.geometry.attributes.position) {
+      const g = part.node.geometry
+      part.points = g.attributes.position as T.BufferAttribute
+      if (!g.boundingBox) g.computeBoundingBox()
+      part.box = g.boundingBox!
+    }
     const m = combined.multiplyMatrices(parent, part.matrix).elements
     const { min, max } = part.box
     const x = m[12] - shell.position.x,
