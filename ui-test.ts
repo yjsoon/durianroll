@@ -1659,21 +1659,28 @@ if (mode === 'night' || mode === 'nightLink') {
 if (mode === 'countdown') {
   const g = game!
   assert(g.countdown && g.quick && $('clock').textContent === '4:00')
-  assert(!$('target').hidden && $('target').textContent.includes('Food stalls'))
+  const meal = $('chope')
+  const ticket = meal.querySelector('.step')
+  assert(!meal.hidden && ticket.textContent === '1/4 Chope with tissues')
+  assert(meal.classList.contains('teaching') && $('tips').hidden && $('target').hidden)
+  assert(meal.querySelector('.touch').textContent.includes('roll'))
+  assert(meal.querySelector('.keys').textContent.includes('Shift'))
+  assert(!meal.querySelector('i').hidden && meal.querySelector('.meal-pin').dataset.item === 'h0')
   $('pause').click()
   action('Hide route hints')
   await step(5)
-  assert($('target').hidden)
+  assert($('target').hidden && meal.hidden && !$('tips').hidden)
   $('pause').click()
   action('Show route hints')
   await step(5)
-  assert(!$('target').hidden)
+  assert($('target').hidden && !meal.hidden && $('tips').hidden)
   await step(25, 60)
   assert.equal(g.elapsed, 0)
   key('keydown', 'KeyW')
   await step(25, 60)
   key('keyup', 'KeyW')
   assert(g.elapsed >= 1.49 && $('clock').textContent === '3:59')
+  assert(!meal.hidden && meal.classList.contains('teaching') && !ticket.querySelector('i').hidden)
   const elapsed = g.elapsed
   $('pause').click()
   await step(45, 60)
@@ -2232,7 +2239,14 @@ if (mode === 'freeRoll' || mode === 'onCourse') {
       // Follow only the arrow and distance exposed in the live HUD. No
       // waypoint coordinates, map routing internals or input driver.
       const target = $('target')
-      if (!target.hidden) {
+      const meal = $('chope')
+      const arrow = meal.querySelector('i')
+      if (!meal.hidden && arrow && !arrow.hidden) {
+        assert(target.hidden, 'the market must show one bearing')
+        const match = arrow.style.transform.match(/rotate\((-?\d+)deg/)
+        assert(match)
+        direction = Number(match[1]) * Math.PI / 180 + g.yaw
+      } else if (!target.hidden) {
         const match = target
           .querySelector('i')
           ?.getAttribute('style')
@@ -2240,8 +2254,9 @@ if (mode === 'freeRoll' || mode === 'onCourse') {
         assert(match)
         direction = Number(match[1]) + g.yaw
         const distanceText = target.textContent.split(' · ').at(-1)
-        range = parseFloat(distanceText) * (distanceText.endsWith('km') ? 1000 : 1)
-        if (!Number.isFinite(range)) throw Error(distanceText)
+        const distance = distanceText.match(/^(\d+(?:\.\d+)?) (cm|m|km)(?: away)?$/)
+        assert(distance, distanceText)
+        range = Number(distance[1]) * (distance[2] === 'km' ? 1000 : distance[2] === 'cm' ? 0.01 : 1)
       } else assert(hotel && !g.sea, 'Countdown missed a turn at ' + g.elapsed)
     } else {
       let target = turns[corner]
@@ -2296,6 +2311,7 @@ if (mode === 'freeRoll' || mode === 'onCourse') {
   }
   console.log('Touch finish', corner, repeat, g.d, g.x, g.z, g.count, g.elapsed, g.result)
   assert(rested && hotel && g.won && g.result === 'Win liao lor!')
+  if (compass) assert(g.meal.returned, 'Follow the live meal arrow before leaving Tiong Bahru')
   assert.equal(g.count, seen.size)
   assert.equal(g.collectedIslands, 22)
   assert($('menu').open && $('menu').textContent.includes('Win liao lor!'))

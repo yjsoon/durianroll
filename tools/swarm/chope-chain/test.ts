@@ -62,7 +62,7 @@ for (const quick of [false, true]) for (const hz of [20, 30, 60]) {
   const g = start(quick)
   drive(g, hz, 2.52)
   // A pink drink before the puff doesn't count, nor does the green one
-  // after it. The latter unlocks directions without cancelling the order.
+  // after it. The extra drink keeps the matching cue and order intact.
   assert(g.taken.has('h1') && g.taken.has('h4') && g.taken.has('h5'))
   assert.equal(g.meal.stage, 2)
   assert(g.meal.spare && g.meal.target(g))

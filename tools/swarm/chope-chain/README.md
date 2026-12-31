@@ -1,22 +1,28 @@
 # Chope, makan, return
 
-Base `b31313fdf417ad17cd405dda7c35424e714dd0e5`. The old tissue pickup said “Seat taken!” but didn't change a seat. This roll uses the empty aisle chair at `td2` and the existing pushable tray cart `h193`. No new collectible IDs, map data or dependencies.
+Tissues reserve the empty aisle chair at `td2`. Find a snack, pair it with a drink and roll past the pushable tray cart `h193` for a one-time 150 points. Continue straight down the ramp to skip this optional stop.
 
 ## Play from the 60 cm market start
 
-With Node 24, run these from the branch root in a clean checkout:
+The integrated game includes the order. The original `integrate.patch` is kept as a historical reference for base `b31313fdf417ad17cd405dda7c35424e714dd0e5`.
 
 ```sh
-git apply --check tools/swarm/chope-chain/integrate.patch
-git apply tools/swarm/chope-chain/integrate.patch
 npm ci
 npm run build
-node --import tsx tools/swarm/chope-chain/test.ts
-node --import tsx tools/swarm/chope-chain/bench.ts .amp/in/orb-backup/frames
+npm run test-chope-chain
+node --import tsx tools/swarm/chope-chain/hints-test.ts
+node --import tsx ui-test.ts countdown
+node --import tsx ui-test.ts onCourse
 npm run local
 ```
 
-Open `/?pace=free` with a fresh roll. Hold W or slide up on the left side. Look right for **1 FREE**. Take tissues, then veer left for kaya toast and sugarcane juice (vegetarian), right for curry puff and kopi peng, or straight for puff and bandung. The first dish after tissues sets the order. An early drink doesn't count; a wrong drink stays attached and reveals a direction arrow. Head left towards **TRAYS**. Missed it? Reverse past the cart. All three earn 150 points once. Hide route hints in Pause to hide the prompts. Continue down the ramp to skip the game.
+Start a fresh Countdown or Free Play at Tiong Bahru Market. The first ticket shows controls for three seconds of held movement. Press W or slide up on the left side. Aim for the tissue packet, then veer left for kaya toast and sugarcane juice, right for curry puff and kopi peng, or straight for puff and bandung. The first snack after tissues sets the order. Spare drinks stick as usual. Cut left toward **TRAYS**. If you miss it, follow **Back to TRAYS**. Hide route hints in Pause to turn off guidance.
+
+## How the ticket works
+
+The arrow, floor pin and minimap share a target. The ticket checks for loose, reachable items of the current size and order every frame. It prefers a nearby item in front and gives the last target a small advantage while it stays ahead. An item that leaves play or becomes ineligible loses its pin immediately. Behind the player or off screen, the arrow still works. The cart is a drive-by destination, so there is no need to be big enough to collect it. The cart sign clears its arrow on payment.
+
+`hints-test.ts` replays eight [early-errands](../early-errands/README.md) traces, samples 56 keyboard and stick routes at 30 and 60 Hz, and checks the ticket with the in-game camera at 360 × 640. It covers taps, missing stock, size gates, a missed cart and reversing to recover. `ui-test.ts onCourse` follows the live bearings via pointer events and requires the meal, hotel, 22 islands and win. These checks use Node 24 and a local DOM. They do not exercise browser layout or a physical screen.
 
 ## Integration order
 
@@ -24,7 +30,9 @@ Open `/?pace=free` with a fresh roll. Hold W or slide up on the left side. Look 
 2. `Game.take` observes IDs after eligibility and insertion. After hall constraints, `Meal.pass` checks distance to the live cart and pays once. No extra contacts, growth, cargo removal, streak reset, cup changes or timers.
 3. `hall.ts` lazily attaches `Markers` to the full hall. The ticket, place setting and cart share existing model geometry and two repainted canvases. They hide with their hosts and live as long as the hall. `hud.ts` updates one status row beside the pickup ticker near the entrance. No event listeners or animation loops to remove.
 
-## Replays and costs
+## Original branch replays and costs
+
+The measurements and Chromium checks below predate the revised ticket.
 
 `test.ts` drives real axes at 20/30/60 Hz in Free Play and Countdown, including both save slots, extra drink, overshoot, reverse, ten more crossings, large cargo exit/re-entry and the buzzer (only the clock is advanced for that boundary). In 20 integrated return loops the hall stayed at 192 nodes, 20 materials, 18 mapped textures and 32 diner entries. Run `npm test`, then `npm run test-trips`, `test-combo`, `test-counter`, `test-collection`, `test-market` and `test-kopi-lab` with `npm run`.
 

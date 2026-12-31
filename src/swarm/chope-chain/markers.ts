@@ -39,6 +39,7 @@ export class Markers {
   private packet = new T.Mesh(model(1), mat)
   private plate = new T.Mesh(model(3), mat)
   private cup = new T.Mesh(model(24), mat)
+  private arrow: T.Mesh
   private last = -1
 
   constructor(hall: T.Group) {
@@ -64,16 +65,18 @@ export class Markers {
       arrows.box(ink, s * 0.13, -0.31, 0, 0.4, 0.13, 0.05, 0, s * 0.58)
       arrows.box(gold, s * 0.13, -0.31, 0, 0.35, 0.083, 0.06, 0, s * 0.58)
     }
-    this.cart.add(this.trays.face, arrows.mesh(false))
+    this.arrow = arrows.mesh(false)
+    this.cart.add(this.trays.face, this.arrow)
     hall.add(this.seat, this.cart)
   }
 
   show(g: Game, eye: { u: number; v: number }) {
     const m = g.meal, stage = m.stage
     this.seat.visible = !g.taken.has('td2') && !g.taken.has('td2s2')
-    this.cart.visible = stage >= 3 && !g.taken.has(m.rack!.id)
+    this.cart.visible = m.showing && stage >= 3 && !g.taken.has(m.rack!.id)
     if (stage !== this.last) {
       this.last = stage
+      this.arrow.visible = stage === 3
       this.ticket.paint(['1 FREE', 'CHOPED', 'MAKAN', 'TRAYS', 'THANKS!'][stage],
         ['#00745f', '#bf4034', '#ad4822', '#195389', '#00745f'][stage])
       this.packet.visible = stage === 1
@@ -87,7 +90,7 @@ export class Markers {
         this.cup.geometry = model(m.drink)
         this.cup.scale.setScalar(specs[m.drink][1])
       }
-      if (this.cart.visible) this.trays.paint(stage === 4 ? 'CLEARED' : 'TRAYS', stage === 4 ? '#00745f' : '#195389')
+      if (stage >= 3) this.trays.paint(stage === 4 ? 'CLEARED' : 'TRAYS', stage === 4 ? '#00745f' : '#195389')
     }
     const p = this.seat.position
     this.ticket.face.rotation.y = Math.atan2(eye.u - p.x, eye.v - p.z) - this.seat.rotation.y

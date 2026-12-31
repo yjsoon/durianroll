@@ -1330,7 +1330,7 @@ export class Game {
       }
     if (hall) {
       this.constrainHall()
-      this.meal.pass(this)
+      this.meal.pass(this, input > 0.08 ? dt : 0)
     } else {
       this.onDeck = false
       if (!highway) {

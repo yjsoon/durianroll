@@ -122,7 +122,7 @@ export function setup() {
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span><span class="pad">Left stick to roll · A to boost · Hold X to flick</span></div>
  <div id="toasts" role="status"></div>
- <div id="chope" hidden role="status"></div>
+ <div id="chope" hidden></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
  <div id="stick" hidden><i></i></div><div id="pickup"></div></div>
@@ -163,6 +163,7 @@ export class Hud {
   lastMessage = 0
   lastMap = -1
   private inStrait = false
+  private mealTarget?: Item
   private apronPanel?: (available: boolean) => void
   lastHint = 0
   dialog = el('menu') as HTMLDialogElement
@@ -506,9 +507,16 @@ export class Hud {
   }
   update(t: number) {
     const g = this.g
+    // Follow the camera every frame and retire a food pin on contact.
+    const meal = g.meal.rack &&
+      orderStrip(g, el('chope'), this.showRoute && !this.course && !this.watching, this.view)
     if (g.result && !this.paused && !this.watching) {
       this.show('result')
       return
+    }
+    if (meal !== this.mealTarget) {
+      this.mealTarget = meal
+      this.lastMap = -1
     }
     if (g.walk && g.walk.count !== this.seenOnWalk) {
       this.seenOnWalk = g.walk.count
@@ -625,9 +633,8 @@ export class Hud {
     this.displayImpact()
     const closeup = g.showcase > 0
     el('hud').classList.toggle('closeup', closeup || g.won)
-    el('tips').hidden = g.elapsed > 0.25 || g.sea || g.count > 0
+    el('tips').hidden = !!meal || g.elapsed > 0.25 || g.sea || g.count > 0
     el('pickup').hidden = this.ticker.until <= g.elapsed
-    if (g.meal.rack) orderStrip(g, el('chope'), this.showRoute)
     el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
     if (g.trial) {
       el('timer').textContent =
@@ -704,8 +711,14 @@ export class Hud {
     this.displayComparison()
     if (this.course || g.tricks || playing || strolling || !this.showRoute || this.watching || g.cruise)
       this.directions.reset(g.sea && !this.course)
-    else this.directions.read(g)
+    else if (meal) {
+      this.directions.goal = meal
+      this.directions.next = undefined
+    } else this.directions.read(g)
+    const hideMarketHints = !this.showRoute && g.meal.rack && g.indoors && !this.course
     const objective =
+      !meal &&
+      !hideMarketHints &&
       !g.tricks &&
       !this.watching &&
       !g.cruise &&

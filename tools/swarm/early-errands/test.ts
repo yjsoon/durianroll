@@ -35,7 +35,8 @@ const clock = `(() => {
   const log = { order: [], pickup: [] }
   const read = (id) => {
     const el = document.getElementById(id)
-    return !el || el.hidden ? '' : el.innerText.trim().replace(/\\s+/g, ' ')
+    const visible = id === 'chope' ? el?.querySelector('.step') : el
+    return !el || el.hidden || !visible ? '' : visible.innerText.trim().replace(/\\s+/g, ' ')
   }
   window.errands = {
     ready: () => !!pending,
@@ -117,8 +118,17 @@ try {
     assert.equal(await evaluate('localStorage.getItem("sgMarketSave")'), null, tag)
     assert.match(await evaluate('errands.read("count")'), /0 picked up/, tag)
     assert.match(await evaluate('errands.read("district")'), /Tiong Bahru Market/, tag)
+    // The initial HUD setup precedes the camera's first world matrix.
+    // Sample one idle frame before checking the projected tissue pin.
+    await evaluate(`errands.tick(1, ${hz})`)
     const opening = await evaluate('errands.read("chope")')
-    assert.equal(opening, '', `${tag}: meal prompt at spawn`)
+    assert.equal(opening, '1/4 Chope with tissues', `${tag}: meal prompt at spawn`)
+    assert(await evaluate(`(() => {
+      const meal = document.getElementById('chope')
+      return meal.classList.contains('teaching') && !meal.querySelector('i').hidden &&
+        !meal.querySelector('.meal-pin').hidden && document.getElementById('tips').hidden &&
+        document.getElementById('target').hidden && meal.scrollWidth <= meal.clientWidth + 1
+    })()`), `${tag}: a single ticket and a visible food pin`)
 
     let held = '', captured = false
     const keys = async (next: string) => {
@@ -145,11 +155,11 @@ try {
         }
       }
       if (id === 'reverse' && index === 0) {
-        assert.match(await evaluate('errands.read("chope")'), /Puff \+ bandung.*Roll by TRAYS/, tag)
+        assert.match(await evaluate('errands.read("chope")'), /4\/4 Back to TRAYS/, tag)
         await picture('straight-missed')
       }
       if (!paid && index === beats.length - 1) {
-        assert.match(await evaluate('errands.read("chope")'), /Puff \+ bandung.*Roll by TRAYS/, tag)
+        assert.match(await evaluate('errands.read("chope")'), /4\/4 Back to TRAYS/, tag)
         await picture('missed')
       }
     }
@@ -172,9 +182,13 @@ try {
     const result = { id, hz, order, earlyPickups: log.pickup.filter(([frame, text]) => frame <= 3 * hz && text), saved }
     console.log(JSON.stringify(result))
     const labels = order.map(([, text]) => text)
-    assert.match(labels[0], /^Choped Kaya toast \(veg\) or puff$/, tag)
-    assert(labels.some(text => text.startsWith('Extra drink')), `${tag}: no mismatched drink cue`)
-    assert(order.some(([, text, arrow]) => text === `${pair} Roll by TRAYS` && arrow), `${tag}: no matching meal and trolley arrow`)
+    assert.equal(labels[0], opening, tag)
+    assert(order.some(([, text, arrow]) => text === '2/4 Choped! Find curry puff' && arrow), tag)
+    const drinks = id === 'toast' ? 'Toast + sugarcane' : 'Puff + kopi or bandung'
+    assert(order.some(([, text, arrow]) => text === '3/4 ' + drinks && arrow), tag)
+    assert(order.some(([, text, arrow]) => text === `4/4 ${pair} · Find TRAYS` && arrow), tag)
+    // The extra drink seen in the original trace should leave the matching cue in place.
+    assert(!labels.some(text => text.startsWith('Extra drink')), tag)
     assert.deepEqual(labels.filter(text => text.includes('Tray returned!')), paid ? ['✓ +150 Tray returned!'] : [], tag)
     assert.equal(saved?.returned, paid, `${tag}: normal autosave disagrees with HUD`)
     await send('Target.disposeBrowserContext', { browserContextId })
