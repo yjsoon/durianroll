@@ -46,6 +46,7 @@ import { RoofData, type RoofRecord } from './roof-data'
 import { skylineBatch } from './skyline'
 import { addBlockPlate } from './block-plate'
 import { frontage, walkUp, windows, expo } from './frontage'
+import { streamlineBlock, streamlineTrim } from './tiong-bahru'
 import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
 import type { ForestData } from './forest'
@@ -179,7 +180,8 @@ function architecture(
   }
   const g = new T.Group(),
     a = new Art(),
-    old = walkUp(x, z, height, type),
+    sit = streamlineBlock(id),
+    old = !!sit || walkUp(x, z, height, type),
     bay = name.includes('Marina Bay Sands'),
     s = bay
       ? 5
@@ -197,7 +199,7 @@ function architecture(
     return estateBlock(height, type, id, r, x, z, home, open, wallTint, roofTint)
   const lower = open ? soffit : (passage?.clearance ?? 0)
   const h = Math.max(height, 2, lower + 0.24),
-    floors = home?.[4] ?? Math.max(1, Math.round(h / 3.25))
+    floors = home?.[4] ?? (sit ? 5 : Math.max(1, Math.round(h / 3.25)))
   const flat = r.map((v, i) => v - (i % 2 ? z : x))
   const roof = polygon(flat),
     tint = bay
@@ -219,6 +221,7 @@ function architecture(
   const details = new Art(),
     hdb = type.startsWith('hdb')
   const accent = [0x3eaaaa, 0xf1a263, 0xe67b5a, 0x699ec9, 0x7ca95d][id % 5]
+  const end = sit ? streamlineTrim(details, sit, ring(flat), h, x, z, passage) : undefined
   const uvs: number[] = []
   const fascia = passage && (passage.kind === 'glass' || passage.kind === 'shelter' || h - lower < 1.8)
   for (let i = 0; i < flat.length; i += 2) {
@@ -241,8 +244,8 @@ function architecture(
       1,
       angle,
     )
-    if (passage) upperTrim(details, passage, ax, az, bx, bz, h, face, accent)
-    else if (width > 3.9) {
+    if (!sit && passage) upperTrim(details, passage, ax, az, bx, bz, h, face, accent)
+    else if (!sit && width > 3.9) {
       const cx = (ax + bx) * 0.5,
         cz = (az + bz) * 0.5
       details.box(s === 2 ? 0xbe4d2e : cream, cx, h - 0.052, cz, width + 0.14, 0.233, 0.49, angle)
@@ -295,7 +298,7 @@ function architecture(
   m.receiveShadow = true
   g.add(m)
   g.position.set(x, 0, z)
-  if (home && !passage) addBlockPlate(g, home, old)
+  if (home && (!passage || sit)) addBlockPlate(g, home, old, end)
   return g
 }
 function strip(a: Art, line: number[], w: number, x: number, z: number, bound: number, survey: Survey) {
