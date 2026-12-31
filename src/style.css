@@ -371,10 +371,15 @@ kbd:last-child {
 #splash {
   position: fixed;
   inset: 0;
+  box-sizing: border-box;
+  padding: 2vh 12px min(15vh, 15vw);
+  overflow: auto;
+  overflow-x: hidden;
   background: radial-gradient(ellipse at bottom, #fcf4bc, #8de3e1 55%, #61c9f2);
   display: flex;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
   flex-direction: column;
   gap: 18px;
   text-align: center;
@@ -1433,12 +1438,18 @@ button.row span {
 #recover::backdrop {
   background: #72dcedd6;
 }
-@media (max-height: 370px) {
+@media (max-height: 600px) {
   #splash {
-    gap: 10px;
+    gap: 8px;
+    padding-block: 5px 8vh;
+  }
+  #splash:has(#retry:not([hidden])) #waterfront { display: none }
+  #splash .durian {
+    width: min(56px, 14vh);
+    height: min(56px, 14vh);
   }
   #splash .logo {
-    font-size: min(45px, 13vw);
+    font-size: min(58px, 13vw, 13vh);
   }
 }
 

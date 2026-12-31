@@ -137,7 +137,14 @@ export function showLaunchError(e: unknown) {
       ? 'Couldn’t open this trip.'
       : 'Couldn’t load Singapore. Check your connection.'
 }
+// Keep the mobile browser bar in step with the sky, including after N.
+function skyColour(night: boolean) {
+  const bar = document.querySelector?.<HTMLMetaElement>('meta[name="theme-color"]')
+  if (bar) bar.content = night ? '#12214a' : '#75d6f4'
+}
 export function setup(opening?: (typeof trips)[number]) {
+  // Move the inline skyline into the loading view. No second image request.
+  const waterfront = document.getElementById('waterfront')
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
@@ -161,6 +168,7 @@ export function setup(opening?: (typeof trips)[number]) {
  </div>
  <dialog id="recover" aria-label="Graphics interrupted"><span role="status">Restoring graphics…</span> <button id="reopen">Reload game</button></dialog>
  <dialog id="menu" aria-labelledby="menuTitle"></dialog>`
+  if (waterfront) el('splash').prepend(waterfront)
   if (opening) {
     el('loadtext').textContent = 'Opening ' + opening.title + '…'
     el('firstTip').textContent = opening.caption
@@ -232,6 +240,7 @@ export class Hud {
       this.beep(700)
     }
     this.setSound()
+    skyColour(this.g.night)
     this.setPace()
     if (new URLSearchParams(location.search).get('radar') === 'off') el('radar').hidden = true
     if (g.tricks || g.counter || g.tekka || g.soundwalk) {
@@ -323,6 +332,7 @@ export class Hud {
     const g = this.g
     if (g.orchard || g.tricks || g.tekka || g.counter || g.rally || g.soundwalk) return
     g.night = !g.night
+    skyColour(g.night)
     saves.setItem('sgNight', g.night ? 'on' : 'off')
     this.notify(g.night ? 'Night in Singapore' : 'Sunny Singapore')
   }

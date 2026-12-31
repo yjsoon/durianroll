@@ -143,6 +143,8 @@ registerHooks({
 const html = readFileSync(production ? 'dist/index.html' : 'index.html', 'utf8')
 const { window, document } = parseHTML(html)
 const $ = (id: string) => document.getElementById(id) as any
+const intro = $('waterfront')
+assert(intro && $('waking').contains(intro), 'inline scenery must be available before the game loads')
 const wait = () => new Promise<void>((r) => setImmediate(r))
 const data = new Map<string, string>()
 if (mode === 'paceLaunch') data.set('sgPace', 'free')
@@ -543,6 +545,11 @@ if (production) {
   }) as typeof document.head.appendChild
   await import('./dist' + entry)
 } else await import('./src/main.ts')
+assert(!$('waking') && !$('bootRetry'))
+if (!standalone) {
+  assert.equal($('waterfront'), intro)
+  assert.equal(intro.parentNode, $('splash'))
+}
 for (const panel of standalone ? [] : ['hud', 'splash']) {
   const brand = $(panel).querySelector('.logo')!
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
@@ -1758,7 +1765,9 @@ if (mode === 'nightVisit') {
   assert.equal(new URL(changed).search, '', 'a viewing link overrode the new daylight preference')
 }
 if (mode === 'night' || mode === 'nightLink') {
+  const bar = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
   const night = mode === 'nightLink'
+  assert.equal(bar(), night ? '#12214a' : '#75d6f4')
   const g = game!
   await step(5)
   assert.equal(g.night, night)
@@ -1771,6 +1780,7 @@ if (mode === 'night' || mode === 'nightLink') {
   key('keyup','KeyN')
   await step(5)
   assert.equal(g.night, !night)
+  assert.equal(bar(), night ? '#75d6f4' : '#12214a')
   assert.equal(sceneNight, !night)
   assert.equal(data.get('sgNight'), night ? 'off' : 'on')
   $('pause').click()
@@ -1779,6 +1789,7 @@ if (mode === 'night' || mode === 'nightLink') {
   await step(5)
   assert(!$('menu').open)
   assert.equal(sceneNight,night)
+  assert.equal(bar(), night ? '#12214a' : '#75d6f4')
   assert.equal(data.get('sgNight'), night ? 'on' : 'off')
   assert.deepEqual([g.count,g.d,g.x,g.z],keep)
   assert.equal(g.elapsed,0)

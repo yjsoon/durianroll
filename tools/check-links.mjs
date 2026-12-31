@@ -2,12 +2,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { parseHTML } from 'linkedom'
 import { loadImage } from '@napi-rs/canvas'
 const built = process.argv[2] === 'dist'
 const assets = built ? 'dist' : 'public'
 const address = 'https://durianroll.tk.sg/'
-const { document } = parseHTML(readFileSync(built ? 'dist/index.html' : 'index.html', 'utf8'))
+const html = readFileSync(built ? 'dist/index.html' : 'index.html', 'utf8')
+const { document } = parseHTML(html)
 function attr(tag, field) {
   const s = document.querySelector(tag)?.getAttribute(field)
   assert(s, tag + ' missing ' + field)
@@ -50,6 +52,101 @@ assert(document.querySelector('#waking noscript'))
 for (const el of document.querySelectorAll('img, script, link')) {
   const link = el.getAttribute('src') || el.getAttribute('href') || ''
   assert(!/cover\.jpg|guide\.pdf/.test(link))
+}
+// These handlers are in index.html so a failed module graph cannot disable
+// recovery. Exercise the actual HTML, including Vite's script placement.
+function launchScreen(search = '', storage = null) {
+  const { document } = parseHTML(html)
+  const events = new Map()
+  const timers = new Set()
+  let reloads = 0
+  const guard = document.querySelector('script#entry-recovery')
+  assert(guard)
+  const bundle = document.querySelector('script[type="module"][src]')
+  assert(bundle)
+  assert.equal(document.querySelectorAll('#waterfront').length, 1)
+  const button = document.getElementById('bootRetry')
+  assert(button.hidden)
+  runInNewContext(guard.textContent, {
+    document,
+    URLSearchParams,
+    localStorage: {
+      getItem(k) {
+        if (storage instanceof Error) throw storage
+        return k === 'sgNight' ? storage : null
+      },
+    },
+    location: {
+      search,
+      reload() {
+        reloads++
+      },
+    },
+    addEventListener: (name, fn) => events.set(name, fn),
+    removeEventListener: (name, fn) => {
+      if (events.get(name) === fn) events.delete(name)
+    },
+    setTimeout: (fn, delay) => {
+      assert.equal(delay, 15_000)
+      timers.add(fn)
+      return fn
+    },
+    clearTimeout: (fn) => timers.delete(fn),
+  })
+  assert.equal(
+    document.querySelector('meta[name="theme-color"]').content,
+    document.documentElement.classList.contains('night-intro') ? '#12214a' : '#75d6f4',
+  )
+  return {
+    button,
+    bundle,
+    document,
+    events,
+    timers,
+    dark: document.documentElement.classList.contains('night-intro'),
+    reloads: () => reloads,
+    status: () => document.getElementById('bootStatus').textContent,
+  }
+}
+assert(!launchScreen().dark)
+for (const q of ['?trip=night-lap', '?f1=1', '?night=1', '?trip=night-lap&night=0'])
+  assert(launchScreen(q).dark, q)
+assert(launchScreen('', 'on').dark)
+assert(!launchScreen('?night=0', 'on').dark)
+assert(!launchScreen('?trip=skyville&f1=1', 'on').dark)
+assert(!launchScreen('', new Error('no storage')).dark)
+{
+  const page = launchScreen('?trip=night-lap')
+  page.events.get('error')({ target: page.document.querySelector('img') })
+  assert(page.button.hidden)
+  assert.equal(page.timers.size, 1)
+  for (const fn of page.timers) fn()
+  assert(!page.button.hidden)
+  assert.match(page.status(), /Still opening/)
+  assert.equal(page.reloads(), 0)
+  page.events.get('error')({ target: page.bundle })
+  assert.match(page.status(), /connection/)
+  page.events.get('DOMContentLoaded')()
+  assert(!page.events.has('error'))
+  assert.equal(page.timers.size, 0)
+  assert.equal(page.reloads(), 0)
+  page.button.click()
+  assert.equal(page.reloads(), 1)
+}
+{
+  const page = launchScreen()
+  page.events.get('DOMContentLoaded')()
+  assert(!page.button.hidden)
+  assert.match(page.status(), /connection/)
+}
+{
+  const page = launchScreen()
+  page.document.getElementById('waking').remove()
+  page.events.get('DOMContentLoaded')()
+  assert(page.button.hidden)
+  assert(!page.events.has('error'))
+  assert.equal(page.timers.size, 0)
+  assert.equal(page.reloads(), 0)
 }
 const pdf = asset('/guide.pdf')
 assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')

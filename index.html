@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-SG">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -31,48 +31,213 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Durian Roll</title>
     <style>
+      #waking, #splash {
+        --distant: #58acca;
+        --near: #2384a5;
+        --windows: #ccf6f6;
+        --lamps: #ffef9d;
+        --crossing: #466d92;
+        --cloud: #fffef6;
+        --sea: #25b2cf;
+        --wake: #85e5e2;
+        isolation: isolate;
+      }
+      .night-intro #waking, #splash.under-lights, .night-intro #splash {
+        --distant: #35478b;
+        --near: #172d61;
+        --windows: #81d0e8;
+        --lamps: #ffcf68;
+        --crossing: #12214a;
+        --cloud: #5962a1;
+        --sea: #112357;
+        --wake: #344d89;
+        color: #fffbea;
+        background: radial-gradient(ellipse at 50% 110%, #a8729b, #3f468b 43%, #0c1c45 91%);
+      }
       #waking {
+        box-sizing: border-box;
         position: fixed;
         inset: 0;
+        padding: 2vh 16px min(15vh, 15vw);
+        overflow: auto;
+        overflow-x: clip;
         background: radial-gradient(ellipse at 50% 110%, #fff7cb, #a9ecfa 51%, #67caf1);
         color: #153649;
         display: flex;
         align-items: center;
         justify-content: center;
+        justify-content: safe center;
         flex-direction: column;
-        gap: 10px;
+        gap: 14px;
         text-align: center;
-        font:
-          700 16px/1.3 system-ui,
-          sans-serif;
+        font: 700 16px/1.3 system-ui, sans-serif;
       }
       #waking strong {
-        font-size: clamp(32px, 9vw, 52px);
+        font-size: clamp(32px, 9vw, 56px);
         letter-spacing: -0.04em;
         line-height: 1.05;
         font-weight: 900;
+      }
+      #bootRetry {
+        color: #163649;
+        font: inherit;
+        border: 3px solid;
+        border-radius: 28px;
+        padding: 10px 24px;
+        min-height: 46px;
+        background: #ffcf36;
+        box-shadow: 0 4px #163649;
+        cursor: pointer;
+      }
+      #bootRetry[hidden] { display: none }
+      #waterfront {
+        position: absolute;
+        pointer-events: none;
+        z-index: -1;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: min(29vh, 25vw);
+        overflow: visible;
+        background: linear-gradient(transparent 84%, var(--sea) 84%);
+      }
+      @media (max-aspect-ratio: 1) {
+        #waterfront { left: 50%; transform: translateX(-50%); width: min(139vw, 112vh); height: min(34.75vw, 28vh) }
+      }
+      @media (max-height: 600px) {
+        #waterfront { height: min(17vh,25vw) }
+        #waking { gap: 7px; padding-block: 5px 8vh }
+        #waking img { height: 13vh; width: 13vh }
+        #waking strong { font-size: min(11vw, 13vh) }
+      }
+      @media (max-height: 319px), (max-width: 256px) {
+        #waterfront { display: none }
       }
       @media (prefers-reduced-motion: no-preference) {
         #waking img {
           animation: wake 0.7s ease-in-out infinite alternate;
         }
         @keyframes wake {
-          from {
-            transform: rotate(-8deg);
-          }
-          to {
-            transform: translateY(-10px) rotate(8deg);
-          }
+          from { transform: rotate(-8deg) }
+          to { transform: translateY(-10px) rotate(8deg) }
         }
       }
     </style>
+    <script id="entry-recovery">
+      // This guard must arrive in the HTML. If the module graph is unavailable,
+      // the game's normal map and trip recovery controls cannot start.
+      (() => {
+        const query = new URLSearchParams(location.search)
+        const race = query.get('trip') === 'night-lap' || (!query.has('trip') && query.get('f1') === '1')
+        let dark = query.get('night') === '1'
+        if (!query.has('night') && !query.has('trip')) {
+          try { dark = localStorage.getItem('sgNight') === 'on' } catch { /* blocked storage */ }
+        }
+        if (race || (dark && !query.has('trip'))) {
+          document.documentElement.classList.add('night-intro')
+          document.querySelector('meta[name="theme-color"]').content = '#12214a'
+        }
+        let failed = false
+        function offer() {
+          const button = document.getElementById('bootRetry')
+          if (!button) return
+          document.getElementById('bootStatus').textContent = failed
+            ? 'The game couldn’t load. Check your connection.'
+            : 'Still opening Singapore…'
+          button.hidden = false
+          button.onclick = () => location.reload()
+        }
+        function interrupted(event) {
+          if (event.target?.tagName !== 'SCRIPT' || event.target.type !== 'module') return
+          failed = true
+          offer()
+        }
+        addEventListener('error', interrupted, true)
+        addEventListener('DOMContentLoaded', () => {
+          clearTimeout(delay)
+          removeEventListener('error', interrupted, true)
+          if (document.getElementById('waking')) {
+            failed = true
+            offer()
+          }
+        }, { once: true })
+        const delay = setTimeout(offer, 15000)
+      })()
+    </script>
   </head>
   <body>
     <div id="root">
-      <div id="waking" role="status">
+      <div id="waking">
+        <svg id="waterfront" viewBox="0 0 1000 250" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+          <defs>
+            <pattern id="wr-tower" patternUnits="userSpaceOnUse" width="11" height="14">
+              <rect width="11" height="14" fill="var(--near)"/>
+              <path fill="var(--windows)" opacity=".66" d="M2 3h5v7H2z"/>
+            </pattern>
+            <g id="wr-fan">
+              <path fill="var(--near)" d="M-2 0q0-19-17-39h38Q1-18 2 0z"/>
+              <path fill="#ab5683" d="M-25-47q25 7 50 0L14-33q-14 5-28 0z"/>
+              <ellipse cy="-47" rx="25" ry="4" fill="#e88886"/>
+              <path d="M-15-43L1-16l14-27M-19-39l15 5 4 8 5-8 14-5" stroke="var(--lamps)" stroke-width="2" fill="none"/>
+            </g>
+            <g id="wr-flat">
+              <path d="M0 0v-46h8v-6h9v6h52v-6h10v6h4V0z" fill="var(--distant)"/>
+              <path d="M5-39h72M5-30h72M5-21h72M5-12h72" stroke="var(--windows)" stroke-width="4" stroke-dasharray="4 2"/>
+            </g>
+            <path id="wr-breeze" d="M0 0c0-10 11-16 20-12 2-20 24-23 32-8 12-6 23 0 24 8 13-3 24 3 25 12z"/>
+          </defs>
+          <g fill="var(--cloud)" opacity=".76">
+            <use href="#wr-breeze" transform="translate(33 94) scale(1.45)"/>
+            <use href="#wr-breeze" transform="translate(395 122) scale(.82)"/>
+            <use href="#wr-breeze" transform="translate(774 76) scale(1.4)"/>
+          </g>
+          <g fill="var(--distant)">
+            <path d="M0 210v-23h102v-35h25v21h27v-53h62v-33h22v61h35v-36h23V88h19v30h15v32h31v16h22v-15h18v26h125v-21h85v-17h39v24h66v-41h42v48h66v-18h42v26h134v32z"/>
+            <use href="#wr-flat" transform="translate(10 188)"/>
+            <use href="#wr-flat" transform="translate(801 192)"/>
+            <use href="#wr-flat" transform="translate(914 187)"/>
+          </g>
+          <g stroke="var(--near)" fill="none" stroke-width="5">
+            <circle cx="731" cy="125" r="64"/>
+            <path d="M692 207l39-82 39 82M667 125h128M731 61v128M686 80l90 90M686 170l90-90" stroke-width="2.5"/>
+            <circle cx="731" cy="125" r="64" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 21.34" stroke="var(--windows)"/>
+            <path d="M708 208l23-83 23 83"/>
+          </g>
+          <g fill="var(--near)">
+            <path d="M110 210v-93h42v93m12 0V59l8-7V37h6V25h8v12h8v15l8 7v151m10 0V92h13V81h37v129m10 0V51l18-12 21 14v157m6 0V98l35-9v121"/>
+            <path fill="url(#wr-tower)" d="M115 121h32v84h-32zM217 99h41v109h-41zM320 107h27v91h-27z"/>
+            <path d="M173 67v107m9-107v107m10-107v107m86-116h27v126h-27z" stroke="var(--windows)" stroke-width="4" stroke-dasharray="7 4"/>
+            <path d="M349 210v-21q27-47 54-11 27-36 55 11v21z"/>
+            <path d="M348 193q27-53 55-7 28-46 57 7" fill="none" stroke="var(--lamps)" stroke-width="5" stroke-dasharray="4 3"/>
+            <path d="M463 207q0-14-12-23l-5-21 12 1 4-16 13 10 7-18 11 18 14-12 2 16 13-1q-4 19-19 27-9 5-8 19z"/>
+            <path d="M530 198q16-42 11-90h26q0 47 10 90h-19l-5-49q-2 26-10 49zm53 0q14-47 9-92h26q0 49 11 92h-18l-7-52q-2 30-9 52zm52 0q12-49 8-96h27q-1 56 11 96h-17l-9-53q-1 28-8 53z"/>
+            <path d="M510 107q2-5 22-6l139-8q20-1 25 2-5 10-23 11l-133 8q-21 1-30-7"/>
+            <path d="M532 100l142-8m-126 24l-1 12m52-15v13m51-15v14" stroke="var(--lamps)" stroke-width="4"/>
+            <path d="M0 207v-13h1000v13z"/>
+          </g>
+          <g fill="none" stroke="var(--near)" stroke-width="6">
+            <path d="M4 189q27 10 54-15 26-18 54 8M776 186q39-11 69-35t74 7"/>
+          </g>
+          <use href="#wr-fan" transform="translate(800 194) scale(1.18)"/>
+          <use href="#wr-fan" transform="translate(847 194) scale(1.8)"/>
+          <use href="#wr-fan" transform="translate(909 194) scale(1.06)"/>
+          <path stroke="var(--crossing)" stroke-width="13" d="M-1600 204H2600"/>
+          <path stroke="var(--lamps)" stroke-width="3" stroke-dasharray="6 10" d="M-1600 203H2600"/>
+          <g stroke="var(--wake)" stroke-width="4" stroke-linecap="round">
+            <path d="M-182 230h87m88-12h56m9 16h123m4-17h63m10 24h47m133-17h37m7 16h101m47-22h53m-6 13h34m67-11h55m30 18h91m15-20h121m13 18h57"/>
+          </g>
+          <g transform="translate(320 207)">
+            <path d="M-2 14h95l-13 12H8z" fill="var(--crossing)"/>
+            <path d="M10 13V1h54l12 12z" fill="#fff8e3"/>
+            <path d="M6 0h60" stroke="#f87556" stroke-width="6"/>
+            <path d="M14 8h45" stroke="#247792" stroke-dasharray="6 3" stroke-width="6"/>
+            <path d="M2 19h84" stroke="#fb8255" stroke-width="4"/>
+          </g>
+        </svg>
         <img src="/durian.svg" width="88" height="88" alt="" />
         <strong>Durian Roll</strong>
-        <span>Opening Singapore…</span>
+        <span role="status" id="bootStatus">Opening Singapore…</span>
+        <button id="bootRetry" type="button" hidden>Try again</button>
         <noscript>Enable JavaScript to play Durian Roll.</noscript>
       </div>
     </div>
