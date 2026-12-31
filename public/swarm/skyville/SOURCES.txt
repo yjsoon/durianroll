@@ -1,0 +1,30 @@
+SkyVille at Dawson • a playable interpretation, not a wayfinding map
+
+Map © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+Download the complete derived database at /swarm/skyville/dawson.json
+under ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/.
+Source, licences and layer downloads: /map/CREDITS.txt and /map/sky.bin
+Durian Roll map at 3e3f56aa45cc2d679c3250e54584e0625a5a3c44, based on
+Fly Around SG by garfield-oo7 and contributors, snapshot c8254746,
+Geofabrik 21 Dec 2026 and Google Open Buildings 2.5D Temporal v1
+(30 June 2023, ODbL option). Code and original graphics are separate.
+
+Rebuild offline with node tools/swarm/skyville/pack.mjs. Coordinates
+are metres east and south of 1.285° N, 103.856° E. In -3_-1.bin we
+matched block labels 88, 87 and 86 to sky indices 43244, 43241, 44813.
+These three aligned 142.5 m masses agree better with 47 storeys than
+the overlapping 169.5 m entry 43243. Centre on 87 (-5132,-1195), rotate
+to the 88–86 axis and round nearby silhouettes to metres. Keep selected
+buildings 82–540 m away; simplify, narrow and omit detail at distance.
+
+Visitor references, accessed 31 Dec 2026, facts only. Rights stay with
+the authors. No plans, images or text reproduced.
+https://woha.net/en/project/skyville-dawson
+https://pda.designsingapore.org/award-recipients/2016/skyville-at-dawson
+https://stackedhomes.com/skyville-dawson-review
+Three towers, four sky villages per tower, eleven-storey rhythm,
+terrace on 36, park on 47 and solar canopies informed the design.
+WOHA and DesignSingapore describe different track lengths (300/400 m);
+the game models a short section, not a measured lap. We estimate 3 m
+per level. Wings, foreground streets, planting, paths, labels, deck
+dimensions and the three express lifts are invented for the game.
