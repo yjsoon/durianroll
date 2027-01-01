@@ -534,8 +534,8 @@ export class IslandMap {
   prepare() {
     const g = this.game
     const elapsed = g.streetTime - this.lastPrep
-    this.lastPrep = g.streetTime
     if (!this.ready || this.dirty || g.sea) return
+    this.lastPrep = g.streetTime
     // Slow frames can cover several metres of the aisle. Catch up only
     // while the street is hidden, never on the frame that reveals it.
     if (elapsed < 0.15 || !this.inAisle || !g.indoors || hallLocal(g.x, g.z).u >= 19) return this.prepareOne()
