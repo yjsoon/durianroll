@@ -2519,6 +2519,42 @@ if (mode === 'detour') {
   game!.d = 150
   await step(5)
   assert($('target').hidden, 'street pin must expire when street props disappear')
+  // Roll back before the tile behind a pin has downloaded again.
+  const { IslandMap } = await import('./src/map')
+  const { expired } = await import('./src/directions')
+  const update = IslandMap.prototype.update
+  let map!: InstanceType<typeof IslandMap>
+  IslandMap.prototype.update = function (t) {
+    map = this
+    update.call(this, t)
+  }
+  const g = game!
+  g.d = 120
+  await step(1)
+  IslandMap.prototype.update = update
+  const relist = async () => {
+    map.dirty = true
+    await step(1)
+  }
+  await relist()
+  const tree = g.items.find((t) => /^t-?\d/.test(t.id) && Math.hypot(t.x - g.x, t.z - g.z) < 55)!
+  const tile = Math.floor(tree.x / 2048) + '_' + Math.floor(tree.z / 2048)
+  const chunk = map.chunks.get(tile)!
+  const listed = () => g.items.some((t) => t.id === tree.id)
+  assert(listed() && !expired(g, tree))
+  let arrive!: () => void
+  map.chunks.delete(tile)
+  map.pending.set(tile, new Promise((r) => (arrive = r)))
+  await relist()
+  assert(!listed() && !expired(g, tree), 'a pin waits for its tile')
+  map.chunks.set(tile, chunk)
+  map.pending.delete(tile)
+  arrive()
+  await relist()
+  assert(listed() && !expired(g, tree))
+  map.chunks.set(tile, { ...chunk, t: [] })
+  await relist()
+  assert(!listed() && expired(g, tree), 'a loaded tile proves the tree is gone')
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'
