@@ -21,12 +21,14 @@ type Progress = {
   countdown: boolean
   quick: boolean
   rallyClock?: { left: number; hits: number; attempts: number }
+  /** Map jumps this page made. A jump moves the roll without running its clock. */
+  hops?: number
 }
 /** The roll clock stops while a restored roll waits for the first input.
  * The street clock, bobbing water and ambient actors never count. */
 export const progress = (s: Progress) => {
   const r = s.rallyClock
-  return [s.elapsed, s.count, s.countdown, s.quick, r?.left, r?.hits, r?.attempts].join()
+  return [s.elapsed, s.count, s.countdown, s.quick, r?.left, r?.hits, r?.attempts, s.hops || ''].join()
 }
 
 export class RollGuard {
