@@ -3,6 +3,7 @@ import { holdDelay } from './scramble'
 import { returnBonus } from './second-helping'
 import { neighbourhood, treeName } from './heritage'
 import { spots, canTake, requirement, type Game, type Item } from './game'
+import { footpathLookahead } from './crumbs'
 import { lion } from './merlion-jet'
 import { parkName } from './parks'
 import { marketLimit, aisle } from './market'
@@ -469,6 +470,11 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
         g.nearby(g.x, g.z, radius, search)
       }
     }
+  } else if (!g.trial && score > footpathLookahead) {
+    // The market stays in the street list across Singapore, but small
+    // footpath finds only enter it up close. Check the loaded paths
+    // before sending a small durian back across the island.
+    for (const it of g.pavements.crumbs.around(g.x, g.z, g.d, footpathLookahead)) consider(it)
   }
   if (!best && g.traffic) {
     for (const site of g.traffic.visits) {

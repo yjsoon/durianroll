@@ -7,11 +7,12 @@ import { readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { createCanvas } from '@napi-rs/canvas'
 import { Scene } from 'three'
-import { Game, canTake } from './src/game'
+import { Game, canTake, trials } from './src/game'
 import type { Item } from './src/items'
 import { aisle, theta, world } from './src/market'
 import { keruing, petai, rhododendron } from './src/forest-art'
 import sites from './src/arrivals.json'
+import { objective } from './src/guide'
 import { radarPickups } from './src/radar'
 import { region } from './src/regions'
 import { FootpathFinds, decodeCrumbs } from './src/crumbs'
@@ -222,6 +223,25 @@ for (const [, , , postal, , , px, pz, tx, tz, a, span] of read('housing') as Fla
 }
 console.log({ addresses, shortcuts, supplied })
 assert(shortcuts > 3000 && supplied > 2200)
+
+// Six seconds into the TPE drive, the nearest footpath finds are beyond
+// the active street list. Follow the compass using ordinary controls.
+await at(10327.45, -9010.72, 2, 0)
+const goal = objective(g, -6)
+assert(goal?.id && Math.hypot(goal.x - g.x, goal.z - g.z) < 100, 'local TPE pickup')
+assert(!g.items.some((it) => it.id === goal.id), 'lookahead should not extend the contact list')
+g.trial = trials[1]
+assert.notEqual(objective(g, -6)?.id, goal.id, 'no extra compass help in a trial')
+g.trial = undefined
+for (let i = 0; i < 20 * 60 && !g.taken.has(goal.id); i++) {
+  const turn = Math.atan2(goal.x - g.x, g.z - goal.z) - g.yaw
+  g.step(1 / 60, Math.sin(turn), Math.cos(turn), true)
+  if (!(i % 10)) {
+    map.update((clock += 1 / 6))
+    await finishTiles()
+  }
+}
+assert(g.taken.has(goal.id), goal.name)
 
 // Run ordinary forward input. The director never changes the diameter,
 // teleports past obstacles, or calls take() on any individual object.
