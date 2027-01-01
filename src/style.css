@@ -1702,6 +1702,7 @@ button.row span {
 #hud:not(.watching):has(#impact:not([hidden])) #target {
   display: none;
 }
+#hud:has(#slip:not([hidden])):has(#pickup:not([hidden])) #toasts,
 #hud:has(#impact:not([hidden])) #toasts {
   display: none;
 }
@@ -1882,6 +1883,17 @@ button.geocard {
 @media (max-width: 375px) and (min-height: 511px) {
   #hud:not(.watching):has(#pace:not([hidden])) #impact {
     margin-top: 36px;
+  }
+}
+/* Cruise occupies the usual message slot. With a signed exit below it,
+   put the message between the minimap and the time trials button instead. */
+@media (min-width: 641px) {
+  #hud:has(#cruise:not([hidden])) #toasts {
+    top: calc(var(--gap) + 114px);
+  }
+  #hud:has(#slip:not([hidden])) #toasts {
+    top: auto;
+    bottom: 30px;
   }
 }
 /* Small screens have two rows of controls. Put the arrival label below
