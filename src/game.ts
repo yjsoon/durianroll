@@ -19,6 +19,7 @@ import { lotusPools } from './lotus-pools'
 import { Traction } from './traction'
 import { Play, isMatchBall } from './kick'
 import type { Walk } from './walks'
+import type { Roar } from './roar'
 import type { AfterSchool } from './after-school'
 import { SlideRide } from './slide-ride'
 import { Scramble } from './scramble'
@@ -275,6 +276,7 @@ export class Game {
   cables?: CableTraffic
   afterSchool?: AfterSchool
   walk?: Walk
+  roar?: Roar
   readonly queues = new Queues()
   actors: Item[] = []
   readonly kampong = new KampongFlock()
@@ -626,7 +628,7 @@ export class Game {
   cinematic = false
   boosting = false
   get fast() {
-    return this.quick || !!this.trial
+    return this.quick || !!this.trial || !!this.roar
   }
   port?: Harbour
   air?: AirTraffic
@@ -769,6 +771,7 @@ export class Game {
     this.taken.add(t.id)
     if (t.indoor) this.meal.pick(t.id)
     this.walk?.pick(this, t)
+    this.roar?.pick(this, t)
     this.count++
     if (this.flick.running) this.flick.collect(this, t)
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)
@@ -1271,6 +1274,8 @@ export class Game {
       this.result = 'Time’s up!'
       return
     }
+    this.roar?.update(this)
+    if (this.result) return
     const d = this.visual
     const oldX = this.x,
       oldZ = this.z

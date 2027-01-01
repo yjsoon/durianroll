@@ -3,6 +3,7 @@ import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
 import { Walk, walkName, walkRadius } from './walks'
+import { Roar, roarIntro, roarPitch, roarStart } from './roar'
 import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
@@ -130,6 +131,10 @@ async function launch() {
     game.walk = new Walk(stroll)
     here = game.walk.site.start
   }
+  if (!watching && !game.spotting && !here && params.get('roar') === '1') {
+    game.roar = new Roar()
+    here = roarStart
+  }
   const yard = !watching && !game.spotting && !here ? sessionName(params.get('play')) : undefined
   if (yard) {
     game.afterSchool = new AfterSchool(yard)
@@ -203,6 +208,9 @@ async function launch() {
   } else if (game.walk) {
     el('loadtext').textContent = game.walk.site.area + ' · ' + game.walk.site.title
     el('firstTip').textContent = game.walk.site.intro
+  } else if (game.roar) {
+    el('loadtext').textContent = 'Merlion Park · One Good Roar'
+    el('firstTip').textContent = roarIntro
   } else if (game.afterSchool) {
     el('loadtext').textContent = game.afterSchool.site.area + ' · ' + game.afterSchool.site.title
     el('firstTip').textContent = game.afterSchool.intro
@@ -295,7 +303,8 @@ async function launch() {
     const key = Math.floor(here.x / 2048) + '_' + Math.floor(here.z / 2048)
     if (data.chunks.includes(key)) {
       game.d = view.d = here.d
-      game.quick = game.countdown = !outing && params.get('pace') === 'countdown'
+      // One Good Roar has its own clock and a single pace for every run.
+      game.quick = game.countdown = !outing && !game.roar && params.get('pace') === 'countdown'
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true, watching)
       game.onDeck = here.hall
@@ -318,6 +327,7 @@ async function launch() {
       if (precinct(home)) view.tilt = -0.14
       if (mall) view.tilt = -0.21
       if (game.walk) view.tilt = game.walk.site.pitch
+      if (game.roar) view.tilt = roarPitch
       if (tekka) view.tilt = tekka.start.pitch
       if (row) view.tilt = row.pitch
       if (park) view.tilt = parkPitch
@@ -330,6 +340,7 @@ async function launch() {
     } else {
       game.afterSchool = undefined
       game.walk = undefined
+      game.roar = undefined
       game.outing = false
       game.countdown = !game.trial && preference === 'countdown'
       game.quick = game.countdown || preference === 'quick'
@@ -452,6 +463,7 @@ async function launch() {
         'mall',
         'row',
         'walk',
+        'roar',
         'park',
         'road',
         'carriage',
@@ -490,6 +502,7 @@ async function launch() {
       'mall',
       'row',
       'walk',
+      'roar',
       'park',
       'road',
       'carriage',
@@ -504,6 +517,11 @@ async function launch() {
       session.removeItem('sgTrial')
       url.searchParams.delete('trial')
       url.searchParams.set('walk', mode)
+    }
+    if (mode === 'roar') {
+      session.removeItem('sgTrial')
+      url.searchParams.delete('trial')
+      url.searchParams.set('roar', '1')
     }
     if (chosenLine(mode)) {
       session.removeItem('sgTrial')
@@ -687,6 +705,7 @@ async function launch() {
   else if (tekka) hud.notify(tekka.intro)
   else if (counter) hud.notify('Three drinks to make. Roll over the cup, then the ingredients.')
   else if (game.walk) hud.notify(game.walk.site.intro)
+  else if (game.roar) hud.notify(roarIntro)
   else if (game.afterSchool) hud.notify(game.afterSchool.intro)
   else if (yard) hud.notify('The play area is unavailable. Try again or keep exploring.')
   else if (game.portRun) hud.notify('Catch the ferry, then go for cargo. Follow the gold marker.')

@@ -45,6 +45,8 @@ Press **N** or use **Pause → Switch to night** to turn on the street lamps. Lo
 
 Choose **Day trips** from Pause or Time trials. The sixteen outings have their own clocks. Filter by **To try** or **Stamped**. You can collect one stamp per trip and keep exploring or choose **Back to my roll**. The programme remembers your market or street slot. Departures, interiors, course layouts and timing challenges are illustrated or simulated. See the [trip sources](public/trips/SOURCES.txt) for real places and data.
 
+Choose **One Good Roar** from Time trials for a three-minute gamble at Merlion Park. The first lion you roll up banks your score and ends the run: a keyring, the cub at 9.28 m or the Merlion itself at 34.4 m. Only the biggest lion you can lift counts. Keyrings stop counting at 4.3 m, when they are too small to catch, and the cub stops counting once the Merlion fits. Run out of time without a lion and nothing is banked. The best lion and its time are kept in the browser. Your saved roll is untouched.
+
 Choose **Neighbourhood walks** from Pause or Time trials for twelve short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all twelve groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
@@ -73,6 +75,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for twelve short, untim
 | `/?trip=southern-ferry` | Catch the boat at Marina South Pier and pack a picnic before the tide turns |
 | `&return=giant` | Append to River Run, Container Shuffle, Supertree Grove or Seletar for the larger return route |
 | `/?walk=merlion` | Follow the souvenirs to the fountain. Look behind the statue for the Merlion cub, or swim through the jet for a shower. |
+| `/?roar=1` | One Good Roar. Dodge the keyrings on the same promenade and bank the biggest lion you can in three minutes |
 | `/?walk=macritchie` | Gather fallen fruit at the Prunus trail junction, then roll up three long-tailed macaques |
 | `/?walk=cats` | Pick up five different community cats along Seng Poh Road |
 | `/?walk=orchard` | Grow past 6.24 m in the crowd near Paragon and roll up eight shoppers |

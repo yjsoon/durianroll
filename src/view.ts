@@ -73,6 +73,7 @@ import { stickyTower } from './skyline'
 import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
 import { Gleam } from './gleam'
+import { RoarMarks } from './roar-marks'
 import { SandsShot } from './sands'
 import { floorAt, vehicles } from './actors'
 import { durian, Expression } from './durian'
@@ -113,6 +114,7 @@ export class View {
   readonly support = new LoadContact(this.shell)
   private clearance = new Clearance()
   gleam = new Gleam()
+  private roarMarks?: RoarMarks
   match = new MatchView()
   readonly skip = new Skipping()
   readonly grounding = new Grounding()
@@ -977,6 +979,7 @@ export class View {
       this.jalanLamps = undefined
     }
     this.gleam.update(g, cam, t)
+    if (g.roar) (this.roarMarks ??= new RoarMarks()).update(this.scene, g)
     this.map.harbour?.update(
       cam,
       this.fog.far,

@@ -263,6 +263,13 @@ We compared the first eight fixed views in the rain tree playtest at 900 × 506 
 - Keep score IDs in `matchWins` and validate them when reading. A goal only awards its points once per ball, even across a reload. A loose ball's mid-flight position is temporary.
 - `npm run test-courts` runs the shot model against each frame, rotates the collision cases and checks the touch-friendly starting angles with and without boost. `npm run test-ui` uses the regular pointer, pause and navigation handlers. `npm run test-bundle` checks the built entry in a local DOM and renders the opening with the software fallback. It needs a fresh production build.
 
+## One Good Roar
+
+- `src/roar.ts` holds the whole rule for the Merlion Park gamble at `/?roar=1`. The run is an outing with a 60 cm start, a 180 second clock and the Turbo pace of the time trials, so it never reads or writes a roll and results compare. `Game.take` passes each real pickup to `Roar.pick`. Only a keyring, the cub or the Merlion can bank, and only while it is the biggest lion the durian can lift.
+- Growth in the bank counts towards outgrowing a lion, so a close call goes the player's way. Keyrings stop counting at 4.3 m because `src/pavements.ts` removes street pickups under a fiftieth of the durian's width. Between 4.3 m and 9.28 m nothing can bank, and the board and compass say so. The cub stops counting at 34.4 m because it stands 24 m from the statue.
+- The placements and models are the ordinary bay ones. Do not move a lion for this mode. `src/roar-marks.ts` reuses the gold `Beacon` over each loaded lion that would bank, and the HUD reuses the pictured tray. The best lion and time live in `sgRoar`.
+- `npm run test-roar` rolls the real tile: the opening trail into the keyring, a steer around it, the 4.3 m cutoff, the cub at 9.28 m and the statue at 34.4 m with the cub swept up on the way.
+
 ## Cable car
 
 - `src/ropeway.ts` measures horizontal distance along both paths. `spot()` interpolates the offset endpoints of each wire and holds a level run inside each station. Its optional terrain argument adds the ridge elevation to the same contact model. The street game uses its usual ground plane. `src/cable-view.ts` lifts the wires and vehicles with the buildings as the camera moves out to city scale.

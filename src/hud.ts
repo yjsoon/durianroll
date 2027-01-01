@@ -6,6 +6,7 @@ import { pastries, giftBox } from './kueh'
 import { leaveTrip, tripFor, trips, visited } from './day-trips'
 import { streetTours, stops as tourStops } from './street-tour'
 import { walkKey, walks, walkNames } from './walks'
+import { betterRoar, prizes, readRoar, roarKey, roarLabel, roarTime } from './roar'
 import { bookOutFerry } from './tekong'
 import { specs } from './props'
 import { walkingLimit } from './rows'
@@ -115,6 +116,40 @@ function checklist(board: HTMLElement, stamp: number, text: string, names: reado
       .join('') +
     '</span>'
 }
+// One Good Roar: the clock, the next size and three pictured lions. The lit
+// lion banks on contact. A struck-off lion is an ordinary pickup again.
+function roarBoard(board: HTMLElement, g: Game) {
+  const roar = g.roar!,
+    live = roar.live(g),
+    next = roar.next(g),
+    left = Math.ceil(roar.left(g))
+  const stamp = live + ':' + next + ':' + left + ':' + roar.banked
+  if (board.dataset.tray === stamp) return
+  board.dataset.tray = stamp
+  board.classList.add('fixture')
+  board.classList.toggle('urgent', left <= 15 && roar.banked < 0)
+  board.innerHTML =
+    '<span>' +
+    (roar.banked < 0 ? time(left) + ' · ' : '') +
+    roar.status(g) +
+    '</span><span class="tea-tray roar">' +
+    prizes
+      .map((p, i) => {
+        const counts = roar.banked < 0 ? i === live : i === roar.banked
+        return (
+          '<i class="thumb' +
+          (counts ? ' packed' : i < next ? ' gone' : '') +
+          '" role="img" aria-label="' +
+          p.name +
+          (counts ? ' counts now' : i < next ? ' outgrown' : ' needs ' + requirement(p.need)) +
+          '" style="' +
+          badgeStyle(p.name) +
+          '"></i>'
+        )
+      })
+      .join('') +
+    '</span>'
+}
 
 export const el = (id: string) => document.getElementById(id)!
 const escapeHTML = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -190,6 +225,8 @@ export function setup(opening?: (typeof trips)[number]) {
   }
 }
 const time = (n: number) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
+const roarBrief =
+  'The first lion you roll up banks your score and ends the run. Keyrings count until you reach 4.3 m, the cub from 9.28 m and the Merlion from 34.4 m. Only the biggest lion you can lift counts, so smaller ones turn safe as you grow. No lion by 3:00, no score. Your main roll stays saved.'
 export class Hud {
   readonly controller = new Controller()
   readonly cableTouch?: CableTouch
@@ -201,6 +238,7 @@ export class Hud {
   private tripsFrom = 'pause'
   private walksFrom = 'pause'
   private seenOnWalk = 0
+  private roarRecord = false
   ambient?: Ambience
   private tune?: Music
   private flickScore = -10
@@ -324,7 +362,8 @@ export class Hud {
       !!this.g.tekka ||
       this.g.counter ||
       !!this.g.soundwalk ||
-      !!this.g.rally
+      !!this.g.rally ||
+      !!this.g.roar
     if (button.hidden) return
     const label = this.g.countdown ? 'Countdown' : this.g.quick ? 'Turbo' : 'Free Play'
     button.innerHTML =
@@ -346,7 +385,7 @@ export class Hud {
   togglePace(countdown = false) {
     if (this.g.orchard || this.g.tricks || this.g.tekka || this.g.counter || this.g.rally || this.g.soundwalk)
       return
-    if (this.watching || this.g.trial || this.g.spotting || this.g.cableRide) return
+    if (this.watching || this.g.trial || this.g.roar || this.g.spotting || this.g.cableRide) return
     const g = this.g
     if (g.quick && !countdown) g.freePlay()
     else {
@@ -763,6 +802,7 @@ export class Hud {
       if (split) el('timer').textContent += ' · ' + split
       el('challenge').innerHTML = icon('timer') + 'End trial'
     }
+    if (g.roar) roarBoard(el('timer'), g)
     if (g.spotting)
       el('timer').textContent = 'Plane spotting · ' + g.jetCount + '/3' + (g.jetCount === 3 ? ' ✓' : '')
     if (g.portRun) {
@@ -1083,6 +1123,7 @@ export class Hud {
     this.directions.paint(p, g, k)
     const fix =
       this.course ??
+      g.roar?.target(g) ??
       g.afterSchool?.target(g) ??
       g.walk?.target(g) ??
       g.portRun?.focus ??
@@ -1146,7 +1187,7 @@ export class Hud {
   }
   async jump(x: number, z: number, yaw = heading, wait = 0, exact: boolean | ReturnSpot = false, approach?: Destination) {
     const g = this.g
-    if (this.travelling || g.cableRide || g.trial || g.sea || g.showcase > 0) return
+    if (this.travelling || g.cableRide || g.trial || g.roar || g.sea || g.showcase > 0) return
     this.travelling = true
     const notice = this.dialog.querySelector('p')
     if (notice) notice.textContent = 'Loading streets…'
@@ -1292,10 +1333,10 @@ export class Hud {
           : 6.3
       const large = (kind === 'terrace' || highway) && g.d > limit
       const link =
-        (place.roadKey || kind === 'terrace' || kind === 'park' || place.walk) && !g.trial
+        (place.roadKey || kind === 'terrace' || kind === 'park' || place.walk) && !g.trial && !g.roar
           ? roadLink(location.href, place)
           : undefined
-      const go = !large && !g.sea && !g.trial && g.showcase === 0
+      const go = !large && !g.sea && !g.trial && !g.roar && g.showcase === 0
       card.innerHTML =
         '<div><strong>' +
         escapeHTML(name) +
@@ -1545,6 +1586,7 @@ export class Hud {
       action('<b>After school</b><span>Kueh, courts & slide</span>', () => this.show('school'), 'split')
     const resume = () => this.close(),
       fresh = () => this.restart()
+    const bestRoar = readRoar(saves.getItem(roarKey))
     const confirmAfter = performance.now() + 500
     // A second pointer click can land on the new button without moving.
     const deliberate = (confirm: () => void) => (event: MouseEvent) => {
@@ -1649,7 +1691,9 @@ export class Hud {
       title = 'Take five, lah'
       const goal = g.rally
         ? g.rally.brief
-        : g.walk
+        : g.roar
+          ? roarBrief
+          : g.walk
           ? g.walk.done
             ? g.walk.site.title + ' ✓ · Try another walk or keep exploring.'
             : g.walk.site.intro
@@ -1685,7 +1729,7 @@ export class Hud {
                               : 'Collect Marina Bay Sands at 1.36 km. Reach 1.6 km to go island hopping.'
       let mode = ''
       if (g.spotting) mode = action('Back to my roll', () => this.switchMode('play'))
-      else if (!g.trial && !g.rally) {
+      else if (!g.trial && !g.rally && !g.roar) {
         mode = action(g.quick ? 'Switch to Free Play' : 'Switch to Turbo', () => {
           this.togglePace()
           resume()
@@ -1715,7 +1759,7 @@ export class Hud {
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${pickupLimit(g.d)}</b></p>
    ${mainRoll ? '' : `<p>${goal}</p>`}
    ${action('Resume', resume, 'primary')}${mainRoll ? dayTrips() + `<p>${goal}</p>` : ''}${mode}
-   ${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}
+   ${g.afterSchool || g.walk || g.roar ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}
    ${!g.trial && !g.spotting ? nightLap() + (mainRoll ? '' : dayTrips()) + stroll() + shortcuts() : ''}
    ${
      !g.trial && !g.spotting && !g.outing && !g.sea
@@ -1790,7 +1834,7 @@ export class Hud {
          planeHunt() +
          portHunt()
    }
-   ${g.outing && !g.afterSchool && !g.walk ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
+   ${g.outing && !g.afterSchool && !g.walk && !g.roar ? action('Back to my roll', () => this.switchMode('play'), 'primary') : ''}
    ${!g.outing && !g.trial && !g.spotting && (this.streetSlot || saves.getItem('sgSave')) ? action(this.streetSlot ? 'Back to the hawker roll' : 'Continue earlier street roll', () => this.switchMode(this.streetSlot ? 'market' : 'street')) : ''}
    ${g.trial ? action('End trial', () => this.show('end')) : action('Start over', () => this.show('reset'))}${action('Map data & credits', () => this.show('credits'), 'plain')}`
     } else if (which === 'reset' || which === 'end') {
@@ -1972,6 +2016,15 @@ export class Hud {
             ),
           )
           .join('') +
+        action(
+          '<b>One Good Roar</b><span>Merlion Park · ' +
+            time(roarTime) +
+            '</span>' +
+            (bestRoar ? '<small>Best ' + roarLabel(bestRoar) + '</small>' : ''),
+          () => this.switchMode('roar'),
+          'split',
+        ) +
+        '<p>Greedy or safe? At Merlion Park the first lion you roll up is your score: a keyring, the cub or the Merlion itself.</p>' +
         (g.spotting
           ? action('Back to my roll', () => this.switchMode('play'))
           : '<p>Want to catch all three jets? Start at ' +
@@ -1996,6 +2049,39 @@ export class Hud {
             fresh()
           }),
         )
+    } else if (which === 'result' && g.roar) {
+      const run = g.roar.result
+      // The dialog can be drawn again after a pause. Record the run once.
+      const record = !!run && (this.roarRecord ||= betterRoar(run, bestRoar))
+      if (run && record) saves.setItem(roarKey, run.tier + ':' + run.time.toFixed(1))
+      const next = prizes[(run?.tier ?? -1) + 1]
+      title = g.result
+      body =
+        (run
+          ? '<div class="large roar-prize"><i class="thumb" style="' +
+            badgeStyle(prizes[run.tier].name) +
+            '"></i>' +
+            prizes[run.tier].name +
+            '</div><p>Banked in ' +
+            run.time.toFixed(1) +
+            ' s at ' +
+            format(g.d) +
+            (record ? ' · Personal best!' : bestRoar ? ' · Best ' + roarLabel(bestRoar) : '') +
+            '</p>'
+          : '<div class="large">' + format(g.d) + '</div><p>No lion this time. Even a keyring counts.</p>') +
+        '<p>' +
+        (!run
+          ? 'Bank a keyring early, or grow to 9.28 m for the cub.'
+          : next
+            ? 'Next time, steer round it and hold out for the ' +
+              next.name +
+              ' at ' +
+              requirement(next.need) +
+              '.'
+            : 'The biggest lion in the park. Now bank it faster.') +
+        '</p>' +
+        action('Try again', fresh, 'primary') +
+        action('Back to my roll', () => this.switchMode('play'))
     } else if (which === 'result' && g.timedOut) {
       title = 'Time’s up!'
       body =
@@ -2344,7 +2430,7 @@ export class Hud {
     } else if (which === 'map') {
       title = 'Singapore'
       const district = neighbourhood(g.x, g.z)
-      const disabled = g.trial || g.sea || g.showcase > 0
+      const disabled = g.trial || g.roar || g.sea || g.showcase > 0
       const back = this.map.previous
       body =
         (g.sea || !district
@@ -2370,7 +2456,7 @@ export class Hud {
         (disabled
           ? g.sea
             ? 'Gold islands are ready. Blue ones need a bigger durian. Above 1.9 km the map draws your durian smaller. The circle compares both at the same scale. Tap an island to inspect it.'
-            : g.trial
+            : g.trial || g.roar
               ? 'Fast travel is off during a trial.'
               : 'Wait for the hotel to land before fast travel.'
           : 'Choose Roads, then zoom in and tap a street or its name. Track it or jump there. Zoom closer for bus stops.') +

@@ -83,6 +83,7 @@
     "test-park-canopy": "node --import tsx park-canopy-test.ts",
     "test-parks": "node --import tsx park-test.ts",
     "test-walks": "node --import tsx walk-test.ts",
+    "test-roar": "node --import tsx roar-test.ts",
     "test-forest": "node --import tsx forest-test.ts",
     "test-habitats": "node --import tsx habitat-test.ts",
     "test-riders": "node --import tsx rider-test.ts",

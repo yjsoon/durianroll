@@ -384,7 +384,7 @@ export class Ticker {
 export type GoalPoint = { name: string; x: number; z: number; id?: string }
 export function objective(g: Game, last: number): GoalPoint | undefined {
   if (g.sea) return g.targetIsland
-  const visit = g.walk?.target(g) ?? g.afterSchool?.target(g)
+  const visit = g.roar?.target(g) ?? g.walk?.target(g) ?? g.afterSchool?.target(g)
   if (visit) return visit
   if (g.portRun) {
     const it = g.portRun.objective(g)
