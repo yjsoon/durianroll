@@ -553,7 +553,7 @@ export class View {
     this.map.update(t)
     // The street compiles its shaders as it appears. If this device is already
     // slow, drop the shadows first, so it doesn't compile them all again.
-    if (hidden && !this.map.inAisle && this.slowWindows && this.fpsFrames > 1) this.judgeSpeed(g.visual)
+    if (hidden && !this.map.inAisle && this.slowWindows && this.fpsTimer > 0.5) this.judgeSpeed(g.visual)
     if (this.renderer instanceof T.WebGLRenderer) this.map.relief?.warm(this.renderer, this.camera, g.visual)
     this.match.update(g, dt, t)
     g.tricks?.art.update(g)

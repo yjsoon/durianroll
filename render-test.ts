@@ -249,7 +249,8 @@ console.log('Hood, slide support, run-out and return passed')
   assert.equal(r.getPixelRatio(), ratio)
   inside()
   present(0.016, 130)
-  present(0.5, 16) // One slow window, and the start of the next.
+  view.fpsTimer = view.fpsFrames = 0
+  present(0.5, 10) // One slow window, and the start of the next.
   assert(map.inAisle && lit)
   outside()
   present(0.5, 1)
