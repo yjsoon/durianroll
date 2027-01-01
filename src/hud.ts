@@ -42,7 +42,7 @@ import { keepGuide } from './swarm/parallel-save'
 import { haul } from './haul'
 import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
-import { IslandMap } from './map'
+import { IslandMap, type ReturnSpot } from './map'
 import { heading, aisle, start } from './market'
 import { MarketBumps } from './swarm/copy-guide'
 import {
@@ -1073,7 +1073,7 @@ export class Hud {
     this.panel = ''
     this.paused = false
   }
-  async jump(x: number, z: number, yaw = heading, wait = 0, exact = false, approach?: Destination) {
+  async jump(x: number, z: number, yaw = heading, wait = 0, exact: boolean | ReturnSpot = false, approach?: Destination) {
     const g = this.g
     if (this.travelling || g.cableRide || g.trial || g.sea || g.showcase > 0) return
     this.travelling = true
@@ -1085,7 +1085,7 @@ export class Hud {
       g.streetTime += wait
       let landing
       try {
-        landing = await this.map.jump(x, z, exact)
+        landing = await this.map.travel(x, z, exact)
       } catch {
         g.streetTime = previousTime
         this.notify('Couldn’t reach that street. Try again in a moment.')
@@ -2233,11 +2233,15 @@ export class Hud {
       title = 'Singapore'
       const district = neighbourhood(g.x, g.z)
       const disabled = g.trial || g.sea || g.showcase > 0
+      const back = this.map.previous
       body =
         (g.sea || !district
           ? ''
           : '<div class="atlas-here">' + icon('pin') + escapeHTML(district.title) + '</div>') +
         '<canvas id="atlas" width="950" height="640" tabindex="0" aria-label="Singapore map. Drag or use arrow keys to pan. Use plus and minus to zoom, then press Enter to select a place."></canvas>' +
+        (!disabled && back
+          ? action('Return to previous spot', () => this.jump(back.x, back.z, back.yaw, 0, back))
+          : '') +
         '<div class="mapTools"><button id="nation">' +
         icon('map') +
         'Island</button><button id="locate">' +

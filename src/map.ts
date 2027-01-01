@@ -80,7 +80,8 @@ import { arrival } from './outings'
 import { ExpressView } from './express-art'
 import { ExpressTraffic } from './express-traffic'
 import { joinRoad } from './road-level'
-import { Expressways, type ExpressData } from './expressways'
+import { Expressways, type ExpressData, type RoadPoint } from './expressways'
+import { clearViewpoint } from './location'
 import { RoadDirectory } from './road-directory'
 import { Traffic, type Network } from './traffic'
 import { Art, mat, polygon, cream, white } from './art'
@@ -442,6 +443,8 @@ export function startStreets(map: Overview, d: number, away?: Landing) {
   for (const key of away ? [away.key] : home) streets.warm(key, map, d)
   return { ...data, streets }
 }
+
+export type ReturnSpot = { x: number; z: number; yaw: number; d: number; roof: number; indoors: boolean; carriage?: RoadPoint }
 
 export class IslandMap {
   beaches?: Beaches
@@ -1043,11 +1046,24 @@ export class IslandMap {
     })
     await Promise.allSettled(Array.from(keys, (key) => this.request(key)))
   }
+  // Only player-selected trips replace the one return spot. A failed load
+  // leaves it available, and returning never creates a trip back again.
+  previous?: ReturnSpot
+  async travel(x: number, z: number, exact: boolean | ReturnSpot) {
+    const g = this.game
+    const origin = typeof exact === 'boolean'
+      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, roof: g.roof, indoors: g.indoors, carriage: g.carriage && { ...g.carriage } }
+      : undefined
+    const landing = await this.jump(x, z, exact)
+    this.previous = origin
+    return landing
+  }
   // Scripted replays have a calibrated starting height and position. Map
   // visits, including jumps after a player takes over, use physical support.
-  async jump(x: number, z: number, exact = false, fixedStart = false) {
+  async jump(x: number, z: number, exact: boolean | ReturnSpot = false, fixedStart = false) {
     const g = this.game
-    const home = x === start.x && z === start.z
+    const back = typeof exact === 'object' ? exact : undefined
+    const home = back?.indoors ?? (x === start.x && z === start.z)
     const landing = !exact && g.d < 10 ? arrival(x, z) : undefined
     let bx = landing?.x ?? x,
       bz = landing?.z ?? z
@@ -1092,14 +1108,31 @@ export class IslandMap {
     g.x = bx
     g.z = bz
     if (landing) g.yaw = landing.yaw
+    if (back) g.yaw = back.yaw
     g.roof = 0
     g.underBlock = g.deckAt(bx, bz, g.d)
     g.underLink = undefined
     g.vx = g.vz = 0
-    g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
+    // The ramp admits a wider durian than an ordinary arrival. One that
+    // hasn't grown since it left still fits where it was.
+    const unchanged = !!back && g.d <= back.d
+    g.onDeck = home && (unchanged || g.d < (back ? 5 : 4.5)) && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
-    if (!fixedStart) settleLanding(g)
-    joinRoad(g)
+    const settled = unchanged && (!home || g.onDeck)
+    // A boost can reach a roof too high for an arrival. If the building has
+    // gone since, gravity takes over on the first step.
+    if (settled) g.roof = back.roof
+    else if (!fixedStart) settleLanding(g)
+    if (settled && back.carriage) {
+      // A durian that rolled into a tunnel can be too wide to join one afresh.
+      g.carriage = { ...back.carriage }
+      g.cruise = false
+      g.turnOff = undefined
+    } else if (!joinRoad(g, back?.carriage?.road.id, back?.carriage?.at) && back && !home && !settled) {
+      // It has outgrown that spot or its road. Don't leave it inside a wall.
+      clearViewpoint(g)
+      g.underBlock = g.deckAt(g.x, g.z, g.d)
+    }
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)
