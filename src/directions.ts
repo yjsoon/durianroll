@@ -1,5 +1,5 @@
 import { turns } from './drive'
-import { neighbourhood } from './heritage'
+import { heritageTree, neighbourhood } from './heritage'
 import { local, world } from './market'
 import { marketExit } from './swarm/copy-guide'
 import type { GoalPoint } from './guide'
@@ -53,13 +53,15 @@ const bearing = (g: Game, p: GoalPoint) => Math.atan2(p.x - g.x, g.z - p.z)
 const limit = (g: Game) => Math.max(53, Math.min(6250, 9 * g.d))
 
 // Contacts ignore ordinary street props from 150 m, before the list refreshes.
-const outgrown = (g: Game, t: Item) => g.d >= 150 && !linkBay(t)
-// Street props leave the world at several sizes, depending on their source.
-// A distant one may only be waiting to stream in, so check the live list nearby.
+// Linkway roofs and heritage trees stay collectable.
+const outgrown = (g: Game, t: Item) => g.d >= 150 && !linkBay(t) && t.k !== heritageTree
+// Other props leave the world earlier, at sizes that depend on their source. The
+// live list lags a rolling durian, so trust a gap only once it reaches the spot.
 export const expired = (g: Game, t: Item) =>
   t.k >= 0 &&
   !g.indoors &&
-  (outgrown(g, t) || (distance(g, t) < 1.5 * g.d && !g.items.some((it) => it.id === t.id)))
+  (outgrown(g, t) ||
+    (t.k !== heritageTree && distance(g, t) < 0.5 * g.d && !g.items.some((it) => it.id === t.id)))
 
 /** Optional compass directions only. Never supplies input or changes the
  * world. A player can take a detour at any time. We only join a nearby

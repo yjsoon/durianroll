@@ -244,13 +244,18 @@ function fullRoll(quick: boolean) {
   assert(!route.alternative(g))
   g.elapsed++
   assert(!route.alternative(g))
-  // Other props leave the live list earlier. A distant one may just be unloaded.
-  Object.assign(g, { d: 62, items: [] })
-  const bench = makeProp('bench', 17, 80, 0, 0, 5)
-  assert(expired(g, bench))
-  assert(!expired(g, { ...bench, x: 200 }))
-  g.items = [bench]
-  assert(!expired(g, bench))
+  // Heritage trees and linkway roofs can still be collected at this size.
+  assert(!expired(g, makeProp('ht-2007-163', 62, 60, 0, 0, 22)))
+  g.d = 230
+  assert(!expired(g, makeProp('city-gaps/0_0/1.1/0', 38, 330, 0, 0)))
+  // Other props leave earlier, but the list lags until the durian arrives.
+  Object.assign(g, { d: 80, items: [] })
+  const sign = makeProp('sign', 39, 118, 0, 0, 5)
+  assert(!expired(g, sign))
+  g.x = 90
+  assert(expired(g, sign))
+  g.items = [{ ...sign }]
+  assert(!expired(g, sign))
 }
 // A missed turn can be recovered without warping or steering the player.
 // Follow a detour onto the route near the stop, then back to open play.

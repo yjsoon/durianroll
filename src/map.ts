@@ -1125,7 +1125,8 @@ export class IslandMap {
     g.underBlock = g.deckAt(bx, bz, g.d)
     g.underLink = undefined
     g.vx = g.vz = 0
-    // A durian that grew inside can be wider than an ordinary arrival.
+    // The ramp admits a wider durian than an ordinary arrival. Allow a
+    // little growth while it was away.
     const room = back?.indoors ? Math.min(9, Math.max(4.5, back.d * 1.1)) : 4.5
     g.onDeck = home && g.d < room && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))

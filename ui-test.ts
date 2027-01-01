@@ -2471,11 +2471,11 @@ if (mode === 'detour') {
   game!.d = 150
   await step(5)
   assert($('target').hidden, 'street pin must expire when street props disappear')
-  // The hall holds a durian that grew there beyond the arrival limit.
+  // The ramp admits a durian up to 5 m, past the ordinary arrival limit.
   const g = game!
-  Object.assign(g, aisle(40, 0), { d: 6, onDeck: true, yaw: 1 })
+  Object.assign(g, aisle(40, 0), { d: 4.8, onDeck: true, yaw: 1 })
   const spot = [g.x, g.z, g.yaw, true]
-  for (const d of [6, 8]) {
+  for (const d of [4.8, 6]) {
     $('map').click()
     action('Merlion')
     await jump()
@@ -2484,7 +2484,7 @@ if (mode === 'detour') {
     $('map').click()
     action('Return to previous spot')
     await jump()
-    if (d === 6) assert.deepEqual([g.x, g.z, g.yaw, g.indoors], spot)
+    if (d === 4.8) assert.deepEqual([g.x, g.z, g.yaw, g.indoors], spot)
     else assert(!g.indoors, 'an outgrown hall returns to the street')
   }
 }
