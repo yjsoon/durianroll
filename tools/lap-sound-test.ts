@@ -89,6 +89,10 @@ class Context {
   createGain() {
     return new Gain()
   }
+  createDynamicsCompressor() {
+    const p = () => new Param()
+    return Object.assign(new Gain(), { threshold: p(), knee: p(), ratio: p(), attack: p(), release: p() })
+  }
   async resume() {
     if (blocked) throw Error('Audio policy')
     this.state = 'running'

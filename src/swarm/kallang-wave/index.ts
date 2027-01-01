@@ -1,4 +1,5 @@
 import { Controller, Turn } from '../../controller'
+import { mixer } from '../../audio'
 import { leaveTrip, stampTrip } from '../../day-trips'
 import { routeQuota } from '../trip-quota'
 import { clamp } from '../../geo'
@@ -39,29 +40,25 @@ export async function launch() {
   const tip = root.querySelector('output')!, stats = root.querySelector('section span')!
   const banks = root.querySelectorAll('.banks i')
   const pad = new Controller(), turn = new Turn(), keys = new Set<string>()
-  let sound = saves.getItem('sgSound') !== 'off', ctx: AudioContext | undefined
   let move = -1, look = -1, mx = 0, my = 0, lx = 0, ly = 0, dx = 0, dy = 0
   let last = performance.now(), lost = false, stamped = false, handle = 0
   const life = new AbortController(), options = { signal: life.signal }
   function settings() {
-    audio.innerHTML = icon(sound ? 'sound' : 'mute')
-    audio.setAttribute('aria-pressed', String(sound))
+    audio.innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    audio.setAttribute('aria-pressed', String(mixer.on))
     steady.textContent = g.steady ? 'Steady camera · Static lights ✓' : 'Use steady camera & static lights'
   }
   function enable() {
-    if (!sound || !window.AudioContext || t.paused) return
-    try {
-      ctx ??= new AudioContext()
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
-    } catch { /* Visual cues work without audio. */ }
+    if (!t.paused) mixer.unlock()
   }
   t.tone = hz => {
-    if (!ctx || !sound) return
+    const ctx = mixer.ctx, out = mixer.voice('cue', 0.33)
+    if (!ctx || !out) return
     const at = ctx.currentTime, voice = ctx.createOscillator(), gain = ctx.createGain()
     voice.frequency.value = hz
     gain.gain.setValueAtTime(0.06, at)
     gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.32)
-    voice.connect(gain).connect(ctx.destination)
+    voice.connect(gain).connect(out)
     voice.start(at)
     voice.stop(at + 0.33)
   }
@@ -76,7 +73,7 @@ export async function launch() {
     g.flick.cancel()
     pad.release()
     if (on) {
-      void ctx?.suspend().catch(() => {})
+      mixer.suspend()
       resume.disabled = lost
       menu.querySelector('strong')!.textContent = lost ? 'Waiting for graphics…' : `${g.count} finds · ${g.points} points`
       if (!menu.open) menu.showModal()
@@ -90,10 +87,8 @@ export async function launch() {
   }
   settings()
   audio.onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
-    if (sound) enable()
-    else void ctx?.suspend().catch(() => {})
+    mixer.setOn(!mixer.on)
+    enable()
     settings()
     audio.blur()
   }
@@ -116,7 +111,7 @@ export async function launch() {
     cancelAnimationFrame(handle)
     life.abort()
     arena.leave()
-    void ctx?.close()
+    mixer.close()
   }, options)
   window.addEventListener('blur', () => freeze(true), options)
   document.addEventListener('visibilitychange', () => { if (document.hidden) freeze(true) }, options)

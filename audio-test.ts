@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { Ambience, Cues, levels, rolling } from './src/ambience'
+import { Mixer } from './src/audio'
+import { saves } from './src/saves'
 import { Game, makeProp } from './src/game'
 import { AirTraffic } from './src/aviation'
 import { aisle } from './src/market'
@@ -186,6 +188,92 @@ try {
 } finally {
   globalThis.fetch = original
 }
+// One shared context: one volume, one mute, cues duck the other buses,
+// and a burst of catches cannot stack more than three phrases.
+class Level {
+  value = 1
+  steps: [number, number][] = []
+  setTargetAtTime(v: number, t: number) {
+    this.steps.push([v, t])
+    this.value = v
+  }
+  cancelScheduledValues(t: number) {
+    this.steps = this.steps.filter(([, at]) => at < t)
+  }
+}
+const opened: { currentTime: number; state: string }[] = []
+class Speaker {
+  currentTime = 0
+  state = 'suspended'
+  destination = {}
+  constructor() {
+    opened.push(this)
+  }
+  createGain() {
+    return { gain: new Level(), connect() {} }
+  }
+  createDynamicsCompressor() {
+    const l = () => new Level()
+    return { threshold: l(), knee: l(), ratio: l(), attack: l(), release: l(), connect() {} }
+  }
+  async resume() {
+    this.state = 'running'
+  }
+  async suspend() {
+    this.state = 'suspended'
+  }
+  async close() {
+    this.state = 'closed'
+  }
+}
+Object.defineProperty(globalThis, 'AudioContext', { value: Speaker, configurable: true })
+saves.setItem('sgSound', 'off')
+const muted = new Mixer()
+assert.equal(muted.unlock(), undefined)
+assert.equal(opened.length, 0, 'a muted game opens no audio')
+saves.setItem('sgSound', 'on')
+saves.setItem('sgVolume', '0.5')
+const mixer = new Mixer()
+const c = mixer.unlock()! as unknown as Speaker
+assert.equal(mixer.unlock(), c as unknown)
+assert.equal(opened.length, 1)
+assert(mixer.running)
+const master = (mixer as unknown as { master: { gain: Level } }).master.gain
+assert.equal(master.value, 0.25)
+const bed = mixer.bus('bed')!.gain as unknown as Level,
+  fx = mixer.bus('fx')!.gain as unknown as Level,
+  cue = mixer.bus('cue')!.gain as unknown as Level
+assert(mixer.voice('fx', 0.2))
+assert.equal(bed.steps.length, 0, 'effects do not duck')
+c.currentTime = 1
+assert(mixer.voice('cue', 0.16))
+assert.deepEqual(bed.steps.map(([v]) => v), [0.42, 1])
+assert.deepEqual(fx.steps.map(([v]) => v), [0.6, 1])
+assert.equal(cue.steps.length, 0)
+assert(bed.steps[1][1] > 1 && bed.steps[1][1] <= 1.22)
+assert(mixer.voice('cue', 0.16) && mixer.voice('cue', 0.16))
+assert.equal(mixer.voice('cue', 0.16), undefined, 'a fourth catch at once is dropped')
+assert(mixer.voice('fx', 0.2), 'a full cue bus leaves effects alone')
+c.currentTime = 1.17
+assert(mixer.voice('cue', 0.16), 'a finished catch frees its slot')
+mixer.setVolume(1.7)
+assert.equal(mixer.volume, 1)
+assert.equal(saves.getItem('sgVolume'), '1')
+mixer.setOn(false)
+assert.equal(master.value, 0)
+assert.equal(c.state, 'suspended')
+assert.equal(saves.getItem('sgSound'), 'off')
+assert.equal(mixer.voice('cue', 0.16), undefined)
+mixer.setOn(true, false)
+assert.equal(saves.getItem('sgSound'), 'off', 'a replay mute leaves the saved choice')
+mixer.unlock()
+assert.equal(c.state, 'running')
+assert.equal(master.value, 1)
+mixer.close()
+assert.equal(c.state, 'closed')
+assert.notEqual(mixer.unlock(), c as unknown)
+assert.equal(opened.length, 2)
+Reflect.deleteProperty(globalThis, 'AudioContext')
 console.log(
-  'Sound levels, aircraft Doppler timing, braking, MBS reveal, win, mute, resuming playback and missing wave loop passed.',
+  'Shared mixer, sound levels, aircraft Doppler timing, braking, MBS reveal, win, mute, resuming playback and missing wave loop passed.',
 )

@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { mixer } from '../../audio'
 import { Controller, Turn } from '../../controller'
 import { leaveTrip, stampTrip, restartTrip, changeSize } from '../../day-trips'
 import { routeQuota } from '../trip-quota'
@@ -55,8 +56,6 @@ export async function launchSeletar() {
     keys = new Set<string>(),
     turn = new Turn()
   pad.connect()
-  let sound = saves.getItem('sgSound') !== 'off',
-    ctx: AudioContext | undefined
   let last = performance.now(),
     lost = false,
     stamped = false,
@@ -71,17 +70,13 @@ export async function launchSeletar() {
     lx = 0,
     ly = 0
   function enable() {
-    if (!sound || !window.AudioContext || menu.open) return
-    try {
-      ctx ??= new AudioContext()
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
-    } catch {
-      /* Some embeds disallow audio. */
-    }
+    if (!menu.open) mixer.unlock()
   }
   const buzz: { pan: StereoPannerNode; end: number; aircraft: number }[] = []
-  function tone(hz: number, to: number, duration: number, delay = 0, engine = false) {
-    if (!ctx || !sound) return
+  // Notes of one phrase share a mixer voice, `out`.
+  function tone(out: AudioNode, hz: number, to: number, duration: number, delay = 0, engine = false) {
+    const ctx = mixer.ctx
+    if (!ctx) return
     const osc = ctx.createOscillator(),
       amp = ctx.createGain(),
       start = ctx.currentTime + delay
@@ -94,13 +89,13 @@ export async function launchSeletar() {
     osc.connect(amp)
     if (engine && ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner()
-      amp.connect(pan).connect(ctx.destination)
+      amp.connect(pan).connect(out)
       buzz.push({ pan, end: start + duration, aircraft: g.pass % 3 })
       osc.onended = () => {
         amp.disconnect()
         pan.disconnect()
       }
-    } else amp.connect(ctx.destination)
+    } else amp.connect(out)
     osc.start(start)
     osc.stop(start + duration)
   }
@@ -112,23 +107,19 @@ export async function launchSeletar() {
       ding: [523, 784],
       finish: [523, 659, 784, 1047, 1568],
     }
-    notes[cue].forEach((hz, i) => tone(hz, hz * 0.98, 0.18, i * 0.09))
+    const out = mixer.voice(cue === 'hit' || cue === 'miss' ? 'fx' : 'cue', notes[cue].length * 0.09 + 0.18)
+    if (out) notes[cue].forEach((hz, i) => tone(out, hz, hz * 0.98, 0.18, i * 0.09))
   }
   function settings() {
-    button('sound').innerHTML = icon(sound ? 'sound' : 'mute')
-    button('sound').setAttribute('aria-pressed', String(sound))
+    button('sound').innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    button('sound').setAttribute('aria-pressed', String(mixer.on))
     button('steady').textContent = g.steady ? 'Steady camera: on' : 'Steady camera: off'
   }
   settings()
   button('sound').onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
-    if (sound) enable()
-    else {
-      void ctx?.close()
-      buzz.length = 0
-      ctx = undefined
-    }
+    mixer.setOn(!mixer.on)
+    enable()
+    if (!mixer.on) buzz.length = 0
     settings()
   }
   button('steady').onclick = () => {
@@ -148,7 +139,7 @@ export async function launchSeletar() {
   }
   function pause() {
     reset()
-    void ctx?.suspend().catch(() => {})
+    mixer.suspend()
     button('go').disabled = lost
     menu.querySelector('.summary')!.textContent = lost
       ? 'Paused until graphics return.'
@@ -320,10 +311,14 @@ export async function launchSeletar() {
       for (let i = 0; i < n; i++)
         view.step(dt / n, a, b, boost || pad.boost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
       if (before % 11 < 4.2 && g.streetTime % 11 >= 4.2) {
-        const hz = [95, 138, 213][g.pass % 3]
-        tone(hz * 1.5, hz * 0.6, 3.8, 0, true)
-        tone(hz * 3, hz * 1.2, 3.45, 0.08, true)
+        const hz = [95, 138, 213][g.pass % 3],
+          out = mixer.voice('fx', 3.8)
+        if (out) {
+          tone(out, hz * 1.5, hz * 0.6, 3.8, 0, true)
+          tone(out, hz * 3, hz * 1.2, 3.45, 0.08, true)
+        }
       }
+      const ctx = mixer.ctx
       if (ctx)
         for (let i = buzz.length - 1; i >= 0; i--) {
           const { pan, end, aircraft } = buzz[i]
@@ -367,7 +362,7 @@ export async function launchSeletar() {
   addEventListener('pagehide', (e) => {
     if (e.persisted) return pause()
     cancelAnimationFrame(raf)
-    void ctx?.close()
+    mixer.close()
     view.dispose()
   })
   frame(performance.now())

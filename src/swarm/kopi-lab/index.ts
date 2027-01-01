@@ -1,4 +1,5 @@
 import type { Hud } from '../../hud'
+import { mixer } from '../../audio'
 import type { View } from '../../view'
 import { stampTrip } from '../../day-trips'
 import { KopiLab } from './lab'
@@ -24,8 +25,9 @@ export function openCounter(view: View, hud: Hud) {
   const arrow = ticket.querySelector('i')!
   const lab = new KopiLab(view, (_, part, complete) => {
     if (complete && lab.total === 3) stampTrip('kopi-lab')
-    if (!hud.sound || !hud.ctx) return
-    const c = hud.ctx
+    const c = hud.ctx,
+      out = mixer.voice('cue', complete ? 0.33 : 0.16)
+    if (!c || !out) return
     // A rising bubble followed by a bright two-note clink on service.
     const hz = part === 'Ice' ? 740 : part === 'Milk' ? 494 : 587
     for (const n of complete ? [0, 1, 2] : [0]) {
@@ -37,7 +39,7 @@ export function openCounter(view: View, hud: Hud) {
       gain.gain.setValueAtTime(0.0001, at)
       gain.gain.exponentialRampToValueAtTime(0.08, at + 0.01)
       gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.15)
-      o.connect(gain).connect(c.destination)
+      o.connect(gain).connect(out)
       o.start(at)
       o.stop(at + 0.16)
     }

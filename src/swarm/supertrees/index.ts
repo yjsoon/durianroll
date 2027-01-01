@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { mixer } from '../../audio'
 import { leaveTrip, stampTrip, restartTrip, changeSize } from '../../day-trips'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
@@ -67,16 +68,13 @@ export async function launchGrove() {
     stick = el('stick'),
     thumb = stick.firstElementChild as HTMLElement
   const keys = new Set<string>()
-  let sound = saves.getItem('sgSound') !== 'off',
-    ac: AudioContext | undefined
   function audio() {
-    if (!sound || dialog.open || !window.AudioContext) return
-    ac ??= new AudioContext()
-    if (ac.state === 'suspended') void ac.resume()
+    if (!dialog.open) mixer.unlock()
   }
   r.cue = (notes) => {
-    const ctx = ac
-    if (!sound || !ctx) return
+    const ctx = mixer.ctx,
+      out = mixer.voice('cue', notes.length * 0.083 + 0.16)
+    if (!ctx || !out) return
     notes.forEach((hz, i) => {
       const osc = ctx.createOscillator(),
         gain = ctx.createGain(),
@@ -85,22 +83,20 @@ export async function launchGrove() {
       gain.gain.setValueAtTime(0, t)
       gain.gain.linearRampToValueAtTime(0.05, t + 0.01)
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.23)
-      osc.connect(gain).connect(ctx.destination)
+      osc.connect(gain).connect(out)
       osc.start(t)
       osc.stop(t + 0.24)
     })
   }
   function settings() {
-    el('sound').innerHTML = icon(sound ? 'sound' : 'mute')
-    el('sound').setAttribute('aria-pressed', String(sound))
+    el('sound').innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    el('sound').setAttribute('aria-pressed', String(mixer.on))
     el('steady').textContent = g.steady ? 'Steady camera' : 'Full motion'
   }
   settings()
   el('sound').onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
-    if (sound) audio()
-    else void ac?.suspend()
+    mixer.setOn(!mixer.on)
+    audio()
     settings()
   }
   el('steady').onclick = () => {
@@ -126,7 +122,7 @@ export async function launchGrove() {
     side = forward = 0
     boost = false
     thumb.style.transform = ''
-    void ac?.suspend()
+    mixer.suspend()
     el('pin').setAttribute('cx', String(g.x))
     el('pin').setAttribute('cy', String(g.z))
     el('total').textContent = lost
@@ -327,7 +323,7 @@ export async function launchGrove() {
   addEventListener('pagehide', (event) => {
     if (event.persisted) return
     cancelAnimationFrame(raf)
-    void ac?.close()
+    mixer.close()
     view.dispose()
   })
   frame(performance.now())
