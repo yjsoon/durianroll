@@ -24,28 +24,13 @@ import {
   ink,
   gold,
   vermilion,
+  dome,
 } from './civic-kit'
 
 const patina = 0x75b4a4,
   stone = 0xe5dbc2,
   shadow = 0xb5aea0
 type Face = ReturnType<typeof facade>
-
-// Ribbed, oxidised copper dome with an ornamental cupola.
-function dome(b: Batch, x: number, y: number, z: number, r: number, h: number, count: number) {
-  function point(i: number, k: number): V {
-    const a = (tau * i) / count,
-      theta = (k * PI) / 10
-    return [x + r * cos(theta) * cos(a), y + h * sin(theta), z + r * cos(theta) * sin(a)]
-  }
-  for (let i = 0; i < count; i++) {
-    for (let k = 0; k < 4; k++) {
-      b.quad(point(i, k), point(i, k + 1), point(i + 1, k + 1), point(i + 1, k), patina)
-      if (i % 2 === 0) b.rod(point(i, k), point(i, k + 1), r * 0.021, 0xa8ddbf, 3)
-    }
-    b.tri(point(i, 4), [x, y + h, z], point(i + 1, 4), patina)
-  }
-}
 
 function windowRows(f: Face, n: number, span: number, rows: number[], w: number, h: number) {
   run(n, 0, span, (u) => {
