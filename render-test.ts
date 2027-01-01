@@ -1,7 +1,9 @@
 import { finishTiles } from './tiles-test'
 import { createCanvas } from '@napi-rs/canvas'
 import { Game } from './src/game'
-import { Vector3, InstancedMesh } from 'three'
+import {
+  Vector3, InstancedMesh, DoubleSide, Fog, Mesh, MeshToonMaterial, PerspectiveCamera, PlaneGeometry, Scene,
+} from 'three'
 import { slideSection } from './src/playground'
 import { vehicleBlocksView } from './src/actors'
 import { vehicleDimensions } from './src/fleet'
@@ -30,6 +32,32 @@ Object.assign(globalThis, {
     createElement: () => Object.assign(createCanvas(8, 8), { style: {} }),
   },
 })
+
+// Like the promenade at Robertson Quay, the far paving is entirely in
+// front of the camera and the adjoining strip crosses behind it.
+{
+  const scene = new Scene(),
+    camera = new PerspectiveCamera(90, 1, 0.1, 20),
+    renderer = new LiteRenderer()
+  scene.fog = new Fog(0xffffff, 10, 20)
+  const paving = new Mesh(
+    new PlaneGeometry(3, 6, 1, 2),
+    new MeshToonMaterial({ side: DoubleSide, color: 0xe7b787 }),
+  )
+  paving.position.set(0, -1, -2)
+  scene.add(paving)
+  renderer.setSize(64, 64)
+  for (const side of [-1, 1]) {
+    paving.rotation.x = side * Math.PI / 2
+    renderer.render(scene, camera)
+    const far = 42 * 64 + 32
+    // The two near triangles have one and two vertices behind the eye.
+    for (const near of [56 * 64 + 8, 56 * 64 + 56]) {
+      assert(renderer.depth[near] > renderer.depth[far] && renderer.depth[far] > 0)
+      assert.equal(renderer.buf[near], renderer.buf[far], 'clipping must not change the pavement lighting')
+    }
+  }
+}
 const { IslandMap } = await import('./src/map.ts')
 const { View } = await import('./src/view.ts')
 const game = new Game(),

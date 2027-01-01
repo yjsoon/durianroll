@@ -359,7 +359,13 @@ export class LiteRenderer {
           v = n[1] * nx + n[4] * ny + n[7] * nz,
           b = n[2] * nx + n[5] * ny + n[8] * nz
         const dot = (sun.x * u + sun.y * v + sun.z * b) / Math.sqrt(u * u + v * v + b * b)
-        const cosine = dot * (clipped ? 1 : face > 0 ? -1 : 1)
+        // Dividing by a negative depth flips the apparent winding. For a
+        // clipped face use the determinant before division and the Y flip.
+        const back = clipped
+          ? material.side === T.DoubleSide &&
+            ax * (by * cz - cy * bz) + bx * (cy * az - ay * cz) + cx * (ay * bz - by * az) < 0
+          : face > 0
+        const cosine = back ? -dot : dot
         const direct = toon
           ? bands[Math.max(0, Math.min(15, Math.floor((cosine + 1) * 8)))] / 255
           : Math.max(0, cosine)
