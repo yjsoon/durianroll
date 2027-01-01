@@ -56,6 +56,7 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [f908a83](https://github.com/yjsoon/durianroll/commit/f908a830aded25c640991ef8950f0b65c88d57ad) | `bc8c1802-1a06-4192-82c3-af1bbe20b8c0` | The 41 Singapore sets as collection hunts with a clue, picture checklist and pickup sizes, and market exit shaders warmed before the street appears |
 | [e136d6f](https://github.com/yjsoon/durianroll/commit/e136d6f8535b090b82747cc7ff35931c222dd23f) | `7557ec93-934b-4b1a-9e23-e0aec7f5b3bb` | Look for local footpath pickups before pointing back to the market |
 | [312f3d6](https://github.com/yjsoon/durianroll/commit/312f3d6de534ba0279281323fd23df2904245b6f) | `53cc6102-1774-4509-89e0-524a2ebe0124` | Traditional toys and a neighbourhood walk at Toa Payoh Dragon Playground |
 | [d911399](https://github.com/yjsoon/durianroll/commit/d911399cc7646f72c48c5374df5a07902c4f82f4) | `c3b652ae-5703-4a43-a76f-d6f718e56f70` | Street shaders built one at a time before leaving the market, and faster solid faces in Lite |
