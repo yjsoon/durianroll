@@ -13,7 +13,7 @@ import { createCanvas, Path2D, GlobalFonts } from '@napi-rs/canvas'
 import { LiteRenderer } from './src/lite'
 import { Game } from './src/game'
 import { relaxed as turns } from './src/drive'
-import { heading } from './src/market'
+import { aisle, heading } from './src/market'
 import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -2403,10 +2403,56 @@ if (mode === 'controls') {
   assert.equal(game!.elapsed, before)
   close()
   assert(!$('exhibit'))
+  const g = game!
+  const pose = () => [g.x, g.z, g.yaw, g.indoors]
+  key('keydown', 'KeyE')
+  await step(12)
+  key('keyup', 'KeyE')
+  const market = pose()
+  assert(g.indoors)
+  $('map').click()
+  action('Merlion')
+  await jump()
+  assert(!g.indoors)
+  assert.notEqual(g.yaw, market[2])
+  key('keydown', 'KeyW')
+  await step(20)
+  key('keyup', 'KeyW')
+  $('map').click()
+  const pickup = radarPickups(g, 87)[0]
+  assert(pickup)
+  g.take(pickup)
+  assert(g.taken.has(pickup.id))
+  const progress = () => [g.elapsed, g.streetTime, g.d, g.count, g.points, ...g.taken]
+  const haul = progress()
+  action('Return to previous spot')
+  await jump()
+  assert.deepEqual(pose(), market)
+  g.take(pickup)
+  assert.deepEqual(progress(), haul)
+  $('map').click()
+  assert(!$('menu').textContent.includes('Return to previous spot'))
+  close()
   $('challenge').click()
   action('Catch the bus')
   assert(changed.includes('trial=1'))
   assert(JSON.parse(data.get('sgMarketSave')!).count === game!.count)
+  close()
+  // The ramp admits a durian up to 5 m, past the ordinary arrival limit.
+  Object.assign(g, aisle(40, 0), { d: 4.8, onDeck: true, yaw: 1 })
+  const ramp = pose()
+  for (const d of [4.8, 6]) {
+    $('map').click()
+    action('Merlion')
+    await jump()
+    assert(!g.indoors)
+    g.d = d
+    $('map').click()
+    action('Return to previous spot')
+    await jump()
+    if (d === 4.8) assert.deepEqual(pose(), ramp)
+    else assert(!g.indoors, 'an outgrown hall returns to the street')
+  }
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'
@@ -2724,6 +2770,10 @@ if (mode === 'replay') {
   assert(!data.has('sgGuide'))
 }
 if (mode === 'trial') {
+  $('map').click()
+  assert($('menu').textContent.includes('Fast travel is off'))
+  assert(!$('menu').textContent.includes('Return to previous spot'))
+  close()
   key('keydown', 'ArrowUp')
   await step(350, 60)
   assert.equal(game!.result, 'Steady lah!')

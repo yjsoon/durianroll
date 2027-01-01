@@ -443,6 +443,8 @@ export function startStreets(map: Overview, d: number, away?: Landing) {
   return { ...data, streets }
 }
 
+export type ReturnSpot = { x: number; z: number; yaw: number; d: number; indoors: boolean; road?: number; at?: number }
+
 export class IslandMap {
   beaches?: Beaches
   private beachLoad?: Promise<void>
@@ -1043,11 +1045,24 @@ export class IslandMap {
     })
     await Promise.allSettled(Array.from(keys, (key) => this.request(key)))
   }
+  // Only player-selected trips replace the one return spot. A failed load
+  // leaves it available, and returning never creates a trip back again.
+  previous?: ReturnSpot
+  async travel(x: number, z: number, exact: boolean | ReturnSpot) {
+    const g = this.game
+    const origin = typeof exact === 'boolean'
+      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, indoors: g.indoors, road: g.carriage?.road.id, at: g.carriage?.at }
+      : undefined
+    const landing = await this.jump(x, z, exact)
+    this.previous = origin
+    return landing
+  }
   // Scripted replays have a calibrated starting height and position. Map
   // visits, including jumps after a player takes over, use physical support.
-  async jump(x: number, z: number, exact = false, fixedStart = false) {
+  async jump(x: number, z: number, exact: boolean | ReturnSpot = false, fixedStart = false) {
     const g = this.game
-    const home = x === start.x && z === start.z
+    const back = typeof exact === 'object' ? exact : undefined
+    const home = back?.indoors ?? (x === start.x && z === start.z)
     const landing = !exact && g.d < 10 ? arrival(x, z) : undefined
     let bx = landing?.x ?? x,
       bz = landing?.z ?? z
@@ -1092,14 +1107,18 @@ export class IslandMap {
     g.x = bx
     g.z = bz
     if (landing) g.yaw = landing.yaw
+    if (back) g.yaw = back.yaw
     g.roof = 0
     g.underBlock = g.deckAt(bx, bz, g.d)
     g.underLink = undefined
     g.vx = g.vz = 0
-    g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
+    // The ramp admits a wider durian than an ordinary arrival. Allow a
+    // little growth while it was away.
+    const room = back?.indoors ? Math.min(9, Math.max(4.5, back.d * 1.1)) : 4.5
+    g.onDeck = home && g.d < room && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
     if (!fixedStart) settleLanding(g)
-    joinRoad(g)
+    joinRoad(g, back?.road, back?.at)
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)
