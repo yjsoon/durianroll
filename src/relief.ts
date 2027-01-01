@@ -162,8 +162,8 @@ export class Relief {
     return y00 * (1 - Math.max(u, v)) + y11 * Math.min(u, v) + (u > v ? y10 * (u - v) : y01 * (v - u))
   }
   // Spread the first atlas upload over the approach to the 56 m fade.
-  // The previous camera predicts which decoded tiles we'll need. A jump
-  // or late decode still takes the normal first-draw path.
+  // Tiles the last camera could see go first. A jump or late decode still
+  // takes the normal first-draw path.
   warm(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, d: number) {
     if (d < 38 || d > 56 || !this.overview || this.nextX === Infinity) return
     let map = this.overview
@@ -171,14 +171,37 @@ export class Relief {
       this.frustum.setFromProjectionMatrix(
         this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
       )
-      const patch = this.patches.find(
-        (s) => s.detail && !this.warmed.has(s.detail) && this.frustum.intersectsObject(s.mesh),
-      )
-      if (!patch?.detail) return
-      map = patch.detail
+      const waiting = this.patches.filter((s) => s.detail && !this.warmed.has(s.detail))
+      const patch = waiting.find((s) => this.frustum.intersectsObject(s.mesh)) ?? waiting[0]
+      if (!patch) return
+      map = patch.detail!
     }
-    renderer.initTexture(map)
     this.warmed.add(map)
+    void this.upload(renderer, map)
+  }
+  // WebGL decodes a downloaded picture again as it uploads, holding up the
+  // frame. Decode it in the background, then hand over a copy. The picture
+  // stays as the source, so a lost context can still restore it.
+  private async upload(renderer: T.WebGLRenderer, map: T.Texture) {
+    const img = map.image as CanvasImageSource
+    if (typeof HTMLImageElement === 'undefined' || !(img instanceof HTMLImageElement))
+      return renderer.initTexture(map)
+    try {
+      const bitmap = await createImageBitmap(await (await fetch(img.src, { cache: 'force-cache' })).blob())
+      const copy = document.createElement('canvas')
+      copy.width = bitmap.width
+      copy.height = bitmap.height
+      copy.getContext('2d')!.drawImage(bitmap, 0, 0)
+      bitmap.close()
+      // The tile may have been left behind while it decoded.
+      if (!this.patches.some((s) => s.detail === map)) return
+      map.image = copy
+      renderer.initTexture(map)
+    } catch {
+      // Its first draw uploads it as usual.
+    } finally {
+      map.image = img
+    }
   }
   setScale(d: number, sea: boolean, x: number, z: number) {
     // A reload can start offshore before an overview has been requested.

@@ -236,17 +236,22 @@ console.log('Hood, slide support, run-out and return passed')
     for (let i = 0; i < n; i++) view.draw(0.016, (time += 0.016), dt)
   }
   const visit = (u: number) => {
-    present(0.016, 130) // A whole window at full speed.
+    // Finish the last window, then a whole one at full speed.
+    while (view.fpsFrames) present(0.016, 1)
+    do present(0.016, 1)
+    while (view.fpsFrames)
     Object.assign(game, aisle(u, 0), { onDeck: true, roof: 0, d: 2, carriage: undefined })
-    present(0.016, 1)
-    view.fpsTimer = view.fpsFrames = 0
+    present(0, 1)
   }
   visit(5)
   assert(map.inAisle && lit)
   const ratio = r.getPixelRatio()
-  present(0.28, 1)
-  present(0.016, 60)
-  assert(lit && r.getPixelRatio() === ratio, 'one hitch changes nothing')
+  for (let i = 0; i < 2; i++) {
+    present(0.016, 1)
+    present(0.28, 3)
+    present(0.016, 80)
+  }
+  assert(lit && r.getPixelRatio() === ratio, 'a few loading stalls change nothing')
   // In view of the street, two full slow windows are still needed.
   visit(25)
   present(0.5, 12)

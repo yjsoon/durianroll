@@ -145,6 +145,7 @@ export class View {
   last = 0
   fpsTimer = 0
   fpsFrames = 0
+  private quickest = Infinity
   private simplifyShadows = false
   private slowWindows = 0
   private ratioCap = 1.7
@@ -1065,9 +1066,12 @@ export class View {
     if (!(frameTime > 0) || frameTime > 1.5) return
     this.fpsTimer += Math.min(0.28, frameTime)
     this.fpsFrames++
+    this.quickest = Math.min(this.quickest, frameTime)
     // The street compiles its shaders as it appears. Judge sooner in the aisle,
     // so a slow device drops the shadows before then instead of compiling twice.
-    const window = this.map.inAisle && this.slowWindows < 2 ? 1 : 2
+    // Loading stalls between quick frames still get the full two seconds.
+    const steady = this.quickest > 1 / 24
+    const window = steady && this.map.inAisle && this.slowWindows < 2 ? 1 : 2
     if (this.fpsTimer > window) {
       const fps = this.fpsFrames / this.fpsTimer
       this.slowWindows = fps < 24 ? this.slowWindows + 1 : 0
@@ -1081,6 +1085,7 @@ export class View {
       // 1536px depth pass. Avoid toggling it on/off as the view changes.
       if (this.slowWindows >= 2 && d < 75) this.simplifyShadows = true
       this.fpsTimer = this.fpsFrames = 0
+      this.quickest = Infinity
     }
   }
 }
