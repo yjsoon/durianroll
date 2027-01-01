@@ -120,20 +120,27 @@ const btn = (id: string, text: string, k = id) =>
   `<button class="round" id="${id}" aria-label="${text}" title="${text}">${icon(k)}</button>`
 const logo = `<div class="logo" role="img" aria-label="Durian Roll"><span data-text="Durian">Durian</span> <span data-text="Roll">Roll</span><i aria-hidden="true">✦</i><b aria-hidden="true">✦</b></div>`
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
+function launchActions() {
+  const trip = tripFor(new URLSearchParams(location.search))
+  el('firstTip').hidden = true
+  el('launchBack').hidden = !trip
+  el('retry').hidden = false
+  return trip
+}
+// Offer an exit without cancelling a slow module, survey or map download.
+// Jewel reuses the same splash when the player leaves for Changi.
+export function watchLaunch() {
+  el('firstTip').hidden = false
+  el('launchBack').hidden = el('retry').hidden = true
+  return setTimeout(() => {
+    if (el('splash')?.hidden !== false) return
+    launchActions()
+    el('loadtext').textContent = 'Still loading… You can wait or try again.'
+  }, 15000)
+}
 export function showLaunchError(e: unknown) {
   console.error(e)
-  el('firstTip').hidden = true
-  const retry = el('retry')
-  retry.hidden = false
-  retry.onclick = () => void depart(() => location.reload())
-  const trip = tripFor(new URLSearchParams(location.search))
-  if (trip) {
-    const back = document.createElement('button')
-    back.textContent = 'Back to my roll'
-    back.style.cssText = 'min-height:44px;padding-inline:18px'
-    back.onclick = () => leaveTrip()
-    retry.before(back)
-  }
+  const trip = launchActions()
   el('loadtext').textContent = String(e).includes('WebGL')
     ? 'Enable WebGL 2 in your browser to start rolling.'
     : trip
@@ -167,10 +174,13 @@ export function setup(opening?: (typeof trips)[number]) {
  <div id="splash">${logo}<div class="loading">${fruit}</div>
    <span id="loadtext" role="status">Opening Tiong Bahru Food Centre…</span>
    <p id="firstTip">Start with drinks and tissue packets. Pick up things up to a quarter of your size.</p>
+   <button id="launchBack" hidden style="min-height:44px;padding-inline:18px">Back to my roll</button>
    <button id="retry" hidden>Try again</button>
  </div>
  <dialog id="recover" aria-label="Graphics interrupted"><span role="status">Restoring graphics…</span> <button id="reopen">Reload game</button></dialog>
  <dialog id="menu" aria-labelledby="menuTitle"></dialog>`
+  el('launchBack').onclick = () => leaveTrip()
+  el('retry').onclick = () => void depart(() => location.reload())
   if (waterfront) el('splash').prepend(waterfront)
   if (opening) {
     el('loadtext').textContent = 'Opening ' + opening.title + '…'

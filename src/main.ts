@@ -23,7 +23,7 @@ import { direct } from './swarm/landing'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
-import { Hud, setup, el, showLaunchError } from './hud'
+import { Hud, setup, el, showLaunchError, watchLaunch } from './hud'
 import { View } from './view'
 import { load, IslandMap, startStreets } from './map'
 import { clamp } from './geo'
@@ -32,9 +32,11 @@ import { isSite } from './districts'
 import { streetStarts, isStreetTour, stops } from './street-tour'
 import { findArrival, stopView } from './bus-stops'
 import { Watch } from './watch'
+let launchTimer: ReturnType<typeof setTimeout>
 async function launch() {
   const opening = tripFor(new URLSearchParams(location.search))
   setup(opening)
+  launchTimer = watchLaunch()
   const visitor = opening?.id
   if (visitor === 'night-lap') return (await import('./night-lap')).launch()
   if (visitor === 'mandai-wings') return (await import('./swarm/mandai-wings')).launch()
@@ -55,6 +57,8 @@ async function launch() {
     await play(interior)
     session.removeItem('sgTrial')
     history.replaceState(null, '', withReturnSlot(rollLink(location.href, game)))
+    clearTimeout(launchTimer)
+    launchTimer = watchLaunch()
   }
   const requested = new URLSearchParams(location.search)
   // A dedicated trip owns its spawn and timer, even on a shared URL with
@@ -1150,4 +1154,4 @@ async function launch() {
   then = performance.now()
   requestAnimationFrame(frame)
 }
-launch().catch(showLaunchError)
+launch().finally(() => clearTimeout(launchTimer)).catch(showLaunchError)

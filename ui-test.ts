@@ -17,6 +17,7 @@ import { aisle, world, heading } from './src/market'
 import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { mock } from 'node:test'
 if (
   ['erp', 'cruise', 'roads', 'shared', 'controls', 'detour', 'freeRoll', 'onCourse', 'offshore'].includes(
     process.argv[2],
@@ -249,6 +250,7 @@ if (mode === 'invalid') {
 }
 const raceMode = mode === 'night-lap'
 const riverMode = mode === 'river'
+const survey = riverMode ? { requested: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() } : undefined
 const tripMode = Object.hasOwn(tripCases, mode)
 const standalone = riverMode || Object.hasOwn(solo, mode)
 const custom = solo[mode]
@@ -260,6 +262,10 @@ if (standalone && !raceMode)
         : custom.url && '/swarm/' + mode + '/' + custom.url
       assert(expected)
       assert.equal(path, expected)
+      if (survey) {
+        survey.requested.resolve()
+        await survey.release.promise
+      }
       return new Response(readFileSync((production ? 'dist' : 'public') + path), { status: 200 })
     },
     Worker: class {
@@ -533,6 +539,7 @@ console.error = (...args: any[]) => {
   if (args.length === 1 && String(args[0]).includes('WebGL context')) return
   oldError(...args)
 }
+if (survey) mock.timers.enable({ apis: ['setTimeout'] })
 if (production) {
   // Exercise the exact hashed entry, preload graph, and fallback rendering
   // path. Keeps a bad production module cycle from hiding in source tests.
@@ -559,6 +566,19 @@ if (production) {
   await import('./dist' + entry)
 } else await import('./src/main.ts')
 assert(!$('waking') && !$('bootRetry'))
+if (survey) {
+  // A slow trip still launches if the player waits instead of leaving or retrying.
+  await survey.requested.promise
+  const choices = () => [...$('splash').querySelectorAll('button:not([hidden])')].map((b) => b.textContent)
+  mock.timers.tick(14999)
+  assert.deepEqual(choices(), [])
+  mock.timers.tick(1)
+  assert.deepEqual(choices(), ['Back to my roll', 'Try again'])
+  assert.equal(changed, '')
+  assert.equal(data.get('sgTrial'), '0')
+  mock.timers.reset()
+  survey.release.resolve()
+}
 if (!standalone) {
   assert.equal($('waterfront'), intro)
   assert.equal(intro.parentNode, $('splash'))
@@ -568,16 +588,15 @@ for (const panel of standalone ? [] : ['hud', 'splash']) {
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')
   assert.equal(Array.from(brand.querySelectorAll('span'), (s) => s.textContent).join(' '), 'Durian Roll')
 }
-// Shared CI workers can be compiling another route while the disk worker
-// drains. Wait for the actual first frame (or the retry control), including
-// the second scene of the Jewel handoff, instead of counting event-loop turns.
+// A retry button can appear while the disk worker is still loading. Wait
+// for the first frame, including the second scene of the Jewel handoff.
 const launched = async (fromJewel = false) => {
   const deadline = performance.now() + 45000
-  const pending = () => !callbacks.length || (fromJewel && (!!$('jewel') || $('hud').hidden))
-  while (pending() && performance.now() < deadline && $('retry')?.hidden !== false)
-    await new Promise((resolve) => setTimeout(resolve, 4))
-  if (pending() && $('retry')?.hidden !== false)
-    assert.fail('No playable frame for ' + mode + ' · ' + $('loadtext')?.textContent)
+  const pending = () => mode === 'network'
+    ? !$('loadtext').textContent.includes('connection')
+    : !callbacks.length || (fromJewel && (!!$('jewel') || $('hud').hidden))
+  while (pending() && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 4))
+  if (pending()) assert.fail('Launch timed out for ' + mode + ' · ' + $('loadtext')?.textContent)
 }
 await launched()
 if (mode === 'network') {
