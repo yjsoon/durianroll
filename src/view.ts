@@ -1099,6 +1099,7 @@ export class View {
   }
   private *chartShaders() {
     yield* this.map.chartShaders()
+    if (this.game.trial) return // Even Skyline sprint ends before the first island.
     // The first island uses the shared shore sheet. Singapore also draws
     // its mapped top and plain underside separately when it rolls up.
     const materials = [sheetMaterial(null, true), new T.MeshBasicMaterial({ side: T.DoubleSide })]
