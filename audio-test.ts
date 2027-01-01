@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { Ambience, Cues, levels, rolling } from './src/ambience'
 import { Mixer } from './src/audio'
+import { Music, arrangement, score } from './src/music'
 import { saves } from './src/saves'
 import { Game, makeProp } from './src/game'
 import { AirTraffic } from './src/aviation'
@@ -269,11 +270,170 @@ assert.equal(saves.getItem('sgSound'), 'off', 'a replay mute leaves the saved ch
 mixer.unlock()
 assert.equal(c.state, 'running')
 assert.equal(master.value, 1)
+// The tune has its own bus and its own saved switch. A catch still ducks
+// it, and turning it off leaves the sound, the volume and the cues alone.
+const tuneBus = mixer.bus('music')!.gain as unknown as Level
+assert.equal(mixer.music, true, 'music plays until a player turns it off')
+assert.equal(mixer.voice('music', 1), undefined, 'the music bus takes no one-shot phrases')
+c.currentTime = 3
+assert(mixer.voice('cue', 0.16))
+assert.deepEqual(tuneBus.steps.slice(-2), [
+  [0.4, 3],
+  [1, 3.16],
+])
+mixer.setMusic(false)
+assert.equal(saves.getItem('sgMusic'), 'off')
+assert.equal(saves.getItem('sgSound'), 'off', 'the music switch leaves the saved mute')
+assert(mixer.on && mixer.running && master.value === 1)
+c.currentTime = 4
+assert(mixer.voice('cue', 0.16), 'effects play with the music off')
+assert.equal(new Mixer().music, false, 'the switch survives a reload')
+mixer.setMusic(true)
 mixer.close()
 assert.equal(c.state, 'closed')
 assert.notEqual(mixer.unlock(), c as unknown)
 assert.equal(opened.length, 2)
 Reflect.deleteProperty(globalThis, 'AudioContext')
+
+// One tune in every arrangement. The market has no rhythm section, the
+// street adds bass and percussion, the city a horn pad, and the sea a horn
+// answer: the first phrase at half speed, an octave down.
+const part = (stage: number, name: string, from = 0, to = 64, pass = 0) =>
+  Array.from({ length: to - from }, (_, i) => score(stage, from + i, pass))
+    .flat()
+    .filter((n) => n.part === name)
+const melody = (stage: number, from = 0, to = 64) =>
+  part(stage, 'lead', from, to)
+    .filter((n) => n.level > 0.5)
+    .map((n) => [n.step, n.length, n.midi])
+assert.equal(melody(0).length, 41)
+assert.deepEqual(melody(1), melody(0))
+assert.deepEqual(melody(2), melody(0))
+assert.deepEqual(melody(3), melody(0, 32), 'the pluck keeps the second half at sea')
+for (const name of ['bass', 'thump', 'block', 'shaker', 'horn']) {
+  assert.equal(part(0, name).length, 0, 'the market has no ' + name)
+  assert.equal(part(1, name).length > 0, name !== 'horn', 'the street has ' + name)
+}
+assert.equal(part(0, 'spoon').length, 28)
+assert.equal(part(1, 'spoon').length, 0)
+assert.equal(part(2, 'horn').length, 16)
+assert.deepEqual(
+  part(3, 'horn', 0, 32).map((n) => [n.step, n.length, n.midi]),
+  melody(0, 0, 16).map(([step, length, midi]) => [step * 2, length * 2, midi - 12]),
+)
+assert.equal(part(1, 'lead', 32, 48, 1).length, 0, 'every other pass rests the third phrase')
+assert.equal(part(1, 'lead', 0, 64, 1).length, 31)
+
+const roller = new Game()
+assert.equal(arrangement(roller), 0)
+roller.onDeck = false
+assert.equal(arrangement(roller), 1)
+roller.d = 100
+assert.equal(arrangement(roller), 2)
+roller.sea = true
+assert.equal(arrangement(roller), 3)
+roller.sea = false
+roller.d = 2
+roller.cableRide = {} as Game['cableRide']
+assert.equal(arrangement(roller), undefined, 'the cable car keeps its bells')
+roller.cableRide = undefined
+roller.soundwalk = {} as Game['soundwalk']
+assert.equal(arrangement(roller), undefined, 'Soundwalk is led by its own sound')
+
+// The scheduler on a test clock. Notes are placed at most half a second
+// ahead, a new arrangement waits for the next two-bar phrase, and a pause
+// resumes on the next note, never from the top.
+type Shot = { type: string; hz: number; at: number }
+const shots: Shot[] = []
+class Param {
+  value = 0
+  setValueAtTime(v: number) {
+    this.value = v
+  }
+  setTargetAtTime(v: number) {
+    this.value = v
+  }
+  exponentialRampToValueAtTime() {}
+}
+class Part {
+  type = 'sine'
+  frequency = new Param()
+  gain = new Param()
+  buffer?: unknown
+  connect(out: Part) {
+    return out
+  }
+  start(at: number) {
+    shots.push({ type: this.buffer ? 'noise' : this.type, hz: this.frequency.value, at })
+  }
+  stop() {}
+}
+const made: Part[] = []
+const stage = {
+  currentTime: 0,
+  sampleRate: 8000,
+  createGain() {
+    const g = new Part()
+    made.push(g)
+    return g
+  },
+  createOscillator: () => new Part(),
+  createBiquadFilter: () => new Part(),
+  createBufferSource: () => new Part(),
+  createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+}
+const band = new Music(stage as unknown as BaseAudioContext, new Part() as unknown as AudioNode)
+const fader = made[0].gain
+const beat = 60 / 108 / 2
+const run = (until: number, want: number | undefined, on = true) => {
+  for (; stage.currentTime < until - 1e-9; stage.currentTime += 0.08) band.update(want, on)
+}
+band.update(0, false)
+assert.equal(shots.length, 0)
+assert.equal(fader.value, 0)
+band.update(0, true)
+assert.equal(fader.value, 1)
+assert(shots.length > 0 && shots.every((s) => s.at >= 0.06 && s.at < 0.5 + beat))
+assert.equal(shots[0].type, 'triangle')
+assert(Math.abs(shots[0].hz - 493.88) < 0.01, 'the tune opens on B')
+run(1, 0)
+run(6, 1)
+const boundary = 0.06 + 16 * beat
+const bassline = shots.filter((s) => s.type === 'sawtooth')
+assert(Math.abs(bassline[0].at - boundary) < 1e-9, 'the street joins on the phrase, at ' + bassline[0].at)
+assert(Math.abs(bassline[0].hz - 98) < 0.01)
+assert(shots.every((s) => s.type !== 'noise' || s.at >= boundary - 1e-9))
+const third = shots.filter((s) => s.type === 'triangle' && Math.abs(s.at - boundary) < 1e-9)
+assert(Math.abs(third[0].hz - 493.88) < 0.01, 'the tune carries on into bar three')
+assert.equal(band.stage, 1)
+assert.equal(band.pass, 0)
+const ahead = shots.reduce((most, s) => Math.max(most, s.at), 0)
+assert(ahead < stage.currentTime + 0.5 + beat)
+const paused = { step: band.step, count: shots.length }
+run(20, 1, false)
+assert.equal(fader.value, 0)
+assert.equal(shots.length, paused.count, 'a pause schedules nothing')
+run(21, undefined)
+assert.equal(shots.length, paused.count, 'a sound-led trip schedules nothing')
+band.update(1, true)
+assert.equal(fader.value, 1)
+assert(shots.length > paused.count)
+assert(shots.slice(paused.count).every((s) => s.at >= stage.currentTime))
+assert(band.step > paused.step && band.step <= paused.step + 3, 'play resumes where it stopped')
+// A long frame leaves no note in the past and no burst to catch up, and
+// the notes after it land on the same beat as the notes before it.
+const before = shots.length,
+  downbeat = stage.currentTime + 0.06
+stage.currentTime += 4
+band.update(1, true)
+const late = shots.slice(before)
+assert(late.length > 0 && late.length < 12)
+for (const s of late) {
+  assert(s.at >= stage.currentTime)
+  const off = (((s.at - downbeat) / beat + 0.5) % 1) - 0.5
+  assert(Math.abs(off) < 1e-6 || Math.abs(off - 0.14) < 1e-6, 'off the beat by ' + off)
+}
 console.log(
   'Shared mixer, sound levels, aircraft Doppler timing, braking, MBS reveal, win, mute, resuming playback and missing wave loop passed.',
 )
+console.log('One tune in four arrangements, phrase changes, the music switch, pause and a slow frame passed.')

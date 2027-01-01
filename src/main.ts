@@ -799,7 +799,7 @@ async function launch() {
     clear()
     pad.release()
     controllerMode(false)
-    hud.ambient?.quiet()
+    hud.hush()
     if (!watch && !hud.paused && game.moving) pause()
     if (watch && !watch.paused && !watch.driver.done) watch.toggle()
     if (!changing) save()
@@ -1028,7 +1028,7 @@ async function launch() {
   addEventListener('pageshow', catchUp)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      hud.ambient?.quiet()
+      hud.hush()
       clear()
       pad.release()
       if (!watch && !hud.paused && game.moving) pause()
@@ -1037,7 +1037,7 @@ async function launch() {
   })
   addEventListener('pagehide', (event) => {
     hud.cableTouch?.clear()
-    hud.ambient?.quiet()
+    hud.hush()
     if (!event.persisted) tricks?.leave(game, view)
     if (!changing) save()
   })

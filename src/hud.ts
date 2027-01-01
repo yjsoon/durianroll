@@ -29,6 +29,7 @@ import { malls } from './malls'
 import { stationVisits, downtownItems, landingPlace } from './visits'
 import { AtlasView, type Destination } from './atlas-view'
 import { Ambience } from './ambience'
+import { Music, arrangement } from './music'
 import { mixer, type Bus } from './audio'
 import { drawPaths, radarPickups, RadarBase } from './radar'
 import { directory, stopView, searchStops, arrivalLink, type Arrival } from './bus-stops'
@@ -202,8 +203,9 @@ export class Hud {
   private walksFrom = 'pause'
   private seenOnWalk = 0
   ambient?: Ambience
+  private tune?: Music
   private flickScore = -10
-  private lastBeep: Record<Bus, number> = { bed: 0, fx: 0, cue: 0 }
+  private lastBeep: Record<Bus, number> = { bed: 0, fx: 0, cue: 0, music: 0 }
   private stage?: number
   ticker = new Ticker()
   radar = new RadarBase()
@@ -248,7 +250,7 @@ export class Hud {
       mixer.setOn(!mixer.on, !this.watching)
       this.setSound()
       if (this.sound) this.enable()
-      else this.ambient?.quiet()
+      else this.hush()
       this.beep(700)
     }
     this.setSound()
@@ -505,7 +507,12 @@ export class Hud {
     const c = mixer.unlock()
     try {
       if (c && !this.ambient) this.ambient = new Ambience(c, mixer.bus('bed'))
+      if (c && !this.tune) this.tune = new Music(c, mixer.bus('music')!)
     } catch {}
+  }
+  hush() {
+    this.ambient?.quiet()
+    this.tune?.quiet()
   }
   // A short inharmonic strike and a longer, quieter tail. A miss
   // drops the pitch of the following strike with the streak counter.
@@ -651,7 +658,9 @@ export class Hud {
       })
     }
     this.apronPanel?.(nearby)
-    this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
+    const audible = this.sound && !document.hidden && !this.paused
+    this.ambient?.update(g, audible)
+    this.tune?.update(arrangement(g), audible && mixer.music)
     const nextSize = !this.watching && !g.outing && !g.trial && !g.spotting && !g.sea && !g.won && !g.cableRide
       ? nextStage(g.d)
       : undefined
@@ -1477,7 +1486,7 @@ export class Hud {
     this.panel = which
     this.paused = true
     this.cableTouch?.clear()
-    this.ambient?.quiet()
+    this.hush()
     const actions: ((event: MouseEvent) => void)[] = []
     const action = (s: string, fn: (event: MouseEvent) => void, style = '') =>
       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
@@ -1737,6 +1746,11 @@ export class Hud {
    <p>Double back when the thing you bumped turns gold. You get 250 extra points for coming back in time. Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
    </details>
    <label class="volume">Volume <input id="volume" type="range" min="0" max="100" step="5" value="${Math.round(mixer.volume * 100)}" aria-valuetext="${Math.round(mixer.volume * 100)}%"></label>
+   ${action(mixer.music ? 'Turn music off' : 'Turn music on', () => {
+     mixer.setMusic(!mixer.music)
+     resume()
+     this.notify(mixer.music ? 'Music on' : 'Music off · Effects stay on')
+   })}
    ${
      this.controller.capable
        ? action(this.rumble ? 'Turn vibration off' : 'Enable vibration', () => {
