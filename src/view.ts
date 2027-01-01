@@ -145,8 +145,11 @@ export class View {
   last = 0
   fpsTimer = 0
   fpsFrames = 0
+  private quickest = Infinity
   private simplifyShadows = false
   private slowWindows = 0
+  private shadowless = [new WeakSet<T.Material>(), new WeakSet<T.Material>()] // Single and instanced.
+  private building?: { isReady(): boolean }
   private ratioCap = 1.7
   private pendingRatio = 0
   map!: IslandMap
@@ -550,6 +553,7 @@ export class View {
       { x, z, yaw } = g
     if (this.ridge) return this.drawRidge(dt, t, frameTime)
     this.map.update(t)
+    if (this.renderer instanceof T.WebGLRenderer) this.map.relief?.warm(this.renderer, this.camera, g.visual)
     this.match.update(g, dt, t)
     g.tricks?.art.update(g)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))
@@ -1054,9 +1058,42 @@ export class View {
         for (const m of surface) m.visible = true
       }
     } else this.renderer.render(this.scene, cam)
+    if (d > 58 && shadows && this.renderer instanceof T.WebGLRenderer) this.warmShadowless(this.renderer)
     // Trips and postcards borrow the shell between frames.
     if (this.railGlow) this.railGlow.mesh.visible = false
     this.observeFrame(frameTime, d)
+  }
+  // Shadows stop at 75 m, and every lit material then needs another shader.
+  // Build those beforehand, one at a time: a newly visible object's own shader
+  // has to wait for every build already started.
+  private warmShadowless(renderer: T.WebGLRenderer) {
+    if (this.building && !this.building.isReady()) return
+    const pending: T.Mesh[] = []
+    this.scene.traverseVisible((o) => {
+      if (!(o instanceof T.Mesh)) return
+      const seen = this.shadowless[+(o instanceof T.InstancedMesh)]
+      // Unlit materials keep the shader they have.
+      if ([o.material].flat().some((m) => 'emissive' in m && !seen.has(m))) pending.push(o)
+    })
+    if (!pending.length) return
+    const programs = renderer.info.programs!
+    const built = programs.length
+    const batch = new T.Object3D()
+    batch.traverse = (prepare) => {
+      for (const mesh of pending) {
+        if (programs.length > built) break
+        prepare(mesh)
+        for (const m of [mesh.material].flat()) this.shadowless[+(mesh instanceof T.InstancedMesh)].add(m)
+      }
+    }
+    this.sunlight.castShadow = renderer.shadowMap.enabled = false
+    try {
+      renderer.compile(batch, this.camera, this.scene)
+      // Three's types leave out isReady.
+      this.building = programs[built] as unknown as typeof this.building
+    } finally {
+      this.sunlight.castShadow = renderer.shadowMap.enabled = true
+    }
   }
   private observeFrame(frameTime: number, d: number) {
     // A single long stall shouldn't determine quality, but consecutive slow
@@ -1064,7 +1101,13 @@ export class View {
     if (!(frameTime > 0) || frameTime > 1.5) return
     this.fpsTimer += Math.min(0.28, frameTime)
     this.fpsFrames++
-    if (this.fpsTimer > 2) {
+    this.quickest = Math.min(this.quickest, frameTime)
+    // The street compiles its shaders as it appears. Judge sooner in the aisle,
+    // so a slow device drops the shadows before then instead of compiling twice.
+    // Loading stalls between quick frames still get the full two seconds.
+    const steady = this.quickest > 1 / 24
+    const window = steady && this.map.inAisle && this.slowWindows < 2 ? 1 : 2
+    if (this.fpsTimer > window) {
       const fps = this.fpsFrames / this.fpsTimer
       this.slowWindows = fps < 24 ? this.slowWindows + 1 : 0
       const ratio = this.renderer.getPixelRatio()
@@ -1077,6 +1120,7 @@ export class View {
       // 1536px depth pass. Avoid toggling it on/off as the view changes.
       if (this.slowWindows >= 2 && d < 75) this.simplifyShadows = true
       this.fpsTimer = this.fpsFrames = 0
+      this.quickest = Infinity
     }
   }
 }

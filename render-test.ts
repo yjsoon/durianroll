@@ -11,7 +11,7 @@ import { LiteRenderer } from './src/lite'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
-import { heading } from './src/market'
+import { aisle, heading } from './src/market'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 class DiskWorker {
   onmessage: any
@@ -226,3 +226,40 @@ game.yaw += Math.PI
 frame('ride-again')
 assert(visible(true) && visible(false))
 console.log('Hood, slide support, run-out and return passed')
+
+// Drop the shadows on a slow device while the market aisle hides the street.
+// Otherwise the whole street compiles with them, then again without.
+{
+  let lit = true
+  r.render = () => void (lit = view.sunlight.castShadow)
+  const present = (dt: number, n: number) => {
+    for (let i = 0; i < n; i++) view.draw(0.016, (time += 0.016), dt)
+  }
+  const visit = (u: number) => {
+    // Finish the last window, then a whole one at full speed.
+    while (view.fpsFrames) present(0.016, 1)
+    do present(0.016, 1)
+    while (view.fpsFrames)
+    Object.assign(game, aisle(u, 0), { onDeck: true, roof: 0, d: 2, carriage: undefined })
+    present(0, 1)
+  }
+  visit(5)
+  assert(map.inAisle && lit)
+  const ratio = r.getPixelRatio()
+  for (let i = 0; i < 2; i++) {
+    present(0.016, 1)
+    present(0.28, 3)
+    present(0.016, 80)
+  }
+  assert(lit && r.getPixelRatio() === ratio, 'a few loading stalls change nothing')
+  // In view of the street, two full slow windows are still needed.
+  visit(25)
+  present(0.5, 12)
+  assert(!map.inAisle && lit)
+  visit(5)
+  present(0.5, 5)
+  assert(lit)
+  present(0.5, 4)
+  assert(map.inAisle && !lit, 'simpler before the street appears')
+  r.render = initialR
+}
