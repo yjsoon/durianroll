@@ -1955,6 +1955,14 @@ if (mode === 'countdown') {
   g.elapsed = 239.95
   await step(3, 60)
   assert(g.timedOut && $('menu').open)
+  // The hawker's chit reads this roll and leaves both choices alone.
+  const chit = $('menu').querySelector('.chit')
+  assert(chit.querySelector('q').textContent && !chit.querySelector('button'))
+  assert.equal(chit.querySelector('small').textContent, 'Auntie Gao · Order ' + String(g.count).padStart(4, '0'))
+  assert.deepEqual(
+    [...$('menu').querySelectorAll('.keep-actions .action')].map((b) => b.textContent),
+    ['Continue in Free Play', 'Try another 4 minutes'],
+  )
   const count = g.count
   action('Continue in Free Play')
   assert(!g.result && !g.fast && !$('menu').open)

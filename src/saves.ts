@@ -13,6 +13,7 @@ import { isMrt } from './mrt-data'
 import type { Stroke } from './trail'
 import { signCount } from './signs'
 import { kept, newest, refused } from './swarm/quota-rescue'
+import { readOrder } from './order-slip'
 
 // A locked-down browser can still play in memory. A normal tab retains its
 // free roll across reloads and keeps the trial separate from the free save.
@@ -232,6 +233,7 @@ export function readRoll(slot: string, g: Game) {
       (s.quick === undefined && saves.getItem('sgPace') === 'quick'),
     trail,
     finds,
+    order: readOrder(s.order),
     meal: new Meal(s.trayReturned === true),
     points: Number.isSafeInteger(s.points) ? Math.max(0, s.points) : 0,
     kopiEnd:

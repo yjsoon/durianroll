@@ -362,6 +362,7 @@ async function launch() {
         quick: game.quick,
         rallyClock: game.rallyClock,
         finds: game.finds,
+        order: game.order,
         trail: game.trail.strokes,
         bestChain: game.bestChain,
         points: game.points,
