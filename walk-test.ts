@@ -73,6 +73,17 @@ for (const name of walkNames) {
       assert(mark && Math.hypot(mark.x - x, mark.z - z) < 147, name + ' led outside the walk: ' + mark?.name)
     }
     await map.jump(x, z, true)
+    if (!idle) assert(walk.hasFinds(g), name + ' missing finds at launch')
+    if (!idle && name === 'orchard') {
+      // The snack layer is optional: keep real alternatives on the way to Paragon.
+      const roll = new Game()
+      Object.assign(roll, { x, z, d, yaw, onDeck: false })
+      roll.items = g.items.filter((t) => !t.id.startsWith('crumb/'))
+      const shopping = new Walk(name)
+      assert(shopping.hasFinds(roll))
+      const goal = shopping.target(roll)
+      assert(roll.items.some((t) => t.id === goal?.id && roll.eligible(t)))
+    }
     clearViewpoint(g)
     for (let i = 0; i < 2; i++) {
       await finishTiles()

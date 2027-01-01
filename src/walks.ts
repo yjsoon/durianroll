@@ -222,11 +222,23 @@ export class Walk {
     // The same drinks and trays also turn up on neighbouring streets.
     return this.name !== 'satay' || t.id.startsWith('satay/')
   }
-  private slot(k: number) {
+  private slot(k: number, mask = this.mask) {
     if (k === -4 || isRider(k)) k = firstRider
     const kinds = this.site.kinds
-    for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(this.mask & (1 << i))) return i
+    for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(mask & (1 << i))) return i
     return -1
+  }
+  // Optional map layers can supply the whole walk. Check the starting
+  // street list once, including finds the player still needs to grow for.
+  hasFinds(g: Game) {
+    let loaded = 0
+    for (const t of this.site.souvenirs ? g.items : g.actors) {
+      const i = this.slot(t.k, loaded)
+      if (i < 0 || t.indoor || !this.onRoute(t) || !this.inRange(t.x, t.z)) continue
+      loaded |= 1 << i
+      if (loaded === (1 << this.site.kinds.length) - 1) return true
+    }
+    return false
   }
   // Called only for real contacts, after the global taken-ID check.
   pick(g: Game, t: Item) {

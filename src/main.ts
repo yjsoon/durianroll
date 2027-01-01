@@ -23,7 +23,7 @@ import { direct } from './swarm/landing'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
-import { Hud, setup, el, showLaunchError, watchLaunch } from './hud'
+import { Hud, setup, el, offerRetry, showLaunchError, watchLaunch } from './hud'
 import { View } from './view'
 import { load, IslandMap, startStreets } from './map'
 import { clamp } from './geo'
@@ -298,6 +298,8 @@ async function launch() {
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true, watching)
       game.onDeck = here.hall
+      if (game.walk && !game.walk.hasFinds(game))
+        return offerRetry(game.walk.site.title + ': some finds didn’t load.', true)
       if (game.afterSchool && !game.afterSchool.bind(game)) game.afterSchool = undefined
       const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)
       if (expressId === undefined || !joinRoad(game, expressId, road?.metres))

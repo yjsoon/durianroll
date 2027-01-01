@@ -120,12 +120,11 @@ const btn = (id: string, text: string, k = id) =>
   `<button class="round" id="${id}" aria-label="${text}" title="${text}">${icon(k)}</button>`
 const logo = `<div class="logo" role="img" aria-label="Durian Roll"><span data-text="Durian">Durian</span> <span data-text="Roll">Roll</span><i aria-hidden="true">✦</i><b aria-hidden="true">✦</b></div>`
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
-function launchActions() {
-  const trip = tripFor(new URLSearchParams(location.search))
+export function offerRetry(message: string, canReturn: boolean) {
+  el('loadtext').textContent = message
   el('firstTip').hidden = true
-  el('launchBack').hidden = !trip
+  el('launchBack').hidden = !canReturn
   el('retry').hidden = false
-  return trip
 }
 // Offer an exit without cancelling a slow module, survey or map download.
 // Jewel reuses the same splash when the player leaves for Changi.
@@ -134,18 +133,18 @@ export function watchLaunch() {
   el('launchBack').hidden = el('retry').hidden = true
   return setTimeout(() => {
     if (el('splash')?.hidden !== false) return
-    launchActions()
-    el('loadtext').textContent = 'Still loading… You can wait or try again.'
+    offerRetry('Still loading… You can wait or try again.', !!tripFor(new URLSearchParams(location.search)))
   }, 15000)
 }
 export function showLaunchError(e: unknown) {
   console.error(e)
-  const trip = launchActions()
-  el('loadtext').textContent = String(e).includes('WebGL')
+  const trip = tripFor(new URLSearchParams(location.search))
+  const message = String(e).includes('WebGL')
     ? 'Enable WebGL 2 in your browser to start rolling.'
     : trip
       ? 'Couldn’t open this trip.'
       : 'Couldn’t load Singapore. Check your connection.'
+  offerRetry(message, !!trip)
 }
 // Keep the mobile browser bar in step with the sky, including after N.
 function skyColour(night: boolean) {
