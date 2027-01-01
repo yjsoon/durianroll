@@ -1,6 +1,7 @@
 import { pail, ball, ring, castle } from './beach-finds'
 import { bookOut, messTray, canteen, kitbag } from './tekong'
 import { recessStart, gasing, kuti, zeroPoint } from './recess'
+import { supperStart, ketupat, peanutSauce, satay } from './satay'
 import type { Game } from './game'
 import type { Item } from './items'
 import type { GoalPoint } from './guide'
@@ -165,6 +166,18 @@ export const walks = {
     souvenirs: true,
     icon: gasing,
   },
+  satay: {
+    title: 'Satay Street supper',
+    area: 'Lau Pa Sat',
+    intro: 'Follow the sugarcane juice to the ketupat, peanut sauce and satay. Grow to 1.56 m for the tray.',
+    task: '5 supper finds',
+    cheers: 'Tray returned!',
+    start: supperStart,
+    pitch: 0.2,
+    kinds: [27, ketupat, peanutSauce, satay, 28],
+    souvenirs: true,
+    icon: satay,
+  },
 } satisfies Record<string, Visit>
 
 export type WalkName = keyof typeof walks
@@ -202,6 +215,10 @@ export class Walk {
     const { x, z } = this.site.start
     return g.d < 22 && !g.indoors && Math.hypot(g.x - x, g.z - z) < 147
   }
+  private onRoute(t: Item) {
+    // The same drinks and trays also turn up on neighbouring streets.
+    return this.name !== 'satay' || t.id.startsWith('satay/')
+  }
   private slot(k: number) {
     if (k === -4 || isRider(k)) k = firstRider
     const kinds = this.site.kinds
@@ -210,7 +227,7 @@ export class Walk {
   }
   // Called only for real contacts, after the global taken-ID check.
   pick(g: Game, t: Item) {
-    if (this.done || !this.nearby(g)) return
+    if (this.done || !this.nearby(g) || !this.onRoute(t)) return
     const i = this.slot(t.k)
     if (i < 0) return
     this.mask |= 1 << i
@@ -240,10 +257,16 @@ export class Walk {
     // Aim down the path before considering a U-turn. Keep the same
     // moving individual in view when two walkers cross.
     let best: Item | undefined,
+      extra: Item | undefined,
+      extraScore = Infinity,
       score = Infinity
     for (const t of souvenirs ? g.items : g.actors) {
+      if (!this.onRoute(t)) continue
+      // An extra serving can grow the roll to the next size gate. Only
+      // suggest it when no missing item is within reach yet.
+      const repeat = this.slot(t.k) < 0
       if (
-        this.slot(t.k) < 0 ||
+        (repeat && (this.name !== 'satay' || !this.site.kinds.includes(t.k))) ||
         (!souvenirs && (!t.motion || t.motion.fade < 0.65)) ||
         t.indoor ||
         !g.eligible(t)
@@ -260,11 +283,15 @@ export class Walk {
         (forward < -0.5 ? 32 : 0) +
         (t.id === 'troop/4' || t.id === 'troop/5' ? 21 : 0) -
         (this.tracking === t.id ? 3 : 0)
-      if (rank < score) {
+      if (repeat && rank < extraScore) {
+        extra = t
+        extraScore = rank
+      } else if (!repeat && rank < score) {
         best = t
         score = rank
       }
     }
+    best ??= extra
     this.tracking = best?.id
     if (best)
       return {
@@ -273,8 +300,8 @@ export class Walk {
         id: best.id,
         name: best.k === -4 ? 'Shopper' : best.k === macaque ? 'Macaque' : best.name,
       }
-    // The grass toys stream out before the walk ends. Point back to
-    // the tail until the next toy is close enough to load again.
+    // A detour can unload all the pickups before the walk ends.
     if (this.name === 'dragon') return { x: start.x, z: start.z, name: 'Dragon Playground' }
+    if (this.name === 'satay') return { x: start.x, z: start.z, name: 'Satay Street' }
   }
 }

@@ -1,6 +1,7 @@
 import { shell, spade, pail, ball, ring, castle, umbrella } from './beach-finds'
 import { messTray, canteen, kitbag, bunk, bookOutFerry } from './tekong'
 import { gasing, kuti, zeroPoint } from './recess'
+import { ketupat, peanutSauce, satay, satayCart } from './satay'
 import { sandCrab } from './sand-crab'
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 import { cub, instant, postcard, charm, planter } from './bay-souvenirs'
@@ -504,6 +505,14 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
       return fixed(l, l * 0.84, l * 0.15)
     case zeroPoint:
       return [circle(dx, dz, l * 0.46, l * 0.15)]
+    case ketupat:
+      return fixed(l * 0.92, l * 0.42, l)
+    case peanutSauce:
+      return [circle(dx, dz, l * 0.5, l * 0.4)]
+    case satay:
+      return fixed(l, l * 0.72, l * 0.2)
+    case satayCart:
+      return fixed(l * 0.92, l * 0.44, l)
     case shell:
       return fixed(l, l * 0.77, l * 0.16)
     case spade:

@@ -1,6 +1,7 @@
 import { beachFlat } from './beach-finds'
 import { sandCrab } from './sand-crab'
 import { gasing, kuti, zeroPoint } from './recess'
+import { ketupat, peanutSauce, satay, satayCart } from './satay'
 import { flyerCopy } from './flyer'
 import { lionCopy } from './merlion'
 import { cabinNames, hang } from './ropeway'
@@ -152,6 +153,10 @@ const stories: Record<number, string> = {
   [gasing]: 'Wind a string around the wooden top and let it fly. Whose gasing will spin the longest?',
   [kuti]: 'Flick your plastic fish onto the other player’s fish and you get to keep both.',
   [zeroPoint]: 'Link rubber bands into a long rope. Two friends hold the ends. Jump over it at ankle height, then knee height!',
+  [ketupat]: 'Rice swells inside a woven palm-leaf pouch. Cut it into cubes and dip them in the satay sauce.',
+  [peanutSauce]: 'Look for the little green bowls between the grills at Lau Pa Sat. Save some sauce for the ketupat!',
+  [satay]: 'Grilled over charcoal, served with cucumber. Count the bamboo sticks to see how many you ate.',
+  [satayCart]: 'When Boon Tat Street closes to traffic in the evening, the satay sellers wheel out their charcoal grills.',
   146: 'Pink bougainvillea on the promenade. The bright papery petals are actually leaves called bracts.',
   141: 'Two eyes on the sail and four bows on the tail. Try rolling along the East Coast Park paths.',
   9: 'The neighbourhood cat knows all the shady spots.',
@@ -276,6 +281,8 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         charm,
         kuti,
         zeroPoint,
+        peanutSauce,
+        satay,
         133,
         0,
         1,

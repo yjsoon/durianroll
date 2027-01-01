@@ -2119,12 +2119,17 @@ if (mode === 'walks' || mode === 'catWalk' || mode === 'beachWalk') {
   key('keydown', 'KeyM')
   assert($('menu').open)
   action('Walks')
-  assert.equal($('placeMatches').querySelectorAll('button').length, 11)
+  assert.equal($('placeMatches').querySelectorAll('button').length, 12)
   const input = $('atlasSearch')
   for (const toy of ['gasing', 'Kuti-kuti', 'kuti kuti', 'zero point rope']) {
     input.value = toy
     input.oninput()
     assert.match($('placeMatches').textContent, /Recess at the dragon/, toy)
+  }
+  for (const query of ['Boon Tat Street', 'Lau Pa Sat', 'ketupat', 'peanut sauce']) {
+    input.value = query
+    input.oninput()
+    assert.match($('placeMatches').textContent, /Satay Street supper/, query)
   }
   input.value = beach ? 'ghost crab' : cats ? 'singapore special' : 'monkeys'
   input.oninput()
@@ -2146,9 +2151,10 @@ if (mode === 'walks' || mode === 'catWalk' || mode === 'beachWalk') {
   if (cats || beach) assert.equal($('timer').querySelectorAll('.thumb').length, beach ? 4 : 5)
   $('challenge').click()
   action('Neighbourhood walks')
-  assert.equal(document.querySelectorAll('button.walk-row').length, 11)
+  assert.equal(document.querySelectorAll('button.walk-row').length, 12)
   assert.match($('menu').textContent, /Book out/)
   assert.match($('menu').textContent, /Recess at the dragon/)
+  assert.match($('menu').textContent, /Satay Street supper/)
   action('Back')
   assert.match($('menu').textContent, /Time trials/)
   close()

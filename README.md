@@ -43,7 +43,7 @@ Press **N** or use **Pause → Switch to night** to turn on the street lamps. Lo
 
 Choose **Day trips** from Pause or Time trials. The sixteen outings have their own clocks. Filter by **To try** or **Stamped**. You can collect one stamp per trip and keep exploring or choose **Back to my roll**. The programme remembers your market or street slot. Departures, interiors, course layouts and timing challenges are illustrated or simulated. See the [trip sources](public/trips/SOURCES.txt) for real places and data.
 
-Choose **Neighbourhood walks** from Pause or Time trials for eleven short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all eleven groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
+Choose **Neighbourhood walks** from Pause or Time trials for twelve short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all twelve groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
 | --- | --- |
@@ -81,6 +81,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for eleven short, untim
 | `/?walk=siloso` | Find the pail, beach ball, swim ring and sandcastle on both sides of the lagoon |
 | `/?walk=tekong` | Book out on Pulau Tekong. Collect a mess tray, field bottle and kitbag, then return for the bunks at 8 m and the ferry at 96 m |
 | `/?walk=dragon` | Follow the rainbow hoops at Toa Payoh Dragon Playground. Pick up a gasing and kuti-kuti to reach the 68 cm needed for the zero point rope |
+| `/?walk=satay` | Roll between the charcoal grills on Boon Tat Street beside Lau Pa Sat. Collect sugarcane juice, ketupat, peanut sauce and satay to reach the 1.56 m food tray threshold |
 | `/?postal=162078` | Take the covered passage at 78 Moh Guan Terrace and look back from the courtyard |
 | `/?at=1.2902363,103.8533493&heading=116.88&d=3.55` | Look for the heritage rain tree on Connaught Drive across from the Padang |
 | `/?bus=33&stop=10141` | Meet service 33 for Kent Ridge. Change the stop to 10149 for Bedok |
@@ -300,7 +301,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-parks` | Check every park link, arrival and the first two seconds of rolling against the real tiles |
 | `npm run test-crumbs` | Walk every regional pickup pack, check road clearances, HDB arrivals, radar markers and eight sample rolls |
 | `npm run test-district-roads` | Check mapped roads at town scale and clear gaps under the rolling trail. See [skyline notes](docs/skyline.md) |
-| `npm run test-walks` | Roll all eleven neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
+| `npm run test-walks` | Roll all twelve neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
 | `npm run test-forest` | Check MacRitchie windfalls, macaque movement, butterflies, boardwalks, water and all seven forest tiles. Add `-- --roll` to steer both sizes through all 744 trail sections. |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |

@@ -77,6 +77,7 @@ export const isFind = (it: Item) =>
   isAir(it) ||
   it.k === -3 ||
   it.k >= 45 ||
+  (it.k === 28 && it.id.startsWith('satay/')) ||
   isSite(it) ||
   isMrt(it) ||
   [
