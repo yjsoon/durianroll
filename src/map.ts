@@ -374,17 +374,14 @@ function clear(o: T.Object3D) {
   })
   o.removeFromParent()
 }
-function terrain(r: number[], y: number, color: number) {
-  const m = new T.Mesh(polygon(r), new T.MeshLambertMaterial({ color, side: T.DoubleSide }))
-  m.geometry.userData.ground = true
-  m.position.y = y
-  m.receiveShadow = true
+function streetSurface(grass: T.MeshLambertMaterial) {
+  const material = grass.clone()
   // The triangle under Lau Pa Sat spans 11 km. At street level its vertices
   // project almost onto the horizon, so rounding can put grass above the
   // paving. Intersect the pixel's view ray with the flat island instead.
   const viewport = new T.Vector4()
-  m.material.onBeforeRender = (renderer) => renderer.getCurrentViewport(viewport)
-  m.material.onBeforeCompile = (shader) => {
+  material.onBeforeRender = (renderer) => renderer.getCurrentViewport(viewport)
+  material.onBeforeCompile = (shader) => {
     shader.uniforms.landViewport = { value: viewport }
     shader.fragmentShader =
       'uniform vec4 landViewport; uniform mat4 projectionMatrix, modelMatrix;\n' +
@@ -403,7 +400,7 @@ function terrain(r: number[], y: number, color: number) {
         `,
       )
   }
-  return m
+  return material
 }
 // The worker shares in-flight requests only. Hand these promises directly
 // to the first tile loads, even when the downloads beat scene construction.
@@ -505,6 +502,8 @@ export class IslandMap {
   seaPlane = this.strait.plane
   groundPaint: GroundPaint
   land: T.Mesh[] = []
+  private readonly grass = new T.MeshLambertMaterial({ color: 0xaed673, side: T.DoubleSide })
+  private readonly streetGrass = streetSurface(this.grass)
   private islandSurface(map: T.Texture) {
     const material = new T.MeshBasicMaterial({ map, side: T.DoubleSide, fog: false })
     this.game.trail.paint(material)
@@ -787,8 +786,11 @@ export class IslandMap {
     )
     this.horizon.count = 0
     this.horizon.frustumCulled = false
-    for (let i = 0; i < data.land.length; i++) {
-      const m = terrain(data.land[i], -0.114, 0xaed673)
+    for (const coast of data.land) {
+      const m = new T.Mesh(polygon(coast), this.streetGrass)
+      m.geometry.userData.ground = true
+      m.position.y = -0.114
+      m.receiveShadow = true
       this.land.push(m)
       this.terrain.add(m)
     }
@@ -1270,16 +1272,22 @@ export class IslandMap {
       this.railway.update(x, z, d, g.streetTime, g.taken, this.floor, g.night)
     if (g.sea && this.relief?.overview && !this.land[0].userData.atlas) {
       // The coastline polygons are individually removable in the finale.
+      this.grass.dispose()
+      this.streetGrass.dispose()
       for (const m of this.land) {
         const p = m.geometry.attributes.position,
           uv = m.geometry.attributes.uv
         for (let i = 0; i < p.count; i++)
           uv.setXY(i, (p.getX(i) + 28170) / 57600, 1 - (p.getZ(i) + 20940) / 38400)
         uv.needsUpdate = true
-        ;(m.material as T.Material).dispose()
         m.material = this.islandSurface(this.relief.overview)
         m.userData.atlas = true
       }
+    } else if (this.land.length && !this.land[0].userData.atlas) {
+      // Offshore, half a pixel can span more than the depth of the foam.
+      // Keep native per-sample depth while waiting for the chart to load.
+      const surface = g.sea ? this.grass : this.streetGrass
+      if (this.land[0].material !== surface) for (const m of this.land) m.material = surface
     }
     for (const b of this.specials.values()) b.position.y = this.relief?.at(b.position.x, b.position.z) || 0
     const street = !this.inAisle && near(x, z, start.x, start.z, Math.max(680, d * 9)) && d < 310
