@@ -30,6 +30,18 @@ People’s Park Complex             -1493      100       w44414589, w326926558
 Tanjong Pagar Railway Station     -1965     1331       w393439098
 National Gallery Singapore         -499     -586       w46595597, w170960936
 Dancing Girl                      -2762      149       w172241919, NHB
+Raffles Hotel                      -195    -1102       r3413910
+CHIJMES                            -459    -1125       w97666818
+National Museum of Singapore       -834    -1278       w32342169
+Thian Hock Keng                    -947      439       w172272611
+Asian Civilisations Museum         -513     -268       w46595390
+Armenian Church                    -735     -897       w172368093
+Cathedral of the Good Shepherd     -533    -1223       w155986466
+Nagore Dargah                      -905      392       w172272609
+Masjid Jamae (Chulia)             -1179      198       w508994096
+Capitol Building                   -497     -955       w46594830
+Clifford Pier                      -274      116       r13262097
+Customs House                      -284      273       w395113920
 
 We matched the map snapshot to the sources below. We used building parts
 for the People’s Park residential tower, former Supreme Court rotunda and
@@ -41,6 +53,14 @@ structures. Small items in parks are located within the corresponding
 mapped spaces, where the public marker may identify a nearby road instead.
 We adjusted a few models and their collision outlines to clear nearby trees,
 roads and shelters in the LTA street survey. See /map/streets/CREDITS.txt.
+
+The Civic District and Chinatown buildings from Raffles Hotel to Customs
+House stand on their mapped outlines. We took proportions, heights and
+colours from SingaRide's hand-built landmark models by Rajiv Cheriyan
+(https://github.com/rajivjc/singaride, MIT licence), which its author
+measured from openly licensed photographs on Wikimedia Commons. We did
+not copy its geometry. Our models are simplified reinterpretations, and
+their fronts face the street named in each story.
 
 Singapore National Heritage Board, Roots
 https://www.roots.gov.sg/places/places-landing/places/

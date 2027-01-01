@@ -237,6 +237,38 @@ function fullRoll(quick: boolean) {
   g.outing = true
   assert(!route.alternative(g, main))
 }
+// Don't suggest a tree in a courtyard whose blocks this durian can't enter.
+{
+  const g = new Game(), route = new Directions()
+  Object.assign(g, { onDeck: false, x: 0, z: 0, d: 20 })
+  const main = { name: 'Road', x: 0, z: -60 }
+  type Block = [x: number, z: number, width: number, depth: number, height: number]
+  const yard: Block[] = [[60, -25, 60, 10, 40], [85, 0, 10, 60, 40], [60, 25, 60, 10, 40]]
+  const gate: Block[] = [[35, -14, 10, 10, 40], [35, 14, 10, 10, 40]]
+  g.items = [makeProp('tree', 1, 60, 0, 0, 3), makeProp('tree2', 1, 61, 0, 0, 2)]
+  const offer = (...blocks: Block[]) => {
+    g.configure({ land: [], islands: [] } as any, blocks as any, [])
+    g.elapsed++
+    route.reset()
+    return route.alternative(g, main)?.id
+  }
+  assert.equal(offer(...yard), 'tree', 'a yard open on one side')
+  assert.equal(offer(...yard, [35, 0, 10, 60, 40]), undefined, 'an enclosed yard')
+  assert.equal(offer(...yard, [35, 0, 10, 60, 8]), 'tree', 'a low wing it can roll over')
+  g.x = 58, g.z = -12
+  g.items.push(makeProp('near', 1, 60, 12, 0, 3), makeProp('near2', 1, 61, 12, 0, 2))
+  g.d = 14
+  assert.equal(offer(...yard, [35, 0, 10, 60, 40]), 'near', 'a durian already in the yard')
+  g.items.length = 2
+  // The 18 m gate admits a 14 m durian, until it grows.
+  g.x = g.z = 0
+  assert.equal(offer(...yard, ...gate), 'tree')
+  g.d = 20
+  g.elapsed++
+  assert.equal(route.alternative(g, main), undefined, 'it has outgrown the gate')
+  g.items.push(makeProp('far', 1, -80, 0, 0, 3), makeProp('far2', 1, -81, 0, 0, 2))
+  assert.equal(offer(...yard, ...gate), 'far', 'the next best group')
+}
 // Street contacts stop at 150 m, even before the next list refresh.
 {
   const g = new Game(), route = new Directions()

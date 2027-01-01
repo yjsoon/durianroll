@@ -264,7 +264,9 @@ export function continuation(road: Carriageway, at: number, exit?: Choice) {
   if (at < 0 && road.prev) return { road: road.prev, at: road.prev.length + at }
   return { road, at }
 }
-export function joinRoad(g: Game, id?: number, at?: number) {
+// A durian can roll into a tunnel wider than one may start there. A saved roll
+// returns to the carriageway it was on.
+export function joinRoad(g: Game, id?: number, at?: number, saved = false) {
   const express = g.express
   g.carriage = undefined
   g.cruise = false
@@ -285,7 +287,7 @@ export function joinRoad(g: Game, id?: number, at?: number) {
     id !== undefined,
   )
   if (!found || Math.abs(found.lateral) > found.road.width(found.at) + 0.62) return false
-  if (found.road.span(found.at).grade < 0 && g.d > 4.6) return false
+  if (found.road.span(found.at).grade < 0 && g.d > 4.6 && !saved) return false
   const p = found.road.point(found.at)
   if (Math.hypot(g.x - p.x, g.z - p.z) > found.road.width(found.at) + 1.6) return false
   g.carriage = found
