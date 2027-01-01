@@ -35,6 +35,8 @@ Choose **Pause → Start size rally** to race from one size to the next. Each ta
 
 For the original four-minute race, choose **Pause → Switch to Countdown** before four minutes have elapsed, outside a rally. Time already spent rolling counts. Tap the clock to leave the race or choose **Continue in Free Play** at zero. Escape pauses play. When the four minutes end, Auntie Gao of the Gao Gao Breakfast stall leaves an order chit on the result with one remark about what that roll picked up.
 
+One original tune plays through a roll and grows with the durian. A spoon taps a kopi glass under the plucked melody in the food centre. Bass and percussion join on the street, a horn pad at 100 m, and the horn answers with the opening phrase at half speed once you head out to sea. **Pause → Turn music off** silences the tune and keeps every effect. **Volume** and the sound button still cover both.
+
 Open **Pause → Watch & play** for eight short rides. Take over with a movement key, the left stick, **A** on a controller or **Play now**. Return to your saved roll from Pause. A ride starts muted and accepts a sound change without overwriting your normal sound preference. The two longer guided runs are also here. Use **B** on a controller to leave a replay.
 
 Press **N** or use **Pause → Switch to night** to turn on the street lamps. Look up at the office floors around Raffles Place, then roll past the floodlit pit building at Marina Bay. Your day or night setting stays on this browser. A shared night link works for one visit.
@@ -353,7 +355,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-order-slip` | Auntie Gao’s Countdown chit: lines that follow the roll’s own pickups, the near-miss hint, and the tally in new and older saves |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
-| `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
+| `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context. The tune in its four arrangements, changes on a two-bar phrase, the music switch, pause and a slow frame |
 | `npm run test-travel` | All 486 walking arrivals, food directory, transit jumps, first pickups on Sime Track and map cache eviction |
 | `npm run test-motorways` | Drive 20 through routes, 210 turns and 143 additional crossings, check clearances, block and release a lane and verify bus assignments |
 | `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |

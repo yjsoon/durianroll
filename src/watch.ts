@@ -102,7 +102,7 @@ export class Watch {
   }
   update() {
     const { done, duration } = this.driver
-    if (done || this.paused) this.hud.ambient?.quiet()
+    if (done || this.paused) this.hud.hush()
     const state = done ? 'Replay' : this.paused ? 'Play' : 'Pause'
     el('pause').setAttribute('aria-label', state)
     el('pause').title = state
