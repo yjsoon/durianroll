@@ -29,6 +29,7 @@ import { malls } from './malls'
 import { stationVisits, downtownItems, landingPlace } from './visits'
 import { AtlasView, type Destination } from './atlas-view'
 import { Ambience } from './ambience'
+import { Music, arrangement } from './music'
 import { mixer, type Bus } from './audio'
 import { drawPaths, radarPickups, RadarBase } from './radar'
 import { directory, stopView, searchStops, arrivalLink, type Arrival } from './bus-stops'
@@ -41,6 +42,7 @@ import { Keepsakes } from './swarm/keepsakes/history'
 import { directions, shelf } from './swarm/keepsakes/shelf'
 import { keepGuide } from './swarm/parallel-save'
 import { haul } from './haul'
+import { chit } from './order-chit'
 import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
 import { IslandMap, type ReturnSpot } from './map'
@@ -120,12 +122,11 @@ const btn = (id: string, text: string, k = id) =>
   `<button class="round" id="${id}" aria-label="${text}" title="${text}">${icon(k)}</button>`
 const logo = `<div class="logo" role="img" aria-label="Durian Roll"><span data-text="Durian">Durian</span> <span data-text="Roll">Roll</span><i aria-hidden="true">✦</i><b aria-hidden="true">✦</b></div>`
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
-function launchActions() {
-  const trip = tripFor(new URLSearchParams(location.search))
+export function offerRetry(message: string, canReturn: boolean) {
+  el('loadtext').textContent = message
   el('firstTip').hidden = true
-  el('launchBack').hidden = !trip
+  el('launchBack').hidden = !canReturn
   el('retry').hidden = false
-  return trip
 }
 // Offer an exit without cancelling a slow module, survey or map download.
 // Jewel reuses the same splash when the player leaves for Changi.
@@ -134,18 +135,18 @@ export function watchLaunch() {
   el('launchBack').hidden = el('retry').hidden = true
   return setTimeout(() => {
     if (el('splash')?.hidden !== false) return
-    launchActions()
-    el('loadtext').textContent = 'Still loading… You can wait or try again.'
+    offerRetry('Still loading… You can wait or try again.', !!tripFor(new URLSearchParams(location.search)))
   }, 15000)
 }
 export function showLaunchError(e: unknown) {
   console.error(e)
-  const trip = launchActions()
-  el('loadtext').textContent = String(e).includes('WebGL')
+  const trip = tripFor(new URLSearchParams(location.search))
+  const message = String(e).includes('WebGL')
     ? 'Enable WebGL 2 in your browser to start rolling.'
     : trip
       ? 'Couldn’t open this trip.'
       : 'Couldn’t load Singapore. Check your connection.'
+  offerRetry(message, !!trip)
 }
 // Keep the mobile browser bar in step with the sky, including after N.
 function skyColour(night: boolean) {
@@ -201,8 +202,9 @@ export class Hud {
   private walksFrom = 'pause'
   private seenOnWalk = 0
   ambient?: Ambience
+  private tune?: Music
   private flickScore = -10
-  private lastBeep: Record<Bus, number> = { bed: 0, fx: 0, cue: 0 }
+  private lastBeep: Record<Bus, number> = { bed: 0, fx: 0, cue: 0, music: 0 }
   private stage?: number
   ticker = new Ticker()
   radar = new RadarBase()
@@ -247,7 +249,7 @@ export class Hud {
       mixer.setOn(!mixer.on, !this.watching)
       this.setSound()
       if (this.sound) this.enable()
-      else this.ambient?.quiet()
+      else this.hush()
       this.beep(700)
     }
     this.setSound()
@@ -504,7 +506,12 @@ export class Hud {
     const c = mixer.unlock()
     try {
       if (c && !this.ambient) this.ambient = new Ambience(c, mixer.bus('bed'))
+      if (c && !this.tune) this.tune = new Music(c, mixer.bus('music')!)
     } catch {}
+  }
+  hush() {
+    this.ambient?.quiet()
+    this.tune?.quiet()
   }
   // A short inharmonic strike and a longer, quieter tail. A miss
   // drops the pitch of the following strike with the streak counter.
@@ -650,7 +657,9 @@ export class Hud {
       })
     }
     this.apronPanel?.(nearby)
-    this.ambient?.update(g, this.sound && !document.hidden && !this.paused)
+    const audible = this.sound && !document.hidden && !this.paused
+    this.ambient?.update(g, audible)
+    this.tune?.update(arrangement(g), audible && mixer.music)
     const nextSize = !this.watching && !g.outing && !g.trial && !g.spotting && !g.sea && !g.won && !g.cableRide
       ? nextStage(g.d)
       : undefined
@@ -1476,7 +1485,7 @@ export class Hud {
     this.panel = which
     this.paused = true
     this.cableTouch?.clear()
-    this.ambient?.quiet()
+    this.hush()
     const actions: ((event: MouseEvent) => void)[] = []
     const action = (s: string, fn: (event: MouseEvent) => void, style = '') =>
       '<button class="action ' + style + '" data-a="' + (actions.push(fn) - 1) + '">' + s + '</button>'
@@ -1736,6 +1745,11 @@ export class Hud {
    <p>Double back when the thing you bumped turns gold. You get 250 extra points for coming back in time. Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
    </details>
    <label class="volume">Volume <input id="volume" type="range" min="0" max="100" step="5" value="${Math.round(mixer.volume * 100)}" aria-valuetext="${Math.round(mixer.volume * 100)}%"></label>
+   ${action(mixer.music ? 'Turn music off' : 'Turn music on', () => {
+     mixer.setMusic(!mixer.music)
+     resume()
+     this.notify(mixer.music ? 'Music on' : 'Music off · Effects stay on')
+   })}
    ${
      this.controller.capable
        ? action(this.rumble ? 'Turn vibration off' : 'Enable vibration', () => {
@@ -1998,7 +2012,10 @@ export class Hud {
         ' · ' +
         g.points.toLocaleString() +
         ' pts' +
-        '. Take this durian into Free Play and keep rolling as long as you like.</p>' +
+        '.<span class="roomy"> Take this durian into Free Play and keep rolling as long as you like.</span></p>' +
+        chit(g) +
+        // Both choices stay in reach however long the chit runs.
+        '<div class="keep-actions">' +
         action(
           'Continue in Free Play',
           () => {
@@ -2009,7 +2026,8 @@ export class Hud {
           },
           'primary',
         ) +
-        action('Try another 4 minutes', g.outing ? fresh : () => this.show('retry'))
+        action('Try another 4 minutes', g.outing ? fresh : () => this.show('retry')) +
+        '</div>'
     } else if (which === 'result') {
       title = g.result
 

@@ -146,4 +146,42 @@ for (const card of haul({
   assert.equal((obj.children[0] as T.Mesh).geometry, baseGeometry)
 }
 assert.equal(game.count, 0)
+
+// A winning postcard keeps the island ring and Singapore crown from the last frame.
+const { Finale, souvenir, celebration } = await import('./src/finale')
+const stickers = game.islands.map((item) => {
+  const island = new T.Group()
+  island.add(souvenir({ map }, item))
+  island.userData = { item, seat: new T.Vector3(0, 0, -0.627), original: 0.318, d: game.visual }
+  return island
+})
+const view = {
+  game,
+  shell,
+  expression,
+  stickers,
+  scene: new T.Scene(),
+  camera: new T.PerspectiveCamera(),
+} as unknown as import('./src/view').View
+game.won = true
+game.step(celebration + 0.01, 0, 0, false)
+new Finale(view).pose(game.winTime)
+const portrait = haul(view)[0]
+const fruit = portrait.object()
+assert(fruit.quaternion.equals(shell.quaternion))
+for (const island of stickers) {
+  const copy = fruit.children.find((o) => o.userData.item?.id === island.userData.item.id)!
+  assert.notEqual(copy, island)
+  assert(copy.position.equals(island.position) && copy.quaternion.equals(island.quaternion))
+  assert(copy.scale.equals(island.scale))
+}
+viewer.select(portrait)
+const picture = () => (viewer.canvas as unknown as Canvas).toBuffer('image/png')
+const posed = picture()
+viewer.frame(0)
+viewer.frame(1500)
+assert(posed.equals(picture()), 'the ring turns away before the player makes a postcard')
+viewer.turn(0.42, 0)
+viewer.frame(1600)
+assert(!posed.equals(picture()), 'the player must still be able to turn the pile')
 console.log('Gallery, rotation, framing and map state passed for', entries.length, 'models')

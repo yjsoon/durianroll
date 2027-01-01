@@ -1,14 +1,15 @@
 import { saves } from './saves'
 
 // Every sound on a page goes through one AudioContext, one volume and one
-// mute. Loops play on `bed`, bumps and trip effects on `fx`, and catches,
-// growth and milestones on `cue`. A cue briefly lowers the other two buses
-// so it cuts through, and a limiter keeps a burst of pickups from clipping.
-export type Bus = 'bed' | 'fx' | 'cue'
-const buses: Bus[] = ['bed', 'fx', 'cue']
+// mute. Loops play on `bed`, bumps and trip effects on `fx`, catches,
+// growth and milestones on `cue`, and the tune on `music`. A cue briefly
+// lowers the other buses so it cuts through, and a limiter keeps a burst of
+// pickups from clipping.
+export type Bus = 'bed' | 'fx' | 'cue' | 'music'
+const buses: Bus[] = ['bed', 'fx', 'cue', 'music']
 // Concurrent one-shot phrases per bus. More are dropped, not queued.
-const caps: Record<Bus, number> = { bed: 4, fx: 6, cue: 3 }
-const dips: Record<Bus, number> = { bed: 0.42, fx: 0.6, cue: 1 }
+const caps: Record<Bus, number> = { bed: 4, fx: 6, cue: 3, music: 0 }
+const dips: Record<Bus, number> = { bed: 0.42, fx: 0.6, cue: 1, music: 0.4 }
 
 const level = (v: string | null) => {
   const n = v === null ? 1 : Number(v)
@@ -19,9 +20,11 @@ export class Mixer {
   ctx?: AudioContext
   on = saves.getItem('sgSound') !== 'off'
   volume = level(saves.getItem('sgVolume'))
+  // The tune has its own switch. Off keeps every effect.
+  music = saves.getItem('sgMusic') !== 'off'
   private master?: GainNode
   private out?: Record<Bus, GainNode>
-  private ends: Record<Bus, number[]> = { bed: [], fx: [], cue: [] }
+  private ends: Record<Bus, number[]> = { bed: [], fx: [], cue: [], music: [] }
 
   // Call from a tap, click or key press. Phones only start audio inside a
   // gesture, so a blocked resume retries on the next one. A muted game
@@ -69,6 +72,10 @@ export class Mixer {
     saves.setItem('sgVolume', String(Math.round(this.volume * 100) / 100))
     this.apply()
   }
+  setMusic(on: boolean) {
+    this.music = on
+    saves.setItem('sgMusic', on ? 'on' : 'off')
+  }
   // Pause: stop the audio clock without losing loops or decoded clips.
   suspend() {
     if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {})
@@ -76,7 +83,7 @@ export class Mixer {
   close() {
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close().catch(() => {})
     this.ctx = this.master = this.out = undefined
-    this.ends = { bed: [], fx: [], cue: [] }
+    this.ends = { bed: [], fx: [], cue: [], music: [] }
   }
   private build(c: AudioContext) {
     const master = c.createGain(),
@@ -102,7 +109,7 @@ export class Mixer {
     this.ctx = c
     this.master = master
     this.out = out
-    this.ends = { bed: [], fx: [], cue: [] }
+    this.ends = { bed: [], fx: [], cue: [], music: [] }
     master.gain.value = this.gain()
   }
   private gain() {

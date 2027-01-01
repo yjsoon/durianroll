@@ -208,6 +208,11 @@ export const sets = [
     items: ['Gasing', 'Kuti-kuti', 'Zero point rope'],
     hint: 'Follow the rainbow hoops to the dragon’s head at Toa Payoh Dragon Playground.',
   },
+  {
+    title: 'Satay Street',
+    items: ['Ketupat', 'Peanut sauce', 'Satay sticks'],
+    hint: 'Roll between the grills on Boon Tat Street beside Lau Pa Sat. Start with sugarcane juice.',
+  },
 ]
 const memberships = new Map(sets.flatMap((s, i) => s.items.map((name) => [name, i] as const)))
 export type CollectionSet = (typeof sets)[number]

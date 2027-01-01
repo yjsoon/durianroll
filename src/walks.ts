@@ -1,6 +1,7 @@
 import { pail, ball, ring, castle } from './beach-finds'
 import { bookOut, messTray, canteen, kitbag } from './tekong'
 import { recessStart, gasing, kuti, zeroPoint } from './recess'
+import { supperStart, ketupat, peanutSauce, satay } from './satay'
 import type { Game } from './game'
 import type { Item } from './items'
 import type { GoalPoint } from './guide'
@@ -165,6 +166,18 @@ export const walks = {
     souvenirs: true,
     icon: gasing,
   },
+  satay: {
+    title: 'Satay Street supper',
+    area: 'Lau Pa Sat',
+    intro: 'Follow the sugarcane juice to the ketupat, peanut sauce and satay. Grow to 1.56 m for the tray.',
+    task: '5 supper finds',
+    cheers: 'Tray returned!',
+    start: supperStart,
+    pitch: 0.2,
+    kinds: [27, ketupat, peanutSauce, satay, 28],
+    souvenirs: true,
+    icon: satay,
+  },
 } satisfies Record<string, Visit>
 
 export type WalkName = keyof typeof walks
@@ -173,6 +186,7 @@ export const walkName = (name: string | null) =>
   name && Object.hasOwn(walks, name) ? (name as WalkName) : undefined
 export const walkKey = (name: WalkName) => 'sgWalk_' + name
 export const walkAward = 500
+export const walkRadius = 147
 
 export class Walk {
   readonly site: Visit
@@ -198,19 +212,52 @@ export class Walk {
     if (this.done) return this.site.cheers + ' +' + walkAward
     return (this.pictures ? '' : this.site.title + ' · ') + this.count + '/' + this.site.kinds.length
   }
-  nearby(g: Game) {
-    const { x, z } = this.site.start
-    return g.d < 22 && !g.indoors && Math.hypot(g.x - x, g.z - z) < 147
+  private inRange(x: number, z: number) {
+    const { start } = this.site
+    return Math.hypot(x - start.x, z - start.z) < walkRadius
   }
-  private slot(k: number) {
+  nearby(g: Game) {
+    return g.d < 22 && !g.indoors && this.inRange(g.x, g.z)
+  }
+  private onRoute(t: Item) {
+    // The same drinks and trays also turn up on neighbouring streets.
+    return this.name !== 'satay' || t.id.startsWith('satay/')
+  }
+  private slot(k: number, mask = this.mask) {
     if (k === -4 || isRider(k)) k = firstRider
     const kinds = this.site.kinds
-    for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(this.mask & (1 << i))) return i
+    for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(mask & (1 << i))) return i
     return -1
+  }
+  // Optional map layers can supply the whole walk. Include starting
+  // finds the player still needs to grow for without awarding them.
+  // The street lists reach about 69 m. Walkers stream in as the player
+  // moves, so a short count also looks along the whole route.
+  hasFinds(g: Game, far = false) {
+    let loaded = 0
+    const { start, souvenirs } = this.site
+    const live = souvenirs ? g.items : g.actors
+    const found = far
+      ? live.concat(
+          g.pavements.within(start.x, start.z, walkRadius).filter((t) => souvenirs || t.motion),
+        )
+      : live
+    for (const t of found) {
+      const i = this.slot(t.k, loaded)
+      // A walker returns to an end of its short route.
+      const line = t.motion?.path.line
+      if (i < 0 || t.indoor || !this.onRoute(t)) continue
+      if (far && line) {
+        if (!this.inRange(line[0], line[1]) && !this.inRange(line.at(-2)!, line.at(-1)!)) continue
+      } else if (!this.inRange(t.x, t.z)) continue
+      loaded |= 1 << i
+      if (loaded === (1 << this.site.kinds.length) - 1) return true
+    }
+    return false
   }
   // Called only for real contacts, after the global taken-ID check.
   pick(g: Game, t: Item) {
-    if (this.done || !this.nearby(g)) return
+    if (this.done || !this.nearby(g) || !this.onRoute(t)) return
     const i = this.slot(t.k)
     if (i < 0) return
     this.mask |= 1 << i
@@ -225,25 +272,47 @@ export class Walk {
   target(g: Game): GoalPoint | undefined {
     if (this.done || !this.nearby(g)) return
     const { start, souvenirs } = this.site
-    const along = (g.x - start.x) * this.f - (g.z - start.z) * this.c
-    if (
-      (this.name === 'macritchie' && g.d < 3.76 && along < 10) ||
-      (this.name === 'orchard' && g.d < 6.24 && along < 13)
-    ) {
-      const lead = this.name === 'macritchie' ? 10 : 14
-      return {
-        name: this.name === 'macritchie' ? 'Fallen fruit' : 'Past Paragon',
-        x: start.x + this.f * lead,
-        z: start.z - this.c * lead,
+    // A sideways approach can clear the end of the opening line without
+    // growing enough for the first macaque or shopper. Aim for what's left.
+    const trail = this.name === 'macritchie'
+    const gate = trail ? 3.76 : this.name === 'orchard' ? 6.24 : 0
+    if (g.d < gate) {
+      const name = trail ? 'Fallen fruit' : 'Past Paragon'
+      const lead = trail ? 10 : 14
+      // Stay on course while the last pickup is still growing the roll.
+      const growing = g.d + g.bank >= gate
+      const along = (g.x - start.x) * this.f - (g.z - start.z) * this.c
+      const ahead = growing ? Math.max(lead, along + g.d) : lead
+      const x = start.x + this.f * ahead,
+        z = start.z - this.c * ahead
+      if (growing) {
+        if (this.inRange(x, z)) return { name, x, z }
+      } else {
+        let prop: Item | undefined,
+          nearest = Infinity
+        for (const t of g.items) {
+          const gap = (t.x - x) ** 2 + (t.z - z) ** 2
+          if (gap < nearest && t.k >= 0 && !t.indoor && !t.motion && g.eligible(t) && this.inRange(t.x, t.z)) {
+            prop = t
+            nearest = gap
+          }
+        }
+        if (prop) return { name: nearest < lead * lead ? name : prop.name, x: prop.x, z: prop.z, id: prop.id }
       }
     }
     // Aim down the path before considering a U-turn. Keep the same
     // moving individual in view when two walkers cross.
     let best: Item | undefined,
+      extra: Item | undefined,
+      extraScore = Infinity,
       score = Infinity
     for (const t of souvenirs ? g.items : g.actors) {
+      if (!this.onRoute(t)) continue
+      // Spare finds can grow the roll to the next size gate. Only
+      // suggest them when no missing item is within reach yet.
+      const repeat = this.slot(t.k) < 0
       if (
-        this.slot(t.k) < 0 ||
+        (repeat && (!souvenirs || !this.site.kinds.includes(t.k))) ||
         (!souvenirs && (!t.motion || t.motion.fade < 0.65)) ||
         t.indoor ||
         !g.eligible(t)
@@ -251,7 +320,7 @@ export class Walk {
         continue
       const dx = t.x - g.x,
         dz = t.z - g.z
-      if (Math.abs(dx) > 130 || Math.abs(dz) > 130) continue
+      if (Math.abs(dx) > 130 || Math.abs(dz) > 130 || !this.inRange(t.x, t.z)) continue
       const forward = dx * this.f - dz * this.c
       const side = Math.abs(dx * this.c + dz * this.f)
       const rank =
@@ -260,11 +329,15 @@ export class Walk {
         (forward < -0.5 ? 32 : 0) +
         (t.id === 'troop/4' || t.id === 'troop/5' ? 21 : 0) -
         (this.tracking === t.id ? 3 : 0)
-      if (rank < score) {
+      if (repeat && rank < extraScore) {
+        extra = t
+        extraScore = rank
+      } else if (!repeat && rank < score) {
         best = t
         score = rank
       }
     }
+    best ??= extra
     this.tracking = best?.id
     if (best)
       return {
@@ -273,8 +346,9 @@ export class Walk {
         id: best.id,
         name: best.k === -4 ? 'Shopper' : best.k === macaque ? 'Macaque' : best.name,
       }
-    // The grass toys stream out before the walk ends. Point back to
-    // the tail until the next toy is close enough to load again.
-    if (this.name === 'dragon') return { x: start.x, z: start.z, name: 'Dragon Playground' }
+    // A detour can unload all the pickups before the walk ends.
+    const name =
+      this.name === 'dragon' ? 'Dragon Playground' : this.name === 'satay' ? 'Satay Street' : 'Back to start'
+    return { x: start.x, z: start.z, name }
   }
 }

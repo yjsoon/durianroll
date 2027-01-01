@@ -13,6 +13,7 @@ import { Flick } from './flick'
 import { Shore } from './water'
 import { bookOut, tekongProps } from './tekong'
 import { recessStart, recessProps } from './recess'
+import { supperStart, supperProps } from './satay'
 import { Buoyancy } from './buoyancy'
 import { lotusPools } from './lotus-pools'
 import { Traction } from './traction'
@@ -57,6 +58,7 @@ import { rollUp, touchesCar } from './swarm/mrt-snake/rail'
 import { measureIsland, landingRadius, islandGain, finalSize, type Island } from './islands'
 import { Pavements } from './pavements'
 import { postHeight } from './signs'
+import { kindOf, type Order } from './order-slip'
 import { celebration } from './finale'
 import { clamp, segDist, inPoly, offsetLine, type Pt } from './geo'
 import { makeProp, type Item } from './items'
@@ -218,6 +220,8 @@ export class Game {
   readonly taken = new Inventory()
   private blockRadius = new Float64Array(0)
   book = new Map<string, number>()
+  // Saved with the roll, so a reloaded Countdown result keeps its chit.
+  order: Order = {}
   islands: Island[] = []
   special: Item[] = []
   traffic?: Traffic
@@ -768,6 +772,8 @@ export class Game {
     this.count++
     if (this.flick.running) this.flick.collect(this, t)
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)
+    const kind = kindOf(t, isSite(t))
+    if (kind) this.order[kind] = (this.order[kind] ?? 0) + 1
     if (isSite(t)) {
       this.landmarks++
       this.lastSite = this.elapsed
@@ -1452,6 +1458,7 @@ export function extras(x: number, z: number, diam: number, chunks: Chunk[]) {
   const near = (u: number, v: number, d = range) => Math.abs(x - u) < d && Math.abs(z - v) < d
   if (near(bookOut.x, bookOut.z, range + 100)) tekongProps(p, makeProp)
   if (near(recessStart.x, recessStart.z, range + 13)) recessProps(p, makeProp)
+  if (near(supperStart.x, supperStart.z, range + 40)) supperProps(p, makeProp)
   for (const tree of trees) if (near(tree.x, tree.z, Math.max(range, 168))) p.push(tree)
   for (const chunk of chunks) {
     if (diam < 74)

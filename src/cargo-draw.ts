@@ -33,6 +33,24 @@ function dirty(a: T.BufferAttribute, start: number, count: number) {
   a.addUpdateRange(start * a.itemSize, count * a.itemSize)
   a.needsUpdate = true
 }
+export function sheetMaterial(texture: T.DataTexture | null, unlit: boolean) {
+  const source = unlit ? new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }) : mat.clone()
+  source.onBeforeCompile = (shader) => {
+    shader.uniforms.poses = { value: texture }
+    shader.vertexShader =
+      poseShader +
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          '#include <beginnormal_vertex>\nobjectNormal = mat3(cargoPose()) * objectNormal;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\ntransformed = (cargoPose() * vec4(transformed, 1.)).xyz;',
+        )
+  }
+  return source
+}
 class Sheet {
   mesh: T.Mesh
   parts: Chunk[] = []
@@ -49,21 +67,7 @@ class Sheet {
     texture: T.DataTexture,
     unlit: boolean,
   ) {
-    const source = unlit ? new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }) : mat.clone()
-    source.onBeforeCompile = (shader) => {
-      shader.uniforms.poses = { value: texture }
-      shader.vertexShader =
-        poseShader +
-        shader.vertexShader
-          .replace(
-            '#include <beginnormal_vertex>',
-            '#include <beginnormal_vertex>\nobjectNormal = mat3(cargoPose()) * objectNormal;',
-          )
-          .replace(
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\ntransformed = (cargoPose() * vec4(transformed, 1.)).xyz;',
-          )
-    }
+    const source = sheetMaterial(texture, unlit)
     const geo = new T.BufferGeometry()
     this.xyz = new T.BufferAttribute(new Float32Array(length * 3), 3)
     this.norm = new T.BufferAttribute(new Int8Array(length * 3), 3, true)

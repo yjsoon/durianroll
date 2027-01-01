@@ -1,6 +1,7 @@
 import { beachFlat } from './beach-finds'
 import { sandCrab } from './sand-crab'
 import { gasing, kuti, zeroPoint } from './recess'
+import { ketupat, peanutSauce, satay, satayCart } from './satay'
 import { flyerCopy } from './flyer'
 import { lionCopy } from './merlion'
 import { cabinNames, hang } from './ropeway'
@@ -152,6 +153,10 @@ const stories: Record<number, string> = {
   [gasing]: 'Wind a string around the wooden top and let it fly. Whose gasing will spin the longest?',
   [kuti]: 'Flick your plastic fish onto the other player’s fish and you get to keep both.',
   [zeroPoint]: 'Link rubber bands into a long rope. Two friends hold the ends. Jump over it at ankle height, then knee height!',
+  [ketupat]: 'Rice swells inside a woven palm-leaf pouch. Cut it into cubes and dip them in the satay sauce.',
+  [peanutSauce]: 'Look for the little green bowls between the grills at Lau Pa Sat. Save some sauce for the ketupat!',
+  [satay]: 'Grilled over charcoal, served with cucumber. Count the bamboo sticks to see how many you ate.',
+  [satayCart]: 'When Boon Tat Street closes to traffic in the evening, the satay sellers wheel out their charcoal grills.',
   146: 'Pink bougainvillea on the promenade. The bright papery petals are actually leaves called bracts.',
   141: 'Two eyes on the sail and four bows on the tail. Try rolling along the East Coast Park paths.',
   9: 'The neighbourhood cat knows all the shady spots.',
@@ -276,6 +281,8 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         charm,
         kuti,
         zeroPoint,
+        peanutSauce,
+        satay,
         133,
         0,
         1,
@@ -490,6 +497,7 @@ export class Turntable {
   private started = -1
   private last = 0
   private slow = false
+  private victory = false
   private passengers: T.Object3D[] = []
   constructor() {
     const r = this.renderer
@@ -571,8 +579,10 @@ export class Turntable {
           ? 1.522
           : 1.91
     this.yaw = exhibit.angle ?? 0
-    this.pitch = exhibit.flat ? 1.016 : exhibit.key === 'hero' ? 0.168 : 0.333
-    this.slow = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    // Keep the finale's ring facing the player until they turn it themselves.
+    this.victory = exhibit.key === 'victory'
+    this.pitch = this.victory ? 0.06 : exhibit.flat ? 1.016 : exhibit.key === 'hero' ? 0.168 : 0.333
+    this.slow = !this.victory && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     this.dirty = true
     this.started = -1
     this.draw()
@@ -611,15 +621,22 @@ export class Turntable {
     r.render(this.scene, c)
     const out = document.createElement('canvas')
     out.width = out.height = pixels
-    const image = r.image
+    const { image, depth } = r
+    // A paper rim separates the little green islands from the trees on the card.
+    const rim = this.victory ? Math.round(pixels / 190) : 0
+    const row = rim * pixels
     let left = pixels,
       right = 0,
       top = pixels,
       bot = 0
-    for (let j = 0; j < r.depth.length; j++) {
-      if (!r.depth[j]) {
-        image.data[j * 4 + 3] = 0
-        continue
+    for (let j = 0; j < depth.length; j++) {
+      if (!depth[j]) {
+        if (rim && (depth[j - rim] || depth[j + rim] || depth[j - row] || depth[j + row]))
+          r.buf[j] = 0xffddf9ff
+        else {
+          image.data[j * 4 + 3] = 0
+          continue
+        }
       }
       const x = j % pixels,
         y = Math.floor(j / pixels)

@@ -55,6 +55,7 @@
     "test-junctions": "node --import tsx junction-test.ts",
     "test-streets": "node --import tsx wayfinding-test.ts",
     "test-collection": "node --import tsx collection-test.ts",
+    "test-order-slip": "node --import tsx order-slip-test.ts",
     "test-ui": "node --import tsx ui-test.ts",
     "test-travel": "node --import tsx travel-test.ts",
     "audit-roads": "node --import tsx streets.ts",

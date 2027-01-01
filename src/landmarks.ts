@@ -1009,34 +1009,142 @@ function cathedral(b: Batch) {
   b.box(x, 62.8, z, 2, 0.3, 0.3, gold, yaw)
 }
 
-function lauPaSat(b: Batch) {
-  const yaw = 0.16
-  b.drum(0, 0, 0, 36, 0.37, pearl, 8, 36, yaw)
-  b.drum(0, 0.37, 0, 28, 4.8, dark, 8, 28, yaw)
+// Telok Ayer Market. The octagonal plinth, not the roof overhang or
+// the span used for collection, is the edge of the walkable plaza.
+const marketYaw = 0.16
+const market = landmark('Lau Pa Sat', -614, 485, 73, 36, lauPaSat)
+export const lauPaSatSite = {
+  ...market,
+  height: 21,
+  points: Array.from({ length: 8 }, (_, i): Point => {
+    const a = marketYaw + (i * PI) / 4
+    return [market.x + market.radius * cos(a), market.z + market.radius * sin(a)]
+  }),
+  makeFar() {
+    const b = new Batch()
+    lauPaSat(b, true)
+    return b.build(market.name)
+  },
+}
+
+function lauPaSat(b: Batch, far = false) {
+  const iron = 0x186358,
+    shade = 0x143f42,
+    brass = 0xefac42,
+    roof = 0xae432e
   for (const [r, y, t, h, color] of [
-    [37, 4.9, 23, 4.7, terracotta],
-    [23, 9.6, 23, 1.5, ivory],
-    [24, 11.1, 7.3, 3.9, 0xde6b40],
-    [7.3, 15, 7.3, 1.2, white],
-    [4.1, 16.2, 4.1, 4.9, slate],
-    [5.3, 21.1, 1, 3.2, terracotta],
-    [1, 24.3, 0.1, 3, gold],
+    [market.radius, 0, market.radius, 0.37, pearl],
+    [33, 0.37, 33, 4.73, shade],
+    [37, 5.1, 21, 4.9, roof],
+    [21, 10, 21, 1.2, ivory],
+    [22, 11.2, 7, 3.8, terracotta],
+    [7, 15, 7, 1.2, iron],
+    [7.3, 16.2, 7.3, 0.35, ivory],
+    [0.14, 24.3, 0.08, 3, brass],
   ])
-    b.drum(0, y, 0, r, h, color, 8, t, yaw)
+    b.drum(0, y, 0, r, h, color, 8, t, marketYaw)
+
+  const yaw = marketYaw + PI / 8
+  b.box(0, 16.55, 0, 6.1, 4.8, 6.1, shade, yaw)
+  b.drum(0, 21.35, 0, 5.6, 3, roof, 4, 0.45, yaw + PI / 4)
   for (let i = 0; i < 8; i++) {
-    const a = (i * TAU) / 8 + yaw,
-      c = a + PI / 4
-    for (let j = 0; j < 6; j++) {
-      const x = mix(cos(a), cos(c), j / 6) * 35,
-        z = mix(sin(a), sin(c), j / 6) * 35
-      b.rod([x, 0, z], [x, 4.9, z], 0.26, white, 5)
-      b.drum(x, 4, z, 0.24, 0.92, white, 6, 0.85)
+    // Face out from the centre of each side. The gables run back to the lantern.
+    const p = frame(0, 0, yaw + (i * PI) / 4 - PI / 2)
+    const panel = (x: number, y: number, z: number, w: number, h: number, color: number) => {
+      b.quad(p(x - w, y, z), p(x + w, y, z), p(x + w, y + h, z), p(x - w, y + h, z), color)
     }
-    const [x, , z] = frame(0, 0, (a + c) / 2)(4, 0, 0)
-    b.orb(x, 18.6, z, 1.2, 1.35, 1.2, ivory, 6, 4)
-    b.rod([37 * cos(a), 5, 37 * sin(a)], [23 * cos(a), 9.6, 23 * sin(a)], 0.36, ivory)
-    b.rod([24 * cos(a), 11.1, 24 * sin(a)], [7.3 * cos(a), 15, 7.3 * sin(a)], 0.29, ivory)
+    const peak = p(0, 9.5, 34.3)
+    b.tri(p(-6, 5.1, 34.3), p(6, 5.1, 34.3), peak, ivory)
+    panel(0, 4.65, 34.3, 14.1, 0.45, ivory)
+    for (const s of signs) {
+      b.quad(peak, p(6 * s, 5.1, 34.3), p(6 * s, 10, 19), p(0, 11, 19), 0xd96138)
+      if (far) {
+        panel(9 * s, 0.37, 30.6, 4.5, 3.6, ivory)
+        continue
+      }
+      b.rod(peak, p(s * 6, 5.1, 34.3), 0.25, white)
+      b.rod(p(s * 14.1, 5, 34.3), p(s * 6, 5, 34.3), 0.16, iron)
+      // The iron columns frame striped awnings, warm service windows and tiled counters.
+      for (const u of [7.6, 11.45]) {
+        const x = s * u
+        panel(x, 0.37, 30.6, 1.85, 3.55, ivory)
+        panel(x, 1.25, 30.7, 1.62, 1.76, 0xf79b45)
+        panel(x, 1.44, 30.8, 1.47, 1.29, 0xffdb83)
+        panel(x, 1.22, 30.88, 1.81, 0.18, shade)
+        for (let j = -3; j <= 3; j++) {
+          const a = x + j * 0.52
+          const color = j % 2 ? white : u < 9 ? iron : red
+          b.quad(
+            p(a - 0.26, 3, 32), p(a + 0.26, 3, 32),
+            p(a + 0.26, 3.8, 30.7), p(a - 0.26, 3.8, 30.7), color,
+          )
+          panel(a, 2.75, 32, 0.26, 0.25, color)
+        }
+      }
+    }
+    if (!far) {
+      // Each corner post belongs to just one side.
+      for (const u of [-9.55, -5.7, 5.7, 9.55, 32.55 * Math.tan(PI / 8)]) {
+        const [x, , z] = p(u, 0, 32.55)
+        b.rod([x, 0.37, z], [x, 4.85, z], 0.19, iron)
+        b.drum(x, 0.37, z, 0.33, 0.57, shade, 4, 0.27)
+        b.drum(x, 4, z, 0.2, 1.1, iron, 4, 0.65)
+      }
+      // Cast-iron fanlight above each of the eight market signs.
+      const arch = (j: number, inset = 0) =>
+        p((5.7 - inset) * cos((j * PI) / 12), 4 + (3.6 - inset) * sin((j * PI) / 12), 34.43)
+      for (let j = 0; j < 12; j++) {
+        b.quad(arch(j), arch(j + 1), arch(j + 1, 0.28), arch(j, 0.28), iron)
+        if (j) b.tri(p(0, 4.6, 34.43), arch(j - 0.085), arch(j + 0.085), iron)
+      }
+      panel(0, 3.37, 34.55, 4.27, 1.7, brass)
+      panel(0, 3.47, 34.6, 4.17, 1.5, shade)
+      stencil(b, 'LAU PA SAT', (x, y) => p(x, y + 4.24, 34.68), 7.66, 1.02, white)
+      // A different painted stall board on each approach.
+      const dish = ['KOPI', 'ROTI', 'SATAY', 'LAKSA', 'TEH', 'TOSAI', 'KAYA', 'POPIAH'][i]
+      panel(0, 2.32, 30.65, 2.08, 0.96, 0xb52f24)
+      stencil(b, dish, (x, y) => p(x, y + 2.8, 30.73), dish.length * 0.57, 0.61, ivory)
+      panel(0, 0.37, 32.42, 5.55, 1.01, terracotta)
+      panel(0, 1.25, 32.48, 5.55, 0.13, ivory)
+      b.quad(p(-5.55, 1.38, 32.48), p(5.55, 1.38, 32.48), p(5.55, 1.38, 30.4), p(-5.55, 1.38, 30.4), white)
+      for (const s of signs) {
+        const x = 3.78 * s
+        panel(x, 2.65, 31.6, 0.055, 1.76, brass)
+        b.quad(
+          p(x - 0.61, 2.4, 31.6), p(x + 0.61, 2.4, 31.6),
+          p(x + 0.2, 2.89, 31.6), p(x - 0.2, 2.89, 31.6), red,
+        )
+        panel(x, 2.27, 31.6, 0.51, 0.13, 0xffe58a)
+      }
+      b.rod(p(0, 9.5, 34.3), p(0, 11, 19), 0.16, ivory)
+      b.rod(p(8.4, 11.2, 20.33), p(2.68, 15, 6.47), 0.16, ivory)
+      for (let j = -2; j <= 2; j++) panel(j, 15.1, 6.5, 0.33, 0.9, ivory)
+    }
+    if (i % 2) continue
+    // A clock face on each side of the square tower.
+    const dial = (a: number, radius: number, z: number) => p(radius * sin(a), 18.98 + radius * cos(a), z)
+    const ticks = far ? 8 : 24
+    for (let j = 0; j < ticks; j++) {
+      const a = (j * TAU) / ticks,
+        c = ((j + 1) * TAU) / ticks
+      b.tri(p(0, 18.98, 3.12), dial(a, 1.84, 3.12), dial(c, 1.84, 3.12), white)
+      if (far) continue
+      b.quad(dial(a, 1.83, 3.1), dial(c, 1.83, 3.1), dial(c, 2.09, 3.1), dial(a, 2.09, 3.1), brass)
+      if (j % 2 === 0)
+        b.quad(
+          dial(a - 0.05, 1.43, 3.2), dial(a + 0.05, 1.43, 3.2),
+          dial(a + 0.05, 1.71, 3.2), dial(a - 0.05, 1.71, 3.2), shade,
+        )
+    }
+    if (!far) {
+      b.rod(p(0, 18.98, 3.26), dial(-0.96, 0.98, 3.26), 0.16, shade)
+      b.rod(p(0, 18.98, 3.26), dial(PI / 3, 1.38, 3.26), 0.12, shade)
+      for (const s of signs) panel(s * 2.79, 16.55, 3.09, 0.15, 4.8, ivory)
+    }
   }
+  b.rod([-1.57, 26.28, 0], [1.58, 26.28, 0], 0.1, brass)
+  b.tri([1.3, 26.87, 0], [2.4, 26.28, 0], [1.3, 25.69, 0], brass)
+  b.quad([-2, 26.98, 0], [-1, 26.6, 0], [-1, 25.96, 0], [-2, 25.58, 0], brass)
 }
 function cloudPagoda(b: Batch) {
   b.drum(0, 0, 0, 15, 4.3, ivory, 6, 13)
@@ -1158,7 +1266,7 @@ export const landmarks: Landmark[] = [
   landmark('Sultan Mosque', 332, -1904, 62, 19, sultan),
   landmark('Buddha Tooth Relic Temple', -1309, 387, 68, 22, temple),
   landmark('St Andrew’s Cathedral', -415, -808, 66, 16, cathedral),
-  landmark('Lau Pa Sat', -614, 485, 73, 33, lauPaSat),
+  lauPaSatSite,
   landmark('Cloud Pagoda', -13918, -5988, 43, 10, cloudPagoda),
 ]
 

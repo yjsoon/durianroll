@@ -2,7 +2,7 @@ import { isTrip, leaveTrip, stampTrip, tripFor, withReturnSlot } from './day-tri
 import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
-import { Walk, walkName } from './walks'
+import { Walk, walkName, walkRadius } from './walks'
 import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
@@ -23,7 +23,7 @@ import { direct } from './swarm/landing'
 import { PortRun, portStart } from './port-run'
 import { planeHunt } from './changi'
 import { Game, trials, rollLimit, type Overview, type Sky } from './game'
-import { Hud, setup, el, showLaunchError, watchLaunch } from './hud'
+import { Hud, setup, el, offerRetry, showLaunchError, watchLaunch } from './hud'
 import { View } from './view'
 import { load, IslandMap, startStreets } from './map'
 import { clamp } from './geo'
@@ -223,6 +223,7 @@ async function launch() {
     document.fonts.ready,
   ])
   const view = interior ?? new View(game)
+  if (/[?&]perf\b/.test(location.search)) void import('./perf-panel').then((m) => m.perfPanel(view.renderer))
   view.ferryTour = tour === 'ferry'
   const [data, { sky }, network] = await dataLoading
   el('loadtext').textContent = 'Loading buildings and streets…'
@@ -298,6 +299,13 @@ async function launch() {
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true, watching)
       game.onDeck = here.hall
+      if (game.walk && !game.walk.hasFinds(game)) {
+        await map.settleStreets(walkRadius)
+        // Shoppers and animals stream in as the player moves. Count what the
+        // loaded surveys hold along the whole route before refusing a walk.
+        if (!game.walk.hasFinds(game, true))
+          return offerRetry(game.walk.site.title + ': some finds didn’t load.', true)
+      }
       if (game.afterSchool && !game.afterSchool.bind(game)) game.afterSchool = undefined
       const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)
       if (expressId === undefined || !joinRoad(game, expressId, road?.metres))
@@ -362,6 +370,7 @@ async function launch() {
         quick: game.quick,
         rallyClock: game.rallyClock,
         finds: game.finds,
+        order: game.order,
         trail: game.trail.strokes,
         bestChain: game.bestChain,
         points: game.points,
@@ -798,7 +807,7 @@ async function launch() {
     clear()
     pad.release()
     controllerMode(false)
-    hud.ambient?.quiet()
+    hud.hush()
     if (!watch && !hud.paused && game.moving) pause()
     if (watch && !watch.paused && !watch.driver.done) watch.toggle()
     if (!changing) save()
@@ -1027,7 +1036,7 @@ async function launch() {
   addEventListener('pageshow', catchUp)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      hud.ambient?.quiet()
+      hud.hush()
       clear()
       pad.release()
       if (!watch && !hud.paused && game.moving) pause()
@@ -1036,7 +1045,7 @@ async function launch() {
   })
   addEventListener('pagehide', (event) => {
     hud.cableTouch?.clear()
-    hud.ambient?.quiet()
+    hud.hush()
     if (!event.persisted) tricks?.leave(game, view)
     if (!changing) save()
   })

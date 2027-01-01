@@ -125,7 +125,8 @@ class Transport {
     void this.thread.terminate()
   }
 }
-Object.assign(globalThis, { Worker: Transport, document: { getElementById: () => null } })
+const splash = { loadtext: { textContent: 'Walk unavailable' }, retry: { hidden: false } }
+Object.assign(globalThis, { Worker: Transport, document: { getElementById: (id: keyof typeof splash) => splash[id] } })
 try {
   const one = load<Overview>('overview')
   const two = load<Overview>('overview')
@@ -140,6 +141,7 @@ try {
   assert.equal(bad.status, 'rejected')
   assert.equal(counts.get('brief'), 2)
   assert.equal(counts.get('corrupt'), 3)
+  assert.equal(splash.loadtext.textContent, 'Walk unavailable', 'background retry overwrote recovery choices')
   const [sky, life, relief, shops, forest, corners, junctions, flats] = await Promise.all([
     load<{ sky: Sky[] }>('sky'),
     load<Network>('life'),

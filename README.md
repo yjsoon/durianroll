@@ -33,7 +33,9 @@ New players start in **Free Play**. Tap the clock or press **F** to switch betwe
 
 Choose **Pause → Start size rally** to race from one size to the next. Each target has its own time budget, shorter in Turbo. Switching pace keeps the same fraction of time left. A miss costs only that check mark. Reach the size to begin the next leg with a fresh timer. You can end the rally in Pause and keep exploring.
 
-For the original four-minute race, choose **Pause → Switch to Countdown** before four minutes have elapsed, outside a rally. Time already spent rolling counts. Tap the clock to leave the race or choose **Continue in Free Play** at zero. Escape pauses play.
+For the original four-minute race, choose **Pause → Switch to Countdown** before four minutes have elapsed, outside a rally. Time already spent rolling counts. Tap the clock to leave the race or choose **Continue in Free Play** at zero. Escape pauses play. When the four minutes end, Auntie Gao of the Gao Gao Breakfast stall leaves an order chit on the result with one remark about what that roll picked up.
+
+One original tune plays through a roll and grows with the durian. A spoon taps a kopi glass under the plucked melody in the food centre. Bass and percussion join on the street, a horn pad at 100 m, and the horn answers with the opening phrase at half speed once you head out to sea. **Pause → Turn music off** silences the tune and keeps every effect. **Volume** and the sound button still cover both.
 
 Open **Pause → Watch & play** for eight short rides. Take over with a movement key, the left stick, **A** on a controller or **Play now**. Return to your saved roll from Pause. A ride starts muted and accepts a sound change without overwriting your normal sound preference. The two longer guided runs are also here. Use **B** on a controller to leave a replay.
 
@@ -43,7 +45,7 @@ Press **N** or use **Pause → Switch to night** to turn on the street lamps. Lo
 
 Choose **Day trips** from Pause or Time trials. The sixteen outings have their own clocks. Filter by **To try** or **Stamped**. You can collect one stamp per trip and keep exploring or choose **Back to my roll**. The programme remembers your market or street slot. Departures, interiors, course layouts and timing challenges are illustrated or simulated. See the [trip sources](public/trips/SOURCES.txt) for real places and data.
 
-Choose **Neighbourhood walks** from Pause or Time trials for eleven short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all eleven groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
+Choose **Neighbourhood walks** from Pause or Time trials for twelve short, untimed visits. The pictures light up as you collect the things pictured. A completed walk awards 500 points and leaves a tick in the menu. You can keep rolling or choose **Back to my roll** to return to your saved game. You can find all twelve groups in an ordinary game too. In the Singapore map, choose **Walks** or search for a name like “monkeys”. Use **Jump** to bring your current durian, **Start walk** to take the challenge or **Route link** to copy a fresh start.
 
 | Route | What to expect |
 | --- | --- |
@@ -81,6 +83,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for eleven short, untim
 | `/?walk=siloso` | Find the pail, beach ball, swim ring and sandcastle on both sides of the lagoon |
 | `/?walk=tekong` | Book out on Pulau Tekong. Collect a mess tray, field bottle and kitbag, then return for the bunks at 8 m and the ferry at 96 m |
 | `/?walk=dragon` | Follow the rainbow hoops at Toa Payoh Dragon Playground. Pick up a gasing and kuti-kuti to reach the 68 cm needed for the zero point rope |
+| `/?walk=satay` | Roll between the charcoal grills on Boon Tat Street beside Lau Pa Sat. Collect sugarcane juice, ketupat, peanut sauce and satay to reach the 1.56 m food tray threshold |
 | `/?postal=162078` | Take the covered passage at 78 Moh Guan Terrace and look back from the courtyard |
 | `/?at=1.2902363,103.8533493&heading=116.88&d=3.55` | Look for the heritage rain tree on Connaught Drive across from the Padang |
 | `/?bus=33&stop=10141` | Meet service 33 for Kent Ridge. Change the stop to 10149 for Bedok |
@@ -300,7 +303,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-parks` | Check every park link, arrival and the first two seconds of rolling against the real tiles |
 | `npm run test-crumbs` | Walk every regional pickup pack, check road clearances, HDB arrivals, radar markers and eight sample rolls |
 | `npm run test-district-roads` | Check mapped roads at town scale and clear gaps under the rolling trail. See [skyline notes](docs/skyline.md) |
-| `npm run test-walks` | Roll all eleven neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
+| `npm run test-walks` | Roll all twelve neighbourhood walks with four timings each. Verify real pickups, marker direction, unique coats and the bonus |
 | `npm run test-forest` | Check MacRitchie windfalls, macaque movement, butterflies, boardwalks, water and all seven forest tiles. Add `-- --roll` to steer both sizes through all 744 trail sections. |
 | `npm run test-habitats` | Check every walking path and its population, dog and walker pairs, colour continuity, bird flight, tile unload and reload |
 | `npm run test-riders` | Try each pedestrian just below and at the size threshold, including bus boarding, alighting and a return to the same platform |
@@ -332,6 +335,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-skyville`, `npm run test-tekka`, `npm run test-supertrees` | Door contacts across floors, deliveries and shutter timing, paths above and below the deck |
 | `npm run test-container-port`, `npm run test-seletar`, `npm run test-junction-rally` | Crane and tug circuits, flypasts and repeat passes, signed expressway ramps and recovery choices |
 | `npm run test-kopi-lab`, `npm run test-soundwalk`, `npm run test-trick-lines` | Iced and hot orders, sealed cups and resuming, audio and visual routes, kerb jumps and landings |
+| `/?perf` in the browser | Show frame rate, slow frames, draw calls and shader counts on the device you are holding. Tap the panel to copy the readings for a bug report |
 | `npm run profile-roll -- /tmp/durian-roll-pacing full 20` | Capture a guided full roll with per-frame CPU work, deterministic checkpoints, twelve Lite images and counts of work left on first exposure |
 | `npm run test-orchard` | Ride and miss trains in both directions, transfer, take lifts and check doorway, escalator and camera clearance |
 | `npm run test-jewel` | Steer from baggage claim to the waterfall and back out, with normal and oversized cargo, at 12, 30 and 60 Hz |
@@ -349,9 +353,10 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run badges` | Render transparent thumbnails from every gallery mesh including the harbour. Run this after changing a model or adding a collectible, then run `npm run test-collection` to check that the icon and name still match |
 | `npm run test-turns` | Sweep all 3,350 street bus paths for abrupt changes, test body scale, new arrivals at a stationary camera and the service 400 turn |
 | `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of eight junction and bus stop viewpoints |
+| `npm run test-order-slip` | Auntie Gao’s Countdown chit: lines that follow the roll’s own pickups, the near-miss hint, and the tally in new and older saves |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
-| `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |
+| `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context. The tune in its four arrangements, changes on a two-bar phrase, the music switch, pause and a slow frame |
 | `npm run test-travel` | All 486 walking arrivals, food directory, transit jumps, first pickups on Sime Track and map cache eviction |
 | `npm run test-motorways` | Drive 20 through routes, 210 turns and 143 additional crossings, check clearances, block and release a lane and verify bus assignments |
 | `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |
