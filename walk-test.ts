@@ -12,7 +12,7 @@ import { marinaRail, railStyle } from './src/promenade'
 import { clearViewpoint } from './src/location'
 import { isRider } from './src/neighbours'
 import { walkName, walkNames, Walk, walkAward } from './src/walks'
-import { objective } from './src/guide'
+import { objective, place } from './src/guide'
 import { badge } from './src/finds'
 import { specs } from './src/props'
 import type { Item } from './src/items'
@@ -55,11 +55,36 @@ for (const name of walkNames) {
     g.d = d
     g.yaw = yaw
     g.streetTime = idle
+    if (name === 'dragon' && !idle) {
+      // A detour can put every toy outside the current street list.
+      await map.jump(x + 60, z, true)
+      await finishTiles()
+      map.update(tick++)
+      assert.equal(walk.target(g)?.name, 'Dragon Playground')
+    }
     await map.jump(x, z, true)
     clearViewpoint(g)
     for (let i = 0; i < 2; i++) {
       await finishTiles()
       map.update(tick++)
+    }
+    if (name === 'dragon' && !idle) {
+      assert.equal(place(g), 'Dragon Playground')
+      assert.equal(walk.target(g)?.name, 'Gasing')
+      // A roll that misses the spares can still grow into the rope.
+      const [top, fish, rope] = walk.site.kinds.map((k) => g.items.find((t) => t.k === k)!)
+      for (const order of [[top, fish], [fish, top]]) {
+        const roll = new Game()
+        roll.d = d
+        for (const t of [...order, rope]) {
+          assert.equal(roll.eligible(rope), t === rope)
+          roll.x = t.x
+          roll.z = t.z
+          roll.contact(t)
+          assert(roll.taken.has(t.id), t.name)
+        }
+        assert.equal(roll.sets.awardAt(roll.elapsed)?.title, 'Playground treasures')
+      }
     }
     if (name === 'otters' && !idle) {
       // Sample the real tile along the opening straight. The new cargo

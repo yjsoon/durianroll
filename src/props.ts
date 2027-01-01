@@ -1,5 +1,6 @@
 import { Body, type P } from './coachwork'
 import { messTray, bookOutFerry, tekongItems, tekongModel } from './tekong'
+import { gasing, zeroPoint, recessItems, recessModel } from './recess'
 import { limeModel, limeSpec } from './swarm/wok-hei/food'
 import { farPlate, kayaSet } from './swarm/kaya-set'
 import { beachItem, beachItems, beachModel } from './beach-finds'
@@ -106,6 +107,7 @@ export const specs = [
   sandCrabSpec,
   limeSpec,
   ...tekongItems,
+  ...recessItems,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -115,6 +117,11 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (k >= gasing && k <= zeroPoint) {
+    const shape = recessModel(k, false)
+    cache.set(k, shape)
+    return shape
+  }
   if (k >= messTray && k <= bookOutFerry) {
     const shape = tekongModel(k)
     cache.set(k, shape)
@@ -372,6 +379,10 @@ const beaker = new T.CylinderGeometry(0.5, 0.5, 1, 7, 1, true)
 const top = new T.CylinderGeometry(0.5, 0.5, 1, 8)
 const coarse = new Map<number, T.BufferGeometry>()
 export function smallModel(k: number) {
+  if (k >= gasing && k <= zeroPoint) {
+    if (!coarse.has(k)) coarse.set(k, recessModel(k, true))
+    return coarse.get(k)!
+  }
   if (beachItem(k) || k === sandCrab) {
     if (!coarse.has(k))
       coarse.set(k, k === sandCrab ? crabModel(undefined, false, true) : beachModel(k, true))

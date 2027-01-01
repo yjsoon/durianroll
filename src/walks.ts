@@ -1,5 +1,6 @@
 import { pail, ball, ring, castle } from './beach-finds'
 import { bookOut, messTray, canteen, kitbag } from './tekong'
+import { recessStart, gasing, kuti, zeroPoint } from './recess'
 import type { Game } from './game'
 import type { Item } from './items'
 import type { GoalPoint } from './guide'
@@ -35,6 +36,7 @@ type Visit = {
   start: ReturnType<typeof street>
   pitch: number
   kinds: number[]
+  souvenirs?: boolean
   icon: number
 }
 export const walks = {
@@ -124,6 +126,7 @@ export const walks = {
     start: street(-174.1, -174, 0.6, 0.24),
     pitch: 0.092,
     kinds: [instant, postcard, charm],
+    souvenirs: true,
     icon: instant,
   },
   siloso: {
@@ -135,6 +138,7 @@ export const walks = {
     start: street(-5100, 3183, 2.76, Math.PI),
     pitch: 0.16,
     kinds: [pail, ball, ring, castle],
+    souvenirs: true,
     icon: ball,
   },
   tekong: {
@@ -146,7 +150,20 @@ export const walks = {
     start: bookOut,
     pitch: 0.16,
     kinds: [messTray, canteen, kitbag],
+    souvenirs: true,
     icon: kitbag,
+  },
+  dragon: {
+    title: 'Recess at the dragon',
+    area: 'Toa Payoh',
+    intro: 'Follow the rainbow hoops to the dragon’s head. Find a gasing, kuti-kuti and a zero point rope.',
+    task: '3 toys',
+    cheers: 'Spin, flip, skip!',
+    start: recessStart,
+    pitch: 0.2,
+    kinds: [gasing, kuti, zeroPoint],
+    souvenirs: true,
+    icon: gasing,
   },
 } satisfies Record<string, Visit>
 
@@ -207,7 +224,7 @@ export class Walk {
   }
   target(g: Game): GoalPoint | undefined {
     if (this.done || !this.nearby(g)) return
-    const { start } = this.site
+    const { start, souvenirs } = this.site
     const along = (g.x - start.x) * this.f - (g.z - start.z) * this.c
     if (
       (this.name === 'macritchie' && g.d < 3.76 && along < 10) ||
@@ -224,7 +241,6 @@ export class Walk {
     // moving individual in view when two walkers cross.
     let best: Item | undefined,
       score = Infinity
-    const souvenirs = this.name === 'merlion' || this.name === 'siloso' || this.name === 'tekong'
     for (const t of souvenirs ? g.items : g.actors) {
       if (
         this.slot(t.k) < 0 ||
@@ -257,5 +273,8 @@ export class Walk {
         id: best.id,
         name: best.k === -4 ? 'Shopper' : best.k === macaque ? 'Macaque' : best.name,
       }
+    // The grass toys stream out before the walk ends. Point back to
+    // the tail until the next toy is close enough to load again.
+    if (this.name === 'dragon') return { x: start.x, z: start.z, name: 'Dragon Playground' }
   }
 }

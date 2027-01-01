@@ -1,5 +1,6 @@
 import { beachFlat } from './beach-finds'
 import { sandCrab } from './sand-crab'
+import { gasing, kuti, zeroPoint } from './recess'
 import { flyerCopy } from './flyer'
 import { lionCopy } from './merlion'
 import { cabinNames, hang } from './ropeway'
@@ -148,6 +149,9 @@ const stories: Record<number, string> = {
   152: 'A little fort by the water. Collect it before the tide gets there first!',
   153: 'A patch of shade for two, with a striped towel and a pair of slippers beside the pole.',
   154: 'Look for tiny burrows above the tide line. Watch the claws and feet as this ghost crab sidesteps up the sand.',
+  [gasing]: 'Wind a string around the wooden top and let it fly. Whose gasing will spin the longest?',
+  [kuti]: 'Flick your plastic fish onto the other player’s fish and you get to keep both.',
+  [zeroPoint]: 'Link rubber bands into a long rope. Two friends hold the ends. Jump over it at ankle height, then knee height!',
   146: 'Pink bougainvillea on the promenade. The bright papery petals are actually leaves called bracts.',
   141: 'Two eyes on the sail and four bows on the tail. Try rolling along the East Coast Park paths.',
   9: 'The neighbourhood cat knows all the shady spots.',
@@ -270,6 +274,8 @@ export function collection(g: Game, map: IslandMap, history: Record<string, bool
         ...beachFlat,
         postcard,
         charm,
+        kuti,
+        zeroPoint,
         133,
         0,
         1,
