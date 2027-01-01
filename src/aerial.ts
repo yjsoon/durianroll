@@ -105,12 +105,40 @@ function instance(
   mesh.count++
 }
 
+const groupSize = 64
+// Precompiling only needs the shader. Leave the atlas and draw order alone
+// until the skyline actually switches to grouped buildings.
+export function surveyMaterial(source: T.InstancedMesh, texture: T.Texture | null) {
+  const vertices = source.geometry.attributes.position.count
+  const material = (source.material as T.Material).clone()
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.survey = { value: texture }
+    shader.vertexShader = `uniform highp sampler2D survey;\n` + shader.vertexShader.replace(
+      'void main() {', `void main() {
+      int slot = gl_InstanceID * ${groupSize} + gl_VertexID / ${vertices};
+      ivec2 uvSlot = ivec2((slot % 256) * 3, slot / 256);
+      vec4 axes = texelFetch(survey, uvSlot, 0);
+      vec4 origin = texelFetch(survey, uvSlot + ivec2(1,0), 0);
+      vec4 tint = texelFetch(survey, uvSlot + ivec2(2,0), 0);
+      if (origin.w == 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
+      mat4 instanceMatrix = mat4(vec4(axes.x,0.,axes.y,0.), vec4(0.,tint.w,0.,0.),
+                                 vec4(axes.z,0.,axes.w,0.), origin);
+      vec3 instanceColor = tint.rgb;
+      #define USE_INSTANCING
+      #ifdef USE_COLOR
+        #define USE_INSTANCING_COLOR
+      #endif
+    `)
+  }
+  return material
+}
+
 // A strait view can submit 75,000 instances of just 2–10 triangles each.
 // Draw 64 neighbours per WebGL instance. Keep the original slot order,
 // geometry and lighting, including the transparent shadows. Lite and the
 // pickup ledger still use the individual matrices.
 function groupInstances(source: T.InstancedMesh, root: T.Group) {
-  const size = 64, geo = new T.InstancedBufferGeometry()
+  const size = groupSize, geo = new T.InstancedBufferGeometry()
   const vertices = source.geometry.attributes.position.count
   for (const [name, attr] of Object.entries(source.geometry.attributes)) {
     const data = new Float32Array(size * attr.array.length)
@@ -127,26 +155,7 @@ function groupInstances(source: T.InstancedMesh, root: T.Group) {
   const height = Math.ceil(limit(source) / 256)
   const data = new Float32Array(256 * height * 12)
   const atlas = new TexturePatch(data, 768, height, T.RGBAFormat, T.FloatType)
-  const material = (source.material as T.Material).clone()
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.survey = { value: atlas.texture }
-    shader.vertexShader = `uniform highp sampler2D survey;\n` + shader.vertexShader.replace(
-      'void main() {', `void main() {
-      int slot = gl_InstanceID * ${size} + gl_VertexID / ${vertices};
-      ivec2 uvSlot = ivec2((slot % 256) * 3, slot / 256);
-      vec4 axes = texelFetch(survey, uvSlot, 0);
-      vec4 origin = texelFetch(survey, uvSlot + ivec2(1,0), 0);
-      vec4 tint = texelFetch(survey, uvSlot + ivec2(2,0), 0);
-      if (origin.w == 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
-      mat4 instanceMatrix = mat4(vec4(axes.x,0.,axes.y,0.), vec4(0.,tint.w,0.,0.),
-                                 vec4(axes.z,0.,axes.w,0.), origin);
-      vec3 instanceColor = tint.rgb;
-      #define USE_INSTANCING
-      #ifdef USE_COLOR
-        #define USE_INSTANCING_COLOR
-      #endif
-    `)
-  }
+  const material = surveyMaterial(source, atlas.texture)
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   mesh.onBeforeRender = (renderer) => atlas.send(renderer)

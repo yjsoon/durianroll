@@ -39,7 +39,7 @@ import { Strait } from './strait'
 import { Beaches, nearBeach, type BeachData } from './beaches'
 import { HarbourView } from './harbour-view'
 import { Harbour, type HarbourData } from './harbour'
-import { AerialCity } from './aerial'
+import { AerialCity, surveyMaterial } from './aerial'
 import { LightLoad } from './swarm/light-load'
 import { scaleBridge } from './swarm/scale-bridge'
 import { home, type Landing } from './swarm/landing'
@@ -481,6 +481,27 @@ export class IslandMap {
   seaPlane = this.strait.plane
   groundPaint: GroundPaint
   land: T.Mesh[] = []
+  private islandSurface(map: T.Texture) {
+    const material = new T.MeshBasicMaterial({ map, side: T.DoubleSide, fog: false })
+    this.game.trail.paint(material)
+    return material
+  }
+  *chartShaders() {
+    if (this.aerial) {
+      for (const source of [this.aerial.shade, this.aerial.blocks])
+        yield new T.Mesh(source.geometry, surveyMaterial(source, null))
+      // The roads fade in as the relief fades out. Both need blended programs.
+      if (this.game.express)
+        yield new T.Mesh(undefined, new T.MeshBasicMaterial({ vertexColors: true, transparent: true }))
+    }
+    const map = this.relief?.overview
+    if (map) {
+      yield new T.Mesh(undefined, this.islandSurface(map))
+      const relief = new T.MeshBasicMaterial({ map, transparent: true })
+      this.game.trail.paint(relief, [0, 0])
+      yield new T.Mesh(undefined, relief)
+    }
+  }
   specials = new Map<string, T.Group>()
   // IDs and dimensions are immediately available for collisions and
   // discovery. Populate the expensive meshes only near their district.
@@ -1232,8 +1253,7 @@ export class IslandMap {
           uv.setXY(i, (p.getX(i) + 28170) / 57600, 1 - (p.getZ(i) + 20940) / 38400)
         uv.needsUpdate = true
         ;(m.material as T.Material).dispose()
-        m.material = new T.MeshBasicMaterial({ map: this.relief.overview, side: T.DoubleSide, fog: false })
-        g.trail.paint(m.material as T.MeshBasicMaterial)
+        m.material = this.islandSurface(this.relief.overview)
         m.userData.atlas = true
       }
     }
