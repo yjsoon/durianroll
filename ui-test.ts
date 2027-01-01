@@ -1019,6 +1019,7 @@ if (mode === 'dayTrips') {
   await step(45)
   key('keyup', 'KeyW')
   $('pause').click()
+  assert.match($('menu').textContent, /Resume.*Day trips.*Switch to Turbo.*Switch to Countdown.*Start size rally/s)
   action('Day trips')
   action('Jewel after landing')
   assert.equal(new URL(changed).search, '?trip=jewel-interior')
@@ -1152,6 +1153,7 @@ if (tripMode) {
     assert(game.count && game.outing && !game.trial && !game.countdown)
     const paused = game.streetTime
     $('pause').click()
+    assert.match($('menu').textContent, /Resume.*Back to my roll.*Lift to street.*Lost & found/s)
     window.dispatchEvent(new window.Event('resize'))
     await step(35)
     assert.equal(game.streetTime, paused)
@@ -1697,6 +1699,22 @@ if (mode === 'shared') {
   key('keydown', 'KeyM')
   action('Share my view')
   assert($('spotLink').value.includes('heading=30.00&d=2'))
+  close()
+  key('keydown', 'KeyM')
+  const field = $('atlasSearch')
+  const matches = $('placeMatches')
+  field.value = 'jewel'
+  field.oninput()
+  // Tab from the field should reach a match before the category buttons.
+  assert(field.nextElementSibling === matches)
+  assert(matches.textContent.includes('Jewel Changi Airport'))
+  assert($('selection').hidden)
+  field.value += 'zzz'
+  field.oninput()
+  assert.equal(matches.textContent, 'No places found.')
+  field.value = ''
+  field.oninput()
+  assert(matches.hidden)
   close()
   for (const [query, entry, url] of [
     ['shenton way street sign', 'Shenton Way', 'singaride.com/map-data/'],
@@ -2327,12 +2345,38 @@ if (mode === 'controls') {
   const pos = { x: game!.x, z: game!.z },
     count = game!.count
   const touch = { pointerId: 1, pointerType: 'touch', clientX: 80, clientY: 630 }
-  $('view').onpointerdown(touch)
-  assert(!$('stick').hidden)
-  $('view').onpointermove({ ...touch, clientY: 530 })
-  await step(38)
-  $('view').onlostpointercapture(touch)
-  assert($('stick').hidden)
+  const map = $('map'),
+    stick = $('stick'),
+    view = $('view')
+  map.onpointerdown(touch)
+  map.onpointermove({ ...touch, clientY: 626 })
+  assert(stick.hidden)
+  map.onpointermove({ ...touch, clientY: 521 })
+  assert(!stick.hidden, 'a minimap drag should steer')
+  for (const distance of [109, 110, 111, 110, 111]) {
+    view.onpointermove({ ...touch, clientY: touch.clientY - distance })
+    assert.equal(stick.classList.contains('boost'), distance === 111)
+  }
+  const look = { ...touch, pointerId: 2, clientX: innerWidth - 80 }
+  const yaw = game!.yaw
+  view.onpointerdown(look)
+  view.onpointermove({ ...look, clientX: look.clientX - 50 })
+  assert(game!.yaw < yaw)
+  view.onpointermove(look)
+  view.onlostpointercapture(look)
+  assert(!stick.hidden && stick.classList.contains('boost'))
+  await step(8)
+  assert(Math.hypot(pos.x - game!.x, pos.z - game!.z) > 0.1)
+  view.onlostpointercapture(touch)
+  assert(stick.hidden && !stick.classList.contains('boost'))
+  view.onpointerdown(touch)
+  assert(!stick.hidden)
+  view.onpointermove({ ...touch, clientY: 530 })
+  await step(30)
+  view.onpointermove({ ...touch, clientY: 500 })
+  key('keydown', 'Escape')
+  assert(stick.hidden && !stick.classList.contains('boost'))
+  action('Resume')
   assert(Math.hypot(pos.x - game!.x, pos.z - game!.z) > 1)
   assert(game!.count >= count)
   $('book').click()

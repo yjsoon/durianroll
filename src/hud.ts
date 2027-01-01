@@ -157,11 +157,11 @@ export function setup(opening?: (typeof trips)[number]) {
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span><span class="pad">Left stick to roll · A to boost · Hold X to flick</span></div>
  <div id="toasts" role="status"></div>
+ <div id="stick" hidden><i></i></div>
+ <div id="touchLaunch" hidden>Drag to roll</div>
  <div id="chope" hidden></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
- <div id="stick" hidden><i></i></div>
- <div id="touchLaunch" hidden>Drag to roll</div>
  <div id="pickup"></div></div>
  <div id="splash">${logo}<div class="loading">${fruit}</div>
    <span id="loadtext" role="status">Opening Tiong Bahru Food Centre…</span>
@@ -1299,6 +1299,7 @@ export class Hud {
       const input = el('atlasSearch') as HTMLInputElement
       const buttons = this.dialog.querySelectorAll<HTMLButtonElement>('[data-places]')
       const output = el('placeMatches')
+      const filters = this.dialog.querySelector('.place-types')!
       let kind = 'all'
       const results = () => {
         output.replaceChildren()
@@ -1349,6 +1350,7 @@ export class Hud {
               atlas.locate(t)
               output.hidden = true
               this.dialog.scrollTop = 0
+              el('selection').scrollIntoView?.({ block: 'nearest' })
               el('atlas').focus({ preventScroll: true })
             }
             output.appendChild(button)
@@ -1378,7 +1380,14 @@ export class Hud {
               output.textContent = 'Block addresses are unavailable. Other places still work.'
           }
         })
-      input.oninput = results
+      input.oninput = () => {
+        // Keep the filters stationary when browsing categories, but put typed
+        // matches next in tab order and above the phone keyboard.
+        const anchor = input.value.trim() ? input : filters
+        if (output.previousElementSibling !== anchor) anchor.after(output)
+        results()
+        if (anchor === input) input.scrollIntoView?.({ block: 'start' })
+      }
       input.onfocus = results
       for (const b of buttons)
         b.onclick = () => {
@@ -1428,12 +1437,13 @@ export class Hud {
         'split planes',
       )
     const seePile = () => action('On my durian', () => this.show('haul'), 'pile-link')
-    const outings = () =>
+    const nightLap = () =>
       action(
         '<b>Marina Bay Night Lap</b><span>' + (visited('night-lap') ? 'Race again' : 'Race') + '</span>',
         () => this.switchMode('night-lap'),
         'split night-trip',
-      ) +
+      )
+    const dayTrips = () =>
       action(
         '<b>Day trips</b><span>' +
           trips.filter((t) => visited(t.id)).length +
@@ -1487,16 +1497,22 @@ export class Hud {
             g.tekka?.instructions ??
             (g.counter
               ? '<p>Roll over each cup, then follow the arrow on its ticket. Give the bandung and kopi peng milk and ice. Sugarcane takes lime and ice. Missed something? Double back along the aisle. After the stamp, find the pot and bring three hot coffees to the bell.</p>'
-              : g.orchard!.instructions(g)))) +
+              : ''))) +
         action('Resume', resume, 'primary') +
+        action(
+          g.orchard ? '<b>Back to my roll</b><span>Restore saved progress</span>' : 'Back to my roll',
+          () => this.switchMode('play'),
+          g.orchard ? 'split' : '',
+        ) +
         (g.orchard?.inside
-          ? action('Lift to street', () => {
+          ? action('<b>Lift to street</b><span>ION Exit 7 · Keep trip haul</span>', () => {
               g.orchard!.exitRequested = true
               resume()
-            })
+            }, 'split')
           : '') +
-        action('Back to my roll', () => this.switchMode('play')) +
-        outings() +
+        (g.orchard?.instructions(g) ?? '') +
+        nightLap() +
+        dayTrips() +
         seePile() +
         action('Reset view', () => {
           this.centre()
@@ -1624,9 +1640,12 @@ export class Hud {
           }
         }
       }
+      const mainRoll = !g.trial && !g.spotting && !g.outing
       body = `<p class="status"><b>${format(g.d)}</b> across · Pick up to <b>${pickupLimit(g.d)}</b></p>
-   <p>${goal}</p>
-   ${action('Resume', resume, 'primary')}${mode}${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}${!g.trial && !g.spotting ? outings() + stroll() + shortcuts() : ''}
+   ${mainRoll ? '' : `<p>${goal}</p>`}
+   ${action('Resume', resume, 'primary')}${mainRoll ? dayTrips() + `<p>${goal}</p>` : ''}${mode}
+   ${g.afterSchool || g.walk ? action('Try again', fresh) + action('Back to my roll', () => this.switchMode('play')) : ''}
+   ${!g.trial && !g.spotting ? nightLap() + (mainRoll ? '' : dayTrips()) + stroll() + shortcuts() : ''}
    ${
      !g.trial && !g.spotting && !g.outing && !g.sea
        ? action(this.showRoute ? 'Hide route hints' : 'Show route hints', () => {
@@ -1884,7 +1903,8 @@ export class Hud {
             planeHunt() +
             portHunt() +
             cableMenu() +
-            outings() +
+            nightLap() +
+            dayTrips() +
             stroll() +
             school())
     } else if (which === 'retry') {

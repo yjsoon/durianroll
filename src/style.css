@@ -244,6 +244,7 @@ nav {
   left: var(--gap);
 }
 #map {
+  touch-action: none;
   width: clamp(126px, 11vw, 170px);
   aspect-ratio: 1;
   border-width: 3px;
@@ -364,6 +365,22 @@ kbd:last-child {
   background: #fff9;
   border-radius: 50%;
   border: 3px solid #fff;
+}
+#stick.boost {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--navy);
+}
+#stick.boost::after {
+  content: 'BOOST';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  background: var(--gold);
+  color: var(--navy);
+  border: 2px solid var(--navy);
+  border-radius: 12px;
+  padding: 2px 7px;
+  font: 700 14px Fredoka, sans-serif;
 }
 .touch {
   display: none;
@@ -2094,6 +2111,7 @@ button.geocard {
 }
 #atlasSearch {
   display: block;
+  scroll-margin-top: 8px;
   width: 100%;
   border: 2px solid var(--navy);
   border-radius: 16px;
@@ -2131,6 +2149,11 @@ button.geocard {
   overflow: auto;
   overscroll-behavior: contain;
   padding: 2px 4px 8px;
+}
+#atlasSearch + #placeMatches {
+  max-height: 295px;
+  margin-bottom: 9px;
+  overscroll-behavior: auto;
 }
 #placeMatches .atlas-result {
   display: grid;

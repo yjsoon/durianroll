@@ -722,7 +722,10 @@ async function launch() {
   pad.connect()
   let lost = false
   const keys = new Set<string>(),
-    canvas = view.renderer.domElement
+    canvas = view.renderer.domElement,
+    stick = el('stick'),
+    minimap = el('map')
+  let mapPress: PointerEvent | undefined
   let touchBoost = false,
     move: number | undefined,
     look: number | undefined,
@@ -736,17 +739,22 @@ async function launch() {
     ly = 0,
     side = 0,
     forward = 0
+  const stopSteering = () => {
+    move = undefined
+    touchBoost = false
+    side = forward = 0
+    stick.hidden = true
+    stick.classList.remove('boost')
+  }
   const clear = () => {
     keys.clear()
-    move = look = undefined
+    mapPress = look = undefined
+    stopSteering()
     press = -1
     game.flick.cancel()
     tapTime = -1
     turn.cancel()
     hud.cableTouch?.clear()
-    touchBoost = false
-    side = forward = 0
-    el('stick').hidden = true
   }
   const pause = () => {
     clear()
@@ -881,7 +889,32 @@ async function launch() {
     hud.enable()
   })
   canvas.oncontextmenu = (e) => e.preventDefault()
-  canvas.onpointerdown = (e) => {
+  // Keep the native button click for taps. Once past tap slop, capture on
+  // the game canvas and include the distance already dragged on the map.
+  let mapDragged = false
+  minimap.onpointerdown = (e) => {
+    mapDragged = false
+    if (e.pointerType !== 'touch' || mapPress || move !== undefined) return
+    mapPress = e
+    minimap.setPointerCapture(e.pointerId)
+  }
+  // A short drag can still generate a click even after capture transfers.
+  minimap.addEventListener('click', (e) => {
+    if (mapDragged && e.detail) e.stopImmediatePropagation()
+  }, true)
+  minimap.onlostpointercapture = (e) => {
+    if (mapPress?.pointerId === e.pointerId) mapPress = undefined
+  }
+  minimap.onpointermove = (e) => {
+    if (!mapPress || mapPress.pointerId !== e.pointerId) return
+    if (Math.hypot(e.clientX - mapPress.clientX, e.clientY - mapPress.clientY) < 8) return
+    mapDragged = true
+    startPointer(mapPress)
+    mapPress = undefined
+    dragPointer(e)
+  }
+  canvas.onpointerdown = startPointer
+  function startPointer(e: PointerEvent) {
     if (lost || hud.paused || game.showcase > 0) return
     if (watch) {
       if (!tour || e.pointerType === 'mouse' || e.clientX >= innerWidth * 0.55) return
@@ -899,7 +932,6 @@ async function launch() {
       move = e.pointerId
       originX = e.clientX
       originY = e.clientY
-      const stick = el('stick')
       stick.hidden = false
       stick.style.left = originX + 'px'
       stick.style.top = originY + 'px'
@@ -912,7 +944,8 @@ async function launch() {
       ly = e.clientY
     }
   }
-  canvas.onpointermove = (e) => {
+  canvas.onpointermove = dragPointer
+  function dragPointer(e: PointerEvent) {
     if (hud.paused) return
     if (move === e.pointerId) {
       const dx = e.clientX - originX,
@@ -921,7 +954,8 @@ async function launch() {
       side = dx / dist
       forward = -dy / dist
       touchBoost = dist > 110
-      el('stick').firstElementChild!.setAttribute(
+      stick.classList.toggle('boost', touchBoost)
+      stick.firstElementChild!.setAttribute(
         'style',
         'transform:translate(' + side * 38 + 'px,' + -forward * 38 + 'px)',
       )
@@ -946,12 +980,7 @@ async function launch() {
     }
   }
   canvas.onlostpointercapture = (e) => {
-    if (move === e.pointerId) {
-      move = undefined
-      touchBoost = false
-      side = forward = 0
-      el('stick').hidden = true
-    }
+    if (move === e.pointerId) stopSteering()
     if (look === e.pointerId) {
       if (press >= 0 && press < 0.19 && !game.cruise && !hud.paused && move === undefined) {
         if (t - tapTime <= 0.33 && Math.hypot(lx - tapX, ly - tapY) < 42) {
