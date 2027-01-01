@@ -29,6 +29,7 @@ import { malls } from './malls'
 import { stationVisits, downtownItems, landingPlace } from './visits'
 import { AtlasView, type Destination } from './atlas-view'
 import { Ambience } from './ambience'
+import { mixer, type Bus } from './audio'
 import { drawPaths, radarPickups, RadarBase } from './radar'
 import { directory, stopView, searchStops, arrivalLink, type Arrival } from './bus-stops'
 import { saves } from './saves'
@@ -189,11 +190,10 @@ export class Hud {
   private tripsFrom = 'pause'
   private walksFrom = 'pause'
   private seenOnWalk = 0
-  sound = saves.getItem('sgSound') !== 'off'
-  ctx?: AudioContext
   ambient?: Ambience
   private flickScore = -10
-  lastBeep = 0
+  private lastBeep: Record<Bus, number> = { bed: 0, fx: 0, cue: 0 }
+  private stage?: number
   ticker = new Ticker()
   radar = new RadarBase()
   course?: Destination
@@ -234,8 +234,7 @@ export class Hud {
       if (e.target === this.dialog) this.close()
     }
     el('sound').onclick = () => {
-      this.sound = !this.sound
-      if (!this.watching) saves.setItem('sgSound', this.sound ? 'on' : 'off')
+      mixer.setOn(!mixer.on, !this.watching)
       this.setSound()
       if (this.sound) this.enable()
       else this.ambient?.quiet()
@@ -293,8 +292,8 @@ export class Hud {
       this.marketBumps.bump(g, t, power)
       if (power > 0.32) this.beep(knockTone(power))
     }
-    g.delivery.sound = () => this.beep(279)
-    g.play.sound = (id) => this.beep({ kick: 212, rim: 355, bounce: 145, goal: 1410 }[id])
+    g.delivery.sound = () => this.beep(279, 'cue')
+    g.play.sound = (id) => this.beep({ kick: 212, rim: 355, bounce: 145, goal: 1410 }[id], id === 'goal' ? 'cue' : 'fx')
     if (g.tricks) g.tricks.tone = (hz) => this.beep(hz)
     g.message = (s) => this.notify(s)
     g.toll = () => {
@@ -481,21 +480,29 @@ export class Hud {
     el('sound').title = action
     el('sound').setAttribute('aria-label', action)
   }
+  // The saved mute, or a replay's temporary one. Shared with day trips.
+  get sound() {
+    return mixer.on
+  }
+  set sound(on: boolean) {
+    mixer.setOn(on, false)
+  }
+  get ctx() {
+    return mixer.ctx
+  }
   enable() {
+    const c = mixer.unlock()
     try {
-      if (this.sound && !this.ctx) {
-        this.ctx = new AudioContext()
-        this.ambient = new Ambience(this.ctx)
-      }
-      if (this.sound && this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {})
+      if (c && !this.ambient) this.ambient = new Ambience(c, mixer.bus('bed'))
     } catch {}
   }
   // A short inharmonic strike and a longer, quieter tail. A miss
   // drops the pitch of the following strike with the streak counter.
   private ringBell(hz: number) {
-    if (!this.ctx || !this.sound) return
     const c = this.ctx,
-      t = c.currentTime
+      out = mixer.voice('cue', 0.49)
+    if (!c || !out) return
+    const t = c.currentTime
     for (const [ratio, strength, seconds] of [
       [1, 0.086, 0.47],
       [2.38, 0.036, 0.236],
@@ -507,17 +514,20 @@ export class Hud {
       a.gain.setValueAtTime(0.0001, t)
       a.gain.exponentialRampToValueAtTime(strength, t + 0.007)
       a.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
-      o.connect(a).connect(c.destination)
+      o.connect(a).connect(out)
       o.start()
       o.stop(t + seconds + 0.02)
     }
   }
-  beep(hz: number) {
-    if (!this.sound || !this.ctx) return
-    const c = this.ctx,
-      t = c.currentTime
-    if (t - this.lastBeep < 0.048) return
-    this.lastBeep = t
+  // Catches, goals and milestones go on the cue bus; bumps and kicks on fx.
+  beep(hz: number, bus: Bus = 'fx') {
+    const c = this.ctx
+    if (!c || !this.sound) return
+    const t = c.currentTime
+    if (t - this.lastBeep[bus] < 0.048) return
+    const out = mixer.voice(bus, 0.16)
+    if (!out) return
+    this.lastBeep[bus] = t
     const o = c.createOscillator(),
       a = c.createGain()
     o.type = 'sine'
@@ -526,9 +536,28 @@ export class Hud {
     a.gain.setValueAtTime(0.0001, t)
     a.gain.exponentialRampToValueAtTime(0.092, t + 0.012)
     a.gain.exponentialRampToValueAtTime(0.0001, t + 0.155)
-    o.connect(a).connect(c.destination)
+    o.connect(a).connect(out)
     o.start()
     o.stop(t + 0.16)
+  }
+  // Growing past a size milestone: two quick rising beeps.
+  private chime() {
+    const c = this.ctx,
+      out = mixer.voice('cue', 0.34)
+    if (!c || !out) return
+    for (const [i, hz] of [784, 1175].entries()) {
+      const t = c.currentTime + i * 0.09,
+        o = c.createOscillator(),
+        a = c.createGain()
+      o.frequency.setValueAtTime(hz * 0.7, t)
+      o.frequency.exponentialRampToValueAtTime(hz, t + 0.05)
+      a.gain.setValueAtTime(0.0001, t)
+      a.gain.exponentialRampToValueAtTime(0.085, t + 0.01)
+      a.gain.exponentialRampToValueAtTime(0.0001, t + 0.24)
+      o.connect(a).connect(out)
+      o.start(t)
+      o.stop(t + 0.25)
+    }
   }
   notify(s: string) {
     el('toasts').textContent = s
@@ -554,21 +583,24 @@ export class Hud {
       this.ringBell(pickupTone(t, g))
       return
     }
-    if (t.k === bookOutFerry && this.sound && this.ctx) {
-      const c = this.ctx, now = c.currentTime
+    const c = this.ctx, horn = t.k === bookOutFerry && mixer.voice('cue', 1.12)
+    if (t.k !== bookOutFerry) {
+      if (announce || t === g.streak.item || g.second.scored(g, t) || g.delivery.scored(g, t))
+        this.beep(pickupTone(t, g), 'cue')
+    } else if (c && horn) {
+      const now = c.currentTime
       for (const hz of [147, 220]) {
-        const horn = c.createOscillator(), gain = c.createGain()
-        horn.type = 'triangle'
-        horn.frequency.setValueAtTime(hz, now)
+        const tone = c.createOscillator(), gain = c.createGain()
+        tone.type = 'triangle'
+        tone.frequency.setValueAtTime(hz, now)
         gain.gain.setValueAtTime(0.0001, now)
         gain.gain.exponentialRampToValueAtTime(0.075, now + 0.05)
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1)
-        horn.connect(gain).connect(c.destination)
-        horn.start()
-        horn.stop(now + 1.12)
+        tone.connect(gain).connect(horn)
+        tone.start()
+        tone.stop(now + 1.12)
       }
-    } else if (announce || t === g.streak.item || g.second.scored(g, t) || g.delivery.scored(g, t))
-      this.beep(pickupTone(t, g))
+    }
     if (!announce) return
     const m = el('pickup')
     const text = t.k === -8 ? trainCaption(g, t.id) ?? caption(t) : caption(t)
@@ -613,6 +645,8 @@ export class Hud {
       ? nextStage(g.d)
       : undefined
     this.updateSize(g.d, g.cableRide?.ratio ?? progress(g.d), nextSize)
+    if (nextSize !== undefined && this.stage !== undefined && nextSize > this.stage) this.chime()
+    this.stage = nextSize
     if (g.cableRide) {
       const ride = g.cableRide,
         next = ride.next,
@@ -651,7 +685,7 @@ export class Hud {
     const times = g.flick
     if (times.scored >= 0 && times.scored !== this.flickScore) {
       this.flickScore = times.scored
-      this.beep(1394)
+      this.beep(1394, 'cue')
     }
     el('count').textContent = g.sea
       ? g.collectedIslands +
@@ -1691,6 +1725,7 @@ export class Hud {
    <p>Pin up to three things in Collection to make a postcard. Tap Track beside a landmark you can collect to put it on the compass.</p>
    <p>Double back when the thing you bumped turns gold. You get 250 extra points for coming back in time. Chain pickups within two seconds for up to 12× points. Switch after three of a kind. Golden kopi draws in nearby food for six seconds.</p>
    </details>
+   <label class="volume">Volume <input id="volume" type="range" min="0" max="100" step="5" value="${Math.round(mixer.volume * 100)}" aria-valuetext="${Math.round(mixer.volume * 100)}%"></label>
    ${
      this.controller.capable
        ? action(this.rumble ? 'Turn vibration off' : 'Enable vibration', () => {
@@ -2516,6 +2551,18 @@ export class Hud {
     this.dialog
       .querySelectorAll<HTMLButtonElement>('[data-a]')
       .forEach((b) => (b.onclick = actions[Number(b.dataset.a)]))
+    const volume = this.dialog.querySelector<HTMLInputElement>('#volume')
+    if (volume)
+      volume.oninput = () => {
+        mixer.setVolume(Number(volume.value) / 100)
+        volume.setAttribute('aria-valuetext', volume.value + '%')
+        if (!this.sound) {
+          mixer.setOn(true, !this.watching)
+          this.setSound()
+        }
+        this.enable()
+        this.beep(700)
+      }
     if (el('close')) el('close').onclick = resume
     mount()
     if (which === 'transit') this.busList()

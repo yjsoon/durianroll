@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { mixer } from '../../audio'
 import { leaveTrip, stampTrip, visited, restartTrip } from '../../day-trips'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
@@ -57,20 +58,13 @@ export function launch() {
   const menu = root.querySelector('dialog')!,
     thumb = root.querySelector<HTMLElement>('.thumb')!
   const keys = new Set<string>()
-  let sound = saves.getItem('sgSound') !== 'off',
-    audio: AudioContext | undefined
   function enable() {
-    if (!sound || menu.open || !window.AudioContext) return
-    try {
-      audio ??= new AudioContext()
-      if (audio.state === 'suspended') void audio.resume().catch(() => {})
-    } catch {
-      /* Keep steering in browsers that deny audio. */
-    }
+    if (!menu.open) mixer.unlock()
   }
   g.cue = (notes) => {
-    const ctx = audio
-    if (!sound || !ctx) return
+    const ctx = mixer.ctx,
+      out = mixer.voice('cue', notes.length * 0.085 + 0.13)
+    if (!ctx || !out) return
     notes.forEach((hz, i) => {
       const tone = ctx.createOscillator(),
         gain = ctx.createGain(),
@@ -80,22 +74,20 @@ export function launch() {
       gain.gain.setValueAtTime(0, t)
       gain.gain.linearRampToValueAtTime(0.046, t + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.2)
-      tone.connect(gain).connect(ctx.destination)
+      tone.connect(gain).connect(out)
       tone.start(t)
       tone.stop(t + 0.21)
     })
   }
   function settings() {
-    button('sound').innerHTML = icon(sound ? 'sound' : 'mute')
-    button('sound').setAttribute('aria-pressed', String(sound))
+    button('sound').innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    button('sound').setAttribute('aria-pressed', String(mixer.on))
     button('steady').textContent = 'Steady camera: ' + (g.steady ? 'on' : 'off')
   }
   settings()
   button('sound').onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
-    if (sound) enable()
-    else void audio?.suspend()
+    mixer.setOn(!mixer.on)
+    enable()
     settings()
   }
   button('steady').onclick = () => {
@@ -121,7 +113,7 @@ export function launch() {
     side = forward = 0
     boost = false
     thumb.hidden = true
-    void audio?.suspend()
+    mixer.suspend()
     menu.querySelector('.summary')!.textContent = lost
       ? 'Paused until graphics return.'
       : `${g.count} fruits · ${g.points} points · ${g.d.toFixed(2)} m across`
@@ -315,7 +307,7 @@ export function launch() {
   addEventListener('pagehide', (e) => {
     if (e.persisted) return pause()
     cancelAnimationFrame(raf)
-    void audio?.close()
+    mixer.close()
     view.dispose()
   })
   frame(performance.now())

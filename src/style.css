@@ -472,6 +472,19 @@ article {
   font: 700 19px Fredoka;
   box-shadow: 0 3px var(--navy);
 }
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 13px 0 0;
+  padding: 6px 12px;
+  font: 700 19px Fredoka;
+}
+.volume input {
+  flex: 1;
+  min-height: 32px;
+  accent-color: var(--teal, #177e7a);
+}
 .primary {
   background: var(--gold);
 }

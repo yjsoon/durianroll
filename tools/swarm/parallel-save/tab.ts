@@ -18,6 +18,8 @@ registerHooks({
 })
 const { LiteRenderer } = await import('../../../src/lite')
 const { Game } = await import('../../../src/game')
+const { Hud } = await import('../../../src/hud')
+const { planeHunt } = await import('../../../src/changi')
 const { window, document } = parseHTML(readFileSync('index.html', 'utf8'))
 const file = (key: string) => dir + '/' + encodeURIComponent(key)
 const localStorage = {
@@ -109,6 +111,12 @@ Game.prototype.step = function (...args) {
   game = this
   tick.apply(this, args)
 }
+let hud: InstanceType<typeof Hud> | undefined
+const paint = Hud.prototype.update
+Hud.prototype.update = function (...args) {
+  hud = this
+  return paint.apply(this, args)
+}
 const complain = console.error
 console.error = (...args: unknown[]) => {
   // No GPU here. The game falls back to its canvas renderer by itself.
@@ -167,6 +175,8 @@ const moves: Record<string, (seconds: number) => unknown> = {
   },
   // The clock of a visible tab keeps running without input.
   drift: (seconds) => step(seconds * 30),
+  // A map jump, as picking Changi from the map does. The roll clock stays put.
+  changi: () => hud!.jump(...planeHunt.at),
   trip() {
     $('pause').click()
     action('Day trips')

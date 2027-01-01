@@ -6,7 +6,7 @@
 
 1. Review and push the tested commit to [yjsoon/durianroll](https://github.com/yjsoon/durianroll). Record the full SHA and the currently deployed Worker version. Use the same existing Amp credential and Cloudflare account as the previous successful deploy. Only Wrangler needs these values. Keep them out of the repository, client code, test harnesses and logs.
 2. Ask Puck to start a Sol release worker in the project directly. Have it check out the exact SHA in a clean directory, match the current Worker version against the previous release and deploy with the configuration in [wrangler.jsonc](../wrangler.jsonc). Ask for the deployed Worker version and live check results. Have the worker archive its thread when it hands back the results. Only the dedicated hostname is in scope. Leave the wildcard and all other DNS and account settings alone.
-3. Verify the live game over HTTPS from a second connection. Open the market, pick up a drink, enter [Marina Bay Night Lap](https://durianroll.tk.sg/?trip=night-lap), race, choose **Back to my roll** and check the durian and timer. Check [after dark](https://durianroll.tk.sg/?night=1) and [the full roll](https://durianroll.tk.sg/?watch=full) as well.
+3. Verify the live game over HTTPS from a second connection. Open the market, pick up a drink, enter [Marina Bay Night Lap](https://durianroll.tk.sg/?trip=night-lap), race, choose **Back to my roll** and check the durian and timer. Check [after dark](https://durianroll.tk.sg/?night=1) and [the full roll](https://durianroll.tk.sg/?watch=full) as well. On a fresh page, sound should start only after the first tap. Set **Pause → Volume** to 0% and back to 100%, and check it silences and restores the game.
 
 ### Commands for the Amp release worker
 
@@ -56,6 +56,8 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [07eda0c](https://github.com/yjsoon/durianroll/commit/07eda0c1be4201f08d7b282e13debda69b8a05e2) | `b72afb9b-54fc-4dba-9fb4-d8e260ce7c34` | One shared sound mixer with a Volume slider in Pause |
+| [a01cdc0](https://github.com/yjsoon/durianroll/commit/a01cdc073cc8aaba3b33861bd63988b9da97c420) | `587e80bb-89ab-48fe-bb2b-56213acb495f` | Save the roll after a map jump |
 | [82ffbf4](https://github.com/yjsoon/durianroll/commit/82ffbf409b3f38748a2a8ca50fa7b5c1a2898689) | `e1e764a4-2e7c-497f-918a-3f1b1af047cd` | Return to the same spot after a map jump and optional pins for nearby pickups |
 | [258e5db](https://github.com/yjsoon/durianroll/commit/258e5db4e15a9de1b778073a5e05993808f98247) | `36373cee-4c5d-452d-baac-0da593ccffad` | Free Play, Turbo and size rallies, filled tree gaps, the Tekong ferry walk and minimap steering |
 | [60f1e8b](https://github.com/yjsoon/durianroll/commit/60f1e8bd5f4842de29f43b5cad2ef0eed64efe2e) | `51e023a9-c75f-4fd7-9fa1-78fc76d9683d` | Separate location labels from the steering tips and Cruise button on phones |

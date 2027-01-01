@@ -1067,6 +1067,7 @@ export class IslandMap {
       : undefined
     const landing = await this.jump(x, z, exact)
     this.previous = origin
+    g.hops++
     return landing
   }
   // Scripted replays have a calibrated starting height and position. Map
