@@ -41,6 +41,7 @@ import { Keepsakes } from './swarm/keepsakes/history'
 import { directions, shelf } from './swarm/keepsakes/shelf'
 import { keepGuide } from './swarm/parallel-save'
 import { haul } from './haul'
+import { chit } from './order-chit'
 import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
 import { IslandMap, type ReturnSpot } from './map'
@@ -1998,7 +1999,10 @@ export class Hud {
         ' · ' +
         g.points.toLocaleString() +
         ' pts' +
-        '. Take this durian into Free Play and keep rolling as long as you like.</p>' +
+        '.<span class="roomy"> Take this durian into Free Play and keep rolling as long as you like.</span></p>' +
+        chit(g) +
+        // Both choices stay in reach however long the chit runs.
+        '<div class="keep-actions">' +
         action(
           'Continue in Free Play',
           () => {
@@ -2009,7 +2013,8 @@ export class Hud {
           },
           'primary',
         ) +
-        action('Try another 4 minutes', g.outing ? fresh : () => this.show('retry'))
+        action('Try another 4 minutes', g.outing ? fresh : () => this.show('retry')) +
+        '</div>'
     } else if (which === 'result') {
       title = g.result
 

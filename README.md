@@ -33,7 +33,7 @@ New players start in **Free Play**. Tap the clock or press **F** to switch betwe
 
 Choose **Pause → Start size rally** to race from one size to the next. Each target has its own time budget, shorter in Turbo. Switching pace keeps the same fraction of time left. A miss costs only that check mark. Reach the size to begin the next leg with a fresh timer. You can end the rally in Pause and keep exploring.
 
-For the original four-minute race, choose **Pause → Switch to Countdown** before four minutes have elapsed, outside a rally. Time already spent rolling counts. Tap the clock to leave the race or choose **Continue in Free Play** at zero. Escape pauses play.
+For the original four-minute race, choose **Pause → Switch to Countdown** before four minutes have elapsed, outside a rally. Time already spent rolling counts. Tap the clock to leave the race or choose **Continue in Free Play** at zero. Escape pauses play. When the four minutes end, Auntie Gao of the Gao Gao Breakfast stall leaves an order chit on the result with one remark about what that roll picked up.
 
 Open **Pause → Watch & play** for eight short rides. Take over with a movement key, the left stick, **A** on a controller or **Play now**. Return to your saved roll from Pause. A ride starts muted and accepts a sound change without overwriting your normal sound preference. The two longer guided runs are also here. Use **B** on a controller to leave a replay.
 
@@ -350,6 +350,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run badges` | Render transparent thumbnails from every gallery mesh including the harbour. Run this after changing a model or adding a collectible, then run `npm run test-collection` to check that the icon and name still match |
 | `npm run test-turns` | Sweep all 3,350 street bus paths for abrupt changes, test body scale, new arrivals at a stationary camera and the service 400 turn |
 | `npm run test-lanes` | Through-lane queues, vehicle clearances and 150 seconds of traffic at each of eight junction and bus stop viewpoints |
+| `npm run test-order-slip` | Auntie Gao’s Countdown chit: lines that follow the roll’s own pickups, the near-miss hint, and the tally in new and older saves |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
 | `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context |

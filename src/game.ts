@@ -58,6 +58,7 @@ import { rollUp, touchesCar } from './swarm/mrt-snake/rail'
 import { measureIsland, landingRadius, islandGain, finalSize, type Island } from './islands'
 import { Pavements } from './pavements'
 import { postHeight } from './signs'
+import { kindOf, type Order } from './order-slip'
 import { celebration } from './finale'
 import { clamp, segDist, inPoly, offsetLine, type Pt } from './geo'
 import { makeProp, type Item } from './items'
@@ -219,6 +220,8 @@ export class Game {
   readonly taken = new Inventory()
   private blockRadius = new Float64Array(0)
   book = new Map<string, number>()
+  // Saved with the roll, so a reloaded Countdown result keeps its chit.
+  order: Order = {}
   islands: Island[] = []
   special: Item[] = []
   traffic?: Traffic
@@ -769,6 +772,8 @@ export class Game {
     this.count++
     if (this.flick.running) this.flick.collect(this, t)
     this.book.set(t.name, (this.book.get(t.name) || 0) + 1)
+    const kind = kindOf(t, isSite(t))
+    if (kind) this.order[kind] = (this.order[kind] ?? 0) + 1
     if (isSite(t)) {
       this.landmarks++
       this.lastSite = this.elapsed
