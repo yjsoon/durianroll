@@ -51,6 +51,8 @@ The view measures presented frames over two-second windows. Pauses, hidden tabs 
 
 Prop, actor and foliage batches start small and grow in place. `src/instance-storage.ts` disposes the old GPU buffers while the original attributes are still attached, copies transforms and tints, then marks the live slots for upload. The mesh and every obstacle slot keep their identity. Call `growInstances` only on a full batch, before writing the next slot. A batch can legitimately end a frame exactly full. `npm run test-habitats` repeats an Orchard crowd at 1, 5 and 67 times its normal density and verifies that each visible instance survives.
 
+The trail mask and the aerial city's float atlases change a few rows at a time. `src/texture-patch.ts` sends only the changed rows, from the owning material's or mesh's `onBeforeRender`. Don't use three.js `addUpdateRange` or `copyTextureToTexture` for this. Before each partial upload they read the unpack state with `getParameter`, and Chrome answers by waiting for the GPU to drain its queue. On a real GPU at km sizes, that wait cost 10–80 ms per frame.
+
 ## Modes and clocks
 
 - `streetTime` drives passers-by, MRT trains, aircraft, taxis, red lights and buses. `elapsed` begins on movement. The four-minute clock is derived from elapsed time. Switching to Free Play preserves elapsed time and changes the movement and growth rates. A timeout offers a continuation.

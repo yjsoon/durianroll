@@ -1,5 +1,6 @@
 import { clamp } from './geo'
 import * as T from 'three'
+import { TexturePatch } from './texture-patch'
 
 // Match the 57.6 × 38.4 km survey rectangle. A small mask keeps the
 // coastlines, reservoir cutouts and road pattern of the original surface.
@@ -11,21 +12,15 @@ export class Trail {
   readonly night = { value: 0 }
   private memory?: Uint8Array
   private previous?: Stroke
-  private image?: T.DataTexture
-  private dirty = false
+  private patch?: TexturePatch
   strokes: Stroke[] = []
   get texture() {
-    this.memory ??= new Uint8Array(w * h)
-    if (!this.image) {
-      this.image = new T.DataTexture(this.memory as Uint8Array<ArrayBuffer>, w, h, T.RedFormat)
-      this.image.magFilter = this.image.minFilter = T.LinearFilter
-      this.image.needsUpdate = true
+    if (!this.patch) {
+      this.memory ??= new Uint8Array(w * h)
+      this.patch = new TexturePatch(this.memory, w, h, T.RedFormat, T.UnsignedByteType)
+      this.patch.texture.magFilter = this.patch.texture.minFilter = T.LinearFilter
     }
-    if (this.dirty) {
-      this.image.needsUpdate = true
-      this.dirty = false
-    }
-    return this.image
+    return this.patch.texture
   }
   sample(x: number, z: number) {
     const i = Math.floor((x + 28170) / unit),
@@ -53,6 +48,8 @@ export class Trail {
     const depth = clamp(radius / 164, 0.41, 1)
     for (let j = Math.max(0, Math.floor(cz - r - 0.5)); j <= Math.min(h - 1, cz + r + 0.5); j++) {
       const dz = j - cz + 0.5
+      let left = w,
+        right = -1
       for (let i = first; i <= last; i++) {
         const dx = i - cx + 0.5
         const d2 = dz * dz + dx * dx
@@ -60,9 +57,12 @@ export class Trail {
         const darkness = Math.round(255 * depth * clamp((r + 0.5 - Math.sqrt(d2)) / (0.6 + r * 0.112), 0, 1))
         if (darkness > cells[j * w + i]) {
           cells[j * w + i] = darkness
-          changed = this.dirty = true
+          changed = true
+          left = Math.min(left, i)
+          right = i
         }
       }
+      if (right >= 0) this.patch?.mark(j, left, right)
     }
     if (changed) this.strokes.push(stroke)
   }
@@ -83,10 +83,10 @@ export class Trail {
       material.userData.shoreAtlas = true
       material.customProgramCacheKey = () => 'shore-atlas'
     }
-    const getMask = () => this.texture
+    material.onBeforeRender = (renderer) => this.patch?.send(renderer)
     material.onBeforeCompile = (shader) => {
       shader.uniforms.landNight = this.night
-      shader.uniforms.rolledLand = { value: getMask() }
+      shader.uniforms.rolledLand = { value: this.texture }
       shader.vertexShader =
         (cell ? 'varying float seaLevel;\n' : '') +
         'varying vec2 rollUV;\n' +

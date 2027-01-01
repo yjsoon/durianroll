@@ -6,7 +6,7 @@
 
 1. Review and push the tested commit to [yjsoon/durianroll](https://github.com/yjsoon/durianroll). Record the full SHA and the currently deployed Worker version. Use the same existing Amp credential and Cloudflare account as the previous successful deploy. Only Wrangler needs these values. Keep them out of the repository, client code, test harnesses and logs.
 2. Ask Puck to start a Sol release worker in the project directly. Have it check out the exact SHA in a clean directory, match the current Worker version against the previous release and deploy with the configuration in [wrangler.jsonc](../wrangler.jsonc). Ask for the deployed Worker version and live check results. Have the worker archive its thread when it hands back the results. Only the dedicated hostname is in scope. Leave the wildcard and all other DNS and account settings alone.
-3. Verify the live game over HTTPS from a second connection. Open the market, pick up a drink, enter [Marina Bay Night Lap](https://durianroll.tk.sg/?trip=night-lap), race, choose **Back to my roll** and check the durian and timer. Check [after dark](https://durianroll.tk.sg/?night=1) and [the full roll](https://durianroll.tk.sg/?watch=full) as well. On a fresh page, sound should start only after the first tap. Set **Pause → Volume** to 0% and back to 100%, and check it silences and restores the game.
+3. Verify the live game over HTTPS from a second connection. Open the market, pick up a drink, enter [Marina Bay Night Lap](https://durianroll.tk.sg/?trip=night-lap), race, choose **Back to my roll** and check the durian and timer. Check [after dark](https://durianroll.tk.sg/?night=1) and [the full roll](https://durianroll.tk.sg/?watch=full) as well. On a fresh page, sound should start only after the first tap. Set **Pause → Volume** to 0% and back to 100%, and check it silences and restores the game. Look at Capitol Building, Raffles Hotel, Thian Hock Keng, Nagore Dargah, VivoCity and Sri Veeramakaliamman Temple. Roll a [1.6 km durian](https://durianroll.tk.sg/?at=1.2900,103.8400&heading=90&d=1600) across the city and check the aerial buildings and trail.
 
 ### Commands for the Amp release worker
 
@@ -56,6 +56,8 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [6e84d9a](https://github.com/yjsoon/durianroll/commit/6e84d9a9d328f109789d9a00280daf5a44ca86d3) | `8c3a9a9f-b5f2-4869-a213-e6cfae20b318` | Upload only the changed rows of the trail mask and aerial atlases above 1.6 km |
+| [9abeb21](https://github.com/yjsoon/durianroll/commit/9abeb215c91b3ca19c59e4d9c43a622b143b7e6c) | `ddc181a1-2522-4a1e-a079-b75ef7cefa2a` | 34 SingaRide-based landmarks from the Civic District to Changi, pickup suggestions only where there is a way in, and wide durians kept in tunnels after reload |
 | [07eda0c](https://github.com/yjsoon/durianroll/commit/07eda0c1be4201f08d7b282e13debda69b8a05e2) | `b72afb9b-54fc-4dba-9fb4-d8e260ce7c34` | One shared sound mixer with a Volume slider in Pause |
 | [a01cdc0](https://github.com/yjsoon/durianroll/commit/a01cdc073cc8aaba3b33861bd63988b9da97c420) | `587e80bb-89ab-48fe-bb2b-56213acb495f` | Save the roll after a map jump |
 | [82ffbf4](https://github.com/yjsoon/durianroll/commit/82ffbf409b3f38748a2a8ca50fa7b5c1a2898689) | `e1e764a4-2e7c-497f-918a-3f1b1af047cd` | Return to the same spot after a map jump and optional pins for nearby pickups |

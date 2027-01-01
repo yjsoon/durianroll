@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { TexturePatch } from './texture-patch'
 import type { Game } from './game'
 import { Art } from './art'
 import { standingBox } from './skyline'
@@ -125,10 +126,10 @@ function groupInstances(source: T.InstancedMesh, root: T.Group) {
   // Each row holds 256 slots. The unused end of the final group has w=0.
   const height = Math.ceil(limit(source) / 256)
   const data = new Float32Array(256 * height * 12)
-  const atlas = new T.DataTexture(data, 768, height, T.RGBAFormat, T.FloatType)
+  const atlas = new TexturePatch(data, 768, height, T.RGBAFormat, T.FloatType)
   const material = (source.material as T.Material).clone()
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.survey = { value: atlas }
+    shader.uniforms.survey = { value: atlas.texture }
     shader.vertexShader = `uniform highp sampler2D survey;\n` + shader.vertexShader.replace(
       'void main() {', `void main() {
       int slot = gl_InstanceID * ${size} + gl_VertexID / ${vertices};
@@ -148,6 +149,7 @@ function groupInstances(source: T.InstancedMesh, root: T.Group) {
   }
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
+  mesh.onBeforeRender = (renderer) => atlas.send(renderer)
   root.add(mesh)
   let version = -1, count = 0, previous: T.InstancedBufferAttribute | undefined
   return (enabled: boolean) => {
@@ -164,24 +166,33 @@ function groupInstances(source: T.InstancedMesh, root: T.Group) {
     count = source.count
     geo.instanceCount = Math.ceil(count / size)
     const m = matrix.array
-    for (let i = 0, j = 0, k = 0; i < count; i++, j += 16, k += 12) {
-      data[k] = m[j]
-      data[k + 1] = m[j + 2]
-      data[k + 2] = m[j + 8]
-      data[k + 3] = m[j + 10]
-      data[k + 4] = m[j + 12]
-      data[k + 5] = m[j + 13]
-      data[k + 6] = m[j + 14]
-      data[k + 7] = 1
-      if (color) {
-        data[k + 8] = color[i * 3]
-        data[k + 9] = color[i * 3 + 1]
-        data[k + 10] = color[i * 3 + 2]
-      }
-      data[k + 11] = m[j + 5]
+    // Compare while writing and send only the slots that changed. Slots
+    // past the count up to the end of the last group clear to zero.
+    for (let i = 0, j = 0, k = 0, end = geo.instanceCount * size; i < end; i++, j += 16, k += 12) {
+      let c = false
+      if (i < count) {
+        c = data[k] !== (data[k] = m[j]) || c
+        c = data[k + 1] !== (data[k + 1] = m[j + 2]) || c
+        c = data[k + 2] !== (data[k + 2] = m[j + 8]) || c
+        c = data[k + 3] !== (data[k + 3] = m[j + 10]) || c
+        c = data[k + 4] !== (data[k + 4] = m[j + 12]) || c
+        c = data[k + 5] !== (data[k + 5] = m[j + 13]) || c
+        c = data[k + 6] !== (data[k + 6] = m[j + 14]) || c
+        c = data[k + 7] !== (data[k + 7] = 1) || c
+        if (color) {
+          c = data[k + 8] !== (data[k + 8] = color[i * 3]) || c
+          c = data[k + 9] !== (data[k + 9] = color[i * 3 + 1]) || c
+          c = data[k + 10] !== (data[k + 10] = color[i * 3 + 2]) || c
+        }
+        c = data[k + 11] !== (data[k + 11] = m[j + 5]) || c
+      } else
+        for (let n = k; n < k + 12; n++)
+          if (data[n] !== 0) {
+            data[n] = 0
+            c = true
+          }
+      if (c) atlas.mark(i >> 8, (i & 255) * 3, (i & 255) * 3 + 2)
     }
-    data.fill(0, count * 12, geo.instanceCount * size * 12)
-    atlas.needsUpdate = true
   }
 }
 export class AerialCity {
