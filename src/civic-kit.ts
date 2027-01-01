@@ -1,6 +1,8 @@
 // Architectural details common to the miniature buildings. Coordinates are
 // local metres. Windows are flat inlays so hundreds of them stay inexpensive.
+import { ShapeUtils, Vector2 } from 'three'
 import type { Batch } from './landmarks'
+import { area, inPoly, type Pt } from './geo'
 
 export type V = [number, number, number]
 export const { sin, cos, PI } = Math
@@ -140,7 +142,121 @@ export function columns(
   })
 }
 
+// Ribbed, oxidised copper dome with an ornamental cupola.
+export function dome(
+  b: Batch,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  h: number,
+  count: number,
+  color = 0x75b4a4,
+  rib = 0xa8ddbf,
+) {
+  function point(i: number, k: number): V {
+    const a = (tau * i) / count,
+      theta = (k * PI) / 10
+    return [x + r * cos(theta) * cos(a), y + h * sin(theta), z + r * cos(theta) * sin(a)]
+  }
+  for (let i = 0; i < count; i++) {
+    for (let k = 0; k < 4; k++) {
+      b.quad(point(i, k), point(i, k + 1), point(i + 1, k + 1), point(i + 1, k), color)
+      if (i % 2 === 0) b.rod(point(i, k), point(i, k + 1), r * 0.021, rib, 3)
+    }
+    b.tri(point(i, 4), [x, y + h, z], point(i + 1, 4), color)
+  }
+}
+
 export function steps(b: Batch, x: number, z: number, w: number, h: number, d: number, n: number) {
   for (let i = 0; i < n; i++)
     b.box(x, 0, z + (d * (i + 0.5)) / n, w, (h * (n - i)) / n, d / n, i % 2 ? marble : porcelain)
+}
+
+// Surveyed outlines. The plan of a site runs clockwise seen from above, the
+// winding the collision test expects. Walking it backwards puts the outside
+// of every wall on the facade's positive side.
+function outside(plan: Pt[]) {
+  return area(plan) > 0 ? [...plan].reverse() : plan
+}
+
+export function walls(b: Batch, plan: Pt[], y0: number, y1: number, color: number) {
+  const ring = outside(plan)
+  ring.forEach(([u, v], i) => {
+    const [s, t] = ring[(i + 1) % ring.length]
+    b.quad([u, y0, v], [s, y0, t], [s, y1, t], [u, y1, v], color)
+  })
+}
+
+export function deck(b: Batch, plan: Pt[], y: number, color: number) {
+  const faces = ShapeUtils.triangulateShape(
+    plan.map(([u, v]) => new Vector2(u, v)),
+    [],
+  )
+  for (const [i, j, k] of faces) {
+    const [a, c, d] = [plan[i], plan[j], plan[k]]
+    const up = (c[1] - a[1]) * (d[0] - a[0]) - (c[0] - a[0]) * (d[1] - a[1]) > 0
+    const p = ([u, v]: Pt): V => [u, y, v]
+    if (up) b.tri(p(a), p(c), p(d), color)
+    else b.tri(p(a), p(d), p(c), color)
+  }
+}
+
+export function prism(b: Batch, plan: Pt[], y0: number, y1: number, color: number, top = color) {
+  walls(b, plan, y0, y1, color)
+  deck(b, plan, y1, top)
+}
+
+// Calls back with a facade on every wall at least `min` metres long.
+export function edges(
+  plan: Pt[],
+  fn: (f: ReturnType<typeof facade>, width: number, i: number) => void,
+  min = 0,
+  b?: Batch,
+) {
+  const ring = outside(plan)
+  ring.forEach(([u, v], i) => {
+    const [s, t] = ring[(i + 1) % ring.length]
+    const width = Math.hypot(s - u, t - v)
+    if (width >= min) fn(facade(b!, (u + s) / 2, (v + t) / 2, Math.atan2(t - v, s - u)), width, i)
+  })
+}
+
+// Rows of windows spaced along every long enough wall.
+export function bays(
+  b: Batch,
+  plan: Pt[],
+  levels: number[],
+  w: number,
+  h: number,
+  spacing: number,
+  color: number,
+  min = spacing,
+) {
+  edges(
+    plan,
+    (f, width) => {
+      const n = Math.floor((width - w) / spacing) + 1
+      if (n < 1) return
+      run(n, 0, n * spacing, (u) => {
+        for (const y of levels) f.panel(u, y, w, h, color, 0.06)
+      })
+    },
+    min,
+    b,
+  )
+}
+
+// A moulding that runs round the whole outline.
+export function band(b: Batch, plan: Pt[], y: number, h: number, depth: number, color: number) {
+  edges(plan, (f, width) => f.slab(0, y, width + depth, h, depth, color), 0.5, b)
+}
+
+// The facade on one surveyed wall, facing out of the plan.
+export function frontage(b: Batch, plan: Pt[], [u, v]: Pt, [s, t]: Pt) {
+  let a = Math.atan2(t - v, s - u)
+  const x = (u + s) / 2,
+    z = (v + t) / 2
+  if (inPoly(x - sin(a) * 0.2, z + cos(a) * 0.2, plan)) a += PI
+  return facade(b, x, z, a)
 }
