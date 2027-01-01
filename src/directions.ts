@@ -72,14 +72,14 @@ export function reachable(g: Game, t: Item) {
     far = reach + 2 * d,
     step = d / 4
   const walls: Item[] = []
-  // A lower roof is a step up, so it doesn't close the way.
-  const blocks = (w: Item) =>
-    !canTake(d, w.s) && (w.height ?? w.s) > d * 0.81 && distance(t, w) < w.r + far + d
-  g.nearby(t.x, t.z, far + d + 180, (i) => {
+  const blocks = (w: Item) => !canTake(d, w.s) && distance(t, w) < w.r + far + d
+  const block = (i: number) => {
     if (g.taken.buildings[i]) return
     const w = g.building(i)
     if (blocks(w)) walls.push(w)
-  })
+  }
+  g.nearby(t.x, t.z, far + d + 180, block)
+  for (const i of g.large) block(i)
   for (const w of g.special) if (!g.taken.has(w.id) && blocks(w)) walls.push(w)
   const clear = (x: number, z: number) =>
     walls.every((w) => {
@@ -89,7 +89,8 @@ export function reachable(g: Game, t: Item) {
         w.k === -1 && !w.points
           ? [box(x, z, w.x, w.z, w.yaw, length || a!, width || b!, w.height!)]
           : surfaces(w, x, z, d)
-      return hits.every((h) => h.distance > d * 0.49 || (h.bottom ?? 0) > d)
+      // A lower roof is a step up, so it doesn't close the way.
+      return hits.every((h) => h.distance > d * 0.49 || h.top <= d * 0.81 || (h.bottom ?? 0) > d)
     })
   const seen = new Set<number>()
   const open: [number, number][] = []
@@ -126,6 +127,7 @@ export class Directions {
   private rejoinAt = 0
   private detour?: Item
   private searchAt = 0
+  private checkAt = 0 // A way in can become too narrow as the durian grows.
   next?: GoalPoint
   goal?: GoalPoint
   reset(preserveIsland = false) {
@@ -172,8 +174,12 @@ export class Directions {
       !expired(g, held) &&
       distance(g, held) <= range &&
       distinct(held) &&
-      (held.k === -2 || held.s >= g.d / 16)
-    ) return held
+      (held.k === -2 || held.s >= g.d / 16) &&
+      (held.k < 0 || g.d < this.checkAt || reachable(g, held))
+    ) {
+      if (g.d >= this.checkAt) this.checkAt = g.d * 1.05
+      return held
+    }
     this.detour = undefined
     if (g.elapsed < this.searchAt) return
     this.searchAt = g.elapsed + 0.75
@@ -226,6 +232,7 @@ export class Directions {
       if (target.k >= 0 && !reachable(g, target)) continue
       const zone = target.name === 'Building' && neighbourhood(target.x, target.z)
       this.detour = zone ? { ...target, name: zone.area + ' blocks' } : target
+      this.checkAt = g.d * 1.05
       break
     }
     return this.detour
