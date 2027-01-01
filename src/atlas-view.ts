@@ -10,6 +10,7 @@ import { cornerId, type Corner } from './corners'
 import { heritage, heritageHeight, neighbourhood } from './heritage'
 import { clamp } from './geo'
 import type { Chunk } from './game'
+import type { Item } from './items'
 import { load } from './map-loader'
 import { landingPlace, downtownItems, stationVisits } from './visits'
 import { distanceLabel } from './finds'
@@ -61,6 +62,7 @@ export type Destination = {
   landing?: [number, number]
   code?: string
   locked?: boolean
+  item?: Item // A suggested pickup, which can leave the world as the durian grows.
 }
 export function blockDestination(flat: Flat, g: Game): Destination | undefined {
   const [i, , , postal, levels, year, x, z, bx, bz, outward] = flat

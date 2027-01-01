@@ -841,6 +841,17 @@ export class IslandMap {
     if (foreground && detail) await detail
     if (beach) await beach
   }
+  // Tiles load in the background and unload behind the player. Until they
+  // are back, the street list is missing their trees and furniture.
+  private loadedAround(x: number, z: number, r: number) {
+    for (let i = Math.floor((x - r) / 2048); i <= Math.floor((x + r) / 2048); i++)
+      for (let j = Math.floor((z - r) / 2048); j <= Math.floor((z + r) / 2048); j++) {
+        const key = i + '_' + j
+        if (this.data.chunks.includes(key) && !this.chunks.has(key)) return false
+        if (this.game.d < 68 && streetKeys.has(key) && !this.survey.loaded.has(key)) return false
+      }
+    return true
+  }
   private async loadChunk(key: string) {
     const c = await this.streets.chunk(key)
     this.chunks.set(key, c)
@@ -1316,7 +1327,7 @@ export class IslandMap {
         return near(x, z, i * 2048 + 1024, j * 2048 + 1024, 2050)
       })
       .map(([, v]) => v)
-    g.refresh(chunks)
+    g.refresh(chunks, this.loadedAround(x, z, d * 0.5 + 100))
     if (this.inAisle) {
       this.survey.root.visible = false
       this.survey.trim()

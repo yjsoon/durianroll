@@ -1049,6 +1049,18 @@ article {
 #target {
   pointer-events: none;
 }
+#detour {
+  display: block;
+  max-width: min(54vw, 280px);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.closeup #detour,
+#hud:has(#impact:not([hidden])) #detour {
+  display: none;
+}
 @media (max-width: 640px) {
   #center {
     gap: 6px;
@@ -1666,7 +1678,7 @@ button.row span {
   max-width: 44vw;
   font-size: 17px;
 }
-#hud:has(#target:not([hidden]), #service:not([hidden]), #timer:not(:empty)) #toasts {
+#hud:has(#target:not([hidden]), #detour:not([hidden]), #service:not([hidden]), #timer:not(:empty)) #toasts {
   display: none;
 }
 #bookFilters {

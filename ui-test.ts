@@ -18,7 +18,7 @@ import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 if (
-  ['erp', 'cruise', 'roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(
+  ['erp', 'cruise', 'roads', 'shared', 'controls', 'detour', 'freeRoll', 'onCourse', 'offshore'].includes(
     process.argv[2],
   )
 )
@@ -67,6 +67,7 @@ if (!mode || mode === '--trips') {
   const trips = Object.keys(tripCases)
   const all = [
     'controls',
+    'detour',
     'dayTrips',
     ...trips,
     'trial',
@@ -151,6 +152,8 @@ assert(intro && $('waking').contains(intro), 'inline scenery must be available b
 const wait = () => new Promise<void>((r) => setImmediate(r))
 const data = new Map<string, string>()
 if (mode === 'paceLaunch') data.set('sgPace', 'free')
+// A preference from Free Play must not hide a special objective.
+if (['airport', 'port', 'walks', 'hoops', 'offshore'].includes(mode)) data.set('sgDirections', 'off')
 const existing = JSON.stringify({
   x: -2637,
   z: 0,
@@ -202,6 +205,8 @@ if (
 )
   data.set('sgMarketSave', existing)
 const tiles: string[] = []
+if (mode === 'detour')
+  data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), x: -2613, z: -34, d: 20, onDeck: false, elapsed: 36 }))
 if (mode === 'offshore') {
   const read = tileReader.read
   tileReader.read = (id) => {
@@ -2480,6 +2485,35 @@ if (mode === 'controls') {
   Object.assign(g, aisle(40, 0), { d: 2, onDeck: true, carriage: undefined })
   await roundTrip(() => g.taken.add('market'))
   assert(!g.indoors, 'a collected market returns to the street')
+}
+if (mode === 'detour') {
+  await step(10)
+  assert(!$('detour').hidden)
+  const name = $('detour').textContent.split(' · ')[0].slice(4)
+  $('detour').click()
+  await step(5)
+  assert($('detour').hidden && $('target').textContent.includes(name))
+  $('pause').click()
+  action('Hide route hints')
+  await step(5)
+  assert(!$('target').hidden && $('target').textContent.includes(name))
+  $('map').click()
+  $('unpin').click()
+  close()
+  game!.elapsed += 6 // Past the normal five-second idle hint threshold.
+  await step(5)
+  assert($('target').hidden && $('detour').hidden)
+  $('pause').click()
+  action('Show route hints')
+  await step(5)
+  assert(!$('target').hidden && !$('detour').hidden)
+  $('detour').click()
+  await step(5)
+  $('pause').click()
+  action('Hide route hints')
+  game!.d = 150
+  await step(5)
+  assert($('target').hidden, 'street pin must expire when street props disappear')
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'
