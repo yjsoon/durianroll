@@ -198,4 +198,17 @@ for (let i = 0; i < 16; i++) {
   const { x, z } = ray.intersectObject(hall)[0].point
   const [edge] = surfaces(market, market.x + x, market.z + z, 1)
   assert(abs(edge.distance) < 0.01, `Lau Pa Sat wall off by ${edge.distance} m`)
+
+  // The walkable plinth is narrower than the 73 m span used for pickups.
+  const roll = new Game()
+  roll.x = market.x + x
+  roll.z = market.z + z
+  roll.d = 291.999
+  roll.contact(market)
+  assert(!roll.taken.has(market.id), 'Lau Pa Sat picked up below 292 m')
+  roll.d = 292
+  roll.contact(market)
+  assert(roll.taken.has(market.id), 'Lau Pa Sat missing at 292 m')
+  roll.contact(market)
+  assert.equal(roll.count, 1)
 }
