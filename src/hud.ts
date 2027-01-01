@@ -787,12 +787,14 @@ export class Hud {
       this.directions.goal = meal
       this.directions.next = undefined
     } else this.directions.read(g)
+    const hideMarketHints = !this.showRoute && g.meal.rack && g.indoors && !this.course
     const objective =
       !meal &&
+      !hideMarketHints &&
       !g.tricks &&
       !this.watching &&
       !g.cruise &&
-      (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth, this.showRoute))
+      (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
     const detour = el('detour')
     const option = this.showRoute && !this.course && !meal && !this.watching &&
       this.directions.alternative(g, objective || undefined)

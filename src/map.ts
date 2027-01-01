@@ -80,7 +80,8 @@ import { arrival } from './outings'
 import { ExpressView } from './express-art'
 import { ExpressTraffic } from './express-traffic'
 import { joinRoad } from './road-level'
-import { Expressways, type ExpressData } from './expressways'
+import { Expressways, type ExpressData, type RoadPoint } from './expressways'
+import { clearViewpoint } from './location'
 import { RoadDirectory } from './road-directory'
 import { Traffic, type Network } from './traffic'
 import { Art, mat, polygon, cream, white } from './art'
@@ -443,7 +444,7 @@ export function startStreets(map: Overview, d: number, away?: Landing) {
   return { ...data, streets }
 }
 
-export type ReturnSpot = { x: number; z: number; yaw: number; d: number; indoors: boolean; road?: number; at?: number }
+export type ReturnSpot = { x: number; z: number; yaw: number; d: number; roof: number; indoors: boolean; carriage?: RoadPoint }
 
 export class IslandMap {
   beaches?: Beaches
@@ -853,6 +854,17 @@ export class IslandMap {
     if (foreground && detail) await detail
     if (beach) await beach
   }
+  // Tiles load in the background and unload behind the player. Until they
+  // are back, the street list is missing their trees and furniture.
+  private loadedAround(x: number, z: number, r: number) {
+    for (let i = Math.floor((x - r) / 2048); i <= Math.floor((x + r) / 2048); i++)
+      for (let j = Math.floor((z - r) / 2048); j <= Math.floor((z + r) / 2048); j++) {
+        const key = i + '_' + j
+        if (this.data.chunks.includes(key) && !this.chunks.has(key)) return false
+        if (this.game.d < 68 && streetKeys.has(key) && !this.survey.loaded.has(key)) return false
+      }
+    return true
+  }
   private async loadChunk(key: string) {
     const c = await this.streets.chunk(key)
     this.chunks.set(key, c)
@@ -1064,7 +1076,7 @@ export class IslandMap {
   async travel(x: number, z: number, exact: boolean | ReturnSpot) {
     const g = this.game
     const origin = typeof exact === 'boolean'
-      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, indoors: g.indoors, road: g.carriage?.road.id, at: g.carriage?.at }
+      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, roof: g.roof, indoors: g.indoors, carriage: g.carriage && { ...g.carriage } }
       : undefined
     const landing = await this.jump(x, z, exact)
     this.previous = origin
@@ -1125,13 +1137,26 @@ export class IslandMap {
     g.underBlock = g.deckAt(bx, bz, g.d)
     g.underLink = undefined
     g.vx = g.vz = 0
-    // The ramp admits a wider durian than an ordinary arrival. Allow a
-    // little growth while it was away.
-    const room = back?.indoors ? Math.min(9, Math.max(4.5, back.d * 1.1)) : 4.5
-    g.onDeck = home && g.d < room && !g.taken.has('market')
+    // The ramp admits a wider durian than an ordinary arrival. One that
+    // hasn't grown since it left still fits where it was.
+    const unchanged = !!back && g.d <= back.d
+    g.onDeck = home && (unchanged || g.d < (back ? 5 : 4.5)) && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
-    if (!fixedStart) settleLanding(g)
-    joinRoad(g, back?.road, back?.at)
+    const settled = unchanged && (!home || g.onDeck)
+    // A boost can reach a roof too high for an arrival. If the building has
+    // gone since, gravity takes over on the first step.
+    if (settled) g.roof = back.roof
+    else if (!fixedStart) settleLanding(g)
+    if (settled && back.carriage) {
+      // A durian that rolled into a tunnel can be too wide to join one afresh.
+      g.carriage = { ...back.carriage }
+      g.cruise = false
+      g.turnOff = undefined
+    } else if (!joinRoad(g, back?.carriage?.road.id, back?.carriage?.at) && back && !home && !settled) {
+      // It has outgrown that spot or its road. Don't leave it inside a wall.
+      clearViewpoint(g)
+      g.underBlock = g.deckAt(g.x, g.z, g.d)
+    }
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)
@@ -1321,7 +1346,7 @@ export class IslandMap {
         return near(x, z, i * 2048 + 1024, j * 2048 + 1024, 2050)
       })
       .map(([, v]) => v)
-    g.refresh(chunks)
+    g.refresh(chunks, this.loadedAround(x, z, d * 0.5 + 100))
     if (this.inAisle) {
       this.survey.root.visible = false
       this.survey.trim()

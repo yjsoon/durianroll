@@ -13,7 +13,7 @@ import { createCanvas, Path2D, GlobalFonts } from '@napi-rs/canvas'
 import { LiteRenderer } from './src/lite'
 import { Game } from './src/game'
 import { relaxed as turns } from './src/drive'
-import { aisle, heading } from './src/market'
+import { aisle, world, heading } from './src/market'
 import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -2442,6 +2442,65 @@ if (mode === 'controls') {
   action('Catch the bus')
   assert(changed.includes('trial=1'))
   assert(JSON.parse(data.get('sgMarketSave')!).count === game!.count)
+  close()
+  const roundTrip = async (away: () => void) => {
+    $('map').click()
+    action('Merlion')
+    await jump()
+    assert(!g.indoors && !g.tunnel)
+    away()
+    $('map').click()
+    action('Return to previous spot')
+    await jump()
+    // A failed trip keeps the spot, so its absence proves this one arrived.
+    $('map').click()
+    assert(!$('menu').textContent.includes('Return to previous spot'))
+    close()
+  }
+  const near = (x: number, z: number) => {
+    const away = Math.hypot(g.x - x, g.z - z)
+    assert(away < 30, 'landed ' + away.toFixed(1) + ' m away')
+  }
+  const street = world(50, -2)
+  // The ramp admits a durian below 5 m, past the ordinary arrival limit.
+  for (const [left, back, fits] of [
+    [4, 4.9, true],
+    [4.8, 4.8, true],
+    [4.8, 5, false],
+    [6, 6, true], // A shared location can start this wide in the hall.
+  ] as const) {
+    Object.assign(g, aisle(40, 0), { d: left, onDeck: true, yaw: 1 })
+    const spot = pose()
+    await roundTrip(() => (g.d = back))
+    assert.equal(g.indoors, fits, left + ' m returning at ' + back)
+    if (fits) assert.deepEqual(pose(), spot)
+    else near(street.x, street.z)
+  }
+  // A 4.8 m durian can roll into a tunnel, though it is too wide to start in one.
+  const road = g.express!.roads.find((r) => r.sections.some((s) => s.grade < 0))!
+  const section = road.sections.find((s) => s.grade < 0)!
+  const at = (section.start + section.end) / 2
+  for (const d of [4.8, 5.5]) {
+    const p = road.point(at)
+    Object.assign(g, { x: p.x, z: p.z, yaw: p.yaw, d: 4.8, onDeck: false, carriage: { road, at, lateral: 0 } })
+    assert(g.tunnel)
+    const spot = pose()
+    await roundTrip(() => (g.d = d))
+    assert.equal(g.tunnel, d === 4.8)
+    if (d === 4.8) {
+      assert.deepEqual(pose(), spot)
+      assert.equal(g.carriage!.at, at)
+    } else near(p.x, p.z)
+  }
+  // A boost can reach these 17.85 m roofs at 20 m, though an arrival can't.
+  Object.assign(g, { x: -2828, z: 305, yaw: 1, d: 20, roof: 17.85, carriage: undefined })
+  const rooftop = pose()
+  await roundTrip(() => assert(g.roof < 17))
+  assert.deepEqual([...pose(), g.roof], [...rooftop, 17.85])
+  Object.assign(g, aisle(40, 0), { d: 2, roof: 0, onDeck: true })
+  await roundTrip(() => g.taken.add('market'))
+  assert(!g.indoors, 'a collected market returns to the street')
+  near(street.x, street.z)
 }
 if (mode === 'detour') {
   await step(10)
@@ -2459,34 +2518,55 @@ if (mode === 'detour') {
   close()
   game!.elapsed += 6 // Past the normal five-second idle hint threshold.
   await step(5)
-  assert($('target').hidden && $('detour').hidden)
+  assert($('detour').hidden)
   $('pause').click()
   action('Show route hints')
   await step(5)
   assert(!$('target').hidden && !$('detour').hidden)
+  const pinned = $('detour').textContent.split(' · ')[0].slice(4)
   $('detour').click()
   await step(5)
   $('pause').click()
   action('Hide route hints')
   game!.d = 150
   await step(5)
-  assert($('target').hidden, 'street pin must expire when street props disappear')
-  // The ramp admits a durian up to 5 m, past the ordinary arrival limit.
-  const g = game!
-  Object.assign(g, aisle(40, 0), { d: 4.8, onDeck: true, yaw: 1 })
-  const spot = [g.x, g.z, g.yaw, true]
-  for (const d of [4.8, 6]) {
-    $('map').click()
-    action('Merlion')
-    await jump()
-    assert(!g.indoors)
-    g.d = d
-    $('map').click()
-    action('Return to previous spot')
-    await jump()
-    if (d === 4.8) assert.deepEqual([g.x, g.z, g.yaw, g.indoors], spot)
-    else assert(!g.indoors, 'an outgrown hall returns to the street')
+  assert(!$('target').textContent.includes(pinned), 'street pin must expire when street props disappear')
+  // Roll back before the tile behind a pin has downloaded again.
+  const { IslandMap } = await import('./src/map')
+  const { expired } = await import('./src/directions')
+  const update = IslandMap.prototype.update
+  let map!: InstanceType<typeof IslandMap>
+  IslandMap.prototype.update = function (t) {
+    map = this
+    update.call(this, t)
   }
+  const g = game!
+  g.d = 120
+  await step(1)
+  IslandMap.prototype.update = update
+  const relist = async () => {
+    map.dirty = true
+    await step(1)
+  }
+  await relist()
+  const tree = g.items.find((t) => /^t-?\d/.test(t.id) && Math.hypot(t.x - g.x, t.z - g.z) < 55)!
+  const tile = Math.floor(tree.x / 2048) + '_' + Math.floor(tree.z / 2048)
+  const chunk = map.chunks.get(tile)!
+  const listed = () => g.items.some((t) => t.id === tree.id)
+  assert(listed() && !expired(g, tree))
+  let arrive!: () => void
+  map.chunks.delete(tile)
+  map.pending.set(tile, new Promise((r) => (arrive = r)))
+  await relist()
+  assert(!listed() && !expired(g, tree), 'a pin waits for its tile')
+  map.chunks.set(tile, chunk)
+  map.pending.delete(tile)
+  arrive()
+  await relist()
+  assert(listed() && !expired(g, tree))
+  map.chunks.set(tile, { ...chunk, t: [] })
+  await relist()
+  assert(!listed() && expired(g, tree), 'a loaded tile proves the tree is gone')
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'
