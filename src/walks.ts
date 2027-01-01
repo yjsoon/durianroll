@@ -211,9 +211,12 @@ export class Walk {
     if (this.done) return this.site.cheers + ' +' + walkAward
     return (this.pictures ? '' : this.site.title + ' · ') + this.count + '/' + this.site.kinds.length
   }
+  private inRange(x: number, z: number) {
+    const { start } = this.site
+    return Math.hypot(x - start.x, z - start.z) < 147
+  }
   nearby(g: Game) {
-    const { x, z } = this.site.start
-    return g.d < 22 && !g.indoors && Math.hypot(g.x - x, g.z - z) < 147
+    return g.d < 22 && !g.indoors && this.inRange(g.x, g.z)
   }
   private onRoute(t: Item) {
     // The same drinks and trays also turn up on neighbouring streets.
@@ -242,16 +245,32 @@ export class Walk {
   target(g: Game): GoalPoint | undefined {
     if (this.done || !this.nearby(g)) return
     const { start, souvenirs } = this.site
-    const along = (g.x - start.x) * this.f - (g.z - start.z) * this.c
-    if (
-      (this.name === 'macritchie' && g.d < 3.76 && along < 10) ||
-      (this.name === 'orchard' && g.d < 6.24 && along < 13)
-    ) {
-      const lead = this.name === 'macritchie' ? 10 : 14
-      return {
-        name: this.name === 'macritchie' ? 'Fallen fruit' : 'Past Paragon',
-        x: start.x + this.f * lead,
-        z: start.z - this.c * lead,
+    // A sideways approach can clear the end of the opening line without
+    // growing enough for the first macaque or shopper. Aim for what's left.
+    const trail = this.name === 'macritchie'
+    const gate = trail ? 3.76 : this.name === 'orchard' ? 6.24 : 0
+    if (g.d < gate) {
+      const name = trail ? 'Fallen fruit' : 'Past Paragon'
+      const lead = trail ? 10 : 14
+      // Stay on course while the last pickup is still growing the roll.
+      const growing = g.d + g.bank >= gate
+      const along = (g.x - start.x) * this.f - (g.z - start.z) * this.c
+      const ahead = growing ? Math.max(lead, along + g.d) : lead
+      const x = start.x + this.f * ahead,
+        z = start.z - this.c * ahead
+      if (growing) {
+        if (this.inRange(x, z)) return { name, x, z }
+      } else {
+        let prop: Item | undefined,
+          nearest = Infinity
+        for (const t of g.items) {
+          const gap = (t.x - x) ** 2 + (t.z - z) ** 2
+          if (gap < nearest && t.k >= 0 && !t.indoor && !t.motion && g.eligible(t) && this.inRange(t.x, t.z)) {
+            prop = t
+            nearest = gap
+          }
+        }
+        if (prop) return { name: nearest < lead * lead ? name : prop.name, x: prop.x, z: prop.z, id: prop.id }
       }
     }
     // Aim down the path before considering a U-turn. Keep the same
@@ -262,11 +281,11 @@ export class Walk {
       score = Infinity
     for (const t of souvenirs ? g.items : g.actors) {
       if (!this.onRoute(t)) continue
-      // An extra serving can grow the roll to the next size gate. Only
-      // suggest it when no missing item is within reach yet.
+      // Spare finds can grow the roll to the next size gate. Only
+      // suggest them when no missing item is within reach yet.
       const repeat = this.slot(t.k) < 0
       if (
-        (repeat && (this.name !== 'satay' || !this.site.kinds.includes(t.k))) ||
+        (repeat && (!souvenirs || !this.site.kinds.includes(t.k))) ||
         (!souvenirs && (!t.motion || t.motion.fade < 0.65)) ||
         t.indoor ||
         !g.eligible(t)
@@ -274,7 +293,7 @@ export class Walk {
         continue
       const dx = t.x - g.x,
         dz = t.z - g.z
-      if (Math.abs(dx) > 130 || Math.abs(dz) > 130) continue
+      if (Math.abs(dx) > 130 || Math.abs(dz) > 130 || !this.inRange(t.x, t.z)) continue
       const forward = dx * this.f - dz * this.c
       const side = Math.abs(dx * this.c + dz * this.f)
       const rank =
@@ -301,7 +320,8 @@ export class Walk {
         name: best.k === -4 ? 'Shopper' : best.k === macaque ? 'Macaque' : best.name,
       }
     // A detour can unload all the pickups before the walk ends.
-    if (this.name === 'dragon') return { x: start.x, z: start.z, name: 'Dragon Playground' }
-    if (this.name === 'satay') return { x: start.x, z: start.z, name: 'Satay Street' }
+    const name =
+      this.name === 'dragon' ? 'Dragon Playground' : this.name === 'satay' ? 'Satay Street' : 'Back to start'
+    return { x: start.x, z: start.z, name }
   }
 }
