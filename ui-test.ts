@@ -2477,7 +2477,12 @@ if (mode === 'controls') {
       assert.equal(g.carriage!.at, at)
     }
   }
-  Object.assign(g, aisle(40, 0), { d: 2, onDeck: true, carriage: undefined })
+  // A boost can reach these 17.85 m roofs at 20 m, though an arrival can't.
+  Object.assign(g, { x: -2828, z: 305, yaw: 1, d: 20, roof: 17.85, carriage: undefined })
+  const rooftop = pose()
+  await roundTrip(() => assert(g.roof < 17))
+  assert.deepEqual([...pose(), g.roof], [...rooftop, 17.85])
+  Object.assign(g, aisle(40, 0), { d: 2, roof: 0, onDeck: true })
   await roundTrip(() => g.taken.add('market'))
   assert(!g.indoors, 'a collected market returns to the street')
 }

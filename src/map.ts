@@ -444,7 +444,7 @@ export function startStreets(map: Overview, d: number, away?: Landing) {
   return { ...data, streets }
 }
 
-export type ReturnSpot = { x: number; z: number; yaw: number; d: number; indoors: boolean; carriage?: RoadPoint }
+export type ReturnSpot = { x: number; z: number; yaw: number; d: number; roof: number; indoors: boolean; carriage?: RoadPoint }
 
 export class IslandMap {
   beaches?: Beaches
@@ -1052,7 +1052,7 @@ export class IslandMap {
   async travel(x: number, z: number, exact: boolean | ReturnSpot) {
     const g = this.game
     const origin = typeof exact === 'boolean'
-      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, indoors: g.indoors, carriage: g.carriage && { ...g.carriage } }
+      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, roof: g.roof, indoors: g.indoors, carriage: g.carriage && { ...g.carriage } }
       : undefined
     const landing = await this.jump(x, z, exact)
     this.previous = origin
@@ -1118,15 +1118,21 @@ export class IslandMap {
     const unchanged = !!back && g.d <= back.d
     g.onDeck = home && (unchanged || g.d < (back ? 5 : 4.5)) && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
-    if (!fixedStart) settleLanding(g)
-    if (unchanged && back.carriage) {
+    const settled = unchanged && (!home || g.onDeck)
+    // A boost can reach a roof too high for an arrival. If the building has
+    // gone since, gravity takes over on the first step.
+    if (settled) g.roof = back.roof
+    else if (!fixedStart) settleLanding(g)
+    if (settled && back.carriage) {
       // A durian that rolled into a tunnel can be too wide to join one afresh.
       g.carriage = { ...back.carriage }
       g.cruise = false
       g.turnOff = undefined
-    } else if (!joinRoad(g, back?.carriage?.road.id, back?.carriage?.at) && back && !home && !unchanged)
+    } else if (!joinRoad(g, back?.carriage?.road.id, back?.carriage?.at) && back && !home && !settled) {
       // It has outgrown that spot or its road. Don't leave it inside a wall.
       clearViewpoint(g)
+      g.underBlock = g.deckAt(g.x, g.z, g.d)
+    }
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)
