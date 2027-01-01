@@ -1443,6 +1443,7 @@ if (mode === 'cruise') {
   assert(g.outing && !g.quick && !g.countdown && !g.indoors && g.cruise)
   assert.equal(g.carriage?.road.code, 'PIE')
   assert.equal(g.turnOff?.name, 'KPE')
+  assert($('tips').hidden, 'Cruise starts with road controls, not free-steering and flick tips')
   await step(5)
   assert.equal($('slip').getAttribute('aria-pressed'), 'true')
   assert($('slip').textContent.includes('12'))

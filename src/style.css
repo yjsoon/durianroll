@@ -1076,7 +1076,7 @@ article {
 }
 /* A message shows in the same place, unless one of these already hides it.
    Small landscape screens never show messages. */
-@media (min-width: 641px), (min-height: 511px) {
+@media (width > 640px), (height > 510px) {
   #hud:has(#toasts:not([hidden])):not(:has(#target:not([hidden]), #service:not([hidden]), #timer:not(:empty))) #detour {
     display: none;
   }
@@ -1702,6 +1702,7 @@ button.row span {
 #hud:not(.watching):has(#impact:not([hidden])) #target {
   display: none;
 }
+#hud:has(#slip:not([hidden])):has(#pickup:not([hidden])) #toasts,
 #hud:has(#impact:not([hidden])) #toasts {
   display: none;
 }
@@ -1884,9 +1885,20 @@ button.geocard {
     margin-top: 36px;
   }
 }
+/* Cruise occupies the usual message slot. With a signed exit below it,
+   put the message between the minimap and the time trials button instead. */
+@media (width > 640px) {
+  #hud:has(#cruise:not([hidden])) #toasts {
+    top: calc(var(--gap) + 114px);
+  }
+  #hud:has(#slip:not([hidden])) #toasts {
+    top: auto;
+    bottom: 30px;
+  }
+}
 /* Small screens have two rows of controls. Put the arrival label below
    the district and keep the steering help above the trial button. */
-@media (max-width: 640px) and (min-height: 511px) {
+@media (max-width: 640px) and (height > 510px) {
   #hud:has(#cruise:not([hidden])) {
     --arrival-offset: 84px;
   }

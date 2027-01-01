@@ -743,7 +743,7 @@ export class Hud {
     this.displayFinds()
     const closeup = g.showcase > 0
     el('hud').classList.toggle('closeup', closeup || g.won)
-    el('tips').hidden = !!meal || g.elapsed > 0.25 || g.sea || g.count > 0
+    el('tips').hidden = !!meal || g.cruise || g.elapsed > 0.25 || g.sea || g.count > 0
     el('touchLaunch').hidden = !(navigator.maxTouchPoints > 0) || g.outing || g.spotting || !!g.trial || g.sea
     el('pickup').hidden = this.ticker.until <= g.elapsed
     el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
