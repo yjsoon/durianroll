@@ -42,6 +42,9 @@ export class Relief {
   overview?: T.Texture
   requested = false
   private retryAt = 0
+  private warmed = new WeakSet<T.Texture>()
+  private frustum = new T.Frustum()
+  private projection = new T.Matrix4()
   nextX = Infinity
   nextZ = Infinity
   constructor(
@@ -157,6 +160,25 @@ export class Relief {
       y10 = Math.max(0, h[j][i + 1]),
       y11 = Math.max(0, h[j + 1][i + 1])
     return y00 * (1 - Math.max(u, v)) + y11 * Math.min(u, v) + (u > v ? y10 * (u - v) : y01 * (v - u))
+  }
+  // Spread the first atlas upload over the approach to the 56 m fade.
+  // The previous camera predicts which decoded tiles we'll need. A jump
+  // or late decode still takes the normal first-draw path.
+  warm(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, d: number) {
+    if (d < 38 || d > 56 || !this.overview || this.nextX === Infinity) return
+    let map = this.overview
+    if (this.warmed.has(map)) {
+      this.frustum.setFromProjectionMatrix(
+        this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      )
+      const patch = this.patches.find(
+        (s) => s.detail && !this.warmed.has(s.detail) && this.frustum.intersectsObject(s.mesh),
+      )
+      if (!patch?.detail) return
+      map = patch.detail
+    }
+    renderer.initTexture(map)
+    this.warmed.add(map)
   }
   setScale(d: number, sea: boolean, x: number, z: number) {
     // A reload can start offshore before an overview has been requested.

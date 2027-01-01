@@ -205,6 +205,35 @@ function fullRoll(quick: boolean) {
   assert.equal(press(18, 0.51).y, 8.04)
   assert(!g.taken.has(pole.id))
 }
+// An optional detour should be a different direction and worth rolling to.
+{
+  const g = new Game(),
+    route = new Directions()
+  Object.assign(g, { onDeck: false, x: 0, z: 0, d: 8 })
+  const main = { name: 'Road', x: 0, z: -25 }
+  g.items = [
+    makeProp('straight', 1, 0, -12, 0, 2),
+    makeProp('straight2', 1, 1, -13, 0, 2),
+    makeProp('alone', 1, -11, 0, 0, 2),
+    makeProp('pair', 1, 14, 0, 0, 2),
+    makeProp('pair2', 1, 15, 0, 0, 1.8),
+    makeProp('large', 1, -11.5, 0, 0, 2.01),
+    { ...makeProp('high', 1, -11.5, 0, 0, 2), lift: 12 },
+  ]
+  assert.equal(route.alternative(g, main)?.id, 'pair')
+  assert(!route.goal && !route.next && !g.taken.size)
+  g.taken.add('pair')
+  g.elapsed += 1
+  assert(!route.alternative(g, main))
+  g.special = [{ ...makeProp('site', 1, -24, 0, 0, 2), k: -2, name: 'Landmark' }]
+  g.elapsed += 1
+  assert.equal(route.alternative(g, main)?.name, 'Landmark')
+  assert(!route.alternative(g, g.special[0]))
+  route.reset()
+  assert.equal(route.alternative(g, main)?.id, 'site')
+  g.outing = true
+  assert(!route.alternative(g, main))
+}
 // A missed turn can be recovered without warping or steering the player.
 // Follow a detour onto the route near the stop, then back to open play.
 {

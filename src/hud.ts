@@ -42,7 +42,7 @@ import { keepGuide } from './swarm/parallel-save'
 import { haul } from './haul'
 import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
-import { IslandMap } from './map'
+import { IslandMap, type ReturnSpot } from './map'
 import { heading, aisle, start } from './market'
 import { MarketBumps } from './swarm/copy-guide'
 import {
@@ -149,7 +149,7 @@ export function setup(opening?: (typeof trips)[number]) {
   const waterfront = document.getElementById('waterfront')
   el('root').innerHTML = `<div id="hud" hidden>
  <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="split" hidden></div><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
- <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><div id="impact" role="status" hidden></div></div>
+ <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><button id="detour" hidden></button><div id="impact" role="status" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
  <div id="radar"><button aria-label="Open Singapore map" id="map"><canvas width="300" height="300" id="mini"></canvas><span>${icon('map')}</span></button></div>
@@ -782,14 +782,25 @@ export class Hud {
       this.directions.goal = meal
       this.directions.next = undefined
     } else this.directions.read(g)
-    const hideMarketHints = !this.showRoute && g.meal.rack && g.indoors && !this.course
     const objective =
       !meal &&
-      !hideMarketHints &&
       !g.tricks &&
       !this.watching &&
       !g.cruise &&
-      (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth))
+      (this.course ?? this.directions.goal ?? getObjective(g, this.lastGrowth, this.showRoute))
+    const detour = el('detour')
+    const option = this.showRoute && !this.course && !meal && !this.watching &&
+      this.directions.alternative(g, objective || undefined)
+    detour.hidden = !option
+    if (option) {
+      const { name, id, x, z } = option
+      detour.textContent = 'Pin ' + name + ' · ' + format(Math.hypot(x - g.x, z - g.z))
+      detour.onclick = () => {
+        this.course = { name, id, x, z, kind: 'landmark' }
+        detour.hidden = true
+        this.lastMap = -1
+      }
+    }
     if (g.portRun?.focus && (!objective || objective.id !== g.portRun.focus.id)) g.portRun.focus = undefined
     if (g.spotting && g.air) g.air.focus = objective ? objective.id : undefined
     target.hidden = !objective
@@ -1073,7 +1084,7 @@ export class Hud {
     this.panel = ''
     this.paused = false
   }
-  async jump(x: number, z: number, yaw = heading, wait = 0, exact = false, approach?: Destination) {
+  async jump(x: number, z: number, yaw = heading, wait = 0, exact: boolean | ReturnSpot = false, approach?: Destination) {
     const g = this.g
     if (this.travelling || g.cableRide || g.trial || g.sea || g.showcase > 0) return
     this.travelling = true
@@ -1085,7 +1096,7 @@ export class Hud {
       g.streetTime += wait
       let landing
       try {
-        landing = await this.map.jump(x, z, exact)
+        landing = await this.map.travel(x, z, exact)
       } catch {
         g.streetTime = previousTime
         this.notify('Couldn’t reach that street. Try again in a moment.')
@@ -2233,11 +2244,15 @@ export class Hud {
       title = 'Singapore'
       const district = neighbourhood(g.x, g.z)
       const disabled = g.trial || g.sea || g.showcase > 0
+      const back = this.map.previous
       body =
         (g.sea || !district
           ? ''
           : '<div class="atlas-here">' + icon('pin') + escapeHTML(district.title) + '</div>') +
         '<canvas id="atlas" width="950" height="640" tabindex="0" aria-label="Singapore map. Drag or use arrow keys to pan. Use plus and minus to zoom, then press Enter to select a place."></canvas>' +
+        (!disabled && back
+          ? action('Return to previous spot', () => this.jump(back.x, back.z, back.yaw, 0, back))
+          : '') +
         '<div class="mapTools"><button id="nation">' +
         icon('map') +
         'Island</button><button id="locate">' +

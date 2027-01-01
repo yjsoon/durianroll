@@ -13,6 +13,9 @@ import { standIns } from './districts'
 export class Central {
   root = new T.Group()
   private offices?: T.MeshLambertMaterial
+  // All towers share the office atlas and shader. One shell is enough
+  // to prime both after the view has applied its sightline material.
+  officeShell?: T.Mesh
   private afterDark = false
   lightOffices(enabled: boolean) {
     if (this.afterDark === enabled) return
@@ -48,6 +51,7 @@ export class Central {
       m = malls.has(index) ? mallModel(index, far) : cbdModel(index, far)
       if (!malls.has(index) && typeof document !== 'undefined') {
         m.material = this.offices ??= nightOffices(this.afterDark)
+        this.officeShell ??= m
       }
       m.visible = false
       this.buildings.set(id, m)

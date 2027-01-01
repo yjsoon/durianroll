@@ -18,7 +18,7 @@ import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 if (
-  ['erp', 'cruise', 'roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(
+  ['erp', 'cruise', 'roads', 'shared', 'controls', 'detour', 'freeRoll', 'onCourse', 'offshore'].includes(
     process.argv[2],
   )
 )
@@ -67,6 +67,7 @@ if (!mode || mode === '--trips') {
   const trips = Object.keys(tripCases)
   const all = [
     'controls',
+    'detour',
     'dayTrips',
     ...trips,
     'trial',
@@ -151,6 +152,8 @@ assert(intro && $('waking').contains(intro), 'inline scenery must be available b
 const wait = () => new Promise<void>((r) => setImmediate(r))
 const data = new Map<string, string>()
 if (mode === 'paceLaunch') data.set('sgPace', 'free')
+// A preference from Free Play must not hide a special objective.
+if (['airport', 'port', 'walks', 'hoops', 'offshore'].includes(mode)) data.set('sgDirections', 'off')
 const existing = JSON.stringify({
   x: -2637,
   z: 0,
@@ -202,6 +205,8 @@ if (
 )
   data.set('sgMarketSave', existing)
 const tiles: string[] = []
+if (mode === 'detour')
+  data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), x: -2613, z: -34, d: 20, onDeck: false, elapsed: 36 }))
 if (mode === 'offshore') {
   const read = tileReader.read
   tileReader.read = (id) => {
@@ -2403,10 +2408,62 @@ if (mode === 'controls') {
   assert.equal(game!.elapsed, before)
   close()
   assert(!$('exhibit'))
+  const g = game!
+  const pose = () => [g.x, g.z, g.yaw, g.indoors]
+  key('keydown', 'KeyE')
+  await step(12)
+  key('keyup', 'KeyE')
+  const market = pose()
+  assert(g.indoors)
+  $('map').click()
+  action('Merlion')
+  await jump()
+  assert(!g.indoors)
+  assert.notEqual(g.yaw, market[2])
+  key('keydown', 'KeyW')
+  await step(20)
+  key('keyup', 'KeyW')
+  $('map').click()
+  const pickup = radarPickups(g, 87)[0]
+  assert(pickup)
+  g.take(pickup)
+  assert(g.taken.has(pickup.id))
+  const progress = () => [g.elapsed, g.streetTime, g.d, g.count, g.points, ...g.taken]
+  const haul = progress()
+  action('Return to previous spot')
+  await jump()
+  assert.deepEqual(pose(), market)
+  g.take(pickup)
+  assert.deepEqual(progress(), haul)
+  $('map').click()
+  assert(!$('menu').textContent.includes('Return to previous spot'))
+  close()
   $('challenge').click()
   action('Catch the bus')
   assert(changed.includes('trial=1'))
   assert(JSON.parse(data.get('sgMarketSave')!).count === game!.count)
+}
+if (mode === 'detour') {
+  await step(10)
+  assert(!$('detour').hidden)
+  const name = $('detour').textContent.split(' · ')[0].slice(4)
+  $('detour').click()
+  await step(5)
+  assert($('detour').hidden && $('target').textContent.includes(name))
+  $('pause').click()
+  action('Hide route hints')
+  await step(5)
+  assert(!$('target').hidden && $('target').textContent.includes(name))
+  $('map').click()
+  $('unpin').click()
+  close()
+  game!.elapsed += 6 // Past the normal five-second idle hint threshold.
+  await step(5)
+  assert($('target').hidden && $('detour').hidden)
+  $('pause').click()
+  action('Show route hints')
+  await step(5)
+  assert(!$('target').hidden && !$('detour').hidden)
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'
@@ -2724,6 +2781,10 @@ if (mode === 'replay') {
   assert(!data.has('sgGuide'))
 }
 if (mode === 'trial') {
+  $('map').click()
+  assert($('menu').textContent.includes('Fast travel is off'))
+  assert(!$('menu').textContent.includes('Return to previous spot'))
+  close()
   key('keydown', 'ArrowUp')
   await step(350, 60)
   assert.equal(game!.result, 'Steady lah!')

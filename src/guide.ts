@@ -379,7 +379,7 @@ export class Ticker {
   }
 }
 export type GoalPoint = { name: string; x: number; z: number; id?: string }
-export function objective(g: Game, last: number): GoalPoint | undefined {
+export function objective(g: Game, last: number, hints = true): GoalPoint | undefined {
   if (g.sea) return g.targetIsland
   const visit = g.walk?.target(g) ?? g.afterSchool?.target(g)
   if (visit) return visit
@@ -414,6 +414,7 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
       if (nearest) return nearest
     }
   }
+  if (!hints && !g.trial && !g.outing && !g.spotting) return
   const hotel = g.special.find((i) => i.id === 'LMarina Bay Sands')
   if (hotel && !g.taken.has(hotel.id) && canTake(g.d, hotel.s)) return hotel
   if (g.elapsed - last < 5) return

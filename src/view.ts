@@ -550,6 +550,7 @@ export class View {
       { x, z, yaw } = g
     if (this.ridge) return this.drawRidge(dt, t, frameTime)
     this.map.update(t)
+    if (this.renderer instanceof T.WebGLRenderer) this.map.relief?.warm(this.renderer, this.camera, g.visual)
     this.match.update(g, dt, t)
     g.tricks?.art.update(g)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))
@@ -1057,6 +1058,50 @@ export class View {
     // Trips and postcards borrow the shell between frames.
     if (this.railGlow) this.railGlow.mesh.visible = false
     this.observeFrame(frameTime, d)
+    if (g.indoors && g.d > 1 && dt > 0 && this.map.ready) this.warmStreet(frameTime || dt)
+  }
+  private groundReady = false
+  private officesReady = false
+  private streetBuilt = false
+  private streetPrograms?: T.Object3D[]
+  private warmStreet(dt: number) {
+    // A slow presentation can span many simulation ticks. Spend a small
+    // fraction of that interval after submission while the GPU is busy.
+    const { central, highway, groundPaint, land, horizon, roofline, survey, actors } = this.map
+    if (!this.streetBuilt) {
+      const until = performance.now() + Math.min(15, dt * 50)
+      while (performance.now() < until) {
+        if (central.warm(this.game) || highway?.warmExit()) continue
+        this.streetBuilt = true
+        break
+      }
+    }
+    const r = this.renderer
+    if (!(r instanceof T.WebGLRenderer)) return
+    if (!this.groundReady) {
+      if (land.length) r.compile(land[0], this.camera, this.scene)
+      r.compile(groundPaint.mesh, this.camera, this.scene)
+      this.groundReady = true
+    } else if (!this.officesReady && central.officeShell) {
+      const tower = central.officeShell
+      this.sightline.use(tower)
+      r.compile(tower, this.camera, this.scene)
+      this.officesReady = true
+    } else if (this.slowWindows === 1 && this.sunlight.castShadow) {
+      // A second slow window switches the entire street to shadowless
+      // programs. Compile one group per frame without changing any draw.
+      this.streetPrograms ??= [
+        actors.root, survey.root, roofline.mesh, this.shell, horizon, groundPaint.mesh, ...land.slice(0, 1),
+      ]
+      const next = this.streetPrograms.pop()
+      if (!next) return
+      this.sunlight.castShadow = false
+      try {
+        r.compile(next, this.camera, this.scene)
+      } finally {
+        this.sunlight.castShadow = true
+      }
+    }
   }
   private observeFrame(frameTime: number, d: number) {
     // A single long stall shouldn't determine quality, but consecutive slow

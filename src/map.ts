@@ -443,6 +443,8 @@ export function startStreets(map: Overview, d: number, away?: Landing) {
   return { ...data, streets }
 }
 
+export type ReturnSpot = { x: number; z: number; yaw: number; indoors: boolean; road?: number; at?: number }
+
 export class IslandMap {
   beaches?: Beaches
   private beachLoad?: Promise<void>
@@ -500,6 +502,7 @@ export class IslandMap {
   private prepared = new Map<number, T.Group>()
   private nextFacade = 0
   private warmFrame = 0
+  private lastPrep = 0
   // At the two ends of the ramp, stock in the street and streamed props
   // become visible in groups. Cache the same meshes during the approach
   // without adding instances to the scene, moving items or taking them.
@@ -528,9 +531,21 @@ export class IslandMap {
   // Construct detailed buildings one at a time before the player needs
   // them. Only the usual distance check can actually put one in the scene.
   prepare() {
-    if (!this.ready || this.dirty || this.game.sea) return
-    // While the aisle hides every street, the other queues below can
-    // consume the entire approach. Reserve one cell per frame for the ramp.
+    const g = this.game
+    const elapsed = g.streetTime - this.lastPrep
+    this.lastPrep = g.streetTime
+    if (!this.ready || this.dirty || g.sea) return
+    // Slow frames can cover several metres of the aisle. Catch up only
+    // while the street is hidden, never on the frame that reveals it.
+    if (elapsed < 0.15 || !this.inAisle || !g.indoors || hallLocal(g.x, g.z).u >= 19) return this.prepareOne()
+    const rounds = Math.min(12, Math.round(elapsed * 10))
+    const deadline = performance.now() + Math.min(20, elapsed * 20)
+    for (let i = 0; i < rounds; i++) {
+      this.prepareOne()
+      if (performance.now() >= deadline) break
+    }
+  }
+  private prepareOne() {
     if (this.inAisle) this.survey.warmOne()
     // Split the downtown models over the approach. Leave alternate
     // frames for road cells, market props and nearby frontage.
@@ -1043,11 +1058,24 @@ export class IslandMap {
     })
     await Promise.allSettled(Array.from(keys, (key) => this.request(key)))
   }
+  // Only player-selected trips replace the one return spot. A failed load
+  // leaves it available, and returning never creates a trip back again.
+  previous?: ReturnSpot
+  async travel(x: number, z: number, exact: boolean | ReturnSpot) {
+    const g = this.game
+    const origin = typeof exact === 'boolean'
+      ? { x: g.x, z: g.z, yaw: g.yaw, indoors: g.indoors, road: g.carriage?.road.id, at: g.carriage?.at }
+      : undefined
+    const landing = await this.jump(x, z, exact)
+    this.previous = origin
+    return landing
+  }
   // Scripted replays have a calibrated starting height and position. Map
   // visits, including jumps after a player takes over, use physical support.
-  async jump(x: number, z: number, exact = false, fixedStart = false) {
+  async jump(x: number, z: number, exact: boolean | ReturnSpot = false, fixedStart = false) {
     const g = this.game
-    const home = x === start.x && z === start.z
+    const back = typeof exact === 'object' ? exact : undefined
+    const home = back?.indoors ?? (x === start.x && z === start.z)
     const landing = !exact && g.d < 10 ? arrival(x, z) : undefined
     let bx = landing?.x ?? x,
       bz = landing?.z ?? z
@@ -1092,6 +1120,7 @@ export class IslandMap {
     g.x = bx
     g.z = bz
     if (landing) g.yaw = landing.yaw
+    if (back) g.yaw = back.yaw
     g.roof = 0
     g.underBlock = g.deckAt(bx, bz, g.d)
     g.underLink = undefined
@@ -1099,7 +1128,7 @@ export class IslandMap {
     g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
     if (!fixedStart) settleLanding(g)
-    joinRoad(g)
+    joinRoad(g, back?.road, back?.at)
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)

@@ -528,7 +528,17 @@ export class Survey {
   }
   warmOne() {
     if (this.g.d >= 68) return
-    for (const tile of this.loaded.values()) if (tile.warmOne()) break
+    if (this.root.visible) {
+      for (const tile of this.loaded.values()) if (tile.warmOne()) break
+      return
+    }
+    // The ramp straddles two surveys. Don't exhaust the first tile's
+    // outer ring before starting the street on the other side.
+    let next: SurveyTile | undefined
+    for (const tile of this.loaded.values()) {
+      if (tile.cursor < tile.ahead.length && (!next || tile.cursor < next.cursor)) next = tile
+    }
+    next?.warmOne()
   }
   trim() {
     for (const [key, tile] of this.loaded) {
