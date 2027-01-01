@@ -140,7 +140,7 @@ for (let angle = 0; angle < 180; angle++) {
 }
 const skyPalette = [0x6695af, 0x7ab0c3, 0x99b6c6, 0x789bb8]
 const layers = new Map<number, T.MeshLambertMaterial>()
-function facade(style: number) {
+export function facade(style: number) {
   if (layers.has(style)) return layers.get(style)!
   const c = document.createElement('canvas')
   c.width = style >= 2 ? 512 : 128
@@ -599,6 +599,9 @@ export class IslandMap {
   }
   sample = new T.Object3D()
   private platesAtNight?: T.MeshLambertMaterial
+  get signInk() {
+    return (this.platesAtNight ??= streetPlates(this.game.trail.night))
+  }
   horizon = skylineBatch()
   readonly roofline = new Roofline()
   private roofsByBlock?: RoofData
@@ -1874,11 +1877,7 @@ export class IslandMap {
       if (!m) {
         m =
           s.sign !== undefined
-            ? new T.InstancedMesh(
-                signGeometry(s.sign),
-                (this.platesAtNight ??= streetPlates(g.trail.night)),
-                16,
-              )
+            ? new T.InstancedMesh(signGeometry(s.sign), this.signInk, 16)
             : new T.InstancedMesh(
                 car
                   ? roadModel(s.k, trim, coarse)
