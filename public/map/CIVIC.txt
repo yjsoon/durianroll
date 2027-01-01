@@ -42,6 +42,28 @@ Masjid Jamae (Chulia)             -1179      198       w508994096
 Capitol Building                   -497     -955       w46594830
 Clifford Pier                      -274      116       r13262097
 Customs House                      -284      273       w395113920
+Sri Veeramakaliamman Temple        -411    -2544       w1078263462, w155991884
+Masjid Abdul Gafoor                -252    -2145       w176326990
+Tekka Centre                       -606    -2346       w47198835
+House of Tan Teng Niah             -563    -2440       w178436852
+The Cathay                         -928    -1603       w46503590
+Singapore Cricket Club             -436     -435       w46594820
+Singapore Recreation Club          -248     -788       w46594819
+Fort Canning Centre               -1026    -1129       w172368090
+Fort Canning Gate                 -1129    -1103       w688185418
+St James Power Station            -3469     2239       w33913487
+VivoCity                          -3777     2285       unnamed outline
+Reflections at Keppel Bay · West  -5140     2017       two unnamed outlines
+Reflections at Keppel Bay · Centre -5063    2016       two unnamed outlines
+Reflections at Keppel Bay · East  -5004     1964       two unnamed outlines
+Marina Barrage                     1604      470       w150819013
+Crockfords Tower                  -4055     3264       w171984332
+Hotel Michael                     -3971     3302       w116818193
+Universal Studios Globe           -3320     3449       unnamed outline, SingaRide
+Old Changi Hospital               13862   -11701       unnamed outline
+Beaulieu House                    -2128   -19720       unnamed outline
+Shuang Lin Monastery                147    -5028       w330069891
+Dragon Light Pagoda                 192    -4955       w330069890
 
 We matched the map snapshot to the sources below. We used building parts
 for the People’s Park residential tower, former Supreme Court rotunda and
@@ -54,13 +76,14 @@ mapped spaces, where the public marker may identify a nearby road instead.
 We adjusted a few models and their collision outlines to clear nearby trees,
 roads and shelters in the LTA street survey. See /map/streets/CREDITS.txt.
 
-The Civic District and Chinatown buildings from Raffles Hotel to Customs
-House stand on their mapped outlines. We took proportions, heights and
-colours from SingaRide's hand-built landmark models by Rajiv Cheriyan
-(https://github.com/rajivjc/singaride, MIT licence), which its author
-measured from openly licensed photographs on Wikimedia Commons. We did
-not copy its geometry. Our models are simplified reinterpretations, and
-their fronts face the street named in each story.
+The buildings from Raffles Hotel to the Dragon Light Pagoda stand on their
+mapped outlines. Marina Barrage uses the outer edge of its spiral outline.
+The Universal Studios globe stands where SingaRide places it. We took
+proportions, heights and colours from SingaRide's hand-built landmark
+models by Rajiv Cheriyan (https://github.com/rajivjc/singaride, MIT
+licence), which its author measured from openly licensed photographs on
+Wikimedia Commons. We did not copy its geometry. Our models are simplified
+reinterpretations, and their fronts face the street named in each story.
 
 Singapore National Heritage Board, Roots
 https://www.roots.gov.sg/places/places-landing/places/
