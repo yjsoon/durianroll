@@ -76,7 +76,11 @@ export class NightCity {
     }
     for (const l of civic) {
       if (l.x < -1040 || l.x > 1200 || l.z < -1600 || l.z > 350) continue
-      if (l.name === 'Central Fire Station' || l.name === 'Old Hill Street Police Station') continue
+      // The circuit passes within a few metres of the Cricket Club, which the lap omits.
+      if (
+        ['Central Fire Station', 'Old Hill Street Police Station', 'Singapore Cricket Club'].includes(l.name)
+      )
+        continue
       this.landmark({ ...l, make: l.makeFar }, 705, 365)
     }
   }

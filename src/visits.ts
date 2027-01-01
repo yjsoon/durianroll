@@ -3,6 +3,7 @@ import { cableSites } from './cable-sites'
 import { doors } from './changi'
 import { cbd, cbdBase } from './cbd'
 import { cityItems } from './districts'
+import { laterCivic } from './civic'
 import { railCode, type MRT } from './mrt-data'
 import type { Item } from './items'
 import type { Game } from './game'
@@ -32,7 +33,9 @@ export function stationVisits(mrt: MRT) {
 export function landmarksForTrips(mrt: MRT) {
   const ropes = new Set(cableSites.map((t) => t.name))
   const sites = cityItems()
-  const all = sites.filter((l) => !ropes.has(l.name) && l.name !== jelutongTower.name)
+  const all = sites.filter(
+    (l) => !ropes.has(l.name) && l.name !== jelutongTower.name && !laterCivic.has(l.name),
+  )
   // Saved picnic IDs contain their arrival index. Append each expansion
   // after the initial trips, even when the map lists the towers together.
   const shenton = new Set([71393, 71397, 71403, 71404, 71484, 71488, 71394])
@@ -45,5 +48,6 @@ export function landmarksForTrips(mrt: MRT) {
     ...downtown.filter((l) => shenton.has(l.idx!)),
     ...sites.filter((l) => ropes.has(l.name)),
     ...sites.filter((l) => l.name === jelutongTower.name),
+    ...sites.filter((l) => laterCivic.has(l.name)),
   ]
 }

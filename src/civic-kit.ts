@@ -176,7 +176,7 @@ export function steps(b: Batch, x: number, z: number, w: number, h: number, d: n
 // Surveyed outlines. The plan of a site runs clockwise seen from above, the
 // winding the collision test expects. Walking it backwards puts the outside
 // of every wall on the facade's positive side.
-function outside(plan: Pt[]) {
+export function outside(plan: Pt[]) {
   return area(plan) > 0 ? [...plan].reverse() : plan
 }
 
