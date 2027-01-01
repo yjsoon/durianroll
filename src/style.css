@@ -2576,6 +2576,18 @@ button.geocard {
   opacity:1;
 }
 .tea-tray i:last-child {margin-left:3px}
+.tea-tray.roar i:last-child {margin-left:0}
+.tea-tray.roar i.thumb.gone {position:relative}
+.tea-tray.roar i.thumb.gone::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  background:linear-gradient(135deg,#0000 44%,#ff6454 44% 56%,#0000 56%);
+}
+#timer.fixture.urgent[data-tray] {border-color:#ff6454;box-shadow:0 0 0 2px #ff6454}
+.roar-prize {display:flex;align-items:center;justify-content:center;gap:10px}
+.roar-prize .thumb {width:56px;height:56px;background-color:#fff6cd;box-shadow:inset 0 0 0 3px #ffe481}
 @media(max-width:640px),(max-height:510px) {
   #timer.fixture[data-tray] {font-size:12px;padding:4px 6px;max-width:53vw;gap:4px}
   .tea-tray {gap:1px}
