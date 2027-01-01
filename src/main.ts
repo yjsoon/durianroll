@@ -341,8 +341,10 @@ async function launch() {
     }
     // Don't create a slot for an untouched game. A rally or one-off pace
     // can start before movement, and ending a saved rally must stick too.
+    // A map jump moves a roll without starting its clock.
     if (game.trial) return
-    if (!game.moving && !game.elapsed && !roll.hasProgress && !game.rallyClock && !(leaving && params.has('pace'))) return
+    if (!game.moving && !game.elapsed && !roll.hasProgress && !game.rallyClock && !game.hops && !(leaving && params.has('pace')))
+      return
     const { x, z, d, bank, yaw, count, elapsed, landmarks, sea, collectedIslands } = game
     // An idle tab never writes, and a tab the player has left never
     // replaces a roll that another tab has since continued.

@@ -1,4 +1,5 @@
 import { Controller, Turn } from '../../controller'
+import { mixer } from '../../audio'
 import { clamp } from '../../geo'
 import { leaveTrip, stampTrip } from '../../day-trips'
 import { routeQuota } from '../trip-quota'
@@ -86,8 +87,7 @@ export async function play(view: View) {
     turn = new Turn()
   const events = new AbortController(),
     { signal } = events
-  let sound = saves.getItem('sgSound') !== 'off',
-    bed: ReturnType<typeof ambience> | undefined
+  let bed: ReturnType<typeof ambience> | undefined
   const steady = saves.getItem('sgSteady')
   g.steady =
     steady === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : steady === 'on'
@@ -111,18 +111,17 @@ export async function play(view: View) {
     lastInput = -Infinity,
     complete = false
   const enable = () => {
-    if (!sound || !window.AudioContext) return
+    const ctx = mixer.unlock()
     try {
-      bed ??= ambience(trip)
-      void bed.enable().catch(() => {})
+      if (ctx) bed ??= ambience(trip, ctx)
     } catch {
       /* Audio can be denied in embedded browsers. */
     }
   }
   function setSound() {
-    audio.textContent = sound ? '♫' : '×♪'
-    audio.setAttribute('aria-pressed', String(sound))
-    bed?.update(sound)
+    audio.textContent = mixer.on ? '♫' : '×♪'
+    audio.setAttribute('aria-pressed', String(mixer.on))
+    bed?.update(mixer.on)
   }
   function pause(on: boolean) {
     if (lost && !on) return
@@ -135,7 +134,7 @@ export async function play(view: View) {
     g.flick.cancel()
     pad.release()
     trip.paused = on
-    bed?.update(sound)
+    bed?.update(mixer.on)
     if (on) {
       for (const btn of menu.querySelectorAll<HTMLButtonElement>('.primary, .exit, .steady'))
         btn.disabled = lost
@@ -202,11 +201,10 @@ export async function play(view: View) {
             ? 'Roll on the left · Look on the right'
             : 'WASD to roll · Shift to boost · Drag to look',
     )
-    bed?.update(sound)
+    bed?.update(mixer.on)
   }
   audio.onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
+    mixer.setOn(!mixer.on)
     enable()
     setSound()
   }
@@ -430,7 +428,8 @@ export async function play(view: View) {
   })
   if (trip.goals.size === 3 && !complete) stampTrip('jewel-interior')
   events.abort()
-  void bed?.close().catch(() => {})
+  // The outdoor game keeps the unlocked audio context.
+  bed?.close()
   if (menu.open) menu.close()
   hud.remove()
   scene.dispose()

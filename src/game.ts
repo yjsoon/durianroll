@@ -594,6 +594,9 @@ export class Game {
   quick = false
   countdown = false
   rallyClock?: SizeRally
+  // Player-chosen map jumps on this page. Never saved: it only tells the
+  // save guard that the roll moved while its clock stood still.
+  hops = 0
   spotting = false
   portRun?: PortRun
   outing = false

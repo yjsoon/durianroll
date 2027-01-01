@@ -138,6 +138,7 @@ const expectFix = process.argv.includes('--expect-fix') || !process.argv.include
     'sgPace',
     'sgSteady',
     'sgSound',
+    'sgVolume',
     'sgRumble',
     'sgDirections',
     'sgGhost',

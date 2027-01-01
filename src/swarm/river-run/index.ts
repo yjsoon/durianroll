@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { mixer } from '../../audio'
 import { Ambience } from '../../ambience'
 import { clamp } from '../../geo'
 import { icon } from '../../hud'
@@ -77,25 +78,19 @@ export async function launchRiver() {
   const keys = new Set<string>(),
     pad = new Controller()
   pad.connect()
-  let ctx: AudioContext | undefined,
-    ambient: Ambience | undefined,
-    sound = saves.getItem('sgSound') !== 'off'
+  let ambient: Ambience | undefined
   function audio() {
-    if (!sound || !window.AudioContext) return
+    const ctx = mixer.unlock()
     try {
-      if (!ctx) {
-        ctx = new AudioContext()
-        ambient = new Ambience(ctx)
-      }
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+      if (ctx && !ambient) ambient = new Ambience(ctx, mixer.bus('bed'))
     } catch {
       /* Sound may be unavailable inside an embedded browser. */
     }
   }
   function settings() {
     el('steady').textContent = g.steady ? 'Steady camera' : 'Full motion'
-    el('audio').innerHTML = icon(sound ? 'sound' : 'mute')
-    el('audio').setAttribute('aria-pressed', String(sound))
+    el('audio').innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    el('audio').setAttribute('aria-pressed', String(mixer.on))
   }
   settings()
   el('steady').onclick = () => {
@@ -104,11 +99,9 @@ export async function launchRiver() {
     settings()
   }
   el('audio').onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
+    mixer.setOn(!mixer.on)
     settings()
-    if (sound) audio()
-    else void ctx?.suspend()
+    audio()
   }
   const notes = {
     hit: [94],
@@ -119,8 +112,10 @@ export async function launchRiver() {
     finish: [523, 659, 784, 1047, 1319],
   }
   g.effect = (cue) => {
-    if (!sound || !ctx) return
-    const ac = ctx
+    const ac = mixer.ctx,
+      bus = cue === 'hit' || cue === 'splash' || cue === 'horn' ? 'fx' : 'cue',
+      out = mixer.voice(bus, notes[cue].length * 0.08 + 0.5)
+    if (!ac || !out) return
     notes[cue].forEach((hz, i) => {
       const voice = ac.createOscillator(),
         gain = ac.createGain(),
@@ -133,7 +128,7 @@ export async function launchRiver() {
       gain.gain.setValueAtTime(0, t)
       gain.gain.linearRampToValueAtTime(0.064, t + 0.016)
       gain.gain.exponentialRampToValueAtTime(0.0001, end)
-      voice.connect(gain).connect(ac.destination)
+      voice.connect(gain).connect(out)
       voice.start(t)
       voice.stop(end)
     })
@@ -164,7 +159,7 @@ export async function launchRiver() {
     const fresh = !dialog.open
     reset()
     ambient?.quiet()
-    void ctx?.suspend().catch(() => {})
+    mixer.suspend()
     el('pin').setAttribute('cx', String(g.x))
     el('pin').setAttribute('cy', String(g.z))
     const resumeButton = el('resume') as HTMLButtonElement
@@ -390,7 +385,7 @@ export async function launchRiver() {
       }
       view.draw(dt)
       hud()
-      ambient?.update(g, sound)
+      ambient?.update(g, mixer.on)
     }
     raf = requestAnimationFrame(frame)
   }
@@ -420,7 +415,7 @@ export async function launchRiver() {
   addEventListener('pagehide', (event) => {
     if (event.persisted) return
     cancelAnimationFrame(raf)
-    void ctx?.close()
+    mixer.close()
     view.dispose()
   })
   frame(performance.now())

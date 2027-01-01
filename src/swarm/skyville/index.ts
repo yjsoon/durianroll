@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { mixer } from '../../audio'
 import { Controller, Turn } from '../../controller'
 import { leaveTrip, stampTrip } from '../../day-trips'
 import { routeQuota } from '../trip-quota'
@@ -82,31 +83,27 @@ export async function launch() {
   const pad = new Controller(), turn = new Turn(), keys = new Set<string>()
   pad.connect()
   let last = performance.now(), move = -1, look = -1, ox = 0, oy = 0, lx = 0, ly = 0, dx = 0, dy = 0
-  let lost = false, stamped = false, sound = saves.getItem('sgSound') !== 'off', ctx: AudioContext | undefined
+  let lost = false, stamped = false
   const preference = saves.getItem('sgSteady')
   g.steady = preference === null ? matchMedia('(prefers-reduced-motion: reduce)').matches : preference === 'on'
   function settings() {
-    audio.innerHTML = icon(sound ? 'sound' : 'mute')
-    audio.setAttribute('aria-pressed', String(sound))
+    audio.innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    audio.setAttribute('aria-pressed', String(mixer.on))
     steady.textContent = g.steady ? 'Enable boost camera' : 'Use steady camera'
   }
   function enable() {
-    if (!sound || t.paused || !window.AudioContext) return
-    try {
-      ctx ??= new AudioContext()
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
-    } catch { /* Silent play when the browser denies audio. */ }
+    if (!t.paused) mixer.unlock()
   }
   t.cue = cue => {
-    const ac = ctx
-    if (!sound || !ac) return
+    const ac = mixer.ctx, out = mixer.voice('cue', notes[cue].length * 0.11 + 0.14)
+    if (!ac || !out) return
     notes[cue].forEach((hz, i) => {
       const at = ac.currentTime + i * 0.11, voice = ac.createOscillator(), gain = ac.createGain()
       voice.frequency.value = hz
       gain.gain.setValueAtTime(0, at)
       gain.gain.linearRampToValueAtTime(cue === 'pick' ? 0.023 : 0.075, at + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.24)
-      voice.connect(gain).connect(ac.destination)
+      voice.connect(gain).connect(out)
       voice.start(at)
       voice.stop(at + 0.25)
     })
@@ -122,7 +119,7 @@ export async function launch() {
     turn.cancel()
     pad.release()
     if (on) {
-      void ctx?.suspend().catch(() => {})
+      mixer.suspend()
       resume.disabled = lost
       menu.querySelector('strong')!.textContent = lost ? 'Waiting for graphics to recover…' : `${t.found}/2 blooms · ${g.count} finds · ${g.points} pts`
       if (!menu.open) menu.showModal()
@@ -136,10 +133,8 @@ export async function launch() {
   }
   settings()
   audio.onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
-    if (sound) enable()
-    else void ctx?.suspend().catch(() => {})
+    mixer.setOn(!mixer.on)
+    enable()
     settings()
     audio.blur()
   }
@@ -156,7 +151,7 @@ export async function launch() {
   window.addEventListener('pagehide', e => {
     if (e.persisted) return pause(true)
     scene.leave()
-    void ctx?.close()
+    mixer.close()
   })
   window.addEventListener('blur', () => pause(true))
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true) })

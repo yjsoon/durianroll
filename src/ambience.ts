@@ -138,10 +138,13 @@ export class Ambience {
   private cues = new Cues()
   private active = false
   private target = { market: 0, street: 0, waves: 0 }
-  constructor(private ctx: AudioContext) {
+  constructor(
+    private ctx: AudioContext,
+    out: AudioNode = ctx.destination,
+  ) {
     const master = (this.master = ctx.createGain())
     master.gain.value = 0
-    master.connect(ctx.destination)
+    master.connect(out)
     for (const id of audioFiles) {
       void this.read(id).catch(() => {})
     }
