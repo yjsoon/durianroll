@@ -549,7 +549,11 @@ export class View {
     const g = this.game,
       { x, z, yaw } = g
     if (this.ridge) return this.drawRidge(dt, t, frameTime)
+    const hidden = this.map.inAisle
     this.map.update(t)
+    // The street compiles its shaders as it appears. If this device is already
+    // slow, drop the shadows first, so it doesn't compile them all again.
+    if (hidden && !this.map.inAisle && this.slowWindows && this.fpsFrames > 1) this.judgeSpeed(g.visual)
     if (this.renderer instanceof T.WebGLRenderer) this.map.relief?.warm(this.renderer, this.camera, g.visual)
     this.match.update(g, dt, t)
     g.tricks?.art.update(g)
@@ -1058,50 +1062,6 @@ export class View {
     // Trips and postcards borrow the shell between frames.
     if (this.railGlow) this.railGlow.mesh.visible = false
     this.observeFrame(frameTime, d)
-    if (g.indoors && g.d > 1 && dt > 0 && this.map.ready) this.warmStreet(frameTime || dt)
-  }
-  private groundReady = false
-  private officesReady = false
-  private streetBuilt = false
-  private streetPrograms?: T.Object3D[]
-  private warmStreet(dt: number) {
-    // A slow presentation can span many simulation ticks. Spend a small
-    // fraction of that interval after submission while the GPU is busy.
-    const { central, highway, groundPaint, land, horizon, roofline, survey, actors } = this.map
-    if (!this.streetBuilt) {
-      const until = performance.now() + Math.min(15, dt * 50)
-      while (performance.now() < until) {
-        if (central.warm(this.game) || highway?.warmExit()) continue
-        this.streetBuilt = true
-        break
-      }
-    }
-    const r = this.renderer
-    if (!(r instanceof T.WebGLRenderer)) return
-    if (!this.groundReady) {
-      if (land.length) r.compile(land[0], this.camera, this.scene)
-      r.compile(groundPaint.mesh, this.camera, this.scene)
-      this.groundReady = true
-    } else if (!this.officesReady && central.officeShell) {
-      const tower = central.officeShell
-      this.sightline.use(tower)
-      r.compile(tower, this.camera, this.scene)
-      this.officesReady = true
-    } else if (this.slowWindows === 1 && this.sunlight.castShadow) {
-      // A second slow window switches the entire street to shadowless
-      // programs. Compile one group per frame without changing any draw.
-      this.streetPrograms ??= [
-        actors.root, survey.root, roofline.mesh, this.shell, horizon, groundPaint.mesh, ...land.slice(0, 1),
-      ]
-      const next = this.streetPrograms.pop()
-      if (!next) return
-      this.sunlight.castShadow = false
-      try {
-        r.compile(next, this.camera, this.scene)
-      } finally {
-        this.sunlight.castShadow = true
-      }
-    }
   }
   private observeFrame(frameTime: number, d: number) {
     // A single long stall shouldn't determine quality, but consecutive slow
@@ -1109,20 +1069,21 @@ export class View {
     if (!(frameTime > 0) || frameTime > 1.5) return
     this.fpsTimer += Math.min(0.28, frameTime)
     this.fpsFrames++
-    if (this.fpsTimer > 2) {
-      const fps = this.fpsFrames / this.fpsTimer
-      this.slowWindows = fps < 24 ? this.slowWindows + 1 : 0
-      const ratio = this.renderer.getPixelRatio()
-      const minRatio = this.renderer instanceof LiteRenderer ? 0.35 : 0.72
-      if (fps < 29 && ratio > minRatio + 0.01) {
-        this.ratioCap = Math.max(minRatio, ratio * (fps < 18 ? 0.7 : 0.85))
-        this.pendingRatio = this.ratioCap
-      }
-      // Under sustained load retain contact shadows, but drop the dynamic
-      // 1536px depth pass. Avoid toggling it on/off as the view changes.
-      if (this.slowWindows >= 2 && d < 75) this.simplifyShadows = true
-      this.fpsTimer = this.fpsFrames = 0
+    if (this.fpsTimer > 2) this.judgeSpeed(d)
+  }
+  private judgeSpeed(d: number) {
+    const fps = this.fpsFrames / this.fpsTimer
+    this.slowWindows = fps < 24 ? this.slowWindows + 1 : 0
+    const ratio = this.renderer.getPixelRatio()
+    const minRatio = this.renderer instanceof LiteRenderer ? 0.35 : 0.72
+    if (fps < 29 && ratio > minRatio + 0.01) {
+      this.ratioCap = Math.max(minRatio, ratio * (fps < 18 ? 0.7 : 0.85))
+      this.pendingRatio = this.ratioCap
     }
+    // Under sustained load retain contact shadows, but drop the dynamic
+    // 1536px depth pass. Avoid toggling it on/off as the view changes.
+    if (this.slowWindows >= 2 && d < 75) this.simplifyShadows = true
+    this.fpsTimer = this.fpsFrames = 0
   }
 }
 function makeRenderer() {

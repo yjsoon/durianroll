@@ -503,7 +503,6 @@ export class IslandMap {
   private prepared = new Map<number, T.Group>()
   private nextFacade = 0
   private warmFrame = 0
-  private lastPrep = 0
   // At the two ends of the ramp, stock in the street and streamed props
   // become visible in groups. Cache the same meshes during the approach
   // without adding instances to the scene, moving items or taking them.
@@ -532,21 +531,9 @@ export class IslandMap {
   // Construct detailed buildings one at a time before the player needs
   // them. Only the usual distance check can actually put one in the scene.
   prepare() {
-    const g = this.game
-    const elapsed = g.streetTime - this.lastPrep
-    if (!this.ready || this.dirty || g.sea) return
-    this.lastPrep = g.streetTime
-    // Slow frames can cover several metres of the aisle. Catch up only
-    // while the street is hidden, never on the frame that reveals it.
-    if (elapsed < 0.15 || !this.inAisle || !g.indoors || hallLocal(g.x, g.z).u >= 19) return this.prepareOne()
-    const rounds = Math.min(12, Math.round(elapsed * 10))
-    const deadline = performance.now() + Math.min(20, elapsed * 20)
-    for (let i = 0; i < rounds; i++) {
-      this.prepareOne()
-      if (performance.now() >= deadline) break
-    }
-  }
-  private prepareOne() {
+    if (!this.ready || this.dirty || this.game.sea) return
+    // While the aisle hides every street, the other queues below can
+    // consume the entire approach. Reserve one cell per frame for the ramp.
     if (this.inAisle) this.survey.warmOne()
     // Split the downtown models over the approach. Leave alternate
     // frames for road cells, market props and nearby frontage.
