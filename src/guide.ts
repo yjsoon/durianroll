@@ -7,7 +7,7 @@ import { lion } from './merlion-jet'
 import { parkName } from './parks'
 import { marketLimit, aisle } from './market'
 import { marketExit } from './swarm/copy-guide'
-import { isSite, shortName } from './districts'
+import { civicByName, isSite, shortName } from './districts'
 import { inPoly } from './geo'
 import { bridgeSite } from './bridge-sites'
 import { malls } from './malls'
@@ -115,6 +115,8 @@ export function place(g: Game) {
     if (Math.hypot(x - 7700, z + 2060) < 52) return 'East Coast Park'
     if (Math.hypot(x - lion.x, z - lion.z) < 38) return 'Merlion Park'
     if (Math.hypot(x - 793, z + 488) < 85) return 'Singapore Flyer'
+    const dragon = civicByName.get('Toa Payoh Dragon Playground')
+    if (dragon && Math.hypot(x - dragon.x, z - dragon.z) < 18) return dragon.short
     const trail = g.pavements.forest.place(x, z)
     if (trail) return trail
     const park = parkName(x, z)

@@ -60,6 +60,7 @@ import { Survey, type SurveyData, type Walkway } from './survey'
 import walks from './footways.json'
 import type { ForestData } from './forest'
 import { trailMarker } from './forest-art'
+import { gasing } from './recess'
 import forests from './forest-files.json'
 import grounds from './grounds.json'
 import type { Grounds } from './grounds'
@@ -1741,6 +1742,7 @@ export class IslandMap {
     const tip = thud < 1 ? 0.34 * Math.sin(thud * 11) * (1 - thud) : 0
     if (tip) ob.position.y += 0.255 * Math.abs(tip)
     ob.rotation.set(s.toss?.spin || 0, s.yaw, tip)
+    if (s.k === gasing) ob.rotation.set(0, s.yaw + this.game.streetTime * 4.8, 0.14)
     if (s.afloat !== undefined) {
       const q = (this.ripples ??= new FloatRipples(this.scene)).place(s, this.game)
       ob.position.x += q.x
@@ -1927,6 +1929,7 @@ export class IslandMap {
       if (
         s.afloat !== undefined ||
         s === g.wild.fruit ||
+        (s.k === gasing && !coarse) ||
         s.skid ||
         s.toss ||
         (s.openedAt !== undefined && g.elapsed - s.openedAt < 0.42)
