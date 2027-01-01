@@ -152,6 +152,7 @@ export class View {
   private building: (T.WebGLProgram & { isReady(): boolean })[] = [] // Three's types leave out isReady.
   private unused: typeof this.building = []
   private ramp = this.rampShaders()
+  private chart?: Generator<T.Mesh>
   private ratioCap = 1.7
   private pendingRatio = 0
   map!: IslandMap
@@ -1060,10 +1061,13 @@ export class View {
         for (const m of surface) m.visible = true
       }
     } else this.renderer.render(this.scene, cam)
-    if (shadows && this.renderer instanceof T.WebGLRenderer) {
-      if (d > 58) this.warmShaders(this.renderer, false)
+    if (this.renderer instanceof T.WebGLRenderer) {
+      if (shadows && d > 58) this.warmShaders(this.renderer, 'skyline')
       // Each build holds up a software renderer, so only start after a quick frame.
-      else if (g.indoors && frameTime > 0 && frameTime < 1 / 24) this.warmShaders(this.renderer, true)
+      else if (frameTime > 0 && frameTime < 1 / 24) {
+        if (shadows && g.indoors) this.warmShaders(this.renderer, 'ramp')
+        else if (!g.sea && d > 1100) this.warmShaders(this.renderer, 'chart')
+      }
     }
     // Trips and postcards borrow the shell between frames.
     if (this.railGlow) this.railGlow.mesh.visible = false
@@ -1097,9 +1101,20 @@ export class View {
   // shaders then. Shadows stop in one frame at 75 m, and every lit material
   // then needs another. Build those beforehand, one at a time: a newly visible
   // object's own shader has to wait for every build already started.
-  private warmShaders(renderer: T.WebGLRenderer, shadows: boolean) {
+  private warmShaders(renderer: T.WebGLRenderer, phase: 'ramp' | 'skyline' | 'chart') {
     const programs = renderer.info.programs! as typeof this.building
     if (this.building.some((p) => programs.includes(p) && !p.isReady())) return
+    // At 1.6 km the roofs, shadows, roads and coastline all arrive together.
+    // Their unlit programs already have the right lighting and shadow state.
+    if (phase === 'chart') {
+      const mesh = (this.chart ??= this.map.chartShaders()).next().value
+      if (!mesh) return
+      const count = programs.length
+      renderer.compile(mesh, this.camera, this.scene)
+      this.building = programs.slice(count)
+      return
+    }
+    const shadows = phase === 'ramp'
     // A shader's first use waits for the graphics card to finish everything sent
     // before it. Do that on the ramp, one per frame, not as the street uploads.
     if (!shadows) this.unused = []

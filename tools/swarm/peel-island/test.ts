@@ -5,6 +5,7 @@ import { play, type World } from '../../play-route/route'
 import { Game } from '../../../src/game'
 import { Expressways } from '../../../src/expressways'
 import { AerialCity, type Forest } from '../../../src/aerial'
+import { showAt } from '../../../src/swarm/light-load'
 import { inventory, saves, readRoll } from '../../../src/saves'
 import { LiteRenderer } from '../../../src/lite'
 import * as T from 'three'
@@ -113,11 +114,12 @@ for (const [name, threshold] of [['Jurong Island', 38560], ['Pulau Tekong', 5117
     g.taken.add('b1')
     update()
     assert.equal(city.blocks.count + city.shade.count, 0)
-    Object.assign(g, { sea: false, d: 46 })
+    Object.assign(g, { sea: false, d: showAt })
     update()
     assert(!city.root.visible)
     g.d = 100
     update()
+    assert(city.root.visible)
     assert.deepEqual(anchors(city.trees), ['t501/0'])
     Object.assign(g, { sea: true, d: 1600 })
     update()
