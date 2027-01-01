@@ -1263,9 +1263,40 @@ if (mode === 'haul') {
   assert.equal(downloads, 1)
   assert.equal(document.querySelectorAll('a').length, anchors)
   $('listView').click()
-  assert($('findExhibit'))
+  const picker = $('setList')
+  // A save can merge another tab's discoveries while this list is open.
+  data.set('sgGuide', JSON.stringify({ 'Kaya toast': true }))
+  window.dispatchEvent(new window.Event('pagehide'))
+  picker.open = true
+  $('findExhibit').value = 'bandung'
+  action('Kopi break')
+  assert(!picker.open, 'the set checklist should replace the long chooser')
+  const clue = $('setClue')
+  assert(!clue.hidden && clue.textContent.includes('Tiong Bahru'))
+  assert(clue.textContent.includes('1/3'))
+  assert(clue.querySelector('[aria-label="Chope tissue collected"]'))
+  assert(clue.querySelector('[aria-label="Kaya toast missing"]'))
+  const visible = () =>
+    Array.from(document.querySelectorAll('#entries .row:not([hidden]) b'), (b) => b.textContent)
+  assert.deepEqual(visible(), ['Chope tissue', 'Kopi peng', 'Kaya toast'])
+  // Both are empty. The pictures should change even when the count doesn't.
+  picker.open = true
+  action('Park treasures')
+  assert(clue.querySelector('[aria-label="Ixora missing"]'))
+  picker.open = true
+  action('Playground treasures')
+  assert(clue.textContent.includes('Toa Payoh'))
+  assert(clue.querySelector('[aria-label="Gasing missing"]'))
+  assert.deepEqual(visible(), ['Gasing', 'Kuti-kuti', 'Zero point rope'])
+  $('bookFilters').querySelector('[data-section="found"]').click()
+  assert(clue.hidden && visible().includes('Chope tissue') && !visible().includes('Kaya toast'))
   action('On my durian')
   assert($('paper').hidden)
+  $('listView').click()
+  $('setList').open = true
+  action('Kopi break')
+  assert($('setClue').textContent.includes('2/3'))
+  assert($('setClue').querySelector('[aria-label="Kaya toast collected"]'))
   assert.equal(g.elapsed, time)
   assert.equal(g.count, count)
   assert.equal(g.d, d)
