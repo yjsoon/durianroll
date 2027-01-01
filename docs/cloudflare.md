@@ -56,6 +56,7 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [352c2e5](https://github.com/yjsoon/durianroll/commit/352c2e512d4418a94dd63cc586a0dd654c401361) | `25a2d6a3-2120-4622-a636-34b864351cb0` | Street loading and shader warm-up: terrain tiles decode in the background, shadowless shaders build before 75 m and slow devices settle quality before the street appears |
 | [6e84d9a](https://github.com/yjsoon/durianroll/commit/6e84d9a9d328f109789d9a00280daf5a44ca86d3) | `8c3a9a9f-b5f2-4869-a213-e6cfae20b318` | Upload only the changed rows of the trail mask and aerial atlases above 1.6 km |
 | [9abeb21](https://github.com/yjsoon/durianroll/commit/9abeb215c91b3ca19c59e4d9c43a622b143b7e6c) | `ddc181a1-2522-4a1e-a079-b75ef7cefa2a` | 34 SingaRide-based landmarks from the Civic District to Changi, pickup suggestions only where there is a way in, and wide durians kept in tunnels after reload |
 | [07eda0c](https://github.com/yjsoon/durianroll/commit/07eda0c1be4201f08d7b282e13debda69b8a05e2) | `b72afb9b-54fc-4dba-9fb4-d8e260ce7c34` | One shared sound mixer with a Volume slider in Pause |
