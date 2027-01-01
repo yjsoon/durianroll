@@ -333,7 +333,10 @@ export class Game {
     this.wild.update(this, dt)
     this.queues.advance(this)
   }
+  // Where the street list was last built. It lags a rolling durian.
+  listed = { x: Infinity, z: Infinity }
   refresh(chunks: Chunk[]) {
+    this.listed = { x: this.x, z: this.z }
     if (this.indoors && hallLocal(this.x, this.z).u < 20) {
       this.items = this.stock
       return

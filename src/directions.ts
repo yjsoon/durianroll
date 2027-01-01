@@ -47,7 +47,7 @@ const sizes = [
   0.6, 3, 5, 8, 10, 10, 11, 12, 12, 12, 16, 22, 27, 31, 39, 44, 55, 66, 76, 89, 106, 126, 145, 179, 239, 277,
   298, 360, 470, 618, 790, 998, 1110,
 ]
-const distance = (g: Game, p: { x: number; z: number }) => Math.hypot(p.x - g.x, p.z - g.z)
+const distance = (g: { x: number; z: number }, p: { x: number; z: number }) => Math.hypot(p.x - g.x, p.z - g.z)
 const point = (i: number) => ({ name: signs[i], x: turns[i].x, z: turns[i].z })
 const bearing = (g: Game, p: GoalPoint) => Math.atan2(p.x - g.x, g.z - p.z)
 const limit = (g: Game) => Math.max(53, Math.min(6250, 9 * g.d))
@@ -56,12 +56,12 @@ const limit = (g: Game) => Math.max(53, Math.min(6250, 9 * g.d))
 // Linkway roofs and heritage trees stay collectable.
 const outgrown = (g: Game, t: Item) => g.d >= 150 && !linkBay(t) && t.k !== heritageTree
 // Other props leave the world earlier, at sizes that depend on their source. The
-// live list lags a rolling durian, so trust a gap only once it reaches the spot.
+// live list lags a rolling durian, so trust a gap only if it was built on the spot.
 export const expired = (g: Game, t: Item) =>
   t.k >= 0 &&
   !g.indoors &&
   (outgrown(g, t) ||
-    (t.k !== heritageTree && distance(g, t) < 0.5 * g.d && !g.items.some((it) => it.id === t.id)))
+    (t.k !== heritageTree && distance(g.listed, t) < 0.5 * g.d && !g.items.some((it) => it.id === t.id)))
 
 /** Optional compass directions only. Never supplies input or changes the
  * world. A player can take a detour at any time. We only join a nearby

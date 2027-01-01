@@ -248,14 +248,18 @@ function fullRoll(quick: boolean) {
   assert(!expired(g, makeProp('ht-2007-163', 62, 60, 0, 0, 22)))
   g.d = 230
   assert(!expired(g, makeProp('city-gaps/0_0/1.1/0', 38, 330, 0, 0)))
-  // Other props leave earlier, but the list lags until the durian arrives.
-  Object.assign(g, { d: 80, items: [] })
-  const sign = makeProp('sign', 39, 118, 0, 0, 5)
-  assert(!expired(g, sign))
-  g.x = 90
-  assert(expired(g, sign))
-  g.items = [{ ...sign }]
-  assert(!expired(g, sign))
+  // Other props leave earlier. A bench loads within 70 m, so a list built
+  // 75 m away says nothing about it, even once the durian has rolled closer.
+  const bench = makeProp('bench', 40, 75, 0, 0, 1.83)
+  Object.assign(g, { d: 80, x: 0 })
+  g.refresh([])
+  g.x = 36
+  assert(!expired(g, bench))
+  g.x = 70
+  g.refresh([])
+  assert(expired(g, bench))
+  g.items = [{ ...bench }]
+  assert(!expired(g, bench))
 }
 // A missed turn can be recovered without warping or steering the player.
 // Follow a detour onto the route near the stop, then back to open play.
