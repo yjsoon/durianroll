@@ -14,7 +14,7 @@ import { Driver } from './src/drive'
 import { aisle } from './src/market'
 import { inventory, readRoll, saves } from './src/saves'
 import { SizeRally } from './src/size-rally'
-import { Directions } from './src/directions'
+import { Directions, expired } from './src/directions'
 import { turns } from './src/drive'
 import { islandGain, landingRadius, span } from './src/islands'
 import { box, polygon, surfaces, yields, pressedHeight, type Contact } from './src/contact'
@@ -233,6 +233,24 @@ function fullRoll(quick: boolean) {
   assert.equal(route.alternative(g, main)?.id, 'site')
   g.outing = true
   assert(!route.alternative(g, main))
+}
+// Street contacts stop at 150 m, even before the next list refresh.
+{
+  const g = new Game(), route = new Directions()
+  Object.assign(g, { onDeck: false, x: 0, z: 0, d: 149 })
+  g.items = [makeProp('oak', 17, 250, 0, 0, 12), makeProp('palm', 18, 255, 0, 0, 11)]
+  assert.equal(route.alternative(g)?.id, 'oak')
+  g.d = 150
+  assert(!route.alternative(g))
+  g.elapsed++
+  assert(!route.alternative(g))
+  // Other props leave the live list earlier. A distant one may just be unloaded.
+  Object.assign(g, { d: 62, items: [] })
+  const bench = makeProp('bench', 17, 80, 0, 0, 5)
+  assert(expired(g, bench))
+  assert(!expired(g, { ...bench, x: 200 }))
+  g.items = [bench]
+  assert(!expired(g, bench))
 }
 // A missed turn can be recovered without warping or steering the player.
 // Follow a detour onto the route near the stop, then back to open play.

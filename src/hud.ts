@@ -11,7 +11,7 @@ import { specs } from './props'
 import { walkingLimit } from './rows'
 import { sessions, type Session } from './after-school'
 import { freePass, passTone } from './erp'
-import { Directions } from './directions'
+import { Directions, expired } from './directions'
 import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
 import { cruiseControl, joinRoad, takeExit, continuation } from './road-level'
@@ -769,7 +769,12 @@ export class Hud {
     const target = el('target')
     if (this.course) {
       const goal = this.course
-      if ((goal.id && g.taken.has(goal.id)) || (g.sea && goal.kind !== 'island')) this.course = undefined
+      if (
+        (goal.id && g.taken.has(goal.id)) ||
+        (g.sea && goal.kind !== 'island') ||
+        (goal.item && expired(g, goal.item))
+      )
+        this.course = undefined
       else if (!goal.id && Math.hypot(goal.x - g.x, goal.z - g.z) < Math.max(12, g.d * 0.22)) {
         this.notify('Arrived at ' + goal.name)
         this.course = undefined
@@ -796,7 +801,7 @@ export class Hud {
       const { name, id, x, z } = option
       detour.textContent = 'Pin ' + name + ' · ' + format(Math.hypot(x - g.x, z - g.z))
       detour.onclick = () => {
-        this.course = { name, id, x, z, kind: 'landmark' }
+        this.course = { name, id, x, z, kind: 'landmark', item: option }
         detour.hidden = true
         this.lastMap = -1
       }

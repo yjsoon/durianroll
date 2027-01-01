@@ -443,7 +443,7 @@ export function startStreets(map: Overview, d: number, away?: Landing) {
   return { ...data, streets }
 }
 
-export type ReturnSpot = { x: number; z: number; yaw: number; indoors: boolean; road?: number; at?: number }
+export type ReturnSpot = { x: number; z: number; yaw: number; d: number; indoors: boolean; road?: number; at?: number }
 
 export class IslandMap {
   beaches?: Beaches
@@ -1064,7 +1064,7 @@ export class IslandMap {
   async travel(x: number, z: number, exact: boolean | ReturnSpot) {
     const g = this.game
     const origin = typeof exact === 'boolean'
-      ? { x: g.x, z: g.z, yaw: g.yaw, indoors: g.indoors, road: g.carriage?.road.id, at: g.carriage?.at }
+      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, indoors: g.indoors, road: g.carriage?.road.id, at: g.carriage?.at }
       : undefined
     const landing = await this.jump(x, z, exact)
     this.previous = origin
@@ -1125,7 +1125,9 @@ export class IslandMap {
     g.underBlock = g.deckAt(bx, bz, g.d)
     g.underLink = undefined
     g.vx = g.vz = 0
-    g.onDeck = home && g.d < 4.5 && !g.taken.has('market')
+    // A durian that grew inside can be wider than an ordinary arrival.
+    const room = back?.indoors ? Math.min(9, Math.max(4.5, back.d * 1.1)) : 4.5
+    g.onDeck = home && g.d < room && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
     if (!fixedStart) settleLanding(g)
     joinRoad(g, back?.road, back?.at)

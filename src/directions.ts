@@ -4,6 +4,7 @@ import { local, world } from './market'
 import { marketExit } from './swarm/copy-guide'
 import type { GoalPoint } from './guide'
 import { canTake, type Game, type Item } from './game'
+import { linkBay } from './swarm/city-gaps'
 
 // Names at the ends of the road segments in the tested Countdown route.
 // At CBD scale whole neighbourhoods fit in the width of the durian.
@@ -51,6 +52,15 @@ const point = (i: number) => ({ name: signs[i], x: turns[i].x, z: turns[i].z })
 const bearing = (g: Game, p: GoalPoint) => Math.atan2(p.x - g.x, g.z - p.z)
 const limit = (g: Game) => Math.max(53, Math.min(6250, 9 * g.d))
 
+// Contacts ignore ordinary street props from 150 m, before the list refreshes.
+const outgrown = (g: Game, t: Item) => g.d >= 150 && !linkBay(t)
+// Street props leave the world at several sizes, depending on their source.
+// A distant one may only be waiting to stream in, so check the live list nearby.
+export const expired = (g: Game, t: Item) =>
+  t.k >= 0 &&
+  !g.indoors &&
+  (outgrown(g, t) || (distance(g, t) < 1.5 * g.d && !g.items.some((it) => it.id === t.id)))
+
 /** Optional compass directions only. Never supplies input or changes the
  * world. A player can take a detour at any time. We only join a nearby
  * part of the market route if the suggested pickups match their size. */
@@ -94,7 +104,7 @@ export class Directions {
   }
   // A separate choice, never a replacement for the player's course. Keep
   // it still long enough to select, even as new pickups enter the map.
-  alternative(g: Game, primary = this.goal): GoalPoint | undefined {
+  alternative(g: Game, primary = this.goal): Item | undefined {
     if (g.indoors || g.sea || g.d < 4.08 || g.d >= 1360 || g.taken.has('LMarina Bay Sands')) return
     if (g.trial || g.outing || g.spotting || g.walk || g.afterSchool || g.portRun || g.tricks || g.cruise) return
     const range = Math.min(1800, 5 * g.d)
@@ -105,6 +115,7 @@ export class Directions {
     if (
       held &&
       g.eligible(held) &&
+      !expired(g, held) &&
       distance(g, held) <= range &&
       distinct(held) &&
       (held.k === -2 || held.s >= g.d / 16)
@@ -141,7 +152,7 @@ export class Directions {
     }
     for (const t of g.special) if (t.k === -2) consider(t)
     for (const t of g.items) {
-      if (t.k < 0 || t.indoor || t.motion || t.lift || t.table || t.s < g.d / 16) continue
+      if (t.k < 0 || t.indoor || t.motion || t.lift || t.table || t.s < g.d / 16 || outgrown(g, t)) continue
       consider(t)
     }
     if (g.d >= 12)

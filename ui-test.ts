@@ -13,7 +13,7 @@ import { createCanvas, Path2D, GlobalFonts } from '@napi-rs/canvas'
 import { LiteRenderer } from './src/lite'
 import { Game } from './src/game'
 import { relaxed as turns } from './src/drive'
-import { heading } from './src/market'
+import { aisle, heading } from './src/market'
 import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -2464,6 +2464,29 @@ if (mode === 'detour') {
   action('Show route hints')
   await step(5)
   assert(!$('target').hidden && !$('detour').hidden)
+  $('detour').click()
+  await step(5)
+  $('pause').click()
+  action('Hide route hints')
+  game!.d = 150
+  await step(5)
+  assert($('target').hidden, 'street pin must expire when street props disappear')
+  // The hall holds a durian that grew there beyond the arrival limit.
+  const g = game!
+  Object.assign(g, aisle(40, 0), { d: 6, onDeck: true, yaw: 1 })
+  const spot = [g.x, g.z, g.yaw, true]
+  for (const d of [6, 8]) {
+    $('map').click()
+    action('Merlion')
+    await jump()
+    assert(!g.indoors)
+    g.d = d
+    $('map').click()
+    action('Return to previous spot')
+    await jump()
+    if (d === 6) assert.deepEqual([g.x, g.z, g.yaw, g.indoors], spot)
+    else assert(!g.indoors, 'an outgrown hall returns to the street')
+  }
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'
