@@ -220,6 +220,7 @@ function destinations(g: Game): Destination[] {
     tekong: 'bmtc basic military training centre army camp book out ferry mess tray field bottle kitbag bunk',
     merlion: 'merlion park souvenirs cameras postcard keyring cub fountain one fullerton',
     dragon: 'dragon playground gasing spinning top kuti-kuti zero point rope rubber bands chapteh five stones',
+    satay: 'boon tat street sugarcane juice ketupat peanut sauce satay sticks cart food tray',
   }
   for (const walk of walkNames) {
     const { title, area, task, start, pitch } = walks[walk]

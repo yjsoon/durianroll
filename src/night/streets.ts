@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { IslandMap } from '../map'
 import { clamp } from '../geo'
+import { satayCart } from '../satay'
 
 // Read the already culled, floor-adjusted draws. A lamp that has been
 // rolled up, or hidden to reveal the player, cannot leave a floating light.
@@ -64,9 +65,11 @@ export class LampGlow {
     lamps.count = pools.count = bulbs.count = 0
     const halo = holder.makeRotationFromQuaternion(camera.quaternion)
     if (diameter < 70)
-      for (const key of [20, 3020]) {
+      for (const key of [20, 3020, satayCart, satayCart + 3000]) {
         const unit = map.props.get(key)
         if (!unit?.visible) continue
+        // A pair of small work lights just under each cart's awning.
+        const cart = key === satayCart || key === satayCart + 3000
         const array = unit.instanceMatrix.array
         for (let i = 0; i < unit.count && lamps.count < limit; i++) {
           const j = i * 16,
@@ -78,17 +81,18 @@ export class LampGlow {
           const range2 = dx * dx + dz * dz
           const scale = array[j + 5]
           if (scale < 2 || range2 > 235 * 235) continue
-          const side = key === 20 ? 0.236 : 0
+          const side = key === 3020 ? 0 : 0.236
           if (range2 < 78 * 78) {
             origin.set(x, floor + 0.092, z)
             holder.identity().setPosition(origin)
+            if (cart) holder.scale(size.setScalar(0.5))
             pools.setMatrixAt(pools.count++, holder)
           }
           for (let k = 1; k >= -1; k -= 2) {
             if (lamps.count === limit) break
             origin.set(
               x + array[j] * k * side,
-              floor + scale * (side ? 0.99 : 1),
+              floor + scale * (cart ? 0.76 : side ? 0.99 : 1),
               z + array[j + 2] * k * side,
             )
             const r = clamp(scale / 8, 0.5, 2)

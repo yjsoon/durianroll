@@ -1,5 +1,6 @@
 import { parkFlat } from './park-art'
 import { kuti, zeroPoint } from './recess'
+import { satay } from './satay'
 import { representative, skylinePin, trophy } from './swarm/cargo-tumble/trophies'
 import { animalCarrySize } from './swarm/rider-size/scale'
 import { keruing, petai, rhododendron, taro } from './forest-art'
@@ -53,6 +54,7 @@ const flat = new Set([
   ...parkFlat,
   kuti,
   zeroPoint,
+  satay,
   93,
   94,
   95,

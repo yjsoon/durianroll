@@ -55,18 +55,32 @@ for (const name of walkNames) {
     g.d = d
     g.yaw = yaw
     g.streetTime = idle
-    if (name === 'dragon' && !idle) {
-      // A detour can put every toy outside the current street list.
-      await map.jump(x + 60, z, true)
+    if ((name === 'dragon' || name === 'satay') && !idle) {
+      // A detour can put every pickup outside the current street list.
+      await map.jump(x + (name === 'dragon' ? 60 : 85), z, true)
       await finishTiles()
       map.update(tick++)
-      assert.equal(walk.target(g)?.name, 'Dragon Playground')
+      assert.equal(walk.target(g)?.name, name === 'dragon' ? 'Dragon Playground' : 'Satay Street')
     }
     await map.jump(x, z, true)
     clearViewpoint(g)
     for (let i = 0; i < 2; i++) {
       await finishTiles()
       map.update(tick++)
+    }
+    if (name === 'satay') {
+      assert.equal(walk.target(g)?.name, 'Sugarcane juice')
+      assert.equal(place(g), 'Boon Tat Street')
+      assert(!g.eligible(g.items.find((t) => t.name === 'Satay sticks')!))
+      const cart = g.items.find((t) => t.name === 'Satay cart')!
+      const roll = new Game()
+      roll.x = cart.x
+      roll.z = cart.z
+      roll.d = 9.19
+      assert(!roll.eligible(cart))
+      roll.d = 9.2
+      roll.contact(cart)
+      assert(roll.taken.has(cart.id))
     }
     if (name === 'dragon' && !idle) {
       assert.equal(place(g), 'Dragon Playground')
@@ -138,6 +152,10 @@ for (const name of walkNames) {
         map.update((tick += 6 / hz))
         await finishTiles()
         const mark = walk.target(g)
+        if (name === 'satay' && !walk.done) {
+          // Between size gates the compass should lead to more food, not a tray we cannot lift yet.
+          assert(g.items.some((t) => t.id === mark?.id && g.eligible(t)), 'inaccessible supper marker')
+        }
         if (mark?.id) assert(!g.taken.has(mark.id), 'marker points to already collected neighbour')
       }
       if (walk.done && g.elapsed - walk.completed > 0.4) break
@@ -154,6 +172,11 @@ for (const name of walkNames) {
     else assert.deepEqual(caught.map((t) => t.k).sort(), [...walk.site.kinds].sort())
     if (name === 'cats') assert(g.count > 80, 'snacks between cats')
     if (name === 'macritchie') assert(g.d >= 3.76)
+    if (name === 'satay') {
+      assert.equal(caught.at(-1)?.name, 'Food tray')
+      for (const t of caught) assert(g.hasFind(t), `Missing supper find: ${t.name}`)
+      assert(g.d >= 1.56)
+    }
     runs.push(walk.completed.toFixed(2) + 's (' + g.count + ')')
   }
   console.log(name, runs.join(' · '))
