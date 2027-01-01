@@ -560,6 +560,31 @@ try {
   await a.tell('close')
   assert.equal(stored('sgMarketSave'), taken)
   console.log('ok real entry point: return reloads, the street slot is separate, the tab in use saves')
+
+  // Jumping to Changi moves the roll but leaves its clock at rest. A day trip
+  // right away must still bring the durian back to Changi, for a roll with
+  // progress and for a brand-new one. Each tab holds the whole map in memory.
+  for (const tab of tabs.splice(0)) tab.kill()
+  for (const fresh of [false, true]) {
+    for (const key of ['sgMarketSave', 'sgSave']) rmSync(file(key), { force: true })
+    if (!fresh) writeFileSync(file('sgMarketSave'), JSON.stringify(legacy))
+    const before = await open().ready
+    tabs.pop()!.kill()
+    const jumper = open()
+    await jumper.tell('arrive')
+    const there = await jumper.tell('changi')
+    assert(Math.hypot(there.x - before.x, there.z - before.z) > 10000, 'the jump should reach Changi')
+    assert.equal(there.elapsed, before.elapsed, 'a jump leaves the roll clock alone')
+    assert.match((await jumper.tell('trip')).navigated, /trip=jewel-interior/)
+    tabs.pop()!.kill()
+    const back = await open().ready
+    tabs.pop()!.kill()
+    const label = fresh ? 'a new roll' : 'a saved roll'
+    assert.deepEqual([back.x, back.z], [there.x, there.z], `returning from the trip lost ${label}'s jump`)
+    assert.equal(back.elapsed, before.elapsed)
+    assert.equal(back.count, before.count)
+  }
+  console.log('ok real entry point: a day trip straight after a map jump returns to the jump')
 } finally {
   for (const tab of tabs) tab.kill()
   rmSync(dir, { recursive: true, force: true })
