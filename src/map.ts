@@ -379,6 +379,30 @@ function terrain(r: number[], y: number, color: number) {
   m.geometry.userData.ground = true
   m.position.y = y
   m.receiveShadow = true
+  // The triangle under Lau Pa Sat spans 11 km. At street level its vertices
+  // project almost onto the horizon, so rounding can put grass above the
+  // paving. Intersect the pixel's view ray with the flat island instead.
+  const viewport = new T.Vector4()
+  m.material.onBeforeRender = (renderer) => renderer.getCurrentViewport(viewport)
+  m.material.onBeforeCompile = (shader) => {
+    shader.uniforms.landViewport = { value: viewport }
+    shader.fragmentShader =
+      'uniform vec4 landViewport; uniform mat4 projectionMatrix, modelMatrix;\n' +
+      shader.fragmentShader.replace(
+        '#include <logdepthbuf_fragment>',
+        `
+        vec2 ndc = 2.0 * (gl_FragCoord.xy - landViewport.xy) / landViewport.zw - 1.0;
+        vec2 ray = (ndc + projectionMatrix[2].xy) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+        float down = -dot(viewMatrix[1].xyz, vec3(ray, -1.0));
+        float height = cameraPosition.y - modelMatrix[3].y;
+        float invZ = height == 0.0 ? gl_FragCoord.w : down / height;
+        float groundDepth = 0.5 * (1.0 - projectionMatrix[2][2] + projectionMatrix[3][2] * invZ);
+        // MSAA shares one written depth across the pixel. Use its far edge
+        // so even the farthest sample of water or paving stays on top.
+        gl_FragDepth = groundDepth + 0.5 * fwidth(groundDepth);
+        `,
+      )
+  }
   return m
 }
 // The worker shares in-flight requests only. Hand these promises directly

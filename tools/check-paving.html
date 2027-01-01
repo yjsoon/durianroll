@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Lau Pa Sat paving on WebGL</title>
+<output>Loading the west approach…</output>
+<script type="module">
+  // Run npm run local and open /tools/check-paving.html in Chromium with SwiftShader.
+  import * as T from 'three'
+  import { Game } from '../src/game'
+  import { IslandMap, load } from '../src/map'
+
+  const game = new Game()
+  Object.assign(game, { x: -652, z: 485, d: 1.5 })
+  const [overview, { sky }] = await Promise.all([load('overview'), load('sky')])
+  const map = new IslandMap(new T.Scene(), game, overview, sky)
+  await map.request('-1_0')
+  map.survey.update()
+
+  // Isolate the real paving and the mainland beneath it. The player can be
+  // stationary while the lens narrows as the roll loses its momentum.
+  const scene = new T.Scene(), land = map.land[0]
+  let paint = map.survey.root
+  scene.add(land, paint, new T.AmbientLight(0xffffff, Math.PI))
+  const camera = new T.PerspectiveCamera(62, 16 / 9, 0.0585, 11100)
+  camera.position.set(-657.52924, 2.514764, 485.00231)
+  const pitch = 0.11783164
+  camera.lookAt(camera.position.x + Math.cos(pitch), camera.position.y - Math.sin(pitch), camera.position.z)
+  const renderer = new T.WebGLRenderer({ antialias: true })
+  const gl = renderer.getContext(), pixel = new Uint8Array(4)
+  function sample(showLand, showPaint, y = 0) {
+    land.visible = showLand
+    paint.visible = showPaint
+    paint.position.y = y
+    renderer.render(scene, camera)
+    gl.readPixels(292, 65, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    return pixel.join(',')
+  }
+
+  renderer.setSize(921, 518)
+  renderer.setScissor(290, 63, 5, 5)
+  renderer.setScissorTest(true)
+  for (let step = 0; step <= 50; step++) {
+    camera.fov = 62 + step * 0.05
+    camera.updateProjectionMatrix()
+    const grass = sample(true, false), tiles = sample(false, true)
+    const surface = sample(true, true), buried = sample(true, true, -0.15)
+    if (grass === tiles || surface !== tiles || buried !== grass) {
+      document.querySelector('output').textContent = `Wrong surface at ${camera.fov}°`
+      throw new Error(JSON.stringify({ fov: camera.fov, grass, tiles, surface, buried }))
+    }
+  }
+
+  // At 40 m over Bedok Reservoir the gap between water and land is less
+  // than one pixel. All samples of the water must still win the depth test.
+  scene.remove(paint)
+  paint = map.groundPaint.mesh
+  scene.add(paint)
+  camera.position.set(8100, 77.77, -6180.58)
+  camera.lookAt(8100, 46.4, -6300)
+  camera.near = 1.56
+  camera.fov = 62
+  camera.updateProjectionMatrix()
+  const grass = sample(true, false), water = sample(false, true), surface = sample(true, true)
+  if (grass === water || surface !== water) {
+    document.querySelector('output').textContent = 'Land showing through Bedok Reservoir'
+    throw new Error(JSON.stringify({ grass, water, surface }))
+  }
+  document.querySelector('output').textContent = `Passed: paving, buried surface and reservoir (${gl.getParameter(gl.SAMPLES)} samples).`
+</script>
