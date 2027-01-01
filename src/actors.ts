@@ -101,7 +101,7 @@ function vehicleInk() {
   }
   return material
 }
-const vehicles = vehicleInk()
+export const vehicles = vehicleInk()
 const tint = new T.Color()
 export class Actors {
   root = new T.Group()

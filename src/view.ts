@@ -53,7 +53,7 @@ import { glowHaul, RailGlow } from './swarm/rail-glow'
 import { animateRiders, joinRide } from './riders'
 import { isLiving } from './neighbours'
 import { homeModel, initialSize, landing, positionCargo, trimCargo } from './cargo'
-import { signGeometry, signMaterial } from './signs'
+import { signGeometry, signMaterial, warmSignAtlas } from './signs'
 import { Finale, souvenir } from './finale'
 import { Coast } from './coast'
 import { lotusPools } from './lotus-pools'
@@ -74,13 +74,13 @@ import { bridgeModel } from './crossings'
 import { overhead } from './wayfinding'
 import { Gleam } from './gleam'
 import { SandsShot } from './sands'
-import { floorAt } from './actors'
+import { floorAt, vehicles } from './actors'
 import { durian, Expression } from './durian'
 import { LiteRenderer } from './lite'
 import * as T from 'three'
 import { Art, gold, mat } from './art'
 import { Game, type Item } from './game'
-import { IslandMap } from './map'
+import { facade, type IslandMap } from './map'
 import { mulberry, clamp, smooth, inPoly, polygonCuts } from './geo'
 import { parkingSouvenir } from './playground'
 import { signKeepsake } from './street-art'
@@ -151,6 +151,7 @@ export class View {
   private built = new WeakMap<T.Material, number>() // A bit for each kind of shader below.
   private building: (T.WebGLProgram & { isReady(): boolean })[] = [] // Three's types leave out isReady.
   private unused: typeof this.building = []
+  private ramp = this.rampShaders()
   private ratioCap = 1.7
   private pendingRatio = 0
   map!: IslandMap
@@ -1068,6 +1069,30 @@ export class View {
     if (this.railGlow) this.railGlow.mesh.visible = false
     this.observeFrame(frameTime, d)
   }
+  // The ramp introduces whole batches that aren't in the scene yet. Only
+  // their shader features matter here. No vertices or textures are uploaded.
+  private *rampShaders() {
+    const front = new T.Mesh(undefined, facade(0))
+    const map = front.material.map
+    const depth = { depthPacking: T.RGBADepthPacking, side: T.DoubleSide } as const
+    yield new T.Mesh(undefined, new T.MeshDepthMaterial({ ...depth, map }))
+    this.sightline.use(front)
+    yield front
+    // Street names use the unlit, alpha-tested variant of a textured face.
+    yield new T.Mesh(undefined, new T.MeshBasicMaterial({ map, alphaTest: 1 }))
+    const car: T.InstancedMesh = new T.InstancedMesh(undefined, vehicles, 1)
+    car.setColorAt(0, new T.Color())
+    this.sightline.use(car)
+    yield car
+    car.material = new T.MeshDepthMaterial(depth)
+    yield car
+    while (warmSignAtlas()) yield
+    yield new T.InstancedMesh(undefined, this.map.signInk, 1)
+    yield new T.Mesh(undefined, new T.MeshDepthMaterial({ ...depth, map, side: T.BackSide }))
+    const sign = new T.Mesh(undefined, signMaterial())
+    this.waterline.use(sign)
+    yield sign
+  }
   // The street appears in one frame on leaving the market, and needs its
   // shaders then. Shadows stop in one frame at 75 m, and every lit material
   // then needs another. Build those beforehand, one at a time: a newly visible
@@ -1102,6 +1127,10 @@ export class View {
         for (const child of o.children) visit(child)
       }
       visit(this.scene)
+      if (!pending.length && this.map.inAisle) {
+        const mesh = this.ramp.next().value
+        if (mesh) pending.push(mesh)
+      }
     } else this.scene.traverseVisible(find)
     if (!pending.length) return
     const count = programs.length
@@ -1114,13 +1143,25 @@ export class View {
         for (const m of [mesh.material].flat()) this.built.set(m, (this.built.get(m) ?? 0) | kind(mesh))
       }
     }
+    // Three compiles shadow casters in linear colour, without scene fog.
+    const depth = pending[0].material instanceof T.MeshDepthMaterial
+    const target = renderer.getRenderTarget()
+    const fog = this.scene.fog
     this.sunlight.castShadow = renderer.shadowMap.enabled = shadows
     try {
+      if (depth) {
+        this.scene.fog = null
+        renderer.setRenderTarget(this.sunlight.shadow.map)
+      }
       renderer.compile(batch, this.camera, this.scene)
       this.building = programs.slice(count)
       if (shadows) this.unused.push(...this.building)
     } finally {
       this.sunlight.castShadow = renderer.shadowMap.enabled = true
+      if (depth) {
+        this.scene.fog = fog
+        renderer.setRenderTarget(target)
+      }
     }
   }
   private observeFrame(frameTime: number, d: number) {
