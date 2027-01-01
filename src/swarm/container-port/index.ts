@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { mixer } from '../../audio'
 import { Ambience } from '../../ambience'
 import { Controller } from '../../controller'
 import { stampTrip, leaveTrip, restartTrip, changeSize } from '../../day-trips'
@@ -64,16 +65,15 @@ export async function launchPort() {
   const pad = new Controller(),
     keys = new Set<string>()
   pad.connect()
-  let sound = saves.getItem('sgSound') !== 'off',
-    audio: AudioContext | undefined,
-    ambience: Ambience | undefined
+  let ambience: Ambience | undefined
   function listen() {
-    if (!sound || dialog.open || !window.AudioContext) return
-    if (!audio) {
-      audio = new AudioContext()
-      ambience = new Ambience(audio)
+    if (dialog.open) return
+    const audio = mixer.unlock()
+    try {
+      if (audio && !ambience) ambience = new Ambience(audio, mixer.bus('bed'))
+    } catch {
+      /* The port plays silently where audio is unavailable. */
     }
-    if (audio.state === 'suspended') void audio.resume()
   }
   const notes = {
     lock: [185, 121],
@@ -84,8 +84,10 @@ export async function launchPort() {
     bump: [89],
   }
   g.cue = (name) => {
-    const ctx = audio
-    if (!ctx || !sound) return
+    const ctx = mixer.ctx,
+      bus = name === 'lock' || name === 'horn' || name === 'bump' ? 'fx' : 'cue',
+      out = mixer.voice(bus, notes[name].length * 0.075 + 0.72)
+    if (!ctx || !out) return
     notes[name].forEach((hz, i) => {
       const osc = ctx.createOscillator(),
         gain = ctx.createGain(),
@@ -98,22 +100,20 @@ export async function launchPort() {
       gain.gain.setValueAtTime(0, start)
       gain.gain.linearRampToValueAtTime(0.072, start + 0.01)
       gain.gain.exponentialRampToValueAtTime(0.0001, end)
-      osc.connect(gain).connect(ctx.destination)
+      osc.connect(gain).connect(out)
       osc.start(start)
       osc.stop(end)
     })
   }
   function settings() {
-    el('sound').innerHTML = icon(sound ? 'sound' : 'mute')
-    el('sound').setAttribute('aria-pressed', String(sound))
+    el('sound').innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    el('sound').setAttribute('aria-pressed', String(mixer.on))
     el('steady').textContent = g.steady ? 'Steady camera' : 'Full motion'
   }
   settings()
   el('sound').onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
-    if (sound) listen()
-    else void audio?.suspend()
+    mixer.setOn(!mixer.on)
+    listen()
     settings()
   }
   el('steady').onclick = () => {
@@ -141,7 +141,7 @@ export async function launchPort() {
     boost = false
     thumb.style.transform = ''
     ambience?.quiet()
-    void audio?.suspend()
+    mixer.suspend()
     resume.disabled = lost
     el('state').textContent = lost
       ? 'Paused until graphics recover.'
@@ -328,7 +328,7 @@ export async function launchPort() {
         view.step(dt / n, x, y, boost || pad.boost || !!key('ShiftLeft', 'ShiftRight', 'Space'))
       view.draw(dt)
       hud()
-      ambience?.update(g, sound)
+      ambience?.update(g, mixer.on)
     }
     raf = requestAnimationFrame(frame)
   }
@@ -357,7 +357,7 @@ export async function launchPort() {
   addEventListener('pagehide', (e) => {
     if (e.persisted) return
     cancelAnimationFrame(raf)
-    void audio?.close()
+    mixer.close()
     view.dispose()
   })
   frame(performance.now())

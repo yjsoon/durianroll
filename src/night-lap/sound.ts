@@ -1,3 +1,4 @@
+import { mixer as shared, type Bus, type Mixer } from '../audio'
 import { clamp, mulberry, smooth } from '../geo'
 import type { Race, RaceEvent } from './race'
 
@@ -70,7 +71,7 @@ function samples(ctx: AudioContext) {
   }
 }
 
-function loops(ctx: AudioContext) {
+function loops(ctx: AudioContext, out: AudioNode) {
   const bank = samples(ctx)
   function play(buffer: AudioBuffer) {
     const node = ctx.createBufferSource()
@@ -78,7 +79,7 @@ function loops(ctx: AudioContext) {
     node.loop = true
     node.buffer = buffer
     volume.gain.value = 0
-    node.connect(volume).connect(ctx.destination)
+    node.connect(volume).connect(out)
     node.playbackRate.value = 0.65
     node.start()
     let lastGain = 0
@@ -117,37 +118,37 @@ export class LapSound {
   private next = 0
   private firstLight = false
   private volley = -1
+  constructor(private mixer: Mixer = shared) {}
 
   // Only the start, unmute and resume gestures call this. Loading a muted
   // game never looks up AudioContext. Failed unlocks can retry on a gesture.
   enable() {
     if (this.disposed || (this.active && this.ctx?.state === 'running')) return
-    try {
-      if (!this.ctx || this.ctx.state === 'closed') {
-        if (this.ctx) this.reset()
-        this.ctx = new AudioContext()
-        this.audio = loops(this.ctx)
-      }
-      this.active = true
-      this.next = 0
-      // Also resume if a suspend from a quick toggle is still in flight.
-      void this.ctx.resume().catch(() => {})
-    } catch {
+    // Also resumes if a suspend from a quick toggle is still in flight.
+    const ctx = this.mixer.unlock()
+    if (!ctx) return this.reset()
+    if (ctx !== this.ctx) {
       this.reset()
+      this.ctx = ctx
+      this.audio = loops(ctx, this.mixer.bus('bed')!)
     }
+    this.active = true
+    this.next = 0
   }
 
-  private once(buffer: AudioBuffer, gain: number, speed = 1) {
+  private once(buffer: AudioBuffer, gain: number, speed = 1, bus: Bus = 'fx') {
     const ctx = this.ctx!
     // Five voices at <= 0.14 each, plus <= 0.12 of engine and road,
     // leave headroom even on a frame that delivers several physics ticks.
     if (this.voices.size >= 5) return
+    const out = this.mixer.voice(bus, buffer.duration / speed)
+    if (!out) return
     const node = ctx.createBufferSource()
     const volume = ctx.createGain()
     node.buffer = buffer
     node.playbackRate.value = speed
     volume.gain.value = Math.min(0.14, gain)
-    node.connect(volume).connect(ctx.destination)
+    node.connect(volume).connect(out)
     node.onended = () => {
       this.voices.delete(node)
       node.disconnect()
@@ -175,7 +176,7 @@ export class LapSound {
         this.once(b.go, 0.08)
         break
       case 'treat':
-        this.once(b.snacks[e.snack.kind], e.set ? 0.14 : 0.12)
+        this.once(b.snacks[e.snack.kind], e.set ? 0.14 : 0.12, 1, 'cue')
         break
       case 'bump':
         this.once(b.bump, 0.066 + 0.074 * e.power)
@@ -239,7 +240,7 @@ export class LapSound {
     if (this.audio && this.ctx && this.ctx.state !== 'closed') {
       this.audio.motor.silence()
       this.audio.road.silence()
-      void this.ctx.suspend().catch(() => {})
+      this.mixer.suspend()
     }
   }
 
@@ -248,7 +249,6 @@ export class LapSound {
     this.audio?.motor.close()
     this.audio?.road.close()
     this.audio = undefined
-    if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close().catch(() => {})
     this.ctx = undefined
   }
 
@@ -256,5 +256,6 @@ export class LapSound {
     if (this.disposed) return
     this.disposed = true
     this.reset()
+    this.mixer.close()
   }
 }

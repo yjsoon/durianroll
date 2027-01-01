@@ -1,4 +1,5 @@
 import { stampTrip } from '../../day-trips'
+import { mixer } from '../../audio'
 import type { Game } from '../../game'
 import type { View } from '../../view'
 import type { Hud } from '../../hud'
@@ -102,8 +103,9 @@ export function mount(g: Game, v: View, hud: Hud, r: Route, pile?: Pile) {
   const next = panel.querySelector<HTMLElement>('.next')!,
     notice = panel.querySelector<HTMLElement>('.notice')!
   r.sound = (key) => {
-    const ctx = hud.ctx
-    if (!hud.sound || hud.paused || !ctx) return
+    const ctx = hud.ctx,
+      out = !hud.paused && mixer.voice('cue', notes[key].length * 0.105 + 0.12)
+    if (!ctx || !out) return
     notes[key].forEach((f, i) => {
       const tone = ctx.createOscillator(),
         gain = ctx.createGain(),
@@ -113,7 +115,7 @@ export function mount(g: Game, v: View, hud: Hud, r: Route, pile?: Pile) {
       gain.gain.setValueAtTime(0, at)
       gain.gain.linearRampToValueAtTime(0.053, at + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.21)
-      tone.connect(gain).connect(ctx.destination)
+      tone.connect(gain).connect(out)
       tone.start(at)
       tone.stop(at + 0.22)
     })

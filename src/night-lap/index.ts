@@ -1,4 +1,5 @@
 import { Controller } from '../controller'
+import { mixer } from '../audio'
 import { leaveTrip, stampTrip } from '../day-trips'
 import type { Overview, Sky } from '../game'
 import { clamp } from '../geo'
@@ -92,7 +93,7 @@ export async function launch() {
   const motion = saves.getItem('sgSteady')
   game.steady =
     motion === null ? !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : motion === 'on'
-  let enabled = saves.getItem('sgSound') !== 'off',
+  let enabled = mixer.on,
     ghost = saves.getItem('sgLapGhost') !== 'off'
   let touch = !!window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
   let usingPad = false
@@ -222,7 +223,7 @@ export async function launch() {
   }
   function mute() {
     enabled = !enabled
-    saves.setItem('sgSound', enabled ? 'on' : 'off')
+    mixer.setOn(enabled)
     if (enabled && !frozen) sound.enable()
     else sound.quiet()
     settings()

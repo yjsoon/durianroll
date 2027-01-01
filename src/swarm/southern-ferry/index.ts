@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import { mixer } from '../../audio'
 import { Controller } from '../../controller'
 import { leaveTrip, stampTrip, restartTrip } from '../../day-trips'
 import { routeQuota } from '../trip-quota'
@@ -62,21 +63,14 @@ export async function launchFerry() {
   const pad = new Controller(),
     keys = new Set<string>()
   pad.connect()
-  let sound = saves.getItem('sgSound') !== 'off',
-    audio: AudioContext | undefined
   function listen() {
-    if (!sound || !window.AudioContext || r.paused) return
-    try {
-      audio ??= new AudioContext()
-      if (audio.state === 'suspended') void audio.resume().catch(() => {})
-    } catch {
-      /* The guide works without audio. */
-    }
+    if (!r.paused) mixer.unlock()
   }
   r.cue = (cue) => {
-    if (!sound || !audio) return
-    const ctx = audio
     const notes = { horn: [165, 220], pop: [840], stamp: [523, 659, 784], splash: [310, 175, 110] }
+    const ctx = mixer.ctx,
+      out = mixer.voice(cue === 'horn' || cue === 'splash' ? 'fx' : 'cue', notes[cue].length * 0.07 + 0.52)
+    if (!ctx || !out) return
     notes[cue].forEach((hz, i) => {
       const osc = ctx.createOscillator(),
         gain = ctx.createGain()
@@ -87,22 +81,20 @@ export async function launchFerry() {
       gain.gain.setValueAtTime(0, t)
       gain.gain.linearRampToValueAtTime(0.055, t + 0.012)
       gain.gain.exponentialRampToValueAtTime(0.0001, end)
-      osc.connect(gain).connect(ctx.destination)
+      osc.connect(gain).connect(out)
       osc.start(t)
       osc.stop(end)
     })
   }
   function settings() {
-    el('sound').innerHTML = icon(sound ? 'sound' : 'mute')
-    el('sound').setAttribute('aria-pressed', String(sound))
+    el('sound').innerHTML = icon(mixer.on ? 'sound' : 'mute')
+    el('sound').setAttribute('aria-pressed', String(mixer.on))
     el('steady').textContent = g.steady ? 'Steady camera' : 'Full motion'
   }
   settings()
   el('sound').onclick = () => {
-    sound = !sound
-    saves.setItem('sgSound', sound ? 'on' : 'off')
-    if (sound) listen()
-    else void audio?.suspend()
+    mixer.setOn(!mixer.on)
+    listen()
     settings()
   }
   el('steady').onclick = () => {
@@ -135,7 +127,7 @@ export async function launchFerry() {
     keys.clear()
     pad.release()
     r.paused = true
-    void audio?.suspend()
+    mixer.suspend()
     resumeButton.disabled = lost
     el('state').textContent = lost
       ? 'Paused until graphics recover.'
@@ -350,7 +342,7 @@ export async function launchFerry() {
   addEventListener('pagehide', (e) => {
     if (e.persisted) return pause()
     cancelAnimationFrame(raf)
-    void audio?.close()
+    mixer.close()
     view.dispose()
   })
   frame(last)
