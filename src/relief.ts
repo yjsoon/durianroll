@@ -43,6 +43,7 @@ export class Relief {
   requested = false
   private retryAt = 0
   private warmed = new WeakSet<T.Texture>()
+  private uploading = false // One at a time, so they can't land in the same frame.
   private frustum = new T.Frustum()
   private projection = new T.Matrix4()
   nextX = Infinity
@@ -165,7 +166,7 @@ export class Relief {
   // Tiles the last camera could see go first. A jump or late decode still
   // takes the normal first-draw path.
   warm(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, d: number) {
-    if (d < 38 || d > 56 || !this.overview || this.nextX === Infinity) return
+    if (this.uploading || d < 38 || d > 56 || !this.overview || this.nextX === Infinity) return
     let map = this.overview
     if (this.warmed.has(map)) {
       this.frustum.setFromProjectionMatrix(
@@ -177,7 +178,8 @@ export class Relief {
       map = patch.detail!
     }
     this.warmed.add(map)
-    void this.upload(renderer, map)
+    this.uploading = true
+    void this.upload(renderer, map).finally(() => (this.uploading = false))
   }
   // WebGL decodes a downloaded picture again as it uploads, holding up the
   // frame. Decode it in the background, then hand over a copy. The picture
@@ -197,6 +199,7 @@ export class Relief {
       if (!this.patches.some((s) => s.detail === map)) return
       map.image = copy
       renderer.initTexture(map)
+      copy.width = 0
     } catch {
       // Its first draw uploads it as usual.
     } finally {
