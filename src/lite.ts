@@ -296,6 +296,11 @@ export class LiteRenderer {
     }
     const ground = !!g.userData.ground && material.fog
     const reservoir = this.night && material.userData.waterField === 1
+    const cullBack = material.side === T.FrontSide || g.userData.closed
+    const fog = material.fog && !ground
+    const { far, fogStart, fogEnd, mistR, mistG, mistB } = this
+    const { r: tintR, g: tintG, b: tintB } = this.tint
+    const opacity = material.opacity
     const len = Math.min(g.drawRange.count, idx ? idx.length : P.length / 3)
     // Approximate the WebGL vehicle lens dissolve with a near clip.
     // Preserve the visible side of a bus when its mirror passes the eye.
@@ -307,7 +312,7 @@ export class LiteRenderer {
       const az = out[j + 2],
         bz = out[k + 2],
         cz = out[l + 2]
-      if ((az < near && bz < near && cz < near) || (az > this.far && bz > this.far && cz > this.far)) continue
+      if ((az < near && bz < near && cz < near) || (az > far && bz > far && cz > far)) continue
       const ax = out[j],
         ay = out[j + 1],
         bx = out[k],
@@ -331,18 +336,10 @@ export class LiteRenderer {
         x3 = w * (1 + cx * D),
         y3 = h * (1 - cy * D)
       const face = (x1 - x3) * (y2 - y3) - (x2 - x3) * (y1 - y3)
-      if (
-        Math.abs(face) < 0.18 ||
-        (az >= near &&
-          bz >= near &&
-          cz >= near &&
-          face > 0 &&
-          (material.side === T.FrontSide || g.userData.closed))
-      )
-        continue
+      const clipped = az < near || bz < near || cz < near
+      if (Math.abs(face) < 0.18 || (cullBack && !clipped && face > 0)) continue
       // In a distant street, tiny window frames and branches can all project
       // between two adjacent pixel centres. Reject those faces before lighting.
-      const clipped = az < near || bz < near || cz < near
       if (
         !clipped &&
         Math.abs(face) < 6 &&
@@ -371,22 +368,14 @@ export class LiteRenderer {
           : Math.max(0, cosine)
         intensity = 0.575 + 0.66 * direct
       }
-      const mist =
-        material.fog && !ground
-          ? Math.max(0, Math.min(1, ((az + bz + cz) * 0.333 - this.fogStart) / (this.fogEnd - this.fogStart)))
-          : 0
+      const mist = fog ? Math.max(0, Math.min(1, ((az + bz + cz) * 0.333 - fogStart) / (fogEnd - fogStart))) : 0
       const mix = tex ? 0 : mist
       const fac = intensity * 800
       const ci = rgba ? (j / 3) * 4 : j
-      const alpha = rgba ? material.opacity * C![ci + 3] * cf : material.opacity
-      const r =
-        gamma[Math.min(1023, ((C ? C[ci] * cf : 1) * fac * this.tint.r) | 0)] * (1 - mix) + mix * this.mistR
-      const green =
-        gamma[Math.min(1023, ((C ? C[ci + 1] * cf : 1) * fac * this.tint.g) | 0)] * (1 - mix) +
-        mix * this.mistG
-      const blue =
-        gamma[Math.min(1023, ((C ? C[ci + 2] * cf : 1) * fac * this.tint.b) | 0)] * (1 - mix) +
-        mix * this.mistB
+      const alpha = rgba ? opacity * C![ci + 3] * cf : opacity
+      const r = gamma[Math.min(1023, ((C ? C[ci] * cf : 1) * fac * tintR) | 0)] * (1 - mix) + mix * mistR
+      const green = gamma[Math.min(1023, ((C ? C[ci + 1] * cf : 1) * fac * tintG) | 0)] * (1 - mix) + mix * mistG
+      const blue = gamma[Math.min(1023, ((C ? C[ci + 2] * cf : 1) * fac * tintB) | 0)] * (1 - mix) + mix * mistB
       let color = 0xff000000 | (blue << 16) | (green << 8) | r
       if (reservoir && C && (C[ci + 2] - C[ci]) * cf > 0.35) {
         color = 0xff523015
@@ -510,6 +499,37 @@ export class LiteRenderer {
     if (x0 > x1 || y0 > y1) return
     const det = (x - u) * (t - v) - (s - u) * (y - v)
     if (!det) return
+    const dx = (t - v) / det,
+      ex = (v - y) / det,
+      dy = (u - s) / det,
+      ey = (x - u) / det
+    const pixels = this.buf,
+      depth = this.depth
+    const wide = (x1 - x0) * (y1 - y0) > 200
+    const { clearing, depthScale, focusReach, writeDepth } = this
+    const solid =
+      !tex && opacity >= 1 && mist >= 0 && focusReach === Infinity && !clearing && writeDepth && depthScale === 1
+    const startU = dx * (x0 - u),
+      startV = ex * (x0 - u)
+    // Most stall and building faces fit in a few pixels. Draw these before
+    // setting up texture, fog or scanline clipping. Keep offsets integral
+    // after clipping to the canvas, never round the interpolated depth.
+    if (solid && !wide) {
+      for (let row = y0; row <= y1; row++) {
+        let U = startU + dy * (row - v),
+          V = startV + ey * (row - v)
+        const start = (row * this.w + x0) | 0,
+          end = (start + x1 - x0) | 0
+        for (let off = start; off <= end; off++, U += dx, V += ex) {
+          if (U < 0 || V < 0 || U + V > 1) continue
+          const iz = U * a + V * b + (1 - U - V) * c
+          if (iz <= depth[off]) continue
+          depth[off] = iz
+          pixels[off] = color
+        }
+      }
+      return
+    }
     // Read the three UV pairs once, including for near-clipped triangles
     // whose coordinates come from a short array rather than the mesh.
     const coords = tex && uv
@@ -538,22 +558,10 @@ export class LiteRenderer {
       fogG = fog * this.mistG * 256,
       fogB = fog * this.mistB * 256
     const tw = tex?.w ?? 0,
-      th = tex?.h ?? 0
-    const dx = (t - v) / det,
-      ex = (v - y) / det,
-      dy = (u - s) / det,
-      ey = (x - u) / det
-    const pixels = this.buf,
-      depth = this.depth
-    const wide = (x1 - x0) * (y1 - y0) > 200
-    // Most market and street triangles are opaque, flat colours. Keep the
-    // same depth arithmetic and edge tests while skipping the material work.
-    const solid =
-      !tex && opacity >= 1 && mist >= 0 && this.focusReach === Infinity &&
-      !this.clearing && this.writeDepth && this.depthScale === 1
-    const startU = dx * (x0 - u),
-      startV = ex * (x0 - u),
-      wx = -dx - ex
+      th = tex?.h ?? 0,
+      words = uv && tex?.words
+    const { shoreAtlas, cleared } = this
+    const wx = -dx - ex
     for (let row = y0; row <= y1; row++) {
       let U = startU + dy * (row - v),
         V = startV + ey * (row - v)
@@ -582,11 +590,10 @@ export class LiteRenderer {
         left += d
         right = x0 + Math.floor(hi + 1e-8)
       }
+      const start = (row * this.w + left) | 0
       if (solid) {
-        const start = row * this.w + left,
-          end = start + right - left
+        const end = (start + right - left) | 0
         for (let off = start; off <= end; off++, U += dx, V += ex) {
-          if (!wide && (U < 0 || V < 0 || U + V > 1)) continue
           const iz = U * a + V * b + (1 - U - V) * c
           if (iz <= depth[off]) continue
           depth[off] = iz
@@ -594,51 +601,51 @@ export class LiteRenderer {
         }
         continue
       }
-      for (let col = left, off = row * this.w + left; col <= right; col++, U += dx, V += ex, off++) {
+      for (let col = left, off = start; col <= right; col++, U += dx, V += ex, off++) {
         if (!wide && (U < 0 || V < 0 || U + V > 1)) continue
         const d0 = U * a,
           d1 = V * b,
           d2 = (1 - U - V) * c,
           iz = d0 + d1 + d2
-        if (this.clearing) {
+        if (clearing) {
           depth[off] = 0
           continue
         }
-        const zTest = iz * this.depthScale
+        const zTest = iz * depthScale
         if (zTest <= depth[off]) continue
-        if (iz > this.focusReach && (col - this.focusX) ** 2 + (row - this.focusY) ** 2 < this.focusRadius)
+        if (iz > focusReach && (col - this.focusX) ** 2 + (row - this.focusY) ** 2 < this.focusRadius)
           continue
-        if (tex && uv) {
+        if (words) {
           const A = (d0 * u0 + d1 * u1 + d2 * u2) / iz,
             B = 1 - (d0 * v0 + d1 * v1 + d2 * v2) / iz
           // Clamp atlas edges. Exactly 1 on the last row would otherwise
           // repeat the opposite coast in a thin line across the sea.
-          const n = this.shoreAtlas
+          const n = shoreAtlas
             ? Math.min(tw - 1, Math.max(0, Math.floor(A * tw))) +
               Math.min(th - 1, Math.max(0, Math.floor(B * th))) * tw
             : (((A - Math.floor(A)) * tw) | 0) + (((B - Math.floor(B)) * th) | 0) * tw
-          const sample = tex.words[n]
+          const sample = words[n]
           if ((sample >>> 24) < 110) continue
           const sr = sample & 255,
             sg = (sample >>> 8) & 255,
             sb = (sample >>> 16) & 255
-          if (this.shoreAtlas === 1 && sb > sr + 74 && sb > sg + 6) continue
+          if (shoreAtlas === 1 && sb > sr + 74 && sb > sg + 6) continue
           const under = pixels[off]
           pixels[off] =
             0xff000000 |
             (((sb * blue + fogB) >>> 16) << 16) |
             (((sg * green + fogG) >>> 16) << 8) |
             ((sr * red + fogR) >>> 16)
-          if (this.cleared && sg > sb * 0.963) {
+          if (cleared && sg > sb * 0.963) {
             const x = this.streetX,
               z = this.streetZ
             const gain =
               (this.streetMask
-                ? this.cleared(
+                ? cleared(
                     (x.x * col + x.y * row + x.z) / iz + x.w,
                     (z.x * col + z.y * row + z.z) / iz + z.w,
                   )
-                : this.cleared(A, B)) * 0.0032
+                : cleared(A, B)) * 0.0032
             if (gain > 0) {
               const org = pixels[off],
                 mix = 1 - gain
@@ -668,7 +675,7 @@ export class LiteRenderer {
             ((((base >> 8) & 255) * r + ((color >> 8) & 255) * opacity) << 8) |
             ((base & 255) * r + (color & 255) * opacity)
         } else pixels[off] = color
-        if (this.writeDepth) depth[off] = zTest
+        if (writeDepth) depth[off] = zTest
         if (mist < 0 && iz < 1 / this.fogStart) {
           const f = Math.min(1, (1 / iz - this.fogStart) / (this.fogEnd - this.fogStart))
           const fog = f * f * (3 - 2 * f)
