@@ -549,11 +549,7 @@ export class View {
     const g = this.game,
       { x, z, yaw } = g
     if (this.ridge) return this.drawRidge(dt, t, frameTime)
-    const hidden = this.map.inAisle
     this.map.update(t)
-    // The street compiles its shaders as it appears. If this device is already
-    // slow, drop the shadows first, so it doesn't compile them all again.
-    if (hidden && !this.map.inAisle && this.slowWindows && this.fpsTimer > 0.5) this.judgeSpeed(g.visual)
     if (this.renderer instanceof T.WebGLRenderer) this.map.relief?.warm(this.renderer, this.camera, g.visual)
     this.match.update(g, dt, t)
     g.tricks?.art.update(g)
@@ -1069,21 +1065,23 @@ export class View {
     if (!(frameTime > 0) || frameTime > 1.5) return
     this.fpsTimer += Math.min(0.28, frameTime)
     this.fpsFrames++
-    if (this.fpsTimer > 2) this.judgeSpeed(d)
-  }
-  private judgeSpeed(d: number) {
-    const fps = this.fpsFrames / this.fpsTimer
-    this.slowWindows = fps < 24 ? this.slowWindows + 1 : 0
-    const ratio = this.renderer.getPixelRatio()
-    const minRatio = this.renderer instanceof LiteRenderer ? 0.35 : 0.72
-    if (fps < 29 && ratio > minRatio + 0.01) {
-      this.ratioCap = Math.max(minRatio, ratio * (fps < 18 ? 0.7 : 0.85))
-      this.pendingRatio = this.ratioCap
+    // The street compiles its shaders as it appears. Judge sooner in the aisle,
+    // so a slow device drops the shadows before then instead of compiling twice.
+    const window = this.map.inAisle && this.slowWindows < 2 ? 1 : 2
+    if (this.fpsTimer > window) {
+      const fps = this.fpsFrames / this.fpsTimer
+      this.slowWindows = fps < 24 ? this.slowWindows + 1 : 0
+      const ratio = this.renderer.getPixelRatio()
+      const minRatio = this.renderer instanceof LiteRenderer ? 0.35 : 0.72
+      if (fps < 29 && ratio > minRatio + 0.01) {
+        this.ratioCap = Math.max(minRatio, ratio * (fps < 18 ? 0.7 : 0.85))
+        this.pendingRatio = this.ratioCap
+      }
+      // Under sustained load retain contact shadows, but drop the dynamic
+      // 1536px depth pass. Avoid toggling it on/off as the view changes.
+      if (this.slowWindows >= 2 && d < 75) this.simplifyShadows = true
+      this.fpsTimer = this.fpsFrames = 0
     }
-    // Under sustained load retain contact shadows, but drop the dynamic
-    // 1536px depth pass. Avoid toggling it on/off as the view changes.
-    if (this.slowWindows >= 2 && d < 75) this.simplifyShadows = true
-    this.fpsTimer = this.fpsFrames = 0
   }
 }
 function makeRenderer() {

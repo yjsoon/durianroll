@@ -227,7 +227,7 @@ frame('ride-again')
 assert(visible(true) && visible(false))
 console.log('Hood, slide support, run-out and return passed')
 
-// On a slow device, drop the shadows before the market exit shows the street.
+// Drop the shadows on a slow device while the market aisle hides the street.
 // Otherwise the whole street compiles with them, then again without.
 {
   let lit = true
@@ -235,25 +235,26 @@ console.log('Hood, slide support, run-out and return passed')
   const present = (dt: number, n: number) => {
     for (let i = 0; i < n; i++) view.draw(0.016, (time += 0.016), dt)
   }
-  const inside = () => Object.assign(game, aisle(5, 0), { onDeck: true, roof: 0, d: 2, carriage: undefined })
-  const outside = () => Object.assign(game, aisle(25, 0))
-  inside()
-  present(0.016, 130)
+  const visit = (u: number) => {
+    present(0.016, 130) // A whole window at full speed.
+    Object.assign(game, aisle(u, 0), { onDeck: true, roof: 0, d: 2, carriage: undefined })
+    present(0.016, 1)
+    view.fpsTimer = view.fpsFrames = 0
+  }
+  visit(5)
   assert(map.inAisle && lit)
-  // One hitch on a fast device changes nothing.
-  present(0.28, 2)
   const ratio = r.getPixelRatio()
-  outside()
-  present(0.016, 1)
+  present(0.28, 1)
+  present(0.016, 60)
+  assert(lit && r.getPixelRatio() === ratio, 'one hitch changes nothing')
+  // In view of the street, two full slow windows are still needed.
+  visit(25)
+  present(0.5, 12)
   assert(!map.inAisle && lit)
-  assert.equal(r.getPixelRatio(), ratio)
-  inside()
-  present(0.016, 130)
-  view.fpsTimer = view.fpsFrames = 0
-  present(0.5, 10) // One slow window, and the start of the next.
-  assert(map.inAisle && lit)
-  outside()
-  present(0.5, 1)
-  assert(!map.inAisle && !lit, 'the first street frame is already simpler')
+  visit(5)
+  present(0.5, 5)
+  assert(lit)
+  present(0.5, 4)
+  assert(map.inAisle && !lit, 'simpler before the street appears')
   r.render = initialR
 }
