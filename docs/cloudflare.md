@@ -56,6 +56,7 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [77932ae](https://github.com/yjsoon/durianroll/commit/77932ae56f84a8837f7298e82510c5f3f6c790ce) | `6c96b12c-3248-4fa4-8f8f-def852d30d72` | Lau Pa Sat's plaza paving stays drawn in front of the market, and the walk compass stays local through detours and growth gaps |
 | [21faa05](https://github.com/yjsoon/durianroll/commit/21faa05604deec1c0548366dd3c96ee4918042e8) | `b33c0ec2-8576-426d-b781-1a3c1193c4ff` | Winning postcards keep Singapore and the island ring from the finale, with a paper edge |
 | [b20d2e8](https://github.com/yjsoon/durianroll/commit/b20d2e863955134cc1399e93a11a8f1e009cac2c) | `1855f296-6499-4ece-afc1-e362726c2eea` | Lau Pa Sat's eight illustrated fronts and octagonal edge, a Satay Street supper walk, and island keepsake shaders prepared before the first landing |
 | [98d39e6](https://github.com/yjsoon/durianroll/commit/98d39e66d13248ae445fd82808056077e3aef96c) | `5ed62b0a-c1b6-4ae6-8518-d2eba87cee52` | Island chart shaders prepared in the aerial city before the sea crossing |
