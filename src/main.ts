@@ -2,7 +2,7 @@ import { isTrip, leaveTrip, stampTrip, tripFor, withReturnSlot } from './day-tri
 import { clearSeat } from './cargo'
 import { rowVisit, teaPitch } from './row-visits'
 import { Turn } from './controller'
-import { Walk, walkName } from './walks'
+import { Walk, walkName, walkRadius } from './walks'
 import { sessionName, AfterSchool } from './after-school'
 import { cruiseControl, joinRoad, takeExit } from './road-level'
 import { deckLimit } from './void-deck'
@@ -298,8 +298,10 @@ async function launch() {
       game.yaw = here.yaw
       await map.jump(here.x, here.z, true, watching)
       game.onDeck = here.hall
-      if (game.walk && !game.walk.hasFinds(game))
-        return offerRetry(game.walk.site.title + ': some finds didn’t load.', true)
+      if (game.walk && !game.walk.hasFinds(game)) {
+        await map.settleStreets(walkRadius)
+        if (!game.walk.hasFinds(game)) return offerRetry(game.walk.site.title + ': some finds didn’t load.', true)
+      }
       if (game.afterSchool && !game.afterSchool.bind(game)) game.afterSchool = undefined
       const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)
       if (expressId === undefined || !joinRoad(game, expressId, road?.metres))

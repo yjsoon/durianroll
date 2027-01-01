@@ -92,6 +92,7 @@ if (!mode || mode === '--trips') {
     'catWalk',
     'beachWalk',
     'walkNetwork',
+    'walkNeighbour',
     'parks',
     'kueh',
     'hoops',
@@ -275,7 +276,8 @@ if (standalone && !raceMode)
       }
     },
   })
-if (tripMode || mode === 'walkNetwork') {
+const orchardWalk = mode === 'walkNetwork' || mode === 'walkNeighbour'
+if (tripMode || orchardWalk) {
   data.set('sgMarketSave', existing)
   data.set('sgSave', 'remember-street-slot')
   data.set('sgTrial', '0')
@@ -324,7 +326,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
 } as any
 const shortRide = ['train', 'lunch', 'rank', 'troop'].includes(mode)
 const initialQuery =
-  mode === 'walkNetwork' ? '?walk=orchard&save=street' :
+  orchardWalk ? '?walk=orchard&save=street' :
   mode === 'nightVisit' ? '?at=1.2914905,103.8642718&heading=27.85&d=1.8&night=1' :
   mode === 'nightLink' ? '?night=1' :
   mode === 'streetBoard'
@@ -425,8 +427,13 @@ Object.assign(window.HTMLElement.prototype, {
 class Worker {
   onmessage: any
   postMessage(name: string) {
-    // Without the street survey Orchard still has walkers, but fewer than eight.
-    if ((mode === 'network' && name === 'overview') || (mode === 'walkNetwork' && name.startsWith('streets/'))) {
+    // Orchard has five fallback shoppers. Without passages, the next
+    // street's shoppers arrive in the background instead of before landing.
+    if (
+      (mode === 'network' && name === 'overview') ||
+      (mode === 'walkNetwork' && name.startsWith('streets/')) ||
+      (mode === 'walkNeighbour' && (name === 'streets/-2_-1' || name === 'passages'))
+    ) {
       setImmediate(() => this.onmessage({ data: { name, error: 404, retry: false } }))
       return
     }
@@ -597,7 +604,7 @@ const launched = async (fromJewel = false) => {
   const deadline = performance.now() + 45000
   const pending = () => mode === 'network'
     ? !$('loadtext').textContent.includes('connection')
-    : mode === 'walkNetwork'
+    : orchardWalk
       ? !callbacks.length && !$('loadtext').textContent.includes('some finds')
       : !callbacks.length || (fromJewel && (!!$('jewel') || $('hud').hidden))
   while (pending() && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 4))
@@ -640,6 +647,13 @@ const step = async (n: number, ms = 1000 / 30) => {
     for (const fn of callbacks.splice(0)) fn(now)
     if (i % 15 === 0) await wait()
   }
+}
+if (mode === 'walkNeighbour') {
+  await step(3)
+  assert.match($('timer').textContent, /Shopping spree · 0\/8/)
+  assert(!data.has('sgWalk_orchard'))
+  console.log('Orchard opened with shoppers from the next street')
+  process.exit(0)
 }
 if (tripQuota) {
   const { testTrip } = await import('./tools/swarm/trip-quota/scene')

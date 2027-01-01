@@ -186,6 +186,7 @@ export const walkName = (name: string | null) =>
   name && Object.hasOwn(walks, name) ? (name as WalkName) : undefined
 export const walkKey = (name: WalkName) => 'sgWalk_' + name
 export const walkAward = 500
+export const walkRadius = 147
 
 export class Walk {
   readonly site: Visit
@@ -213,7 +214,7 @@ export class Walk {
   }
   private inRange(x: number, z: number) {
     const { start } = this.site
-    return Math.hypot(x - start.x, z - start.z) < 147
+    return Math.hypot(x - start.x, z - start.z) < walkRadius
   }
   nearby(g: Game) {
     return g.d < 22 && !g.indoors && this.inRange(g.x, g.z)
@@ -228,8 +229,8 @@ export class Walk {
     for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(mask & (1 << i))) return i
     return -1
   }
-  // Optional map layers can supply the whole walk. Check the starting
-  // street list once, including finds the player still needs to grow for.
+  // Optional map layers can supply the whole walk. Include starting
+  // finds the player still needs to grow for without awarding them.
   hasFinds(g: Game) {
     let loaded = 0
     for (const t of this.site.souvenirs ? g.items : g.actors) {
