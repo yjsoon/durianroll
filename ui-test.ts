@@ -2438,21 +2438,48 @@ if (mode === 'controls') {
   assert(changed.includes('trial=1'))
   assert(JSON.parse(data.get('sgMarketSave')!).count === game!.count)
   close()
-  // The ramp admits a durian up to 5 m, past the ordinary arrival limit.
-  Object.assign(g, aisle(40, 0), { d: 4.8, onDeck: true, yaw: 1 })
-  const ramp = pose()
-  for (const d of [4.8, 6]) {
+  const roundTrip = async (away: () => void) => {
     $('map').click()
     action('Merlion')
     await jump()
-    assert(!g.indoors)
-    g.d = d
+    assert(!g.indoors && !g.tunnel)
+    away()
     $('map').click()
     action('Return to previous spot')
     await jump()
-    if (d === 4.8) assert.deepEqual(pose(), ramp)
-    else assert(!g.indoors, 'an outgrown hall returns to the street')
   }
+  // The ramp admits a durian below 5 m, past the ordinary arrival limit.
+  for (const [left, back, fits] of [
+    [4, 4.9, true],
+    [4.8, 4.8, true],
+    [4.8, 5, false],
+    [6, 6, true], // A shared location can start this wide in the hall.
+  ] as const) {
+    Object.assign(g, aisle(40, 0), { d: left, onDeck: true, yaw: 1 })
+    const spot = pose()
+    await roundTrip(() => (g.d = back))
+    assert.equal(g.indoors, fits, left + ' m returning at ' + back)
+    if (fits) assert.deepEqual(pose(), spot)
+  }
+  // A 4.8 m durian can roll into a tunnel, though it is too wide to start in one.
+  const road = g.express!.roads.find((r) => r.sections.some((s) => s.grade < 0))!
+  const section = road.sections.find((s) => s.grade < 0)!
+  const at = (section.start + section.end) / 2
+  for (const d of [4.8, 5.5]) {
+    const p = road.point(at)
+    Object.assign(g, { x: p.x, z: p.z, yaw: p.yaw, d: 4.8, onDeck: false, carriage: { road, at, lateral: 0 } })
+    assert(g.tunnel)
+    const spot = pose()
+    await roundTrip(() => (g.d = d))
+    assert.equal(g.tunnel, d === 4.8)
+    if (d === 4.8) {
+      assert.deepEqual(pose(), spot)
+      assert.equal(g.carriage!.at, at)
+    }
+  }
+  Object.assign(g, aisle(40, 0), { d: 2, onDeck: true, carriage: undefined })
+  await roundTrip(() => g.taken.add('market'))
+  assert(!g.indoors, 'a collected market returns to the street')
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'

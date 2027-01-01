@@ -80,7 +80,8 @@ import { arrival } from './outings'
 import { ExpressView } from './express-art'
 import { ExpressTraffic } from './express-traffic'
 import { joinRoad } from './road-level'
-import { Expressways, type ExpressData } from './expressways'
+import { Expressways, type ExpressData, type RoadPoint } from './expressways'
+import { clearViewpoint } from './location'
 import { RoadDirectory } from './road-directory'
 import { Traffic, type Network } from './traffic'
 import { Art, mat, polygon, cream, white } from './art'
@@ -443,7 +444,7 @@ export function startStreets(map: Overview, d: number, away?: Landing) {
   return { ...data, streets }
 }
 
-export type ReturnSpot = { x: number; z: number; yaw: number; d: number; indoors: boolean; road?: number; at?: number }
+export type ReturnSpot = { x: number; z: number; yaw: number; d: number; indoors: boolean; carriage?: RoadPoint }
 
 export class IslandMap {
   beaches?: Beaches
@@ -1051,7 +1052,7 @@ export class IslandMap {
   async travel(x: number, z: number, exact: boolean | ReturnSpot) {
     const g = this.game
     const origin = typeof exact === 'boolean'
-      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, indoors: g.indoors, road: g.carriage?.road.id, at: g.carriage?.at }
+      ? { x: g.x, z: g.z, yaw: g.yaw, d: g.d, indoors: g.indoors, carriage: g.carriage && { ...g.carriage } }
       : undefined
     const landing = await this.jump(x, z, exact)
     this.previous = origin
@@ -1112,13 +1113,20 @@ export class IslandMap {
     g.underBlock = g.deckAt(bx, bz, g.d)
     g.underLink = undefined
     g.vx = g.vz = 0
-    // The ramp admits a wider durian than an ordinary arrival. Allow a
-    // little growth while it was away.
-    const room = back?.indoors ? Math.min(9, Math.max(4.5, back.d * 1.1)) : 4.5
-    g.onDeck = home && g.d < room && !g.taken.has('market')
+    // The ramp admits a wider durian than an ordinary arrival. One that
+    // hasn't grown since it left still fits where it was.
+    const unchanged = !!back && g.d <= back.d
+    g.onDeck = home && (unchanged || g.d < (back ? 5 : 4.5)) && !g.taken.has('market')
     if (home && !g.onDeck) Object.assign(g, world(50, -2))
     if (!fixedStart) settleLanding(g)
-    joinRoad(g, back?.road, back?.at)
+    if (unchanged && back.carriage) {
+      // A durian that rolled into a tunnel can be too wide to join one afresh.
+      g.carriage = { ...back.carriage }
+      g.cruise = false
+      g.turnOff = undefined
+    } else if (!joinRoad(g, back?.carriage?.road.id, back?.carriage?.at) && back && !home && !unchanged)
+      // It has outgrown that spot or its road. Don't leave it inside a wall.
+      clearViewpoint(g)
     this.dirty = true
     this.next = 0
     this.update(g.streetTime)
