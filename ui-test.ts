@@ -13,7 +13,7 @@ import { createCanvas, Path2D, GlobalFonts } from '@napi-rs/canvas'
 import { LiteRenderer } from './src/lite'
 import { Game } from './src/game'
 import { relaxed as turns } from './src/drive'
-import { aisle, heading } from './src/market'
+import { aisle, world, heading } from './src/market'
 import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -2447,7 +2447,16 @@ if (mode === 'controls') {
     $('map').click()
     action('Return to previous spot')
     await jump()
+    // A failed trip keeps the spot, so its absence proves this one arrived.
+    $('map').click()
+    assert(!$('menu').textContent.includes('Return to previous spot'))
+    close()
   }
+  const near = (x: number, z: number) => {
+    const away = Math.hypot(g.x - x, g.z - z)
+    assert(away < 30, 'landed ' + away.toFixed(1) + ' m away')
+  }
+  const street = world(50, -2)
   // The ramp admits a durian below 5 m, past the ordinary arrival limit.
   for (const [left, back, fits] of [
     [4, 4.9, true],
@@ -2460,6 +2469,7 @@ if (mode === 'controls') {
     await roundTrip(() => (g.d = back))
     assert.equal(g.indoors, fits, left + ' m returning at ' + back)
     if (fits) assert.deepEqual(pose(), spot)
+    else near(street.x, street.z)
   }
   // A 4.8 m durian can roll into a tunnel, though it is too wide to start in one.
   const road = g.express!.roads.find((r) => r.sections.some((s) => s.grade < 0))!
@@ -2475,7 +2485,7 @@ if (mode === 'controls') {
     if (d === 4.8) {
       assert.deepEqual(pose(), spot)
       assert.equal(g.carriage!.at, at)
-    }
+    } else near(p.x, p.z)
   }
   // A boost can reach these 17.85 m roofs at 20 m, though an arrival can't.
   Object.assign(g, { x: -2828, z: 305, yaw: 1, d: 20, roof: 17.85, carriage: undefined })
@@ -2485,6 +2495,7 @@ if (mode === 'controls') {
   Object.assign(g, aisle(40, 0), { d: 2, roof: 0, onDeck: true })
   await roundTrip(() => g.taken.add('market'))
   assert(!g.indoors, 'a collected market returns to the street')
+  near(street.x, street.z)
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'
