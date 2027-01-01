@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Lau Pa Sat paving on WebGL</title>
+<output>Loading the west approach…</output>
+<script type="module">
+  // Run npm run local and open /tools/check-paving.html in Chromium with SwiftShader.
+  import * as T from 'three'
+  import { Game } from '../src/game'
+  import { IslandMap, load } from '../src/map'
+  import { View } from '../src/view'
+
+  const game = new Game()
+  Object.assign(game, { x: -652, z: 485, d: 1.5 })
+  const [overview, { sky }] = await Promise.all([load('overview'), load('sky')])
+  const map = new IslandMap(new T.Scene(), game, overview, sky)
+  await map.request('-1_0')
+  map.survey.update()
+
+  // Isolate the real paving and the mainland beneath it. The player can be
+  // stationary while the lens narrows as the roll loses its momentum.
+  const scene = new T.Scene(), land = map.land[0]
+  let paint = map.survey.root
+  scene.add(land, paint, new T.AmbientLight(0xffffff, Math.PI))
+  const camera = new T.PerspectiveCamera(62, 16 / 9, 0.0585, 11100)
+  camera.position.set(-657.52924, 2.514764, 485.00231)
+  const pitch = 0.11783164
+  camera.lookAt(camera.position.x + Math.cos(pitch), camera.position.y - Math.sin(pitch), camera.position.z)
+  const renderer = new T.WebGLRenderer({ antialias: true })
+  const gl = renderer.getContext(), pixel = new Uint8Array(4)
+  let x = 292, y = 65
+  function sample(showLand, showPaint, offset = 0) {
+    land.visible = showLand
+    paint.visible = showPaint
+    paint.position.y = offset
+    renderer.render(scene, camera)
+    gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    return pixel.join(',')
+  }
+
+  renderer.setSize(921, 518)
+  renderer.setScissor(x - 2, y - 2, 5, 5)
+  renderer.setScissorTest(true)
+  for (let step = 0; step <= 50; step++) {
+    camera.fov = 62 + step * 0.05
+    camera.updateProjectionMatrix()
+    const grass = sample(true, false), tiles = sample(false, true)
+    const surface = sample(true, true), buried = sample(true, true, -0.15)
+    if (grass === tiles || surface !== tiles || buried !== grass) {
+      document.querySelector('output').textContent = `Wrong surface at ${camera.fov}°`
+      throw new Error(JSON.stringify({ fov: camera.fov, grass, tiles, surface, buried }))
+    }
+  }
+
+  // At 40 m over Bedok Reservoir the gap between water and land is less
+  // than one pixel. All samples of the water must still win the depth test.
+  scene.remove(paint)
+  paint = map.groundPaint.mesh
+  scene.add(paint)
+  camera.position.set(8100, 77.77, -6180.58)
+  camera.lookAt(8100, 46.4, -6300)
+  camera.near = 1.56
+  camera.fov = 62
+  camera.updateProjectionMatrix()
+  const grass = sample(true, false), water = sample(false, true), surface = sample(true, true)
+  if (grass === water || surface !== water) {
+    document.querySelector('output').textContent = 'Land showing through Bedok Reservoir'
+    throw new Error(JSON.stringify({ grass, water, surface }))
+  }
+
+  // A restored game can begin at sea before the atlas is available.
+  // Moving foam below the mainland must not be visible through it.
+  scene.remove(paint)
+  Object.assign(game, { x: 450, z: 200, d: 3600, sea: true })
+  map.update(0)
+  const view = new View(game, renderer)
+  view.archipelago(0)
+  paint = view.waves
+  scene.add(paint)
+  renderer.domElement.hidden = true
+  renderer.setPixelRatio(1)
+  renderer.setSize(1280, 720)
+  x = 1082
+  y = 574
+  renderer.setScissor(x - 2, y - 2, 5, 5)
+  camera.position.set(450, 9475.37937, 4585.38109)
+  camera.lookAt(450, camera.position.y - Math.sin(0.99), camera.position.z - Math.cos(0.99))
+  camera.near = game.visual * 0.039
+  camera.far = game.visual * 23
+  camera.updateProjectionMatrix()
+  const inland = sample(true, false), foam = sample(false, true), both = sample(true, true)
+  if (foam === inland || both !== inland) {
+    document.querySelector('output').textContent = 'Sea foam showing through the mainland'
+    throw new Error(JSON.stringify({ inland, foam, both }))
+  }
+  const samples = gl.getParameter(gl.SAMPLES)
+  document.querySelector('output').textContent = samples < 2 ? 'Inconclusive: no antialiasing' :
+    `Passed: paving, buried surface, reservoir and offshore foam (${samples} samples).`
+</script>
