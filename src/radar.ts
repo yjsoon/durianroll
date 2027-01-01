@@ -114,13 +114,14 @@ export function radarPickups(g: Game, range: number) {
   const ranked: { item: Item; score: number }[] = []
   const selected: Item[] = []
   if (g.sea || g.d >= 70) return selected
+  const highway = g.highwayOnly
   for (const it of g.items) {
     if (it.k < 0 || it.toss?.airborne || !!it.indoor !== inside || g.taken.has(it.id) || !canTake(g.d, it.s))
       continue
     if (it.s < g.d * 0.033 || (it.lift && it.lift > g.d + 0.042) || (it.table && g.taken.has(it.table)))
       continue
     if (it.motion && it.motion.fade < 0.52) continue
-    if (!g.reachable(it)) continue
+    if (!g.reachable(it, highway)) continue
     const ds = (it.x - g.x) ** 2 + (it.z - g.z) ** 2
     if (ds > (range * 0.96) ** 2) continue
     // Mark the original destination first. A trail can fill gaps on the

@@ -162,7 +162,7 @@ export class Directions {
   // it still long enough to select, even as new pickups enter the map.
   alternative(g: Game, primary = this.goal): Item | undefined {
     if (g.indoors || g.sea || g.d < 4.08 || g.d >= 1360 || g.taken.has('LMarina Bay Sands')) return
-    if (g.trial || g.outing || g.spotting || g.walk || g.afterSchool || g.portRun || g.tricks || g.cruise) return
+    if (g.trial || g.outing || g.spotting || g.walk || g.afterSchool || g.portRun || g.tricks || g.highwayOnly) return
     const range = Math.min(1800, 5 * g.d)
     const heading = primary && bearing(g, primary)
     const distinct = (t: Item) =>

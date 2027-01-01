@@ -418,7 +418,7 @@ export function objective(g: Game, last: number): GoalPoint | undefined {
   if (hotel && !g.taken.has(hotel.id) && canTake(g.d, hotel.s)) return hotel
   if (g.elapsed - last < 5) return
   if (g.indoors && g.d >= 2.45) return marketExit
-  if (g.bank > 0) return
+  if (g.bank > 0 || g.highwayOnly) return
   let best: GoalPoint | undefined,
     score = Infinity
   const consider = (item: Item) => {
