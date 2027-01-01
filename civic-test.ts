@@ -11,6 +11,7 @@ import { area, inPoly, segDist } from './src/geo'
 import { cbd, cbdBase } from './src/cbd'
 import { MRT } from './src/mrt-data'
 import { Game } from './src/game'
+import { surfaces } from './src/contact'
 import { cityItems, civicByName } from './src/districts'
 
 const output = process.argv[2]
@@ -185,3 +186,16 @@ assert.equal(game.landmarks, civicByName.size)
 assert.equal(game.count, civicByName.size)
 assert.equal(game.finds.length, civicByName.size)
 console.log('Deflection, scale gates, collection and continued play verified.')
+
+// Lau Pa Sat's eight flat sides leave room to roll along Boon Tat Street.
+// Compare the collision edge with the rendered plinth, including its corners.
+const market = cityItems().find((item) => item.name === 'Lau Pa Sat')!
+const hall = landmarks.find((l) => l.name === market.name)!.make()
+for (let i = 0; i < 16; i++) {
+  const a = 0.16 + (i * Math.PI) / 8
+  const origin = new T.Vector3(50 * cos(a), 0.15, 50 * sin(a))
+  const ray = new T.Raycaster(origin, new T.Vector3(-cos(a), 0, -sin(a)))
+  const { x, z } = ray.intersectObject(hall)[0].point
+  const [edge] = surfaces(market, market.x + x, market.z + z, 1)
+  assert(abs(edge.distance) < 0.01, `Lau Pa Sat wall off by ${edge.distance} m`)
+}

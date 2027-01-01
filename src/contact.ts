@@ -334,7 +334,6 @@ export const landmarkHeights: Record<string, number> = {
   'Sultan Mosque': 41,
   'Buddha Tooth Relic Temple': 45,
   'St Andrew’s Cathedral': 63,
-  'Lau Pa Sat': 21,
   'Tiong Bahru Market': 12,
   'Block 71': 13,
   'Block 58': 13,

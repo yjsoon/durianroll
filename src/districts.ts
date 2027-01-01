@@ -6,7 +6,7 @@ import { isAir } from './aviation'
 import { terminals } from './terminals'
 import { civic } from './civic'
 import { jelutongTower } from './forest-tower'
-import { Batch, landmarks } from './landmarks'
+import { Batch, landmarks, lauPaSatSite } from './landmarks'
 import { parkKind, parkSpecies } from './groves'
 import type { Item } from './items'
 import { ionBase, ionRadius } from './orchard'
@@ -23,6 +23,7 @@ const templeSite = landmarks.find((l) => l.name === 'Buddha Tooth Relic Temple')
 type StandIn = Pick<(typeof sites)[number], 'x' | 'z' | 'radius' | 'height' | 'points' | 'makeFar'>
 export const standIns = new Map<string, StandIn>([
   ...civicByName,
+  [lauPaSatSite.name, lauPaSatSite],
   [
     templeSite.name,
     {
@@ -42,7 +43,10 @@ export const cityReplacements = new Set([...sites.flatMap((s) => s.replace), 129
 
 export function cityItems(): Item[] {
   return attractions.map((l) => {
-    const detail = civicByName.get(l.name)
+    const site = civicByName.get(l.name)
+    // The map uses the original radius as a lookup key for walking arrivals.
+    // Only the contact outline follows Lau Pa Sat's smaller plinth.
+    const detail = l === lauPaSatSite ? lauPaSatSite : site
     const radius =
       l.name === 'Marina Bay Sands'
         ? 185
@@ -55,7 +59,7 @@ export function cityItems(): Item[] {
       x: l.x,
       z: l.z,
       s: l.size,
-      r: l.name === 'ION Orchard' ? ionRadius : (detail?.radius ?? radius),
+      r: l.name === 'ION Orchard' ? ionRadius : (site?.radius ?? radius),
       name: l.name,
       yaw: 0,
       points: l.name === 'ION Orchard' ? ionBase.points : detail?.points,
