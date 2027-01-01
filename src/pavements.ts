@@ -196,6 +196,23 @@ export class Pavements {
   warmExit() {
     return !(this.exit ??= this.prepareExit()).next().done
   }
+  // Everything the loaded surveys hold within reach of a walk. Assembling
+  // a cell only caches its walkers and props. None joins the street until
+  // the player arrives, as before.
+  within(x: number, z: number, r: number) {
+    const items: Item[] = []
+    for (let i = Math.floor((x - r) / cellSize); i <= Math.floor((x + r) / cellSize); i++)
+      for (let j = Math.floor((z - r) / cellSize); j <= Math.floor((z + r) / cellSize); j++) {
+        const id = grid(i, j)
+        for (const tile of this.tiles.values()) {
+          const b = tile.get(id)
+          if (!b) continue
+          if (!b.items) b.items = b.features.flatMap((fn) => fn())
+          items.push(...b.items)
+        }
+      }
+    return items
+  }
   around(x: number, z: number, d: number) {
     const items = this.gaps.around(x, z, d, this.crumbs.around(x, z, d))
     if (d >= 63) return items

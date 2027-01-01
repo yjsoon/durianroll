@@ -91,6 +91,9 @@ if (!mode || mode === '--trips') {
     'walks',
     'catWalk',
     'beachWalk',
+    'walkNetwork',
+    'walkNeighbour',
+    'walkLate',
     'parks',
     'kueh',
     'hoops',
@@ -274,7 +277,8 @@ if (standalone && !raceMode)
       }
     },
   })
-if (tripMode) {
+const orchardWalk = ['walkNetwork', 'walkNeighbour', 'walkLate'].includes(mode)
+if (tripMode || orchardWalk) {
   data.set('sgMarketSave', existing)
   data.set('sgSave', 'remember-street-slot')
   data.set('sgTrial', '0')
@@ -323,6 +327,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
 } as any
 const shortRide = ['train', 'lunch', 'rank', 'troop'].includes(mode)
 const initialQuery =
+  orchardWalk ? '?walk=orchard&save=street' :
   mode === 'nightVisit' ? '?at=1.2914905,103.8642718&heading=27.85&d=1.8&night=1' :
   mode === 'nightLink' ? '?night=1' :
   mode === 'streetBoard'
@@ -423,7 +428,15 @@ Object.assign(window.HTMLElement.prototype, {
 class Worker {
   onmessage: any
   postMessage(name: string) {
-    if (mode === 'network' && name === 'overview') {
+    // Orchard has five fallback shoppers. Without passages, the next
+    // street's shoppers arrive in the background instead of before landing.
+    if (
+      (mode === 'network' && name === 'overview') ||
+      (mode === 'walkNetwork' && name.startsWith('streets/')) ||
+      (mode === 'walkNeighbour' && (name === 'streets/-2_-1' || name === 'passages')) ||
+      // Orchard keeps only the walkers of the next street. The rest stream in.
+      (mode === 'walkLate' && (name === 'streets/-2_-1' || name === 'habitats/0_-1'))
+    ) {
       setImmediate(() => this.onmessage({ data: { name, error: 404, retry: false } }))
       return
     }
@@ -594,11 +607,30 @@ const launched = async (fromJewel = false) => {
   const deadline = performance.now() + 45000
   const pending = () => mode === 'network'
     ? !$('loadtext').textContent.includes('connection')
-    : !callbacks.length || (fromJewel && (!!$('jewel') || $('hud').hidden))
+    : orchardWalk
+      ? !callbacks.length && !$('loadtext').textContent.includes('some finds')
+      : !callbacks.length || (fromJewel && (!!$('jewel') || $('hud').hidden))
   while (pending() && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 4))
   if (pending()) assert.fail('Launch timed out for ' + mode + ' · ' + $('loadtext')?.textContent)
 }
 await launched()
+if (mode === 'walkNetwork') {
+  assert(!callbacks.length && $('hud').hidden && !$('splash').hidden, 'started an incomplete walk')
+  assert.match($('loadtext').textContent, /Shopping spree/)
+  assert(!$('retry').hidden && !$('launchBack').hidden && $('firstTip').hidden)
+  assert.equal(changed, '')
+  $('retry').click()
+  assert.equal(changed, 'replay')
+  assert.equal(data.get('sgTrial'), '0')
+  $('launchBack').click()
+  assert.equal(changed, 'https://game.invalid/?save=street')
+  assert(!data.has('sgTrial'))
+  assert.equal(data.get('sgSave'), 'remember-street-slot')
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert(!data.has('sgWalk_orchard'))
+  console.log('Incomplete walk, retry and return to the saved street roll passed')
+  process.exit(0)
+}
 if (mode === 'network') {
   assert(!callbacks.length)
   assert($('hud').hidden && !$('splash').hidden)
@@ -618,6 +650,21 @@ const step = async (n: number, ms = 1000 / 30) => {
     for (const fn of callbacks.splice(0)) fn(now)
     if (i % 15 === 0) await wait()
   }
+}
+if (mode === 'walkNeighbour') {
+  await step(3)
+  assert.match($('timer').textContent, /Shopping spree · 0\/8/)
+  assert(!data.has('sgWalk_orchard'))
+  console.log('Orchard opened with shoppers from the next street')
+  process.exit(0)
+}
+if (mode === 'walkLate') {
+  await step(3)
+  assert.match($('timer').textContent, /Shopping spree · 0\/8/)
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert(!data.has('sgWalk_orchard'))
+  console.log('Orchard opened with the shoppers that stream in ahead')
+  process.exit(0)
 }
 if (tripQuota) {
   const { testTrip } = await import('./tools/swarm/trip-quota/scene')

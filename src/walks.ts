@@ -186,6 +186,7 @@ export const walkName = (name: string | null) =>
   name && Object.hasOwn(walks, name) ? (name as WalkName) : undefined
 export const walkKey = (name: WalkName) => 'sgWalk_' + name
 export const walkAward = 500
+export const walkRadius = 147
 
 export class Walk {
   readonly site: Visit
@@ -213,7 +214,7 @@ export class Walk {
   }
   private inRange(x: number, z: number) {
     const { start } = this.site
-    return Math.hypot(x - start.x, z - start.z) < 147
+    return Math.hypot(x - start.x, z - start.z) < walkRadius
   }
   nearby(g: Game) {
     return g.d < 22 && !g.indoors && this.inRange(g.x, g.z)
@@ -222,11 +223,37 @@ export class Walk {
     // The same drinks and trays also turn up on neighbouring streets.
     return this.name !== 'satay' || t.id.startsWith('satay/')
   }
-  private slot(k: number) {
+  private slot(k: number, mask = this.mask) {
     if (k === -4 || isRider(k)) k = firstRider
     const kinds = this.site.kinds
-    for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(this.mask & (1 << i))) return i
+    for (let i = 0; i < kinds.length; i++) if (kinds[i] === k && !(mask & (1 << i))) return i
     return -1
+  }
+  // Optional map layers can supply the whole walk. Include starting
+  // finds the player still needs to grow for without awarding them.
+  // The street lists reach about 69 m. Walkers stream in as the player
+  // moves, so a short count also looks along the whole route.
+  hasFinds(g: Game, far = false) {
+    let loaded = 0
+    const { start, souvenirs } = this.site
+    const live = souvenirs ? g.items : g.actors
+    const found = far
+      ? live.concat(
+          g.pavements.within(start.x, start.z, walkRadius).filter((t) => souvenirs || t.motion),
+        )
+      : live
+    for (const t of found) {
+      const i = this.slot(t.k, loaded)
+      // A walker returns to an end of its short route.
+      const line = t.motion?.path.line
+      if (i < 0 || t.indoor || !this.onRoute(t)) continue
+      if (far && line) {
+        if (!this.inRange(line[0], line[1]) && !this.inRange(line.at(-2)!, line.at(-1)!)) continue
+      } else if (!this.inRange(t.x, t.z)) continue
+      loaded |= 1 << i
+      if (loaded === (1 << this.site.kinds.length) - 1) return true
+    }
+    return false
   }
   // Called only for real contacts, after the global taken-ID check.
   pick(g: Game, t: Item) {

@@ -410,7 +410,7 @@ kbd:last-child {
 #splash.under-lights .loading {
   filter: drop-shadow(0 0 17px #ffdc768e);
 }
-#splash.under-lights button {
+#splash button {
   color: var(--navy);
 }
 #splash .logo {

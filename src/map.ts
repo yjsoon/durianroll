@@ -892,6 +892,18 @@ export class IslandMap {
     if (foreground && detail) await detail
     if (beach) await beach
   }
+  // At a tile boundary the neighbouring street can supply missing finds.
+  // Wait only for surveys already in flight within the walk's bounds.
+  async settleStreets(r: number) {
+    const { x, z, streetTime } = this.game
+    const nearby = []
+    for (const [key, survey] of this.plannedStreets) {
+      const [i, j] = key.split('_').map(Number)
+      if (near(x, z, i * 2048 + 1024, j * 2048 + 1024, 1024 + r)) nearby.push(survey)
+    }
+    await Promise.all(nearby)
+    this.update(streetTime)
+  }
   // Tiles load in the background and unload behind the player. Until they
   // are back, the street list is missing their trees and furniture.
   private loadedAround(x: number, z: number, r: number) {

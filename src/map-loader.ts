@@ -18,7 +18,9 @@ function start() {
     if (!job) return
     if (error && retry !== false && job.attempts < 2) {
       const notice = document.getElementById?.('loadtext')
-      if (notice) notice.textContent = 'Map download interrupted. Retrying…'
+      // A neighbouring tile can still retry after the launch has failed.
+      if (notice && document.getElementById('retry')?.hidden)
+        notice.textContent = 'Map download interrupted. Retrying…'
       const delay = job.attempts++ === 0 ? 480 : 1550
       setTimeout(() => {
         if (pending.get(name) === job) service.postMessage(name)
