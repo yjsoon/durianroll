@@ -62,6 +62,16 @@ for (const name of walkNames) {
       map.update(tick++)
       assert.equal(walk.target(g)?.name, name === 'dragon' ? 'Dragon Playground' : 'Satay Street')
     }
+    if (!idle && (name === 'birds' || name === 'tekong')) {
+      // A pigeon across the boundary and the mainland market cannot advance these walks.
+      const [dx, dz] = name === 'birds' ? [42, 105] : [-139, 27]
+      await map.jump(x + dx, z + dz, true)
+      await finishTiles()
+      map.update(tick++)
+      assert(walk.nearby(g))
+      const mark = objective(g, -10)
+      assert(mark && Math.hypot(mark.x - x, mark.z - z) < 147, name + ' led outside the walk: ' + mark?.name)
+    }
     await map.jump(x, z, true)
     clearViewpoint(g)
     for (let i = 0; i < 2; i++) {
@@ -152,9 +162,9 @@ for (const name of walkNames) {
         map.update((tick += 6 / hz))
         await finishTiles()
         const mark = walk.target(g)
-        if (name === 'satay' && !walk.done) {
-          // Between size gates the compass should lead to more food, not a tray we cannot lift yet.
-          assert(g.items.some((t) => t.id === mark?.id && g.eligible(t)), 'inaccessible supper marker')
+        if (walk.site.souvenirs && !walk.done) {
+          // Between size gates, follow smaller finds until the next one fits.
+          assert(g.items.some((t) => t.id === mark?.id && g.eligible(t)), name + ' needs an accessible find')
         }
         if (mark?.id) assert(!g.taken.has(mark.id), 'marker points to already collected neighbour')
       }
@@ -180,6 +190,32 @@ for (const name of walkNames) {
     runs.push(walk.completed.toFixed(2) + 's (' + g.count + ')')
   }
   console.log(name, runs.join(' · '))
+}
+
+// Crossing the opening line sideways, turn for more food only if the
+// finds we've already picked up won't carry us through the size gate.
+for (const [name, along, gate, enough] of [
+  ['macritchie', 10, 3.76, false],
+  ['orchard', 17, 6.24, true],
+  ['orchard', 18, 6.24, false],
+] as const) {
+  g.walk = new Walk(name)
+  const { x, z, yaw, d } = g.walk.site.start
+  g.d = d
+  g.yaw = yaw
+  g.bank = 0
+  g.taken.clear()
+  await map.jump(x + along * Math.sin(yaw), z - along * Math.cos(yaw), true)
+  await finishTiles()
+  map.update(tick++)
+  g.step(1 / 90, 1, 0)
+  assert(g.taken.size > 0 && g.d < gate)
+  assert.equal(g.d + g.bank >= gate, enough)
+  const mark = g.walk.target(g)
+  assert(mark)
+  if (enough)
+    assert((mark.x - g.x) * Math.sin(yaw) - (mark.z - g.z) * Math.cos(yaw) > 0, 'U-turn while growing')
+  else assert(g.items.some((t) => t.id === mark.id && g.eligible(t)), name + ' needs a remaining pickup')
 }
 
 // The ferry must still be in reach after smaller pavement props retire.
