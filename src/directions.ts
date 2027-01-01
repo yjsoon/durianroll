@@ -5,6 +5,7 @@ import { marketExit } from './swarm/copy-guide'
 import type { GoalPoint } from './guide'
 import { canTake, type Game, type Item } from './game'
 import { linkBay } from './swarm/city-gaps'
+import { box, surfaces } from './contact'
 
 // Names at the ends of the road segments in the tested Countdown route.
 // At CBD scale whole neighbourhoods fit in the width of the durian.
@@ -62,6 +63,57 @@ export const expired = (g: Game, t: Item) =>
   !g.indoors &&
   (outgrown(g, t) ||
     (t.k !== heritageTree && distance(g.listed, t) < 0.5 * g.d && !g.items.some((it) => it.id === t.id)))
+
+// Tall blocks can fence a prop into a gap or a courtyard. Flood outwards from
+// where this durian could touch it until there is open street, or the player.
+export function reachable(g: Game, t: Item) {
+  const d = g.d,
+    reach = 0.65 * d + t.r,
+    far = reach + 2 * d,
+    step = d / 4
+  const walls: Item[] = []
+  // A lower roof is a step up, so it doesn't close the way.
+  const blocks = (w: Item) =>
+    !canTake(d, w.s) && (w.height ?? w.s) > d * 0.81 && distance(t, w) < w.r + far + d
+  g.nearby(t.x, t.z, far + d + 180, (i) => {
+    if (g.taken.buildings[i]) return
+    const w = g.building(i)
+    if (blocks(w)) walls.push(w)
+  })
+  for (const w of g.special) if (!g.taken.has(w.id) && blocks(w)) walls.push(w)
+  const clear = (x: number, z: number) =>
+    walls.every((w) => {
+      if (Math.hypot(x - w.x, z - w.z) > w.r + d * 0.5) return true
+      const [, , a, b, , length, width] = w.idx === undefined ? [] : g.sky[w.idx]
+      const hits =
+        w.k === -1 && !w.points
+          ? [box(x, z, w.x, w.z, w.yaw, length || a!, width || b!, w.height!)]
+          : surfaces(w, x, z, d)
+      return hits.every((h) => h.distance > d * 0.49 || (h.bottom ?? 0) > d)
+    })
+  const seen = new Set<number>()
+  const open: [number, number][] = []
+  const visit = (i: number, j: number) => {
+    const key = i * 1024 + j
+    if (seen.has(key)) return
+    seen.add(key)
+    if (clear(t.x + i * step, t.z + j * step)) open.push([i, j])
+  }
+  const n = Math.floor(reach / step)
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (Math.hypot(i, j) * step <= reach) visit(i, j)
+  while (open.length) {
+    const [i, j] = open.pop()!
+    if (Math.hypot(i, j) * step > far || distance(g, { x: t.x + i * step, z: t.z + j * step }) < step) return true
+    // The last one in goes first, so finish with the steps that lead away.
+    const u = Math.sign(i) || 1,
+      v = Math.sign(j) || 1
+    visit(i - u, j)
+    visit(i, j - v)
+    visit(i, j + v)
+    visit(i + u, j)
+  }
+  return false
+}
 
 /** Optional compass directions only. Never supplies input or changes the
  * world. A player can take a detour at any time. We only join a nearby
@@ -165,14 +217,16 @@ export class Directions {
         const size = g.buildingSize(i)
         if (size >= g.d / 16 && canTake(g.d, size)) consider(g.building(i))
       })
-    for (const { target, weight, count } of cells.values()) {
-      if (count < 2) continue
-      const score = Math.min(3, weight) / (1 + distance(g, target) / g.d)
-      if (score > best) {
-        best = score
-        const zone = target.name === 'Building' && neighbourhood(target.x, target.z)
-        this.detour = zone ? { ...target, name: zone.area + ' blocks' } : target
-      }
+    const groups = [...cells.values()]
+      .filter((c) => c.count > 1)
+      .map(({ target, weight }) => ({ target, score: Math.min(3, weight) / (1 + distance(g, target) / g.d) }))
+      .sort((a, b) => b.score - a.score)
+    for (const { target, score } of groups) {
+      if (score <= best) break
+      if (target.k >= 0 && !reachable(g, target)) continue
+      const zone = target.name === 'Building' && neighbourhood(target.x, target.z)
+      this.detour = zone ? { ...target, name: zone.area + ' blocks' } : target
+      break
     }
     return this.detour
   }

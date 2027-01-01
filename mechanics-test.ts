@@ -237,6 +237,31 @@ function fullRoll(quick: boolean) {
   g.outing = true
   assert(!route.alternative(g, main))
 }
+// Don't suggest a tree in a courtyard whose blocks this durian can't enter.
+{
+  const g = new Game(), route = new Directions()
+  Object.assign(g, { onDeck: false, x: 0, z: 0, d: 20 })
+  const main = { name: 'Road', x: 0, z: -60 }
+  const block = (id: string, x: number, z: number, w: number, b: number, height = 40): Item => ({
+    ...makeProp(id, 1, x, z, 0, 60), k: -1, r: Math.hypot(w, b) / 2, height,
+    points: [[x - w / 2, z - b / 2], [x + w / 2, z - b / 2], [x + w / 2, z + b / 2], [x - w / 2, z + b / 2]],
+  })
+  const yard = [block('n', 60, -25, 60, 10), block('e', 85, 0, 10, 60), block('s', 60, 25, 60, 10)]
+  g.items = [makeProp('tree', 1, 60, 0, 0, 5), makeProp('tree2', 1, 61, 0, 0, 4)]
+  const offer = (...walls: Item[]) => {
+    g.special = walls
+    g.elapsed++
+    route.reset()
+    return route.alternative(g, main)?.id
+  }
+  assert.equal(offer(...yard), 'tree', 'a yard open on one side')
+  assert.equal(offer(...yard, block('w', 35, 0, 10, 60)), undefined, 'an enclosed yard')
+  assert.equal(offer(...yard, block('w', 35, 0, 10, 60, 8)), 'tree', 'a low wing it can roll over')
+  // An 18 m gap admits neither this durian nor its way in.
+  assert.equal(offer(...yard, block('w', 35, -14, 10, 10), block('x', 35, 14, 10, 10)), undefined, 'a narrow gate')
+  g.items.push(makeProp('far', 1, -80, 0, 0, 5), makeProp('far2', 1, -81, 0, 0, 4))
+  assert.equal(offer(...yard, block('w', 35, 0, 10, 60)), 'far', 'the next best group')
+}
 // Street contacts stop at 150 m, even before the next list refresh.
 {
   const g = new Game(), route = new Directions()
