@@ -41,7 +41,7 @@ Object.assign(globalThis, {
     renderer = new LiteRenderer()
   scene.fog = new Fog(0xffffff, 10, 20)
   const paving = new Mesh(
-    new PlaneGeometry(12, 6, 1, 2),
+    new PlaneGeometry(3, 6, 1, 2),
     new MeshToonMaterial({ side: DoubleSide, color: 0xe7b787 }),
   )
   paving.position.set(0, -1, -2)
@@ -51,6 +51,7 @@ Object.assign(globalThis, {
     paving.rotation.x = side * Math.PI / 2
     renderer.render(scene, camera)
     const far = 42 * 64 + 32
+    // The two near triangles have one and two vertices behind the eye.
     for (const near of [56 * 64 + 8, 56 * 64 + 56]) {
       assert(renderer.depth[near] > renderer.depth[far] && renderer.depth[far] > 0)
       assert.equal(renderer.buf[near], renderer.buf[far], 'clipping must not change the pavement lighting')
