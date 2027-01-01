@@ -1,4 +1,5 @@
 import { shell, spade, pail, ball, ring, castle, umbrella } from './beach-finds'
+import { messTray, canteen, kitbag, bunk, bookOutFerry } from './tekong'
 import { sandCrab } from './sand-crab'
 import { keruing, petai, rhododendron, taro, trailMarker, giantTaro } from './forest-art'
 import { cub, instant, postcard, charm, planter } from './bay-souvenirs'
@@ -487,6 +488,16 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     box(x, z, t.x, t.z, t.yaw, length, width, height),
   ]
   switch (t.k) {
+    case messTray:
+      return fixed(l, l * 0.72, l * 0.26)
+    case canteen:
+      return fixed(l * 0.67, l * 0.47, l)
+    case kitbag:
+      return fixed(l, l * 0.54, l * 0.54)
+    case bunk:
+      return fixed(l, l * 0.48, l * 0.92)
+    case bookOutFerry:
+      return fixed(l, l * 0.215, l * 0.2)
     case shell:
       return fixed(l, l * 0.77, l * 0.16)
     case spade:

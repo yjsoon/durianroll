@@ -2045,7 +2045,7 @@ if (mode === 'walks' || mode === 'catWalk' || mode === 'beachWalk') {
   key('keydown', 'KeyM')
   assert($('menu').open)
   action('Walks')
-  assert.equal($('placeMatches').querySelectorAll('button').length, 9)
+  assert.equal($('placeMatches').querySelectorAll('button').length, 10)
   const input = $('atlasSearch')
   input.value = beach ? 'ghost crab' : cats ? 'singapore special' : 'monkeys'
   input.oninput()
@@ -2067,7 +2067,8 @@ if (mode === 'walks' || mode === 'catWalk' || mode === 'beachWalk') {
   if (cats || beach) assert.equal($('timer').querySelectorAll('.thumb').length, beach ? 4 : 5)
   $('challenge').click()
   action('Neighbourhood walks')
-  assert.equal(document.querySelectorAll('button.walk-row').length, 9)
+  assert.equal(document.querySelectorAll('button.walk-row').length, 10)
+  assert.match($('menu').textContent, /Book out/)
   action('Back')
   assert.match($('menu').textContent, /Time trials/)
   close()

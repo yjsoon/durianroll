@@ -6,7 +6,7 @@ import { smooth } from './geo'
 import { Peel } from './swarm/peel-island/peel'
 import { routes } from './swarm/peel-island/routes'
 import { coarseFrom, fineShare } from './swarm/scale-bridge'
-import { Survey, lean, limit, reserve, room } from './swarm/light-load'
+import { Survey, lean, limit, reserve, room, showAt } from './swarm/light-load'
 
 type Grove = [number, number, number, number, number, number]
 export type Forest = { canopy: Grove[]; street: Grove[]; coast: Record<string, number[]> }
@@ -251,7 +251,7 @@ export class AerialCity {
   update(floor: (x: number, z: number) => number) {
     const g = this.game,
       { x, z, visual: d } = g
-    this.root.visible = d > 46 && !g.won
+    this.root.visible = d > showAt && !g.won
     if (!this.root.visible) return
     if (g.sea && g.express && !this.roads) this.root.add((this.roads = routes(g.express)))
     if (this.roads) this.roads.visible = g.sea
@@ -349,10 +349,13 @@ export class AerialCity {
           const [u, v, w, h, green, id] = rows[index]
           if (gone[id] || Math.abs(u - x) > window || Math.abs(v - z) > window) continue
           const distance = d > 175 ? 0 : Math.hypot(u - x, v - z)
-          const fade = smooth(46, 93, d) * smooth(72, 175, d + distance * 0.13) * (far ? 1 : fineShare(d))
+          // Fill the horizon first. Keep grouped crowns outside the playable
+          // street until individual trees give way to the aerial survey.
+          const horizon = smooth(showAt, 26, d) * smooth(160, 290, distance)
+          const fade = Math.max(horizon, smooth(72, 175, d + distance * 0.13)) * (far ? 1 : fineShare(d))
           if (fade < 0.08) continue
           const width =
-            w * fade * (far ? (green ? 0.76 : 0.53) : 0.54 + smooth(120, 390, d) * 0.23) * (1 + 0.78 * scale)
+            w * fade * (far ? (green ? 0.76 : 0.53) : (green ? 0.94 : 0.73)) * (1 + 0.78 * scale)
           const height = (h * (green ? 1.4 : 1.08) + scale * (green ? 92 : 52)) * fade
           const tint = (green ? forestColours : streetColours)[Math.abs(u * 7 + v) % 7]
           if (!room(m)) break

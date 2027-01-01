@@ -11,6 +11,7 @@ import { Meal } from './swarm/chope-chain/order'
 import { Delivery } from './spill'
 import { Flick } from './flick'
 import { Shore } from './water'
+import { bookOut, tekongProps } from './tekong'
 import { Buoyancy } from './buoyancy'
 import { lotusPools } from './lotus-pools'
 import { Traction } from './traction'
@@ -1437,6 +1438,7 @@ export function extras(x: number, z: number, diam: number, chunks: Chunk[]) {
     return f < -14 || f > 100 || r < -70 || r > 11
   }
   const near = (u: number, v: number, d = range) => Math.abs(x - u) < d && Math.abs(z - v) < d
+  if (near(bookOut.x, bookOut.z, range + 100)) tekongProps(p, makeProp)
   for (const tree of trees) if (near(tree.x, tree.z, Math.max(range, 168))) p.push(tree)
   for (const chunk of chunks) {
     if (diam < 74)

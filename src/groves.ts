@@ -33,15 +33,17 @@ export function parkKind(t: Item): number | undefined {
 export class Groves {
   private ready = new Map<string, Item[]>()
   private raw: Greenery
+  private infill: Greenery = {}
   constructor(data: Greenery = {}) {
     this.raw = { ...data }
   }
   // Layers arrive independently. Keep decoded cells outside their overlap
-  // and preserve roadside-before-park pickup order in a shared cell.
-  add(layer: Greenery) {
+  // and preserve roadside, park, then infill pickup order in a shared cell.
+  add(layer: Greenery, infill = false) {
     for (const [key, list] of Object.entries(layer)) {
       const prev = this.raw[key]
-      if (!prev) this.raw[key] = list
+      if (infill) this.infill[key] = list
+      else if (!prev) this.raw[key] = list
       else this.raw[key] = list[4] >= 10 ? prev.concat(list) : list.concat(prev)
       this.ready.delete(key)
     }
@@ -49,7 +51,8 @@ export class Groves {
   private unpack(i: number, j: number, key: string) {
     const cached = this.ready.get(key)
     if (cached) return cached
-    const data = this.raw[key]
+    const original = this.raw[key], extra = this.infill[key]
+    const data = original && extra ? original.concat(extra) : original ?? extra
     if (!data) return
     const items: Item[] = []
     for (let k = 0; k < data.length; k += 5) {

@@ -141,7 +141,7 @@ def clear(rows, geometries, radii):
     return rows[mask]
 
 
-def free_space(rows, roads):
+def free_space(rows, roads=None):
     chunks = set(read("overview")["chunks"])
     survey = set(json.loads((root / "streets/index.json").read_text()))
     # Limit decoding of the heavy survey layer to relevant tiles.
@@ -149,7 +149,7 @@ def free_space(rows, roads):
     keep = np.ones(len(rows), bool)
     for key in sorted(chunks | survey):
         x, z = (2048 * int(i) for i in key.split("_"))
-        if not len(
+        if roads is not None and not len(
             roads.query(
                 sh.box(x, z, x + 2048, z + 2048),
                 predicate="dwithin",
@@ -175,7 +175,11 @@ def free_space(rows, roads):
                 if kind == "water" and len(flat) >= 6:
                     add(sh.Polygon(pairs(flat)), 1.4)
         if key in survey:
-            for flat, *holes in read("streets/" + key)["rd"]:
+            street = read("streets/" + key)
+            if roads is None:
+                for line in street["foot"]:
+                    add(sh.LineString(pairs(line)), 3.5)
+            for flat, *holes in street["rd"]:
                 add(sh.Polygon(pairs(flat), [pairs(h) for h in holes]), 1.3)
         if obs:
             keep[points.query(obs, predicate="dwithin", distance=r)[1]] = False

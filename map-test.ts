@@ -197,6 +197,18 @@ for (const d of [1, 4, 8, 22, 45, 128, 310, 700, 1500, 2000]) {
   stats()
 }
 
+// Rooftop views need a wooded horizon without giant clumps on the street.
+{
+  const g = new Game()
+  Object.assign(g, { x: 19314, z: -13400, d: 25 })
+  const city = new AerialCity(new T.Scene(), g, read('canopy'), [])
+  city.update(() => 0)
+  assert(city.root.visible && city.trees.count > 0, 'no canopy behind Tekong')
+  const p = city.trees.instanceMatrix.array
+  for (let i = 0; i < city.trees.count * 16; i += 16)
+    assert(Math.hypot(p[i + 12] - g.x, p[i + 14] - g.z) > 150)
+}
+
 // At intermediate zoom the camera can move within the cached window.
 // A collection must still remove the building and its shadow on that frame.
 {

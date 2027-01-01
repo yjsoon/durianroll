@@ -6,6 +6,7 @@ import { pastries, giftBox } from './kueh'
 import { leaveTrip, tripFor, trips, visited } from './day-trips'
 import { streetTours, stops as tourStops } from './street-tour'
 import { walkKey, walks, walkNames } from './walks'
+import { bookOutFerry } from './tekong'
 import { specs } from './props'
 import { walkingLimit } from './rows'
 import { sessions, type Session } from './after-school'
@@ -553,7 +554,20 @@ export class Hud {
       this.ringBell(pickupTone(t, g))
       return
     }
-    if (announce || t === g.streak.item || g.second.scored(g, t) || g.delivery.scored(g, t))
+    if (t.k === bookOutFerry && this.sound && this.ctx) {
+      const c = this.ctx, now = c.currentTime
+      for (const hz of [147, 220]) {
+        const horn = c.createOscillator(), gain = c.createGain()
+        horn.type = 'triangle'
+        horn.frequency.setValueAtTime(hz, now)
+        gain.gain.setValueAtTime(0.0001, now)
+        gain.gain.exponentialRampToValueAtTime(0.075, now + 0.05)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1)
+        horn.connect(gain).connect(c.destination)
+        horn.start()
+        horn.stop(now + 1.12)
+      }
+    } else if (announce || t === g.streak.item || g.second.scored(g, t) || g.delivery.scored(g, t))
       this.beep(pickupTone(t, g))
     if (!announce) return
     const m = el('pickup')

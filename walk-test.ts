@@ -133,3 +133,17 @@ for (const name of walkNames) {
   }
   console.log(name, runs.join(' · '))
 }
+
+// The ferry must still be in reach after smaller pavement props retire.
+g.walk = new Walk('tekong')
+const pier = g.walk.site.start
+for (const diameter of [95.99, 96]) {
+  g.d = diameter
+  g.bank = 0
+  g.taken.clear()
+  await map.jump(pier.x, pier.z, true)
+  await finishTiles()
+  map.update(++tick)
+  g.step(1 / 90, 0, 1)
+  assert.equal(g.taken.has('tekong/ferry'), diameter === 96)
+}

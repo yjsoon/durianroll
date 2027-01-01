@@ -1,4 +1,5 @@
 import { Body, type P } from './coachwork'
+import { messTray, bookOutFerry, tekongItems, tekongModel } from './tekong'
 import { limeModel, limeSpec } from './swarm/wok-hei/food'
 import { farPlate, kayaSet } from './swarm/kaya-set'
 import { beachItem, beachItems, beachModel } from './beach-finds'
@@ -104,6 +105,7 @@ export const specs = [
   ...beachItems,
   sandCrabSpec,
   limeSpec,
+  ...tekongItems,
 ] as const
 const cache = new Map<number, T.BufferGeometry>()
 export function model(k: number) {
@@ -113,6 +115,11 @@ export function model(k: number) {
   if (k === 39) return signGeometry(2)
   const saved = cache.get(k)
   if (saved) return saved
+  if (k >= messTray && k <= bookOutFerry) {
+    const shape = tekongModel(k)
+    cache.set(k, shape)
+    return shape
+  }
   const set = kayaSet(k)
   if (set) {
     cache.set(k, set)

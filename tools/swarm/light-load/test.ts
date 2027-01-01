@@ -189,7 +189,7 @@ function gate(g = { visual: 0.6, sky: game.sky, omitted: game.omitted }) {
   assert.equal(w.load['survey'], undefined)
   await w.load.settle()
   assert.equal(w.calls, 0)
-  // One download from 16 m. The survey takes its 22 updates meanwhile.
+  // One download at the prefetch threshold. The survey takes its 22 updates meanwhile.
   w.load.tick((w.g.visual = prefetchAt))
   assert.equal(w.calls, 1)
   for (let i = 1; i < 21; i++) w.load.tick()
@@ -350,7 +350,7 @@ function tour(early = false) {
   const empty = bytes(...pools(city))
   if (early) reserve(...pools(city))
   // Grow on land through both canopy sets and the priming band.
-  for (const d of [30, 47, 60, 96, 180, 300, 384, 400, 447, 700, 1101, 1150, 1400, 1599])
+  for (const d of [showAt, 30, 60, 96, 180, 300, 384, 400, 447, 700, 1101, 1150, 1400, 1599])
     see({ sea: false, x: -1626 + d, z: -739, d })
   // Arrive in the strait, take roofs, crowns and an island, then zoom out.
   see({ sea: true, d: 1600 })
