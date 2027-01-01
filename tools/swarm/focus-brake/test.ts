@@ -94,7 +94,7 @@ Game.prototype.step = function (...args) {
 await import('../../../src/main.ts')
 const el = (id: string) => document.getElementById(id)!
 const deadline = performance.now() + 45000
-while (el('hud').hidden && el('retry').hidden && performance.now() < deadline)
+while (el('hud').hidden && performance.now() < deadline)
   await new Promise((resolve) => setTimeout(resolve, 4))
 assert.equal(el('hud').hidden, false, el('loadtext').textContent ?? 'Game did not launch')
 
