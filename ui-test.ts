@@ -93,6 +93,7 @@ if (!mode || mode === '--trips') {
     'beachWalk',
     'walkNetwork',
     'walkNeighbour',
+    'walkLate',
     'parks',
     'kueh',
     'hoops',
@@ -276,7 +277,7 @@ if (standalone && !raceMode)
       }
     },
   })
-const orchardWalk = mode === 'walkNetwork' || mode === 'walkNeighbour'
+const orchardWalk = ['walkNetwork', 'walkNeighbour', 'walkLate'].includes(mode)
 if (tripMode || orchardWalk) {
   data.set('sgMarketSave', existing)
   data.set('sgSave', 'remember-street-slot')
@@ -432,7 +433,9 @@ class Worker {
     if (
       (mode === 'network' && name === 'overview') ||
       (mode === 'walkNetwork' && name.startsWith('streets/')) ||
-      (mode === 'walkNeighbour' && (name === 'streets/-2_-1' || name === 'passages'))
+      (mode === 'walkNeighbour' && (name === 'streets/-2_-1' || name === 'passages')) ||
+      // Orchard keeps only the walkers of the next street. The rest stream in.
+      (mode === 'walkLate' && (name === 'streets/-2_-1' || name === 'habitats/0_-1'))
     ) {
       setImmediate(() => this.onmessage({ data: { name, error: 404, retry: false } }))
       return
@@ -653,6 +656,14 @@ if (mode === 'walkNeighbour') {
   assert.match($('timer').textContent, /Shopping spree · 0\/8/)
   assert(!data.has('sgWalk_orchard'))
   console.log('Orchard opened with shoppers from the next street')
+  process.exit(0)
+}
+if (mode === 'walkLate') {
+  await step(3)
+  assert.match($('timer').textContent, /Shopping spree · 0\/8/)
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert(!data.has('sgWalk_orchard'))
+  console.log('Orchard opened with the shoppers that stream in ahead')
   process.exit(0)
 }
 if (tripQuota) {

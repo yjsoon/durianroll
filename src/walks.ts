@@ -231,11 +231,25 @@ export class Walk {
   }
   // Optional map layers can supply the whole walk. Include starting
   // finds the player still needs to grow for without awarding them.
-  hasFinds(g: Game) {
+  // The street lists reach about 69 m. Walkers stream in as the player
+  // moves, so a short count also looks along the whole route.
+  hasFinds(g: Game, far = false) {
     let loaded = 0
-    for (const t of this.site.souvenirs ? g.items : g.actors) {
+    const { start, souvenirs } = this.site
+    const live = souvenirs ? g.items : g.actors
+    const found = far
+      ? live.concat(
+          g.pavements.within(start.x, start.z, walkRadius).filter((t) => souvenirs || t.motion),
+        )
+      : live
+    for (const t of found) {
       const i = this.slot(t.k, loaded)
-      if (i < 0 || t.indoor || !this.onRoute(t) || !this.inRange(t.x, t.z)) continue
+      // A walker returns to an end of its short route.
+      const line = t.motion?.path.line
+      if (i < 0 || t.indoor || !this.onRoute(t)) continue
+      if (far && line) {
+        if (!this.inRange(line[0], line[1]) && !this.inRange(line.at(-2)!, line.at(-1)!)) continue
+      } else if (!this.inRange(t.x, t.z)) continue
       loaded |= 1 << i
       if (loaded === (1 << this.site.kinds.length) - 1) return true
     }

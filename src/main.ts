@@ -300,7 +300,10 @@ async function launch() {
       game.onDeck = here.hall
       if (game.walk && !game.walk.hasFinds(game)) {
         await map.settleStreets(walkRadius)
-        if (!game.walk.hasFinds(game)) return offerRetry(game.walk.site.title + ': some finds didn’t load.', true)
+        // Shoppers and animals stream in as the player moves. Count what the
+        // loaded surveys hold along the whole route before refusing a walk.
+        if (!game.walk.hasFinds(game, true))
+          return offerRetry(game.walk.site.title + ': some finds didn’t load.', true)
       }
       if (game.afterSchool && !game.afterSchool.bind(game)) game.afterSchool = undefined
       const expressId = road?.route ?? (params.has('carriage') ? Number(params.get('carriage')) : undefined)

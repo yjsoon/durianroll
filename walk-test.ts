@@ -11,17 +11,20 @@ import { surfaces } from './src/contact'
 import { marinaRail, railStyle } from './src/promenade'
 import { clearViewpoint } from './src/location'
 import { isRider } from './src/neighbours'
-import { walkName, walkNames, Walk, walkAward } from './src/walks'
+import { walkName, walkNames, Walk, walkAward, walkRadius } from './src/walks'
 import { objective, place } from './src/guide'
 import { badge } from './src/finds'
 import { specs } from './src/props'
 import type { Item } from './src/items'
 
 const read = (name: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
+const blocked = new Set<string>()
 class DiskWorker {
   onmessage: any
   postMessage(name: string) {
-    this.onmessage({ data: { name, data: read(name) } })
+    if (blocked.has(name))
+      setImmediate(() => this.onmessage({ data: { name, error: 404, retry: false } }))
+    else this.onmessage({ data: { name, data: read(name) } })
   }
 }
 Object.assign(globalThis, { Worker: DiskWorker, document: { createElement: () => createCanvas(8, 8) } })
@@ -242,3 +245,40 @@ for (const diameter of [95.99, 96]) {
   g.step(1 / 90, 0, 1)
   assert.equal(g.taken.has('tekong/ferry'), diameter === 96)
 }
+
+// Orchard's own street and its neighbourhood survey can both fail to load.
+// Seven shoppers stand in the live window at launch and the rest stream in
+// as the roll moves. Count them along the route instead of refusing the walk.
+blocked.add('streets/-2_-1')
+blocked.add('habitats/0_-1')
+const late = new Game(),
+  sparse = new IslandMap(new Scene(), late, read('overview'), read('sky').sky)
+await sparse.init()
+late.outing = true
+late.quick = late.countdown = late.cinematic = false
+late.walk = new Walk('orchard')
+const orchard = late.walk.site.start
+late.d = orchard.d
+late.yaw = orchard.yaw
+await sparse.jump(orchard.x, orchard.z, true)
+await finishTiles()
+await sparse.settleStreets(walkRadius)
+sparse.update(tick++)
+assert(!late.walk.hasFinds(late), 'the live window already holds eight shoppers')
+const listed = late.actors.length
+assert(late.walk.hasFinds(late, true), 'Orchard refused the shoppers ahead of the live window')
+assert.equal(late.actors.length, listed)
+assert.equal(late.walk.count + late.taken.size, 0, 'a launch check collected a find')
+const streamed = new Set<string>()
+for (let i = 0; i < 12 * 60; i++) {
+  late.step(1 / 60, 0, 1)
+  if (i % 6 === 0) {
+    await finishTiles()
+    sparse.update((tick += 0.1))
+  }
+  const near = (t: Item) => Math.hypot(t.x - orchard.x, t.z - orchard.z) < walkRadius
+  for (const t of late.actors)
+    if ((t.k === -4 || isRider(t.k)) && !t.indoor && near(t)) streamed.add(t.id)
+}
+assert(streamed.size >= 8, 'only ' + streamed.size + ' shoppers stream in along Orchard')
+console.log('Orchard launches with ' + streamed.size + ' shoppers streaming in ahead')
