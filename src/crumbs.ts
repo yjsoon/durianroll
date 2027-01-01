@@ -277,6 +277,11 @@ export function decodeCrumbs(i: number, j: number, packed: string) {
   return items
 }
 
+// A stationary compass search must fit in the cache, including both
+// 1 m fringes and any partial 64 m squares at the edges.
+export const footpathLookahead = 160
+const cacheSize = (1 + Math.ceil((2 * (footpathLookahead + 1)) / 64)) ** 2
+
 // A refresh crosses a few square boundaries at most. Materialise just
 // those squares, not all the potential objects on a 2 km survey tile.
 export class FootpathFinds {
@@ -303,7 +308,7 @@ export class FootpathFinds {
     const packed = this.tiles.get(key)?.[(i & 31) + 32 * (j & 31)]
     if (!packed) return
     const batch = decodeCrumbs(i, j, packed)
-    if (this.ready.size >= 24) this.ready.delete(this.ready.keys().next().value!)
+    if (this.ready.size >= cacheSize) this.ready.delete(this.ready.keys().next().value!)
     this.ready.set(id, batch)
     return batch
   }
@@ -319,10 +324,9 @@ export class FootpathFinds {
         if (!this.ready.has(i * 2048 + j) && this.cell(i, j)) yield
       }
   }
-  around(x: number, z: number, d: number) {
+  around(x: number, z: number, d: number, r = Math.min(66, Math.max(24, d * 5.6))) {
     const items: Item[] = []
     if (d > 36) return items
-    const r = Math.min(66, Math.max(24, d * 5.6))
     const include = (cell: Item[]) => {
       for (const item of cell) {
         if (item.s < 0.021 * d) continue
