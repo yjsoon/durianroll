@@ -21,7 +21,7 @@ function piece(original: T.Object3D) {
   }
   return root
 }
-function group(view: View) {
+function group(view: View, victory: boolean) {
   const { shell, stickers, game: g } = view
   const head = view.expression.head
   const fruit = new T.Group()
@@ -38,8 +38,15 @@ function group(view: View) {
   const attachments = stickers.map((o) => {
     const obj = piece(o),
       a = o.userData
-    obj.position.copy(a.finalPos ?? a.seat ?? o.position)
-    obj.quaternion.copy(a.finalRot ?? o.quaternion)
+    // The finale lifts the islands off their seats into a ring around the fruit.
+    if (victory && a.item.k === -3) {
+      obj.position.copy(o.position)
+      obj.quaternion.copy(o.quaternion)
+      obj.scale.copy(o.scale)
+    } else {
+      obj.position.copy(a.finalPos ?? a.seat ?? o.position)
+      obj.quaternion.copy(a.finalRot ?? o.quaternion)
+    }
     obj.userData = {
       ...obj.userData,
       item: a.item,
@@ -50,21 +57,23 @@ function group(view: View) {
     fruit.add(obj)
     return obj
   })
-  positionCargo(attachments, g.visual, false)
-  fruit.rotation.x = -0.1
+  positionCargo(attachments, g.visual, victory)
+  if (victory) fruit.quaternion.copy(shell.quaternion)
+  else fruit.rotation.x = -0.1
   return fruit
 }
 export function haul(view: View) {
   const { game: g, stickers } = view
+  const victory = g.won && !!g.result
   const location = g.indoors ? 'Tiong Bahru Market' : place(g)
   const list: Exhibit[] = [
     {
-      key: 'haul',
+      key: victory ? 'victory' : 'haul',
       name: 'My durian',
       angle: 0,
       measure: format(g.d) + ' across · ' + g.count.toLocaleString('en-SG') + ' pickups',
       description: location,
-      object: () => group(view),
+      object: () => group(view, victory),
     },
   ]
   // Retain individual instances. Two buses may have very different
