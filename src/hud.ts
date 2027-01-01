@@ -22,7 +22,7 @@ import { orderStrip } from './swarm/chope-chain/strip'
 import { singleDeck } from './fleet'
 import { cargoManifest } from './port-run'
 import { harbourTypes } from './harbour'
-import { sets } from './sets'
+import { sets, type CollectionSet } from './sets'
 import { isSite, shortName } from './districts'
 import { badgeStyle, badgeTint, badgeTitle, badgeInfo, recent, compareIsland, comparison, distanceLabel } from './finds'
 import { malls } from './malls'
@@ -88,9 +88,9 @@ const paths: Record<string, string> = {
 }
 export const icon = (k: string) =>
   `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${paths[k]}</svg>`
-// Build the miniature checklist only when a slot changes.
+// Live trays check the stamp before calling. Different collection sets
+// can have the same stamp but always need fresh pictures and names.
 function checklist(board: HTMLElement, stamp: number, text: string, names: readonly string[]) {
-  if (board.dataset.tray === String(stamp)) return
   board.dataset.tray = String(stamp)
   board.innerHTML =
     '<span>' +
@@ -2124,8 +2124,10 @@ export class Hud {
       }
     } else if (which === 'book') {
       title = 'Collection'
-      const { first, all, tickets, open, found } = collection(g, this.map, this.guide)
-      const totals = sets.map((s) => s.items.filter((name) => this.guide[name]).length)
+      // Keep the rows, counts and pictures together if a save merges another tab's finds.
+      const guide = { ...this.guide }
+      const { first, all, tickets, open, found } = collection(g, this.map, guide)
+      const totals = sets.map((s) => s.items.filter((name) => guide[name]).length)
       const completed = totals.filter((n, i) => n === sets[i].items.length).length
       const setList = sets
         .map((set, i) => {
@@ -2182,11 +2184,13 @@ export class Hud {
         </section>
         ${seePile()}
         <p><b>${found.length} of ${all.length} collected.</b> The sizes below show when you can pick up each item.</p>
-        <details id="setList"><summary>Singapore sets · ${completed} / ${sets.length}</summary>
-        <p>Choose a set to see what’s missing. Finds carry over between rolls.</p>
-        <div>${setList}</div></details>
         <input id="findExhibit" type="search" aria-label="Search collection" placeholder="Search the collection">
-        <div id="bookFilters"><button data-section="all" aria-pressed="true">All</button><button data-section="found">Found</button><button data-section="sites">Landmarks</button><button data-section="rail">MRT</button><button data-section="sea">Islands</button>${g.port ? '<button data-section="port">Port</button>' : ''}</div><p id="noneHere" hidden>No matching finds.</p>
+        <div id="bookFilters"><button data-section="all" aria-pressed="true">All</button><button data-section="found">Found</button><button data-section="sites">Landmarks</button><button data-section="rail">MRT</button><button data-section="sea">Islands</button>${g.port ? '<button data-section="port">Port</button>' : ''}</div>
+        <details id="setList"><summary>Singapore sets · ${completed} / ${sets.length}</summary>
+        <p>Choose a set for a clue. Finds carry over between rolls.</p>
+        <div>${setList}</div></details>
+        <section id="setClue" role="status" hidden><div id="setStamp"></div><span id="setHint"></span></section>
+        <p id="noneHere" role="status" hidden></p>
         <div id="entries" class="list">${
           card(first) +
           tickets.map(card).join('') +
@@ -2216,7 +2220,10 @@ export class Hud {
         )
         const railNames = new Set(g.mrt?.items.map((t) => t.name))
         const islandNames = new Set(g.islands.map((t) => t.name))
+        const picker = el('setList') as HTMLDetailsElement
+        const clue = el('setClue')
         let section = 'all'
+        let set: CollectionSet | undefined
         const entries = [...open, ...all.filter((a) => !a.known).map((a) => a.exhibit)]
         directions(g, entries, list, (target) => {
           this.course = target
@@ -2225,11 +2232,12 @@ export class Hud {
         })
         const filter = () => {
           let count = 0
-          const words = (search.value || '').trim().toLowerCase().split(/\s+/)
+          const query = (search.value || '').trim().toLowerCase()
+          const words = query.split(/\s+/)
           list.forEach((node, i) => {
             const item = entries[i]
             const show =
-              (section.startsWith('set') && sets[Number(section.slice(3))]?.items.includes(item.key)) ||
+              set?.items.includes(item.key) ||
               section === 'all' ||
               (section === 'found' && i < open.length) ||
               (section === 'sites' && siteNames.has(item.name)) ||
@@ -2239,16 +2247,39 @@ export class Hud {
             node.hidden = !show || !words.every((w) => (item.name + ' ' + item.key).toLowerCase().includes(w))
             if (!node.hidden) count++
           })
-          el('noneHere').hidden = count !== 0
+          el('entries').hidden = count === 0
+          const note = el('noneHere')
+          if (set && !query && count < set.items.length) {
+            const missing = set.items.filter((name) => !entries.some((e) => e.key === name))
+            note.textContent = 'Map data unavailable for: ' + missing.join(' · ')
+            note.hidden = false
+          } else {
+            note.hidden = count !== 0
+            if (!count) note.textContent = 'No matching finds.'
+          }
         }
         sections.forEach(
           (b) =>
             (b.onclick = () => {
               section = b.dataset.section!
-              if (section.startsWith('set')) search.value = ''
-              else (el('setList') as HTMLDetailsElement).open = false
+              const index = section.startsWith('set') ? Number(section.slice(3)) : -1
+              set = sets[index]
+              picker.open = false
+              clue.hidden = !set
+              if (set) {
+                search.value = ''
+                const stamp = set.items.reduce((bits, name, i) => (guide[name] ? bits | (1 << i) : bits), 0)
+                const progress = totals[index] + '/' + set.items.length
+                checklist(el('setStamp'), stamp, set.title + ' · ' + progress, set.items)
+                el('setHint').textContent = set.hint
+                clue.classList.toggle('complete', totals[index] === set.items.length)
+              }
               sections.forEach((c) => c.setAttribute('aria-pressed', String(b === c)))
               filter()
+              if (set) {
+                picker.querySelector('summary')!.focus({ preventScroll: true })
+                picker.scrollIntoView?.({ block: 'start' })
+              }
             }),
         )
         search.oninput = filter
