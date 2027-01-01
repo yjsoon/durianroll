@@ -10,7 +10,7 @@ import { pocketLandmark } from './landmarks'
 import { LoadContact } from './load-contact'
 import { feetOut } from './swarm/cargo-tumble/trophies'
 import { Clearance } from './swarm/cargo-tumble/clearance'
-import { Pile } from './cargo-draw'
+import { Pile, sheetMaterial } from './cargo-draw'
 import { pocketRow } from './pocket-row'
 import { pocketBlock } from './pocket-block'
 import { Skipping } from './flick-art'
@@ -152,7 +152,7 @@ export class View {
   private building: (T.WebGLProgram & { isReady(): boolean })[] = [] // Three's types leave out isReady.
   private unused: typeof this.building = []
   private ramp = this.rampShaders()
-  private chart?: Generator<T.Mesh>
+  private chart = this.chartShaders()
   private ratioCap = 1.7
   private pendingRatio = 0
   map!: IslandMap
@@ -1097,6 +1097,19 @@ export class View {
     this.waterline.use(sign)
     yield sign
   }
+  private *chartShaders() {
+    yield* this.map.chartShaders()
+    // The first island uses the shared shore sheet. Singapore also draws
+    // its mapped top and plain underside separately when it rolls up.
+    const materials = [sheetMaterial(null, true), new T.MeshBasicMaterial({ side: T.DoubleSide })]
+    const map = this.map.relief?.overview
+    if (map) materials.push(new T.MeshBasicMaterial({ side: T.DoubleSide, map }))
+    for (const material of materials) {
+      const mesh = new T.Mesh(undefined, material)
+      this.waterline.use(mesh)
+      yield mesh
+    }
+  }
   // The street appears in one frame on leaving the market, and needs its
   // shaders then. Shadows stop in one frame at 75 m, and every lit material
   // then needs another. Build those beforehand, one at a time: a newly visible
@@ -1107,7 +1120,7 @@ export class View {
     // At 1.6 km the roofs, shadows, roads and coastline all arrive together.
     // Their unlit programs already have the right lighting and shadow state.
     if (phase === 'chart') {
-      const mesh = (this.chart ??= this.map.chartShaders()).next().value
+      const mesh = this.chart.next().value
       if (!mesh) return
       const count = programs.length
       renderer.compile(mesh, this.camera, this.scene)
