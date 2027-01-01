@@ -35,6 +35,18 @@ function start(id: number, at: number, side = 0) {
   return g
 }
 
+// A reload keeps a 4.8 m durian in the tunnel it rolled into.
+for (const road of roads) {
+  const section = road.sections.find((s) => s.grade < 0)
+  if (!section) continue
+  const g = start(road.id, (section.start + section.end) / 2)
+  g.d = 4.8
+  assert(!joinRoad(g, road.id), 'too wide to start here')
+  assert(joinRoad(g, road.id, undefined, true) && g.tunnel && g.carriage!.road === road)
+  for (let i = 0; i < 60; i++) g.step(1 / 60, 0, 1)
+  assert(g.tunnel, road.name + ' lost the durian')
+}
+
 // Check every 1.5 m of elevated railway. Both bogies take the same
 // vertical profile as the deck, including the pair over Tuas Flyover.
 const rail = new MRT([])

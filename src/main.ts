@@ -600,7 +600,7 @@ async function launch() {
     // Keep the restored diameter and inventory stable until the player
     // gives the first input. Street and hall animation can still run.
     Object.assign(game, state, { moving: false })
-    if (carriage !== undefined) joinRoad(game, carriage)
+    if (carriage !== undefined) joinRoad(game, carriage, undefined, true)
     if (params.has('pace')) {
       // A launch pace can't start a countdown on a roll past the limit. A
       // countdown that already ran out there must still end on reload.
