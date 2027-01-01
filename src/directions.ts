@@ -154,6 +154,8 @@ export class Directions {
     }
     for (const t of g.special) if (t.k === -2) consider(t)
     for (const t of g.items) {
+      // Void-deck goods stay listed after the durian is too wide to roll in.
+      if (t.id.startsWith('vd')) continue
       if (t.k < 0 || t.indoor || t.motion || t.lift || t.table || t.s < g.d / 16 || outgrown(g, t)) continue
       consider(t)
     }

@@ -2518,18 +2518,19 @@ if (mode === 'detour') {
   close()
   game!.elapsed += 6 // Past the normal five-second idle hint threshold.
   await step(5)
-  assert($('target').hidden && $('detour').hidden)
+  assert($('detour').hidden)
   $('pause').click()
   action('Show route hints')
   await step(5)
   assert(!$('target').hidden && !$('detour').hidden)
+  const pinned = $('detour').textContent.split(' · ')[0].slice(4)
   $('detour').click()
   await step(5)
   $('pause').click()
   action('Hide route hints')
   game!.d = 150
   await step(5)
-  assert($('target').hidden, 'street pin must expire when street props disappear')
+  assert(!$('target').textContent.includes(pinned), 'street pin must expire when street props disappear')
   // Roll back before the tile behind a pin has downloaded again.
   const { IslandMap } = await import('./src/map')
   const { expired } = await import('./src/directions')

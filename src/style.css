@@ -1057,6 +1057,8 @@ article {
   padding: 8px 14px;
   font-size: 14px;
 }
+/* A message shows in the same place, unless one of these already hides it. */
+#hud:has(#toasts:not([hidden])):not(:has(#target:not([hidden]), #service:not([hidden]), #timer:not(:empty))) #detour,
 .closeup #detour,
 #hud:has(#impact:not([hidden])) #detour {
   display: none;
@@ -1678,7 +1680,7 @@ button.row span {
   max-width: 44vw;
   font-size: 17px;
 }
-#hud:has(#target:not([hidden]), #detour:not([hidden]), #service:not([hidden]), #timer:not(:empty)) #toasts {
+#hud:has(#target:not([hidden]), #service:not([hidden]), #timer:not(:empty)) #toasts {
   display: none;
 }
 #bookFilters {

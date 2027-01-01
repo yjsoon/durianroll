@@ -218,6 +218,9 @@ function fullRoll(quick: boolean) {
     makeProp('pair', 1, 14, 0, 0, 2),
     makeProp('pair2', 1, 15, 0, 0, 1.8),
     makeProp('large', 1, -11.5, 0, 0, 2.01),
+    // A void deck is still listed, but its walls now keep this durian out.
+    makeProp('vd7/1', 1, 0, 14, 0, 2),
+    makeProp('vd7/2', 1, 0, 15, 0, 2),
     { ...makeProp('high', 1, -11.5, 0, 0, 2), lift: 12 },
   ]
   assert.equal(route.alternative(g, main)?.id, 'pair')
