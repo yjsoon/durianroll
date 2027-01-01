@@ -52,10 +52,12 @@ For a rollback, start with the previous Worker version. The first launch precede
 
 ## Release history
 
-These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) on 31 December 2026 UTC. Each link identifies the exact source used for that deployment. Check the active version in Cloudflare before a release or rollback. Later documentation commits can move `main` ahead of the live build.
+These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 December 2026 and 1 January 2027 UTC. Each link identifies the exact source used for that deployment. Check the active version in Cloudflare before a release or rollback. Later documentation commits can move `main` ahead of the live build.
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [82ffbf4](https://github.com/yjsoon/durianroll/commit/82ffbf409b3f38748a2a8ca50fa7b5c1a2898689) | `e1e764a4-2e7c-497f-918a-3f1b1af047cd` | Return to the same spot after a map jump and optional pins for nearby pickups |
+| [258e5db](https://github.com/yjsoon/durianroll/commit/258e5db4e15a9de1b778073a5e05993808f98247) | `36373cee-4c5d-452d-baac-0da593ccffad` | Free Play, Turbo and size rallies, filled tree gaps, the Tekong ferry walk and minimap steering |
 | [60f1e8b](https://github.com/yjsoon/durianroll/commit/60f1e8bd5f4842de29f43b5cad2ef0eed64efe2e) | `51e023a9-c75f-4fd7-9fa1-78fc76d9683d` | Separate location labels from the steering tips and Cruise button on phones |
 | [9871f22](https://github.com/yjsoon/durianroll/commit/9871f226502e507f1a6f2366c1d69cdc121d3b6b) | `339e0477-aa8b-467e-b4c5-1a1982e543ac` | Clearer bridge approaches, fewer camera rays on turns and a playable gallery in the README |
 | [3034d2c](https://github.com/yjsoon/durianroll/commit/3034d2c468abf57452c6c85b6bde4b5767c195c3) | `d392fde3-6968-443a-a84a-b8a32684eb44` | Smaller map downloads, a retry button at startup and consistent pickup sizes in Pause |
