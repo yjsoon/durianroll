@@ -8,7 +8,7 @@ import { JetLamps } from './swarm/jet-lamps'
 import { smooth } from './geo'
 import { airGeo } from './jets'
 import { Batch } from './landmarks'
-import { mat } from './art'
+import { mat, standIn } from './art'
 import { stencil } from './stencil'
 import type { Game } from './game'
 import { Crew } from './swarm/apron-life/crew'
@@ -303,7 +303,7 @@ export class Aerodrome {
     const [x, z] = changi(0, 0)
     this.land.position.set(x, 0, z)
     this.land.rotation.y = -airportAngle
-    this.root.add(this.land)
+    this.root.add(this.land, standIn(flightMat), standIn(this.shade))
     this.root.name = 'Changi & flights'
     scene.add(this.root)
   }

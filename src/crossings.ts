@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Art, cream, white, ink } from './art'
+import { Art, cream, white, ink, standIn } from './art'
 import { featuredSpan, distantSpan } from './bridge-art'
 import { Batch } from './landmarks'
 import { stencil } from './stencil'
@@ -78,6 +78,7 @@ export class Lamps {
     this.walk = new WalkSignals(scene)
     this.mesh.count = 0
     this.mesh.frustumCulled = false
+    this.mesh.setColorAt(0, this.color) // Its shader depends on having colours.
     scene.add(this.mesh)
   }
   update(g: Game) {
@@ -218,7 +219,9 @@ export class Overpasses {
   root = new T.Group()
   private visible = new Map<number, T.Mesh>()
   private distant = new Map<number, T.BufferGeometry>()
+  private first = standIn(material())
   constructor(scene: T.Scene) {
+    this.root.add(this.first)
     scene.add(this.root)
   }
   update(g: Game, floor: (x: number, z: number) => number) {
@@ -251,6 +254,7 @@ export class Overpasses {
     }
   }
   cover(s: Sightline) {
+    s.use(this.first)
     for (const m of this.visible.values()) if (m.visible) s.use(m)
   }
 }

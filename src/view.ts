@@ -148,8 +148,9 @@ export class View {
   private quickest = Infinity
   private simplifyShadows = false
   private slowWindows = 0
-  private shadowless = [new WeakSet<T.Material>(), new WeakSet<T.Material>()] // Single and instanced.
-  private building?: { isReady(): boolean }
+  private built = new WeakMap<T.Material, number>() // A bit for each kind of shader below.
+  private building: (T.WebGLProgram & { isReady(): boolean })[] = [] // Three's types leave out isReady.
+  private unused: typeof this.building = []
   private ratioCap = 1.7
   private pendingRatio = 0
   map!: IslandMap
@@ -1058,39 +1059,66 @@ export class View {
         for (const m of surface) m.visible = true
       }
     } else this.renderer.render(this.scene, cam)
-    if (d > 58 && shadows && this.renderer instanceof T.WebGLRenderer) this.warmShadowless(this.renderer)
+    if (shadows && this.renderer instanceof T.WebGLRenderer) {
+      if (d > 58) this.warmShaders(this.renderer, false)
+      // Each build holds up a software renderer, so only start after a quick frame.
+      else if (g.indoors && frameTime > 0 && frameTime < 1 / 24) this.warmShaders(this.renderer, true)
+    }
     // Trips and postcards borrow the shell between frames.
     if (this.railGlow) this.railGlow.mesh.visible = false
     this.observeFrame(frameTime, d)
   }
-  // Shadows stop at 75 m, and every lit material then needs another shader.
-  // Build those beforehand, one at a time: a newly visible object's own shader
-  // has to wait for every build already started.
-  private warmShadowless(renderer: T.WebGLRenderer) {
-    if (this.building && !this.building.isReady()) return
+  // The street appears in one frame on leaving the market, and needs its
+  // shaders then. Shadows stop in one frame at 75 m, and every lit material
+  // then needs another. Build those beforehand, one at a time: a newly visible
+  // object's own shader has to wait for every build already started.
+  private warmShaders(renderer: T.WebGLRenderer, shadows: boolean) {
+    const programs = renderer.info.programs! as typeof this.building
+    if (this.building.some((p) => programs.includes(p) && !p.isReady())) return
+    // A shader's first use waits for the graphics card to finish everything sent
+    // before it. Do that on the ramp, one per frame, not as the street uploads.
+    if (!shadows) this.unused = []
+    const unused = !this.map.inAisle && this.unused.shift()
+    if (unused) {
+      if (programs.includes(unused)) unused.getUniforms()
+      return
+    }
+    const kind = (o: T.Mesh) =>
+      1 << ((o instanceof T.InstancedMesh ? (o.instanceColor ? 2 : 1) : 0) + (shadows ? 3 : 0))
+    const missing = (o: T.Mesh) =>
+      // Unlit materials keep the shader they have when shadows stop.
+      [o.material].flat().some((m) => (shadows || 'emissive' in m) && !((this.built.get(m) ?? 0) & kind(o)))
     const pending: T.Mesh[] = []
-    this.scene.traverseVisible((o) => {
-      if (!(o instanceof T.Mesh)) return
-      const seen = this.shadowless[+(o instanceof T.InstancedMesh)]
-      // Unlit materials keep the shader they have.
-      if ([o.material].flat().some((m) => 'emissive' in m && !seen.has(m))) pending.push(o)
-    })
+    const find = (o: T.Object3D) => {
+      if (o instanceof T.Mesh && missing(o)) pending.push(o)
+    }
+    if (shadows) {
+      // Hidden meshes too, apart from landmarks and terrain: most are still
+      // being made or downloaded, and the street needs none of their own shaders.
+      const later = new Set<T.Object3D | undefined>([...this.map.specials.values(), this.map.relief?.mesh])
+      const visit = (o: T.Object3D) => {
+        if (later.has(o)) return
+        find(o)
+        for (const child of o.children) visit(child)
+      }
+      visit(this.scene)
+    } else this.scene.traverseVisible(find)
     if (!pending.length) return
-    const programs = renderer.info.programs!
-    const built = programs.length
+    const count = programs.length
     const batch = new T.Object3D()
     batch.traverse = (prepare) => {
       for (const mesh of pending) {
-        if (programs.length > built) break
+        if (programs.length > count) break
+        if (!missing(mesh)) continue
         prepare(mesh)
-        for (const m of [mesh.material].flat()) this.shadowless[+(mesh instanceof T.InstancedMesh)].add(m)
+        for (const m of [mesh.material].flat()) this.built.set(m, (this.built.get(m) ?? 0) | kind(mesh))
       }
     }
-    this.sunlight.castShadow = renderer.shadowMap.enabled = false
+    this.sunlight.castShadow = renderer.shadowMap.enabled = shadows
     try {
       renderer.compile(batch, this.camera, this.scene)
-      // Three's types leave out isReady.
-      this.building = programs[built] as unknown as typeof this.building
+      this.building = programs.slice(count)
+      if (shadows) this.unused.push(...this.building)
     } finally {
       this.sunlight.castShadow = renderer.shadowMap.enabled = true
     }

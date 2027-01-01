@@ -123,10 +123,11 @@ for (const o of overpasses.filter((o) => o.banks)) {
     loaded.add(t.id)
   }
   wood.finish()
-  assert(scene.children.length <= 6)
+  const drawn = scene.children.filter((m) => m.visible) as T.InstancedMesh[]
+  assert(drawn.length <= 6)
   let count = 0
-  for (const mesh of scene.children as T.InstancedMesh[]) {
-    if (mesh.visible) assert(mesh.count && mesh.count <= mesh.instanceMatrix.count)
+  for (const mesh of drawn) {
+    assert(mesh.count && mesh.count <= mesh.instanceMatrix.count)
     if (mesh.instanceColor) count += mesh.count
   }
   assert(count >= extra.length * 0.84)

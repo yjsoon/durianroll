@@ -6,7 +6,7 @@ import * as T from 'three'
 import type { Greenery } from './groves'
 import { parkCanopy, parkForm, parkGrass } from './park-canopy'
 import { rainforestTree } from './forest-canopy'
-import { Art, mat } from './art'
+import { Art, mat, standIn } from './art'
 import { smooth } from './geo'
 import type { Item } from './items'
 
@@ -127,7 +127,7 @@ export class Woodland {
   )
   private tmp = new T.Object3D()
   constructor(private scene: T.Scene) {
-    scene.add(this.shade)
+    scene.add(this.shade, standIn(mat, true))
   }
   begin() {
     this.shade.count = 0

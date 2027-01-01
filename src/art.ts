@@ -27,6 +27,15 @@ const m = new T.Matrix4(),
   q = new T.Quaternion(),
   u = new T.Vector3(),
   e = new T.Euler()
+// Some street meshes are made only as they appear. A hidden mesh with the same
+// material lets the view build the shader beforehand.
+export function standIn(material: T.Material, tinted = false) {
+  const geo = new T.BufferGeometry()
+  const mesh = tinted ? new T.InstancedMesh(geo, material, 1) : new T.Mesh(geo, material)
+  if (mesh instanceof T.InstancedMesh) mesh.setColorAt(0, new T.Color())
+  mesh.visible = false
+  return mesh
+}
 export class Art {
   private closed = true
   private done = 0
