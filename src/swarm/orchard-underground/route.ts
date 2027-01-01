@@ -171,7 +171,7 @@ export class Route {
     return `<p>Roll sideways through open doors. Stay on for the return to Orchard, cross B4 and tap out. Lifts flank the stairs.</p>
       <p>WASD or drag left to roll. Shift or drag farther to boost. Drag right to look. R or ↑ resets the view.</p>
       <p>Lost &amp; found ${this.found.size}/4 · ${g.points} pts<br>${lost.map((k) => (this.found.has(k) ? '✓ ' : '') + finds.find((p) => p.k === k)!.name).join(' · ')}</p>
-      <p>Rush hour: catch the marked departure after transferring. The street lift keeps your haul.</p>
+      <p>Rush hour: catch the marked departure after transferring.</p>
       <p>Illustrative interiors and shuttles. <a href="/swarm/orchard-underground/credits.txt" target="_blank" rel="noopener">Rail data &amp; credits</a></p>`
   }
   get duration() {
