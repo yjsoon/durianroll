@@ -1,8 +1,10 @@
 import { turns } from './drive'
+import { heritageTree, neighbourhood } from './heritage'
 import { local, world } from './market'
 import { marketExit } from './swarm/copy-guide'
 import type { GoalPoint } from './guide'
-import type { Game } from './game'
+import { canTake, type Game, type Item } from './game'
+import { linkBay } from './swarm/city-gaps'
 
 // Names at the ends of the road segments in the tested Countdown route.
 // At CBD scale whole neighbourhoods fit in the width of the durian.
@@ -45,10 +47,21 @@ const sizes = [
   0.6, 3, 5, 8, 10, 10, 11, 12, 12, 12, 16, 22, 27, 31, 39, 44, 55, 66, 76, 89, 106, 126, 145, 179, 239, 277,
   298, 360, 470, 618, 790, 998, 1110,
 ]
-const distance = (g: Game, p: { x: number; z: number }) => Math.hypot(p.x - g.x, p.z - g.z)
+const distance = (g: { x: number; z: number }, p: { x: number; z: number }) => Math.hypot(p.x - g.x, p.z - g.z)
 const point = (i: number) => ({ name: signs[i], x: turns[i].x, z: turns[i].z })
 const bearing = (g: Game, p: GoalPoint) => Math.atan2(p.x - g.x, g.z - p.z)
 const limit = (g: Game) => Math.max(53, Math.min(6250, 9 * g.d))
+
+// Contacts ignore ordinary street props from 150 m, before the list refreshes.
+// Linkway roofs and heritage trees stay collectable.
+const outgrown = (g: Game, t: Item) => g.d >= 150 && !linkBay(t) && t.k !== heritageTree
+// Other props leave the world earlier, at sizes that depend on their source. The
+// live list lags a rolling durian, so trust a gap only if it was built on the spot.
+export const expired = (g: Game, t: Item) =>
+  t.k >= 0 &&
+  !g.indoors &&
+  (outgrown(g, t) ||
+    (t.k !== heritageTree && distance(g.listed, t) < 0.5 * g.d && !g.items.some((it) => it.id === t.id)))
 
 /** Optional compass directions only. Never supplies input or changes the
  * world. A player can take a detour at any time. We only join a nearby
@@ -59,9 +72,13 @@ export class Directions {
   private lastDistance = Infinity
   private lastApproach = 0
   private rejoinAt = 0
+  private detour?: Item
+  private searchAt = 0
   next?: GoalPoint
   goal?: GoalPoint
   reset(preserveIsland = false) {
+    this.detour = undefined
+    this.searchAt = 0
     this.at = -1
     this.goal = this.next = undefined
     if (!preserveIsland) this.island = undefined
@@ -86,6 +103,78 @@ export class Directions {
       this.island = target?.id
     }
     return this.island
+  }
+  // A separate choice, never a replacement for the player's course. Keep
+  // it still long enough to select, even as new pickups enter the map.
+  alternative(g: Game, primary = this.goal): Item | undefined {
+    if (g.indoors || g.sea || g.d < 4.08 || g.d >= 1360 || g.taken.has('LMarina Bay Sands')) return
+    if (g.trial || g.outing || g.spotting || g.walk || g.afterSchool || g.portRun || g.tricks || g.cruise) return
+    const range = Math.min(1800, 5 * g.d)
+    const heading = primary && bearing(g, primary)
+    const distinct = (t: Item) =>
+      heading === undefined || (t.id !== primary?.id && Math.cos(heading - bearing(g, t)) < 0.8)
+    const held = this.detour
+    if (
+      held &&
+      g.eligible(held) &&
+      !expired(g, held) &&
+      distance(g, held) <= range &&
+      distinct(held) &&
+      (held.k === -2 || held.s >= g.d / 16)
+    ) return held
+    this.detour = undefined
+    if (g.elapsed < this.searchAt) return
+    this.searchAt = g.elapsed + 0.75
+
+    // Group by neighbourhood at the current scale. Aim at a real pickup,
+    // never the empty centre of the group. A landmark can stand alone.
+    const cells = new Map<number, { target: Item; weight: number; count: number }>()
+    let best = 0
+    const consider = (t: Item) => {
+      const r = distance(g, t) / g.d
+      if (r < (t.k === -2 ? 1 : 1.3) || r > range / g.d || !g.eligible(t) || !distinct(t)) return
+      const worth = 4 * t.s / g.d
+      if (t.k === -2) {
+        const score = (3 + worth) / (1 + r)
+        if (score > best) {
+          best = score
+          this.detour = t
+        }
+        return
+      }
+      // At most five cells either side, so a stride of 16 separates rows.
+      const key = Math.round((t.x - g.x) / g.d) * 16 + Math.round((t.z - g.z) / g.d)
+      const cell = cells.get(key)
+      if (!cell) cells.set(key, { target: t, weight: worth, count: 1 })
+      else {
+        cell.count++
+        cell.weight += worth
+        if (t.s > cell.target.s) cell.target = t
+      }
+    }
+    for (const t of g.special) if (t.k === -2) consider(t)
+    for (const t of g.items) {
+      // Void-deck goods stay listed after the durian is too wide to roll in.
+      if (t.id.startsWith('vd')) continue
+      if (t.k < 0 || t.indoor || t.motion || t.lift || t.table || t.s < g.d / 16 || outgrown(g, t)) continue
+      consider(t)
+    }
+    if (g.d >= 12)
+      g.nearby(g.x, g.z, range, (i) => {
+        if (g.taken.buildings[i]) return
+        const size = g.buildingSize(i)
+        if (size >= g.d / 16 && canTake(g.d, size)) consider(g.building(i))
+      })
+    for (const { target, weight, count } of cells.values()) {
+      if (count < 2) continue
+      const score = Math.min(3, weight) / (1 + distance(g, target) / g.d)
+      if (score > best) {
+        best = score
+        const zone = target.name === 'Building' && neighbourhood(target.x, target.z)
+        this.detour = zone ? { ...target, name: zone.area + ' blocks' } : target
+      }
+    }
+    return this.detour
   }
   private join(g: Game) {
     let best = Infinity,
@@ -143,7 +232,9 @@ export class Directions {
       }
     }
     if (!g.countdown) {
-      this.reset()
+      this.at = -1
+      this.lastDistance = Infinity
+      this.rejoinAt = 0
       return
     }
     if (g.d >= 1360) {

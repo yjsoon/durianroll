@@ -18,7 +18,7 @@ import { Vector3, type Object3D } from 'three'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 if (
-  ['erp', 'cruise', 'roads', 'shared', 'controls', 'freeRoll', 'onCourse', 'offshore'].includes(
+  ['erp', 'cruise', 'roads', 'shared', 'controls', 'detour', 'freeRoll', 'onCourse', 'offshore'].includes(
     process.argv[2],
   )
 )
@@ -67,6 +67,7 @@ if (!mode || mode === '--trips') {
   const trips = Object.keys(tripCases)
   const all = [
     'controls',
+    'detour',
     'dayTrips',
     ...trips,
     'trial',
@@ -151,6 +152,8 @@ assert(intro && $('waking').contains(intro), 'inline scenery must be available b
 const wait = () => new Promise<void>((r) => setImmediate(r))
 const data = new Map<string, string>()
 if (mode === 'paceLaunch') data.set('sgPace', 'free')
+// A preference from Free Play must not hide a special objective.
+if (['airport', 'port', 'walks', 'hoops', 'offshore'].includes(mode)) data.set('sgDirections', 'off')
 const existing = JSON.stringify({
   x: -2637,
   z: 0,
@@ -202,6 +205,8 @@ if (
 )
   data.set('sgMarketSave', existing)
 const tiles: string[] = []
+if (mode === 'detour')
+  data.set('sgMarketSave', JSON.stringify({ ...JSON.parse(existing), x: -2613, z: -34, d: 20, onDeck: false, elapsed: 36 }))
 if (mode === 'offshore') {
   const read = tileReader.read
   tileReader.read = (id) => {
@@ -2496,6 +2501,72 @@ if (mode === 'controls') {
   await roundTrip(() => g.taken.add('market'))
   assert(!g.indoors, 'a collected market returns to the street')
   near(street.x, street.z)
+}
+if (mode === 'detour') {
+  await step(10)
+  assert(!$('detour').hidden)
+  const name = $('detour').textContent.split(' · ')[0].slice(4)
+  $('detour').click()
+  await step(5)
+  assert($('detour').hidden && $('target').textContent.includes(name))
+  $('pause').click()
+  action('Hide route hints')
+  await step(5)
+  assert(!$('target').hidden && $('target').textContent.includes(name))
+  $('map').click()
+  $('unpin').click()
+  close()
+  game!.elapsed += 6 // Past the normal five-second idle hint threshold.
+  await step(5)
+  assert($('detour').hidden)
+  $('pause').click()
+  action('Show route hints')
+  await step(5)
+  assert(!$('target').hidden && !$('detour').hidden)
+  const pinned = $('detour').textContent.split(' · ')[0].slice(4)
+  $('detour').click()
+  await step(5)
+  $('pause').click()
+  action('Hide route hints')
+  game!.d = 150
+  await step(5)
+  assert(!$('target').textContent.includes(pinned), 'street pin must expire when street props disappear')
+  // Roll back before the tile behind a pin has downloaded again.
+  const { IslandMap } = await import('./src/map')
+  const { expired } = await import('./src/directions')
+  const update = IslandMap.prototype.update
+  let map!: InstanceType<typeof IslandMap>
+  IslandMap.prototype.update = function (t) {
+    map = this
+    update.call(this, t)
+  }
+  const g = game!
+  g.d = 120
+  await step(1)
+  IslandMap.prototype.update = update
+  const relist = async () => {
+    map.dirty = true
+    await step(1)
+  }
+  await relist()
+  const tree = g.items.find((t) => /^t-?\d/.test(t.id) && Math.hypot(t.x - g.x, t.z - g.z) < 55)!
+  const tile = Math.floor(tree.x / 2048) + '_' + Math.floor(tree.z / 2048)
+  const chunk = map.chunks.get(tile)!
+  const listed = () => g.items.some((t) => t.id === tree.id)
+  assert(listed() && !expired(g, tree))
+  let arrive!: () => void
+  map.chunks.delete(tile)
+  map.pending.set(tile, new Promise((r) => (arrive = r)))
+  await relist()
+  assert(!listed() && !expired(g, tree), 'a pin waits for its tile')
+  map.chunks.set(tile, chunk)
+  map.pending.delete(tile)
+  arrive()
+  await relist()
+  assert(listed() && !expired(g, tree))
+  map.chunks.set(tile, { ...chunk, t: [] })
+  await relist()
+  assert(!listed() && expired(g, tree), 'a loaded tile proves the tree is gone')
 }
 if (mode === 'freeRoll' || mode === 'onCourse') {
   const compass = mode === 'onCourse'

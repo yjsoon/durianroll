@@ -14,7 +14,7 @@ import { Driver } from './src/drive'
 import { aisle } from './src/market'
 import { inventory, readRoll, saves } from './src/saves'
 import { SizeRally } from './src/size-rally'
-import { Directions } from './src/directions'
+import { Directions, expired } from './src/directions'
 import { turns } from './src/drive'
 import { islandGain, landingRadius, span } from './src/islands'
 import { box, polygon, surfaces, yields, pressedHeight, type Contact } from './src/contact'
@@ -204,6 +204,65 @@ function fullRoll(quick: boolean) {
   assert(press(15, 0.05).y > bent.y)
   assert.equal(press(18, 0.51).y, 8.04)
   assert(!g.taken.has(pole.id))
+}
+// An optional detour should be a different direction and worth rolling to.
+{
+  const g = new Game(),
+    route = new Directions()
+  Object.assign(g, { onDeck: false, x: 0, z: 0, d: 8 })
+  const main = { name: 'Road', x: 0, z: -25 }
+  g.items = [
+    makeProp('straight', 1, 0, -12, 0, 2),
+    makeProp('straight2', 1, 1, -13, 0, 2),
+    makeProp('alone', 1, -11, 0, 0, 2),
+    makeProp('pair', 1, 14, 0, 0, 2),
+    makeProp('pair2', 1, 15, 0, 0, 1.8),
+    makeProp('large', 1, -11.5, 0, 0, 2.01),
+    // A void deck is still listed, but its walls now keep this durian out.
+    makeProp('vd7/1', 1, 0, 14, 0, 2),
+    makeProp('vd7/2', 1, 0, 15, 0, 2),
+    { ...makeProp('high', 1, -11.5, 0, 0, 2), lift: 12 },
+  ]
+  assert.equal(route.alternative(g, main)?.id, 'pair')
+  assert(!route.goal && !route.next && !g.taken.size)
+  g.taken.add('pair')
+  g.elapsed += 1
+  assert(!route.alternative(g, main))
+  g.special = [{ ...makeProp('site', 1, -24, 0, 0, 2), k: -2, name: 'Landmark' }]
+  g.elapsed += 1
+  assert.equal(route.alternative(g, main)?.name, 'Landmark')
+  assert(!route.alternative(g, g.special[0]))
+  route.reset()
+  assert.equal(route.alternative(g, main)?.id, 'site')
+  g.outing = true
+  assert(!route.alternative(g, main))
+}
+// Street contacts stop at 150 m, even before the next list refresh.
+{
+  const g = new Game(), route = new Directions()
+  Object.assign(g, { onDeck: false, x: 0, z: 0, d: 149 })
+  g.items = [makeProp('oak', 17, 250, 0, 0, 12), makeProp('palm', 18, 255, 0, 0, 11)]
+  assert.equal(route.alternative(g)?.id, 'oak')
+  g.d = 150
+  assert(!route.alternative(g))
+  g.elapsed++
+  assert(!route.alternative(g))
+  // Heritage trees and linkway roofs can still be collected at this size.
+  assert(!expired(g, makeProp('ht-2007-163', 62, 60, 0, 0, 22)))
+  g.d = 230
+  assert(!expired(g, makeProp('city-gaps/0_0/1.1/0', 38, 330, 0, 0)))
+  // Other props leave earlier. A bench loads within 70 m, so a list built
+  // 75 m away says nothing about it, even once the durian has rolled closer.
+  const bench = makeProp('bench', 40, 75, 0, 0, 1.83)
+  Object.assign(g, { d: 80, x: 0 })
+  g.refresh([])
+  g.x = 36
+  assert(!expired(g, bench))
+  g.x = 70
+  g.refresh([])
+  assert(expired(g, bench))
+  g.items = [{ ...bench }]
+  assert(!expired(g, bench))
 }
 // A missed turn can be recovered without warping or steering the player.
 // Follow a detour onto the route near the stop, then back to open play.

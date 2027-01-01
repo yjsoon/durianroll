@@ -1049,6 +1049,38 @@ article {
 #target {
   pointer-events: none;
 }
+#detour {
+  display: block;
+  max-width: min(54vw, 280px);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.closeup #detour,
+#hud:has(#impact:not([hidden])) #detour {
+  display: none;
+}
+/* A message shows in the same place, unless one of these already hides it.
+   Small landscape screens never show messages. */
+@media (min-width: 641px), (min-height: 511px) {
+  #hud:has(#toasts:not([hidden])):not(:has(#target:not([hidden]), #service:not([hidden]), #timer:not(:empty))) #detour {
+    display: none;
+  }
+}
+/* Recent finds stack down the right edge. Clear them when a label above
+   pushes the pin down beside them. They start higher on short screens. */
+@media (max-width: 640px) {
+  #hud:has(#finds:not([hidden])):has(#target:not([hidden]), #service:not([hidden]), #slip:not([hidden])) #detour {
+    max-width: 40vw;
+    margin-right: 48px;
+  }
+}
+@media (max-width: 640px) and (max-height: 510px) {
+  #hud:has(#finds:not([hidden])) #detour {
+    margin-right: 48px;
+  }
+}
 @media (max-width: 640px) {
   #center {
     gap: 6px;
