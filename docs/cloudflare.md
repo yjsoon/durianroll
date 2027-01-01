@@ -56,6 +56,7 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [98d39e6](https://github.com/yjsoon/durianroll/commit/98d39e66d13248ae445fd82808056077e3aef96c) | `5ed62b0a-c1b6-4ae6-8518-d2eba87cee52` | Island chart shaders prepared in the aerial city before the sea crossing |
 | [f908a83](https://github.com/yjsoon/durianroll/commit/f908a830aded25c640991ef8950f0b65c88d57ad) | `bc8c1802-1a06-4192-82c3-af1bbe20b8c0` | The 41 Singapore sets as collection hunts with a clue, picture checklist and pickup sizes, and market exit shaders warmed before the street appears |
 | [e136d6f](https://github.com/yjsoon/durianroll/commit/e136d6f8535b090b82747cc7ff35931c222dd23f) | `7557ec93-934b-4b1a-9e23-e0aec7f5b3bb` | Look for local footpath pickups before pointing back to the market |
 | [312f3d6](https://github.com/yjsoon/durianroll/commit/312f3d6de534ba0279281323fd23df2904245b6f) | `53cc6102-1774-4509-89e0-524a2ebe0124` | Traditional toys and a neighbourhood walk at Toa Payoh Dragon Playground |
