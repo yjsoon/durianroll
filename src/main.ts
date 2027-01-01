@@ -223,6 +223,7 @@ async function launch() {
     document.fonts.ready,
   ])
   const view = interior ?? new View(game)
+  if (/[?&]perf\b/.test(location.search)) void import('./perf-panel').then((m) => m.perfPanel(view.renderer))
   view.ferryTour = tour === 'ferry'
   const [data, { sky }, network] = await dataLoading
   el('loadtext').textContent = 'Loading buildings and streets…'

@@ -335,6 +335,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-skyville`, `npm run test-tekka`, `npm run test-supertrees` | Door contacts across floors, deliveries and shutter timing, paths above and below the deck |
 | `npm run test-container-port`, `npm run test-seletar`, `npm run test-junction-rally` | Crane and tug circuits, flypasts and repeat passes, signed expressway ramps and recovery choices |
 | `npm run test-kopi-lab`, `npm run test-soundwalk`, `npm run test-trick-lines` | Iced and hot orders, sealed cups and resuming, audio and visual routes, kerb jumps and landings |
+| `/?perf` in the browser | Show frame rate, slow frames, draw calls and shader counts on the device you are holding. Tap the panel to copy the readings for a bug report |
 | `npm run profile-roll -- /tmp/durian-roll-pacing full 20` | Capture a guided full roll with per-frame CPU work, deterministic checkpoints, twelve Lite images and counts of work left on first exposure |
 | `npm run test-orchard` | Ride and miss trains in both directions, transfer, take lifts and check doorway, escalator and camera clearance |
 | `npm run test-jewel` | Steer from baggage claim to the waterfall and back out, with normal and oversized cargo, at 12, 30 and 60 Hz |
