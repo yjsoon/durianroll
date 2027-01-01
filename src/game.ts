@@ -239,15 +239,19 @@ export class Game {
     const r = this.carriage
     return !!r && r.road.span(r.at).grade < 0
   }
+  // Cruise keeps the durian on the carriageway even at street level.
+  get highwayOnly() {
+    return !!this.carriage && (this.cruise || separated(this.carriage))
+  }
   // A bridge crosses another road without putting the two streams of
   // traffic in contact. The same applies to the tube under the river.
-  reachable(t: Item) {
+  reachable(t: Item, highwayOnly?: boolean) {
     const car = t.motion?.highway
     if (car) {
       if (car.route.span(car.at).grade < 0 || this.tunnel) return this.carriage?.road === car.route
       return Math.abs(car.y - this.highwayY) < Math.max(0.82, this.d * 0.56)
     }
-    return !this.carriage || !separated(this.carriage)
+    return !(highwayOnly ?? this.highwayOnly)
   }
   readonly delivery = new Delivery()
   readonly meal = new Meal()
@@ -1341,7 +1345,7 @@ export class Game {
     if (!this.onDeck && !this.taken.has('market') && this.d < 5 && u < 48.6 && u > 45 && Math.abs(v) < 2.34)
       this.onDeck = true
     const hall = this.indoors
-    const highway = this.carriage && (this.cruise || separated(this.carriage))
+    const highway = this.highwayOnly
     if (!hall && !highway && !this.sea && !flick.drawing && !flick.running)
       this.wallHold.aim(aimX, aimZ, input)
     if (!hall && !highway && this.d >= 6.23 && this.d <= 22) this.queues.touch(this)
@@ -1356,7 +1360,7 @@ export class Game {
           Math.abs(t.z - this.z) > t.r * 1.6 + extent
         )
           continue
-        if ((!highway || t.motion?.highway) && this.reachable(t)) this.contact(t)
+        if (this.reachable(t, highway)) this.contact(t)
       }
     if (hall) {
       this.constrainHall()

@@ -1,7 +1,10 @@
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { Game } from './src/game'
+import { Game, makeProp } from './src/game'
+import { Directions } from './src/directions'
+import { objective } from './src/guide'
+import { radarPickups } from './src/radar'
 import { MRT } from './src/mrt-data'
 import { Expressways } from './src/expressways'
 import {
@@ -33,6 +36,28 @@ function start(id: number, at: number, side = 0) {
   Object.assign(g, road.point(at, side))
   assert(joinRoad(g, id, at))
   return g
+}
+
+// Stopping Cruise restores street pickups on the surface, but not on a flyover.
+for (const code of ['CTE', 'PIE']) {
+  const { road, at } = express.start(code)
+  const g = start(road.id, at)
+  const cone = makeProp('cone', 7, g.x, g.z)
+  g.items = [cone]
+  cruiseControl(g)
+  g.step(1 / 60, 0, 0)
+  assert(!g.taken.has(cone.id))
+  assert.equal(radarPickups(g, 174).length, 0, code + ' in Cruise')
+  cruiseControl(g)
+  const surface = code === 'CTE'
+  assert.equal(radarPickups(g, 174).includes(cone), surface)
+  assert.equal(objective(g, -6), surface ? cone : undefined)
+  g.step(1 / 60, 0, 0)
+  assert.equal(g.taken.has(cone.id), surface)
+
+  g.d = 4.2
+  g.items = [makeProp('a', 7, g.x + 8, g.z), makeProp('b', 7, g.x + 9, g.z)]
+  assert.equal(!!new Directions().alternative(g), surface)
 }
 
 // A reload keeps a 4.8 m durian in the tunnel it rolled into.
