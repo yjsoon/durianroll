@@ -11,7 +11,7 @@ import { LiteRenderer } from './src/lite'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
-import { heading } from './src/market'
+import { aisle, heading } from './src/market'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 class DiskWorker {
   onmessage: any
@@ -226,3 +226,33 @@ game.yaw += Math.PI
 frame('ride-again')
 assert(visible(true) && visible(false))
 console.log('Hood, slide support, run-out and return passed')
+
+// On a slow device, drop the shadows before the market exit shows the street.
+// Otherwise the whole street compiles with them, then again without.
+{
+  let lit = true
+  r.render = () => void (lit = view.sunlight.castShadow)
+  const present = (dt: number, n: number) => {
+    for (let i = 0; i < n; i++) view.draw(0.016, (time += 0.016), dt)
+  }
+  const inside = () => Object.assign(game, aisle(5, 0), { onDeck: true, roof: 0, d: 2, carriage: undefined })
+  const outside = () => Object.assign(game, aisle(25, 0))
+  inside()
+  present(0.016, 130)
+  assert(map.inAisle && lit)
+  // One hitch on a fast device changes nothing.
+  present(0.28, 2)
+  const ratio = r.getPixelRatio()
+  outside()
+  present(0.016, 1)
+  assert(!map.inAisle && lit)
+  assert.equal(r.getPixelRatio(), ratio)
+  inside()
+  present(0.016, 130)
+  present(0.5, 16) // One slow window, and the start of the next.
+  assert(map.inAisle && lit)
+  outside()
+  present(0.5, 1)
+  assert(!map.inAisle && !lit, 'the first street frame is already simpler')
+  r.render = initialR
+}
