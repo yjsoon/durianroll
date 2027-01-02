@@ -830,7 +830,7 @@ function* paintSigns() {
   const el = document.createElement('canvas')
   el.width = COLS * PX
   el.height = rows * PX
-  const g = el.getContext('2d')!
+  const g = el.getContext('2d', { willReadFrequently: true })!
   for (const [k, [w, h]] of SIZE.entries()) {
     if (k && k % COLS === 0) yield
     g.save()

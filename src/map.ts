@@ -641,6 +641,7 @@ export class IslandMap {
     }
     if (!this.inAisle) this.survey.warmOne()
   }
+  private preparedAt = 0
   sample = new T.Object3D()
   private platesAtNight?: T.MeshLambertMaterial
   get signInk() {
@@ -1221,7 +1222,12 @@ export class IslandMap {
       d = g.visual
     const bridge = scaleBridge(g)
     bridge.tick(g)
-    this.prepare()
+    // The queues are sized for a market visit at 60 frames a second. Slower
+    // devices take several steps a frame, or the rest arrives in one long
+    // pause on leaving.
+    const steps = g.indoors ? clamp(Math.round((t - this.preparedAt) * 60), 1, 6) : 1
+    this.preparedAt = t
+    for (let i = 0; i < steps; i++) this.prepare()
     if (!g.sea && d > 14) {
       this.horizonData.sync(this.relief, this.roofsByBlock)
       this.horizonData.warm()

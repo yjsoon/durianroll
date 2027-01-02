@@ -165,7 +165,9 @@ export function cbdMaterial() {
 function* paintAtlas() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 2048
-  const p = canvas.getContext('2d')!
+  // Paint on the CPU. A GPU canvas puts all of this off until the sheet is
+  // first used, and a slow graphics card then held up that frame by a second.
+  const p = canvas.getContext('2d', { willReadFrequently: true })!
   const rand = mulberry(56201)
   function rect(ink: string, x: number, y: number, w: number, h: number) {
     p.fillStyle = ink

@@ -109,8 +109,10 @@ stats()
   const before = counts()
   const items = [...game.items]
   assert(warmSignAtlas())
-  for (let i = 0; i < 360; i++) map.prepare()
+  // Eight seconds at 20 frames a second must prepare as much as at 60.
+  for (let i = 1; i <= 8 * 20; i++) map.update(i / 20)
   assert(!warmSignAtlas())
+  assert(map.central.sheet, 'the towers must not wait for the exit')
   const sheet = (signMaterial() as T.MeshLambertMaterial).map!.image as HTMLCanvasElement
   const ctx = sheet.getContext('2d')!
   assert.deepEqual([...ctx.getImageData(sheet.width - 1, sheet.height - 1, 1, 1).data], [255, 255, 255, 255])

@@ -571,7 +571,13 @@ export class View {
       { x, z, yaw } = g
     if (this.ridge) return this.drawRidge(dt, t, frameTime)
     this.map.update(t)
-    if (this.renderer instanceof T.WebGLRenderer) this.map.relief?.warm(this.renderer, this.camera, g.visual)
+    if (this.renderer instanceof T.WebGLRenderer) {
+      this.map.relief?.warm(this.renderer, this.camera, g.visual)
+      // The street and the city's towers appear in one frame on leaving the
+      // market. Upload the towers' large sheet while they are still hidden.
+      const sheet = g.indoors && this.map.central.sheet
+      if (sheet) this.renderer.initTexture(sheet)
+    }
     this.match.update(g, dt, t)
     g.tricks?.art.update(g)
     const d = (this.d += (g.visual - this.d) * (1 - Math.exp(-7 * dt)))

@@ -32,6 +32,10 @@ export class Central {
       }
     }
   }
+  /** The towers' artwork, once the first of them has been built. */
+  get sheet() {
+    return this.offices?.map
+  }
   private buildings = new Map<number, T.Mesh>()
   private civic = new Map<string, T.Group>()
   private visible = new Map<number, T.Mesh>()

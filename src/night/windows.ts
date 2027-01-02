@@ -9,7 +9,7 @@ export function nightAtlas() {
   if (sheet) return sheet
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
-  const p = canvas.getContext('2d')!
+  const p = canvas.getContext('2d', { willReadFrequently: true })!
   const rand = mulberry(2130)
   const warm = ['#ffdf96', '#ffa76e', '#fff4c5', '#f9ba78', '#e5865a']
   const cool = ['#b8f1ff', '#78c4ff', '#ffa98a', '#9ed8f4', '#fcf1ba']

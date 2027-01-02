@@ -57,7 +57,9 @@ export function facadeAtlas() {
   if (sheet) return sheet
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 4 * side
-  const p = canvas.getContext('2d')!,
+  // Paint on the CPU. A GPU canvas puts all of this off until the sheet is
+  // first used, and a slow graphics card then held up that frame by a second.
+  const p = canvas.getContext('2d', { willReadFrequently: true })!,
     random = mulberry(8005)
   const rect = (color: string, x: number, y: number, w: number, h: number) => {
     p.fillStyle = color

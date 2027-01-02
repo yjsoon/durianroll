@@ -10,7 +10,7 @@ export function officeAtlas() {
   const src = cbdMaterial().map!.image as HTMLCanvasElement
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
-  const p = canvas.getContext('2d')!
+  const p = canvas.getContext('2d', { willReadFrequently: true })!
   p.scale(0.5, 0.5)
   p.drawImage(src, 0, 0)
   const rand = mulberry(61038)
