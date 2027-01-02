@@ -223,6 +223,8 @@ export class Game {
   moving = false
   readonly taken = new Inventory()
   private blockRadius = new Float64Array(0)
+  // x and z of every building, side by side. Each physics step tests hundreds.
+  private blockAt = new Float64Array(0)
   book = new Map<string, number>()
   // Saved with the roll, so a reloaded Countdown result keeps its chit.
   order: Order = {}
@@ -730,8 +732,11 @@ export class Game {
     this.blocks.clear()
     this.activeBlocks = new WeakMap()
     this.blockRadius = new Float64Array(sky.length)
+    this.blockAt = new Float64Array(sky.length * 2)
     this.large = []
     sky.forEach(([x, z, w, b, , l, depth], i) => {
+      this.blockAt[i * 2] = x
+      this.blockAt[i * 2 + 1] = z
       if (this.omitted.has(i)) return
       this.blockRadius[i] = Math.max(Math.hypot(w, b), Math.hypot(l || w, depth || b)) * 0.5 + 1
       if (this.blockRadius[i] > 180) this.large.push(i)
@@ -1157,13 +1162,13 @@ export class Game {
   }
   private blockHit = (i: number) => {
     if (this.taken.buildings[i]) return
-    const block = this.sky[i],
-      d = this.visual,
+    const d = this.visual,
       r = this.blockRadius[i]
-    const dx = Math.abs(block[0] - this.x),
-      dz = Math.abs(block[1] - this.z)
+    const dx = Math.abs(this.blockAt[i * 2] - this.x),
+      dz = Math.abs(this.blockAt[i * 2 + 1] - this.z)
     if (dx > r + d * 0.78 || dz > r + d * 0.78) return
     if (dx * dx + dz * dz > (r + d * 0.78) ** 2) return
+    const block = this.sky[i]
     const size = this.buildingSize(i)
     // A block far beneath a durian on the rooftops is neither food nor floor.
     const under = lofted(this, this.baseHeight, block[4])
@@ -1171,10 +1176,21 @@ export class Game {
       if (!under) this.take(this.building(i))
       return
     }
-    const t = this.building(i)
     const tower = cbd.get(i),
       mall = malls.get(i)
     const top = block[4]
+    // A large roll sweeps past hundreds of blocks a step, all of them food.
+    // Measure the plain ones before describing them as an item.
+    if (d > 58 && !tower && !mall && canTake(this.d, size)) {
+      const passage = this.openings.get(i)
+      if (!passage || d + this.baseHeight > passage.limit + 1e-7) {
+        const yaw = ((block[7] || 0) * Math.PI) / 180
+        const body = box(this.x, this.z, block[0], block[1], yaw, block[5] || block[2], block[6] || block[3], top)
+        if (body.distance <= d * 0.545 && !under) this.take(this.building(i))
+        return
+      }
+    }
+    const t = this.building(i)
     if ((!tower && this.visitDeck(t, d)) || this.visitPassage(t, d)) return
     const body =
       t.points && (d <= 58 || tower || mall)
@@ -1209,6 +1225,10 @@ export class Game {
     }
     this.port?.near(this.x, this.z, d * 0.56, this.taken, this.touchVehicle)
     for (const t of this.special) {
+      // Most landmarks are kilometres away. Outside this square contact()
+      // would only measure the distance and leave.
+      const far = d * 0.8 + t.r * 1.6 + 1
+      if (t.k === -2 && !this.kopiLeft && (Math.abs(t.x - this.x) > far || Math.abs(t.z - this.z) > far)) continue
       this.contact(t)
       if (this.showcase > 0) return
     }
@@ -1228,15 +1248,14 @@ export class Game {
     const { x, z } = this
     if (this.sea || d >= 500) this.visitLargeArea(x, z, reach)
     else this.nearby(x, z, reach, this.blockHit)
+    const u0 = Math.floor((x - reach) / 256),
+      u1 = Math.floor((x + reach) / 256),
+      v0 = Math.floor((z - reach) / 256),
+      v1 = Math.floor((z + reach) / 256)
     for (const i of this.large) {
-      const [u, v] = this.sky[i]
-      if (
-        Math.floor(u / 256) < Math.floor((x - reach) / 256) ||
-        Math.floor(u / 256) > Math.floor((x + reach) / 256) ||
-        Math.floor(v / 256) < Math.floor((z - reach) / 256) ||
-        Math.floor(v / 256) > Math.floor((z + reach) / 256)
-      )
-        this.blockHit(i)
+      const u = Math.floor(this.blockAt[i * 2] / 256),
+        v = Math.floor(this.blockAt[i * 2 + 1] / 256)
+      if (u < u0 || u > u1 || v < v0 || v > v1) this.blockHit(i)
     }
   }
   grow(dt: number, inside: boolean) {
@@ -1393,12 +1412,13 @@ export class Game {
     const extent = this.kopiLeft ? Math.max(d * 0.8 + 1, pullRadius(d)) : d * 0.8 + 1
     if (d < 150 || this.items.length)
       for (const t of this.items) {
+        // Distance rules out nearly every item, at every step. Test it first.
         if (
+          Math.abs(t.x - this.x) > t.r * 1.6 + extent ||
+          Math.abs(t.z - this.z) > t.r * 1.6 + extent ||
           (d >= 150 && !linkBay(t)) ||
           !!t.indoor !== hall ||
-          (t.k === -4 && !canTake(this.d, t.s)) ||
-          Math.abs(t.x - this.x) > t.r * 1.6 + extent ||
-          Math.abs(t.z - this.z) > t.r * 1.6 + extent
+          (t.k === -4 && !canTake(this.d, t.s))
         )
           continue
         if (this.reachable(t, highway)) this.contact(t)

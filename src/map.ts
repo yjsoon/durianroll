@@ -74,7 +74,7 @@ import { roadModel } from './vehicles'
 import measured from './street-files.json'
 import { Hall } from './hall'
 import { GroundPaint } from './ground-paint'
-import { growInstances, uploadInstances } from './instance-storage'
+import { growInstances, tintInstance, uploadInstances } from './instance-storage'
 import { VisibleRows } from './visible-rows'
 import { Actors, floorAt, vehicleBlocksView } from './actors'
 import { arrival } from './outings'
@@ -1591,7 +1591,7 @@ export class IslandMap {
       const tone = finish[l],
         bays = finish[l + 1]
       panel.setXYZW(count, tone & 1023, bays & 31, (bays >> 5) & 31, bays >> 10)
-      m.setColorAt(count++, shades[tone >> 10])
+      tintInstance(m, count++, shades[tone >> 10])
     })
     m.count = count
     panel.clearUpdateRanges()

@@ -24,6 +24,17 @@ export function growInstances(mesh: T.InstancedMesh) {
   }
 }
 
+// Three's setColorAt serves every kind of array, which makes it slow enough to
+// notice in a batch of thousands. Write straight into the colours instead.
+export function tintInstance(mesh: T.InstancedMesh, slot: number, color: T.Color) {
+  if (!mesh.instanceColor) return mesh.setColorAt(slot, color)
+  const colours = mesh.instanceColor.array,
+    i = slot * 3
+  colours[i] = color.r
+  colours[i + 1] = color.g
+  colours[i + 2] = color.b
+}
+
 // Mark only the populated prefix. The driver can still be waiting for
 // a previous update if a batch was out of view or the tab was hidden.
 export function uploadInstances(mesh: T.InstancedMesh) {
