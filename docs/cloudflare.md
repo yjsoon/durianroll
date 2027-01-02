@@ -56,6 +56,7 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [629298e](https://github.com/yjsoon/durianroll/commit/629298ed1145135034b902b9694c0d3ffc77c59c) | `96ef8175-e8f0-4354-afdf-0a92363d36b6` | Walking crowds sized by LTA ridership and food-centre stalls, busier at Raffles Place, Orchard and interchanges, quieter in estates and parks, and moving to heartland interchanges at night |
 | [afdde16](https://github.com/yjsoon/durianroll/commit/afdde163bbba881273db9f4d8655c368b21e4c4a) | `7c5ef552-a3be-4d35-ba18-8e4943d11939` | Striped kerbs at signalised crossings, National Day flags and lamp banners in August or with `?flags=1`, air-con units in newer blocks' windows, and cost, shader and look review tools with GitHub Actions running `check-release` |
 | [3388e0e](https://github.com/yjsoon/durianroll/commit/3388e0e1b4eb919dea79041c8596f8f57dcfc651) | `a349a2e7-d768-4d34-a8b0-838492749aa0` | Orchard shop windows painted on the CPU, bougainvillea troughs on overhead bridges and air-con units on HDB flats, and shaders prepared again after a lost WebGL context is restored |
 | [c37530b](https://github.com/yjsoon/durianroll/commit/c37530b1684f37cf7fec23c79586887187772800) | `bef3b575-2a74-4e2a-b085-35b7cb7d1426` | Singapore recordings of a food-court crowd, MRT door warning and a koel, a late save from another tab picked up on arrival, and Dragon Playground pickup-size and offshore foam test coverage |
