@@ -37,7 +37,7 @@ For the original four-minute race, choose **Pause → Switch to Countdown** befo
 
 One original tune plays through a roll and grows with the durian. A spoon taps a kopi glass under the plucked melody in the food centre. Bass and percussion join on the street, a horn pad at 100 m, and the horn answers with the opening phrase at half speed once you head out to sea. **Pause → Turn music off** silences the tune and keeps every effect. **Volume** and the sound button still cover both.
 
-Woks, cleavers and cutlery sound from the stalls while you are in the food centre. On the street, the nearest crossing ticks while its green man shows, and a chime plays before a train leaves an MRT platform. These eight clips come from [Straits Rush](https://github.com/agrimsingh/straits-rush) by Agrim Singh. See [the credits](public/map/CREDITS.txt).
+Three sounds were recorded in Singapore. A lunchtime food court crowd fills the food centre, a koel calls every minute or two while the durian is small, and the door-closing warning of a North East Line train sounds before a train leaves an MRT platform. Woks, cleavers and cutlery sound from the stalls, and the nearest crossing ticks while its green man shows. Those seven clips come from [Straits Rush](https://github.com/agrimsingh/straits-rush) by Agrim Singh, and the tick is synthesised. See [the credits](public/map/CREDITS.txt).
 
 Open **Pause → Watch & play** for eight short rides. Take over with a movement key, the left stick, **A** on a controller or **Play now**. Return to your saved roll from Pause. A ride starts muted and accepts a sound change without overwriting your normal sound preference. The two longer guided runs are also here. Use **B** on a controller to leave a replay.
 
@@ -362,7 +362,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-order-slip` | Auntie Gao’s Countdown chit: lines that follow the roll’s own pickups, the near-miss hint, and the tally in new and older saves |
 | `npm run test-buses` | Service and destination pairs, correct-side boarding, stop dwell, departure and yielding at every animated stop |
 | `npm run test-ui` | Keyboard and touch input, two complete rolls via simulated pointer events, including one following only player-visible cues, map, collection, replay, retry, graphics restoration and save isolation via LinkeDOM |
-| `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context. Stall sounds on the street clock, the green man's tick and one platform chime per train stop. The tune in its four arrangements, changes on a two-bar phrase, the music switch, pause and a slow frame |
+| `npm run test-audio` | Husk speed and pitch, landing sounds, ambient crossfades, event timing, mute, recovery from a missing loop using a test audio context. Stall sounds on the street clock, the food court loop, koel calls, the green man's tick and one door warning per train stop. The tune in its four arrangements, changes on a two-bar phrase, the music switch, pause and a slow frame |
 | `npm run test-travel` | All 486 walking arrivals, food directory, transit jumps, first pickups on Sime Track and map cache eviction |
 | `npm run test-motorways` | Drive 20 through routes, 210 turns and 143 additional crossings, check clearances, block and release a lane and verify bus assignments |
 | `npm run test-motorways -- --traffic` | Drive exits and arterial crossings with moving cars, buses and collisions enabled |

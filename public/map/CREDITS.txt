@@ -275,17 +275,34 @@ See ROWS.txt for URA conservation and land use data, Fly Around SG
 footprints and SingaRide height estimates. The adapted database is
 rows.bin and the converter is build_rows.py.
 
-Stall, crossing and platform sounds
-Eight clips in /sounds/ come unchanged from Straits Rush by Agrim Singh,
+Food court, train doors and koel recorded in Singapore
+Three clips in /sounds/ are cut from field recordings shared on Freesound.
+Each was trimmed, faded, mixed to one channel and levelled from
+Freesound's MP3 preview.
+doors.mp3: the door-closing warning and closing doors of a North East
+Line train, from "singapore-mrt1.wav" by DrSpirograph, recorded on a
+station platform in 2009. Creative Commons Attribution 3.0.
+https://freesound.org/people/DrSpirograph/sounds/77093/
+https://creativecommons.org/licenses/by/3.0/
+food-court.mp3: a lunchtime crowd, from "Singaporian Food court ambience"
+by djuvray, 2018. The last 19 seconds are folded into a 17.5 second loop.
+CC0 1.0.
+https://freesound.org/people/djuvray/sounds/432341/
+koel.mp3: four calls of an Asian koel in a public park, from
+"Koel-01-44k.wav" by ramblinglibrarian, 2019. CC0 1.0.
+https://freesound.org/people/ramblinglibrarian/sounds/460466/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Stall and crossing sounds
+Seven clips in /sounds/ come unchanged from Straits Rush by Agrim Singh,
 commit 7e04a303265a1e044304354f55d5739c2e149c65:
 https://github.com/agrimsingh/straits-rush
 That repository has no licence file. The author published it with the
 words "No gatekeeping :) enjoy!" and the game uses the clips on that
 invitation:
 https://x.com/agrimsingh/status/2139022012559610279
-crossing.mp3 (cross/walk.mp3) and chime.mp3 (mrt/chime_1.mp3) are
-synthesised. The chime is the author's own four-note figure, not the
-station recording. wok-1, wok-2, cleaver-1, cleaver-2, dishes-1 and
+crossing.mp3 (cross/walk.mp3) is synthesised, not a recording of a
+Singapore crossing. wok-1, wok-2, cleaver-1, cleaver-2, dishes-1 and
 dishes-2 (hawker/*_1.mp3 and *_2.mp3) are cut, filtered and mixed by the
 author from four public domain recordings on Wikimedia Commons:
 Sauteing leeks and Chopping leeks by hugh, Metal pot and lid percu by

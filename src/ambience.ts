@@ -10,11 +10,13 @@ const effects = ['brake', 'flight', 'pop', 'flyby', 'plunge', 'landing'] as cons
 type Effect = (typeof effects)[number]
 type Call = 'bell' | 'myna'
 export const audioFiles = [...beds, ...effects, 'husk'] as const
-// Stall, crossing and platform sounds from Straits Rush by Agrim Singh. See
+// Stall and crossing sounds from Straits Rush by Agrim Singh. The food
+// court, train doors and koel were recorded in Singapore. See
 // /map/CREDITS.txt. Each downloads the first time the durian comes near one.
 const stalls = ['wok-1', 'wok-2', 'cleaver-1', 'cleaver-2', 'dishes-1', 'dishes-2'] as const
-export const nearbyFiles = [...stalls, 'crossing', 'chime'] as const
+export const nearbyFiles = [...stalls, 'crossing', 'food-court', 'doors', 'koel'] as const
 type Nearby = (typeof nearbyFiles)[number]
+type Loop = { gain: AudioParam; pan?: AudioParam; level: number }
 // The rolling bed follows the speed measured after resolving contact,
 // while the pace of each click follows angular velocity.
 export function rolling(g: Game) {
@@ -73,16 +75,16 @@ export function greenMan(g: Game) {
   return found
 }
 // A train waits eight seconds at a platform. Watch the nearest set four
-// times a second and answer once it has stood beside a station for 3.6 s,
-// so the chime ends as the train pulls out. A set held between stations
-// stays silent.
+// times a second and answer once it has stood beside a station for 3.2 s,
+// so the door warning ends as the train pulls out. A set held between
+// stations stays silent.
 export class Platforms {
   private set = -1
   private at = new Map<string, [number, number]>()
   private since = 0
   private checked = -1
   private rung = -100
-  // A train is within earshot, so its chime is worth downloading.
+  // A train is within earshot, so its door warning is worth downloading.
   get trains() {
     return this.set >= 0
   }
@@ -118,7 +120,7 @@ export class Platforms {
     this.at.clear()
     for (const it of train) this.at.set(it.id, [it.x, it.z])
     const waited = t - this.since
-    if (!still || waited < 3.6 || waited > 6 || (t >= this.rung && t - this.rung < 12)) return 0
+    if (!still || waited < 3.2 || waited > 6 || (t >= this.rung && t - this.rung < 12)) return 0
     if (!g.mrt.stations.some((s) => Math.hypot(s.x - near.x, s.z - near.z) < 80)) return 0
     this.rung = t
     return 0.12 / (1 + gap * 0.03)
@@ -248,9 +250,11 @@ export class Ambience {
   private cues = new Cues()
   private platforms = new Platforms()
   private nearby = new Map<Nearby, AudioBuffer | null>()
-  private tick?: { gain: AudioParam; pan?: AudioParam; level: number }
+  private tick?: Loop
+  private diners?: Loop
   private dish = 1
   private nextDish = -Infinity
+  private nextKoel = -Infinity
   private active = false
   private target = { market: 0, street: 0, waves: 0 }
   constructor(
@@ -371,14 +375,45 @@ export class Ambience {
     }
     this.cart = nearby
   }
+  private chance() {
+    return (this.dish = (this.dish * 1664525 + 1013904223) >>> 0) / 2 ** 32
+  }
+  // Loop between two points inside the clip, so the loop keeps time however
+  // a browser pads the MP3.
+  private loop(clip: AudioBuffer, from: number, to: number, sided = false): Loop {
+    const volume = this.ctx.createGain()
+    volume.gain.value = 0
+    volume.connect(this.master)
+    const source = this.ctx.createBufferSource()
+    source.buffer = clip
+    source.loop = true
+    source.loopStart = from
+    source.loopEnd = to
+    const stereo = sided ? this.ctx.createStereoPanner?.() : undefined
+    if (stereo) source.connect(stereo).connect(volume)
+    else source.connect(volume)
+    source.start(0, from)
+    return { gain: volume.gain, pan: stereo?.pan, level: 0 }
+  }
+  private fade(loop: Loop, level: number, seconds: number) {
+    if (Math.abs(level - loop.level) > 0.002 || (level === 0 && loop.level !== 0)) {
+      loop.gain.setTargetAtTime(level, this.ctx.currentTime, seconds)
+      loop.level = level
+    }
+  }
+  // A lunchtime crowd in a Singapore food court, under the hall's own bed.
   // Woks, cleavers and cutlery at the stalls, on the street clock so a pause
-  // holds them. They share the hall's level, and its quieter Soundwalk mix.
+  // holds them. Both share the hall's level, and its quieter Soundwalk mix.
   private kitchen(g: Game, level: number) {
+    const crowd = level < 0.02 ? undefined : this.want('food-court')
+    // The file holds a 17.5 s period with 0.2 s of itself on either side.
+    if (crowd && !this.diners) this.diners = this.loop(crowd, 0.2, 17.7)
+    if (this.diners) this.fade(this.diners, level < 0.02 ? 0 : 0.6 * level, 0.44)
     if (level < 0.02) return
     for (const id of stalls) this.want(id)
     const t = g.streetTime
     if (t < this.nextDish && this.nextDish - t < 9) return
-    const r = (this.dish = (this.dish * 1664525 + 1013904223) >>> 0) / 2 ** 32
+    const r = this.chance()
     this.nextDish = t + 2.4 + 4.2 * ((r * 7) % 1)
     const clip = this.want(stalls[Math.floor(r * stalls.length)])
     if (clip) this.shot(clip, level * (0.42 + 0.3 * ((r * 13) % 1)), 1.4 * ((r * 29) % 1) - 0.7)
@@ -388,28 +423,22 @@ export class Ambience {
     if (!this.tick) {
       const clip = near && this.want('crossing')
       if (!clip) return
-      const volume = this.ctx.createGain()
-      volume.gain.value = 0
-      volume.connect(this.master)
-      const source = this.ctx.createBufferSource()
-      source.buffer = clip
-      // Eighteen whole ticks, so the loop keeps time however a browser pads the MP3.
-      source.loop = true
-      source.loopStart = 0.08
-      source.loopEnd = 2.33
-      const stereo = this.ctx.createStereoPanner?.()
-      if (stereo) source.connect(stereo).connect(volume)
-      else source.connect(volume)
-      source.start(0, 0.08)
-      this.tick = { gain: volume.gain, pan: stereo?.pan, level: 0 }
+      // Eighteen whole ticks.
+      this.tick = this.loop(clip, 0.08, 2.33, true)
     }
-    const tick = this.tick,
-      level = near?.gain ?? 0
-    if (near && tick.pan) tick.pan.value = near.pan
-    if (Math.abs(level - tick.level) > 0.002 || (level === 0 && tick.level !== 0)) {
-      tick.gain.setTargetAtTime(level, this.ctx.currentTime, 0.07)
-      tick.level = level
-    }
+    if (near && this.tick.pan) this.tick.pan.value = near.pan
+    this.fade(this.tick, near?.gain ?? 0, 0.07)
+  }
+  // An Asian koel calls four times from somewhere out of sight, every minute
+  // or two of street time, while the durian is small enough to hear a bird.
+  private koel(g: Game) {
+    if (g.indoors || g.d > 40 || g.sea || g.waterContact || g.cableRide || g.soundwalk || g.won) return
+    const clip = this.want('koel'),
+      t = g.streetTime
+    if (t < this.nextKoel && this.nextKoel - t < 130) return
+    const first = this.nextKoel === -Infinity
+    this.nextKoel = t + (first ? 15 : 55) + 70 * this.chance()
+    if (clip && !first) this.shot(clip, 0.05 * (1 - 0.7 * smooth(12, 40, g.d)))
   }
   private state(on: boolean) {
     if (this.active === on) return
@@ -455,10 +484,11 @@ export class Ambience {
     })
     this.street(g, wake)
     this.kitchen(g, next.market)
+    this.koel(g)
     this.crossing(g)
-    const chime = this.platforms.sample(g)
+    const closing = this.platforms.sample(g)
     // Ask while a train is in earshot, so the clip is ready before it stops.
-    const bells = this.platforms.trains ? this.want('chime') : undefined
-    if (chime && bells) this.shot(bells, chime)
+    const doors = this.platforms.trains ? this.want('doors') : undefined
+    if (closing && doors) this.shot(doors, closing)
   }
 }

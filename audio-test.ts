@@ -100,6 +100,7 @@ class Node {
   }
   loop = false
   started = false
+  buffer?: { name?: string }
   start() {
     this.started = true
   }
@@ -133,8 +134,9 @@ const ctx = {
     clips.push(clip)
     return clip
   },
-  async decodeAudioData() {
-    return {}
+  // Each clip remembers its file, so a check can tell a koel from a wok.
+  async decodeAudioData(bytes: ArrayBuffer) {
+    return { name: new TextDecoder().decode(bytes) }
   },
 }
 const drops = new Cues()
@@ -157,16 +159,19 @@ try {
     requests.push(String(url))
     assert(statSync('public' + String(url)).size > 500)
     if (String(url).endsWith('/waves.mp3')) return new Response(null, { status: 404 })
-    return new Response(new Uint8Array(8))
+    return new Response(String(url))
   }
   const player = new Game(),
     engine = new Ambience(ctx as unknown as AudioContext)
   engine.update(player, true)
   await new Promise((resolve) => setImmediate(resolve))
-  // The ten loops and effects, and the six stall clips the food centre asks for.
-  assert.equal(new Set(requests).size, 16)
+  // The ten loops and effects, then the crowd and six stall clips the food centre asks for.
+  assert.equal(new Set(requests).size, 17)
+  // The recorded crowd and the koel come and go with the place, apart from these counts.
+  const named = (clip: Node, id: string) => !!clip.buffer?.name?.includes(id)
+  const rest = () => clips.filter((c) => !named(c, 'food-court') && !named(c, 'koel'))
   assert.equal(mix[0].gain.value, 1)
-  assert.equal(clips.length, 3)
+  assert.equal(rest().length, 3)
   assert(clips.every((c) => c.started && c.loop))
   assert(mix.some((c) => c.gain.value === 0.127))
   assert(!rolling(player).gain)
@@ -188,11 +193,11 @@ try {
   player.d = 1360
   player.showcase = 4.45
   engine.update(player, false)
-  assert.equal(clips.length, 3)
+  assert.equal(rest().length, 3)
   engine.update(player, true)
   engine.update(player, true)
-  assert.equal(clips.length, 4)
-  assert(!clips[3].loop && clips[3].started)
+  assert.equal(rest().length, 4)
+  assert(!rest()[3].loop && rest()[3].started)
   player.sea = true
   player.showcase = 0
   engine.update(player, true)
@@ -292,13 +297,13 @@ try {
     engine.update(street, true)
     assert.equal(pans.length, calls, 'a second bird lifting ' + gap + ' s after the first')
   }
-  const played = clips.filter((clip) => clip.started && !clip.loop).length
+  const played = rest().filter((clip) => clip.started && !clip.loop).length
   assert.equal(played, 8, 'one reveal and seven street sounds')
 
   // The stalls clatter every few seconds of street time while the durian is
   // in the food centre, no louder than the hall around them. A paused street
   // clock, the street outside and a mute all keep them quiet.
-  const shots = () => clips.filter((clip) => clip.started && !clip.loop).length
+  const shots = () => rest().filter((clip) => clip.started && !clip.loop).length
   const diner = new Game()
   for (let n = 0; n <= 240; n++) {
     diner.streetTime = 40 + n / 8
@@ -316,7 +321,48 @@ try {
     engine.update(diner, n > 120)
   }
   assert.equal(shots() - played, served, 'no stalls outdoors or while muted')
-  assert(!requests.some((url) => /crossing|chime/.test(url)), 'nothing fetched before it is near')
+
+  // The recorded food court loops one whole 17.5 s period at six tenths of
+  // the hall's level, and fades out with the hall.
+  const crowd = clips.filter((c) => named(c, 'food-court')) as (Node & { loopStart: number; loopEnd: number })[]
+  assert.equal(crowd.length, 1, 'one crowd loop')
+  assert(crowd[0].loop && crowd[0].started && Math.abs(crowd[0].loopEnd - crowd[0].loopStart - 17.5) < 1e-9)
+  diner.onDeck = true
+  engine.update(diner, true)
+  assert(mix.some((m) => Math.abs(m.gain.value - 0.6 * 0.127) < 1e-9), 'the crowd sits under the hall')
+  diner.onDeck = false
+  engine.update(diner, true)
+  assert(!mix.some((m) => Math.abs(m.gain.value - 0.6 * 0.127) < 1e-9), 'no crowd on the street')
+
+  // A koel calls every minute or two at street sizes: never twice within
+  // 55 s, never indoors and never to a durian the size of a block.
+  const koels = () => clips.filter((c) => named(c, 'koel')).length
+  const birder = new Game()
+  Object.assign(birder, { onDeck: false, x: 300, z: 300 })
+  birder.items = []
+  engine.update(birder, true)
+  await new Promise((resolve) => setImmediate(resolve))
+  const heard: number[] = []
+  const pansBefore = pans.length
+  let count = koels()
+  for (let t = 200; t < 800; t += 0.5) {
+    birder.streetTime = t
+    engine.update(birder, true)
+    if (koels() > count) heard.push(t)
+    count = koels()
+  }
+  assert(heard.length >= 4 && heard.length <= 10, heard.length + ' koel calls in ten minutes')
+  for (let i = 1; i < heard.length; i++) assert(heard[i] - heard[i - 1] >= 55, 'calls ' + heard)
+  assert.equal(pans.length, pansBefore, 'the koel comes from nowhere in particular')
+  for (const change of [{ d: 41 }, { d: 1, onDeck: true, ...aisle(10, 0) }, { onDeck: false, x: 300, z: 300, sea: true }]) {
+    Object.assign(birder, change)
+    for (let t = 800; t < 1400; t += 0.5) {
+      birder.streetTime = t
+      engine.update(birder, true)
+    }
+    assert.equal(koels(), count, 'no koel with ' + JSON.stringify(change))
+  }
+  assert(!requests.some((url) => /crossing|doors/.test(url)), 'nothing fetched before it is near')
 
   // A green man ticks from his own side, as one loop of eighteen whole
   // ticks, and stops with the red man. The first sighting only downloads it.
@@ -383,7 +429,7 @@ try {
   g.items[0].z = g.z + 5
   assert.equal(greenMan(g), undefined, 'not from inside the food centre')
 }
-// A platform chime sounds once, 3.6 s after a train stops at a station, and
+// The door warning sounds once, 3.2 s after a train stops at a station, and
 // is over before the eight-second wait ends. Find a real stop on the
 // timetable first, without the code under test.
 {
@@ -414,12 +460,13 @@ try {
     mrt.schedule(t)
     const gain = platforms.sample(g)
     if (gain) {
-      assert(gain > 0.05 && gain <= 0.12, 'chime level ' + gain)
+      assert(gain > 0.05 && gain <= 0.12, 'warning level ' + gain)
       rings.push(t - stop)
     }
   }
-  assert.equal(rings.length, 1, 'one chime for one stop')
-  assert(rings[0] >= 3.6 && rings[0] < 4.1, 'the chime starts ' + rings[0] + ' s into the wait')
+  assert.equal(rings.length, 1, 'one warning for one stop')
+  // The stop above is known to an eighth of a second, and the platform is watched every quarter.
+  assert(rings[0] >= 3.05 && rings[0] < 3.55, 'the warning starts ' + rings[0] + ' s into the wait')
   assert(platforms.trains)
   // A train held between stations stands just as still and stays silent.
   mrt.update(held)
