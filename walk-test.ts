@@ -383,3 +383,48 @@ for (let i = 0; i < 12 * 60; i++) {
 }
 assert(streamed.size >= 8, 'only ' + streamed.size + ' shoppers stream in along Orchard')
 console.log('Orchard launches with ' + streamed.size + ' shoppers streaming in ahead')
+
+// A pickup may be at most a quarter of the durian's diameter. Roll over both
+// placements of each playground toy a millimetre below four times its height
+// and again at that size. Leave until the tile drops the toy, then return.
+for (const [kind, height] of [
+  [161, 0.145],
+  [162, 0.115],
+  [163, 0.17],
+]) {
+  const stroll = new Walk('dragon'),
+    { start } = stroll.site
+  const placed = () => g.items.filter((t) => t.id.startsWith(`dragon/${kind}/`))
+  const visit = async (x: number, z: number) => {
+    await map.jump(x, z, true)
+    await finishTiles()
+    map.update(tick++)
+  }
+  const touch = (t: { x: number; z: number }, d: number) => {
+    g.d = d
+    g.vx = g.vz = g.bank = 0
+    g.x = t.x
+    g.z = t.z
+    g.step(1 / 90, 0, 0.01)
+  }
+  await visit(start.x, start.z)
+  assert.equal(placed().length, 2)
+  for (const { id, x, z } of placed()) {
+    g.walk = new Walk('dragon')
+    g.count = g.points = 0
+    g.book.clear()
+    g.taken.clear()
+    const toy = { x, z }
+    touch(toy, height * 4 - 0.001)
+    assert.equal(g.count, 0, `${id} picked up below ${height * 4} m`)
+    touch(toy, height * 4)
+    assert.deepEqual([...g.taken], [id], `${id} missing at ${height * 4} m`)
+    assert.equal(g.walk.count, 1)
+    const { points } = g
+    await visit(start.x + 900, start.z)
+    assert.equal(placed().length, 0)
+    await visit(start.x, start.z)
+    touch(toy, height * 4)
+    assert.deepEqual([g.count, g.walk.count, g.points], [1, 1, points], `${id} counted twice`)
+  }
+}
