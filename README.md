@@ -55,6 +55,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for twelve short, untim
 | --- | --- |
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?night=1`, `/?night=0` | Try the usual roll at night or in daylight for this visit |
+| `/?flags=1`, `/?flags=0` | Hang National Day flags along HDB corridors and banners on street lamps, as the game does through August, or take them down for this visit |
 | `/?trip=night-lap` | Start sixth and chase five cars around Marina Bay in a single night lap. Return to your saved roll from the race menu |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=turbo` | Grow and move faster without a time limit |

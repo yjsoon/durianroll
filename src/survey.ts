@@ -420,23 +420,54 @@ class SurveyTile {
         for (let j = 2; j < p.length; j += 2)
           strip(a, 0xe9d5b8, p[j - 2], p[j - 1], p[j], p[j + 1], 0.039, 1.92)
       })
+    // Kerbs are painted black and white where they meet a signalised
+    // crossing. A small traffic island there is striped all the way round.
+    const lights = new Map<number, number[]>()
+    for (const i of data.signals) {
+      const line = data.cross[i]
+      for (let j = 0; j < line.length; j += 2) {
+        const k = Math.floor(line[j] / 16) * 4096 + Math.floor(line[j + 1] / 16)
+        lights.set(k, [...(lights.get(k) ?? []), line[j], line[j + 1]])
+      }
+    }
+    const signalled = (x: number, z: number) => {
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++) {
+          const near = lights.get((Math.floor(x / 16) + i) * 4096 + Math.floor(z / 16) + j)
+          if (near)
+            for (let k = 0; k < near.length; k += 2)
+              if (Math.hypot(near[k] - x, near[k + 1] - z) < 13) return true
+        }
+      return false
+    }
     for (const p of data.kerb)
       span(p, (a) => {
+        let island = false
+        if (lights.size && Math.hypot(p[0] - p.at(-2)!, p[1] - p.at(-1)!) < 0.5) {
+          let round = 0
+          for (let j = 2; j < p.length; j += 2) {
+            round += Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1])
+            island ||= signalled(p[j], p[j + 1])
+          }
+          island &&= round < 70
+        }
+        let at = 0
         for (let j = 2; j < p.length; j += 2) {
           const dx = p[j] - p[j - 2],
             dz = p[j + 1] - p[j - 1],
             len = Math.hypot(dx, dz)
-          if (len > 0.035)
-            a.box(
-              0xe7e0cb,
-              p[j - 2] + dx / 2,
-              0.044,
-              p[j - 1] + dz / 2,
-              len + 0.026,
-              0.102,
-              0.187,
-              Math.atan2(-dz, dx),
-            )
+          if (len <= 0.035) continue
+          const yaw = Math.atan2(-dz, dx)
+          a.box(0xe7e0cb, p[j - 2] + dx / 2, 0.044, p[j - 1] + dz / 2, len + 0.026, 0.102, 0.187, yaw)
+          if (island || (lights.size && signalled(p[j - 2] + dx / 2, p[j - 1] + dz / 2)))
+            for (let from = Math.floor(at / 2) * 2; from < at + len; from += 2) {
+              const lo = Math.max(from, at),
+                m = Math.min(from + 1, at + len) - lo
+              if (m < 0.05) continue
+              const t = (lo - at + m / 2) / len
+              a.box(0x2d363c, p[j - 2] + dx * t, 0.046, p[j - 1] + dz * t, m, 0.106, 0.195, yaw)
+            }
+          at += len
         }
       })
     // Crossings own the paint only. A static copy of a pole at the first

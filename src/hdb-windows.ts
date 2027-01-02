@@ -207,6 +207,9 @@ export function flatWindows() {
           fill('#374f5a', 14, 98, 100, 6)
           fill('#dbe4e6', 14, 105, 100, 6)
           if (rng() < 0.27) green(37, 91)
+          // Newer flats keep the compressor on a ledge below the sill. The
+          // fixed pattern leaves the random stream of later strips alone.
+          if ((bay * 3 + row) % 5 < 2) fan(78, 99)
           break
         case 8:
           fill('#4d626e', 16, 15, 96, 90)

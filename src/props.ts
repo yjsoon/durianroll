@@ -1,3 +1,4 @@
+import { festive } from './festive'
 import { Body, type P } from './coachwork'
 import { messTray, bookOutFerry, tekongItems, tekongModel } from './tekong'
 import { gasing, zeroPoint, recessItems, recessModel } from './recess'
@@ -367,6 +368,10 @@ export function model(k: number) {
       for (let j of [-1, 1]) {
         a.box(0x63787c, j * 0.103, 0.967, 0, 0.225, 0.015, 0.017, 0, j * 0.242)
         a.box(cream, j * 0.236, 0.99, 0, 0.1, 0.022, 0.04)
+      }
+      if (festive) {
+        a.box(0xe2313c, 0.064, 0.63, 0, 0.09, 0.13, 0.005)
+        a.box(cream, 0.064, 0.545, 0, 0.09, 0.04, 0.005)
       }
       break
   }
