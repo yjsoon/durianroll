@@ -5,7 +5,7 @@ import { trainCaption } from './swarm/mrt-snake/rail'
 import { pastries, giftBox } from './kueh'
 import { leaveTrip, tripFor, trips, visited } from './day-trips'
 import { streetTours, stops as tourStops } from './street-tour'
-import { walkKey, walks, walkNames } from './walks'
+import { walkKey, walkName, walks, walkNames } from './walks'
 import { betterRoar, prizes, readRoar, roarKey, roarLabel, roarTime } from './roar'
 import { bookOutFerry } from './tekong'
 import { specs } from './props'
@@ -163,6 +163,11 @@ export function offerRetry(message: string, canReturn: boolean) {
   el('launchBack').hidden = !canReturn
   el('retry').hidden = false
 }
+// A day trip or a walk link has a saved roll to go back to.
+const wayBack = () => {
+  const params = new URLSearchParams(location.search)
+  return !!tripFor(params) || !!walkName(params.get('walk'))
+}
 // Offer an exit without cancelling a slow module, survey or map download.
 // Jewel reuses the same splash when the player leaves for Changi.
 export function watchLaunch() {
@@ -170,7 +175,7 @@ export function watchLaunch() {
   el('launchBack').hidden = el('retry').hidden = true
   return setTimeout(() => {
     if (el('splash')?.hidden !== false) return
-    offerRetry('Still loading… You can wait or try again.', !!tripFor(new URLSearchParams(location.search)))
+    offerRetry('Still loading… You can wait or try again.', wayBack())
   }, 15000)
 }
 export function showLaunchError(e: unknown) {
@@ -181,7 +186,7 @@ export function showLaunchError(e: unknown) {
     : trip
       ? 'Couldn’t open this trip.'
       : 'Couldn’t load Singapore. Check your connection.'
-  offerRetry(message, !!trip)
+  offerRetry(message, wayBack())
 }
 // Keep the mobile browser bar in step with the sky, including after N.
 function skyColour(night: boolean) {
