@@ -199,6 +199,9 @@ export class Walk {
   latest?: string
   lastId?: string
   private tracking?: string
+  private held?: { id: string; near: number; since: number }
+  // Finds the player has pressed towards without getting any closer.
+  private blocked = new Map<string, number>()
   constructor(readonly name: WalkName) {
     this.site = walks[name]
     this.pictures = new Set(this.site.kinds).size > 1
@@ -321,6 +324,8 @@ export class Walk {
       const dx = t.x - g.x,
         dz = t.z - g.z
       if (Math.abs(dx) > 130 || Math.abs(dz) > 130 || !this.inRange(t.x, t.z)) continue
+      // A palm or a parasol can stand in the way. Leave that find to contact.
+      if ((this.blocked.get(t.id) ?? -Infinity) > g.elapsed) continue
       // Point across the lagoon for the last find. The picnic castles still count.
       if (
         !repeat &&
@@ -348,6 +353,22 @@ export class Walk {
       }
     }
     best ??= extra
+    // Pressing towards a find for four seconds without coming any closer
+    // means something stands in the way. Leave it to contact for a while
+    // and point at another find. Rolling away from it starts the count again.
+    const held = this.held
+    this.held = undefined
+    if (best && g.moving) {
+      const gap = Math.hypot(best.x - g.x, best.z - g.z)
+      let watch = held?.id === best.id ? held : { id: best.id, near: gap, since: g.elapsed }
+      if (gap < watch.near - 0.3 || gap > watch.near + 3)
+        watch = { id: best.id, near: gap, since: g.elapsed }
+      else if (g.elapsed - watch.since > 4) {
+        this.blocked.set(best.id, g.elapsed + 15)
+        return this.target(g)
+      }
+      this.held = watch
+    }
     this.tracking = best?.id
     if (best)
       return {
