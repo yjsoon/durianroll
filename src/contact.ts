@@ -29,6 +29,7 @@ import { isAir, types } from './aviation'
 import { vehicleDimensions } from './fleet'
 import { area, clamp, inPoly, type Pt } from './geo'
 import type { Item } from './items'
+import { stoolStack, stackHeight } from './breakfast-lane'
 import {
   duxton,
   museumPetals,
@@ -614,6 +615,8 @@ export function surfaces(t: Item, x: number, z: number, reach: number): Contact[
     case 8:
     case 36:
       return [circle(dx, dz, 0.178, l)]
+    case stoolStack:
+      return [circle(dx, dz, 0.2, l * stackHeight)]
     case 62:
       return [circle(dx, dz, reach < l * 0.45 ? l * 0.034 : l * 0.32, l)]
     case 65:

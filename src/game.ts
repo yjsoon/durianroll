@@ -6,6 +6,7 @@ import { WallHold } from './swarm/lost-turn/wall-hold'
 import type { CableRide } from './cable-ride'
 import { CableTraffic, gondola, touchesCabin } from './ropeway'
 import { Shunt } from './shunt'
+import { stoolStack, gateId, tapeHit, inLane } from './breakfast-lane'
 import { Service } from './swarm/wok-hei/service'
 import { Meal } from './swarm/chope-chain/order'
 import { Delivery } from './spill'
@@ -472,6 +473,23 @@ export class Game {
     this.x = p.x
     this.z = p.z
   }
+  // The tape around the breakfast row belongs to the stool stack. It
+  // stops a small fruit like the stack does, and brushing any part of it
+  // at two metres takes the stack, which clears the whole line.
+  private gate?: Item
+  private gateStock?: Item[]
+  private visitCordon() {
+    if (this.gateStock !== this.stock) {
+      this.gateStock = this.stock
+      this.gate = this.stock.find((t) => t.id === gateId)
+    }
+    const t = this.gate
+    if (!t || this.taken.has(t.id)) return
+    const hit = tapeHit(this.x, this.z)
+    if (hit.distance >= this.visual * 0.49) return
+    if (canTake(this.d, t.s)) this.take(t)
+    else if (!inLane(this.x, this.z)) this.resolve(t, hit)
+  }
   blocks = new Map<number, number[]>()
   // A separate, shrinking contact index at district scale. Map queries
   // still see all footprints. The order within each cell matches nearby.
@@ -894,12 +912,19 @@ export class Game {
       this.underLink?.limit ?? Infinity,
     )
     const headroom = top + d <= ceiling || step <= 0
+    // Nested stools are no step. Until the stack comes away, it and its
+    // tape turn the fruit back at any height, with or without a boost.
+    const stacked = t.k === stoolStack
     let canMount =
-      !pier && headroom && (top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32))
+      !pier &&
+      !stacked &&
+      headroom &&
+      (top <= d * rise || fromSeat || (this.baseHeight > 0 && step <= d * 0.32))
     // Let a sustained push bridge a narrow gap between adjacent low
     // steps. Keep the surface, speed, support and headroom rules intact.
     if (
       !canMount &&
+      !stacked &&
       headroom &&
       !pier &&
       !mobile &&
@@ -1375,6 +1400,7 @@ export class Game {
         if (this.reachable(t, highway)) this.contact(t)
       }
     if (hall) {
+      this.visitCordon()
       this.constrainHall()
       this.meal.pass(this, input > 0.08 ? dt : 0)
     } else {

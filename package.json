@@ -11,6 +11,7 @@
     "test-shunt": "node --import tsx shunt-test.ts",
     "test-drinks": "node --import tsx drink-test.ts",
     "test-ramp": "node --import tsx market-roll-test.ts",
+    "test-breakfast-lane": "node --import tsx breakfast-lane-test.ts",
     "stress": "node --import tsx stress.ts",
     "capture": "node --import tsx capture.ts",
     "local": "vite",

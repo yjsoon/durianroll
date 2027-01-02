@@ -288,6 +288,7 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-cable` | Check 20,972 positions against the ridge and surrounding buildings, collect the cabins and complete both lines at five update rates |
 | `npm run test-drinks` | Check 1,728 landing positions between the bolted seats, a deliberate miss and 20 mid-air catches across five simulation rates |
 | `npm run test-shunt` | Hit loose furniture from 16 directions, verify kerb, aisle and ramp clearances, reload during the first skid and double back for the stool |
+| `npm run test-breakfast-lane` | Push a small durian at the taped breakfast row from every side with and without a boost, take the stool stack at exactly 2 m, then save and resume |
 | `npm run test-counter` | Check both bounces in the rendered fruit positions as the player stands still |
 | `npm run test-delivery` | 200 street exits, crate impact, fruit in flight, size checks and restoration mid-bounce |
 | `npm run stress` | 512 varied starts, turns around tables, boosted movement and 20,000 repeated pickup checks |

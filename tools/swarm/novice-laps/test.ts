@@ -22,7 +22,13 @@ for (const l of laps) {
     assert.equal(nudges.length, 1, tag)
     assert(nudges[0].time > 3 && nudges[0].time < 5, tag)
   } else assert(!l.hud.some((h) => /Back wall/.test(h.text)), tag)
-  if (l.id === 'counter-overshoot') assert(l.openingV[0] < -2, `${tag}: did not approach the counters`)
+  if (l.id === 'counter-overshoot') {
+    // The taped-off breakfast row now stands between the start and the counters.
+    assert(l.openingV[0] < -1.8, `${tag}: did not approach the counters`)
+    assert(l.hits.some((h) => h.id === 'breakfastgate'), `${tag}: did not meet the stool stack`)
+    assert.deepEqual(l.hud.filter((h) => /Stool stack/.test(h.text)).map((h) => h.kind), ['hit', 'ready'], tag)
+    assert(!l.pickups.some((p) => /^breakfast/.test(p.id)), `${tag}: took breakfast through the tape`)
+  } else assert(!l.hits.some((h) => h.id === 'breakfastgate'), `${tag}: the cordon is in the way`)
   if (l.id === 'seats-overshoot') {
     assert(l.openingV[1] > 2 && l.tosses.length, `${tag}: did not reach a table and trigger a toss`)
     assert(l.hud.some((h) => /landed/.test(h.text)), tag)
