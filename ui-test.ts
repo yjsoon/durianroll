@@ -1310,7 +1310,42 @@ if (tripMode) {
   console.log(mode, game.count, 'pickups, departure, menu and saves OK')
   process.exit(0)
 }
+if (production && mode === 'beachWalk') {
+  // The built walk has no source probe. Read the beach HUD and drive it for real.
+  assert.equal($('size').textContent.trim(), '2.76 m')
+  assert.match($('firstTip').textContent, /sandcastle/i)
+  assert.match($('target').textContent, /pail/i)
+  assert.equal($('timer').textContent.trim(), '0/4')
+  assert.equal($('timer').querySelectorAll('.thumb').length, 4)
+  assert.equal(data.get('sgMarketSave'), existing)
+  key('keydown', 'KeyW')
+  const seen = new Set<string>()
+  for (let i = 0; i < 490 && !/\+500/.test($('timer').textContent); i++) {
+    await step(1, 1000 / 20)
+    seen.add($('timer').textContent.match(/\d\/4/)?.[0] ?? '')
+  }
+  key('keyup', 'KeyW')
+  await step(4, 50)
+  // Four real contacts: every count on the way to the cheer.
+  for (const count of ['1/4', '2/4', '3/4']) assert(seen.has(count), 'the walk skipped ' + count)
+  assert.match($('timer').textContent, /High tide! \+500/)
+  assert.equal(data.get('sgWalk_siloso'), '1', 'no stamp for the finished walk')
+  assert.equal(data.get('sgMarketSave'), existing)
+  $('pause').click()
+  action('Neighbourhood walks')
+  assert.equal(document.querySelectorAll('button.walk-row.explored').length, 1)
+  action('Back')
+  action('Back to my roll')
+  assert.equal(changed, 'https://game.invalid/')
+  assert.equal(data.get('sgMarketSave'), existing)
+  console.log('Built beach walk: beach HUD, four pickups, stamp and return passed')
+  process.exit(0)
+}
 if (production) {
+  assert(
+    !['walks', 'catWalk'].includes(mode),
+    'Only beachWalk has a built check. Run ' + mode + ' without --built.',
+  )
   await step(1)
   assert($('size').textContent.includes('60'))
   key('keydown', 'KeyW')
