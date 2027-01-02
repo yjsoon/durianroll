@@ -367,20 +367,62 @@ export const reflMid = reflections(reflMidLow, reflMidHigh, 85.5, 124.5, 7.2)
 export const reflEast = reflections(reflEastLow, reflEastHigh, 88.5, 124.5, 10.8)
 
 export function barrage(b: Batch, far = false) {
-  // The pump house under a lawn that spirals round an open court.
-  prism(b, barragePlan, 0, 3.6, 0xd5d8d8, turf)
-  band(b, barragePlan, 3.2, 0.6, 0.5, limestone)
-  if (!far) bays(b, barragePlan, [0.6], 5, 2, 7, teal, 10)
-  deck(b, ellipse(16.5, -7.5, 27, 12), 3.65, paving)
-  deck(b, ellipse(16.5, -7.5, 24, 9.5), 3.7, 0xdfe6e3)
-  for (let i = 0; i < (far ? 6 : 14); i++) {
-    const t = (i / 14) * 2 * PI
-    const r = (k: number): V => [
-      16.5 + Math.cos(t + k) * (40 + k * 9),
-      3.62,
-      -7.5 + Math.sin(t + k) * (20 + k * 5),
-    ]
-    b.rod(r(0), r(0.45), 0.35, paving, 3)
+  // The pump house under a lawn that curls round an open court. The lawn
+  // stays at the collision height so a durian rides over it. The court
+  // sinks below, ringed by a white parapet. A pale path runs in from the
+  // pointed west end and the glazing sits back behind round columns.
+  const n = far ? 20 : 40,
+    court = ellipse(16.5, -7.5, 33, 22, n),
+    rim = ellipse(16.5, -7.5, 35.6, 24.6, n),
+    at = (ring: Pt[], y: number): V[] => ring.map(([u, v]) => [u, y, v])
+  walls(b, barragePlan, 0, 0.5, limestone)
+  walls(b, barragePlan.map(([u, v]): Pt => [u * 0.982, v * 0.974]), 0.4, 3.45, teal)
+  if (!far)
+    edges(
+      barragePlan,
+      (f, width) => {
+        const count = Math.floor(width / 14)
+        run(count, 0, count * 14, (u) => {
+          b.rod(f.p(u, 0, -0.25), f.p(u, 3.5, -0.25), 0.55, porcelain, 5)
+        })
+      },
+      30,
+      b,
+    )
+  deck(b, barragePlan, 3.6, turf, court)
+  b.skin(at(rim, 3.6), at(court, 3.8), porcelain)
+  b.skin(at(court, 3.8), at(court, 1.1), limestone)
+  // The court: a paved ring, the reflecting pool and a round stage.
+  b.cap(at(court, 1.1), paving)
+  b.cap(at(ellipse(16.5, -7.5, 22, 10.5, n), 1.25), 0x1f4e63)
+  b.drum(37.5, 1.1, -7.5, 5.5, 0.35, 0x5a636c, 12)
+  const jets = ellipse(16.5, -7.5, 17, 7, far ? 6 : 12)
+  jets.forEach(([u, v], i) => b.rod([u, 1.25, v], [u, 3.92 - (i % 3) * 0.3, v], 0.16, porcelain, 3))
+  if (!far)
+    for (const [u, v] of [
+      [-6, -21],
+      [39, -19],
+      [42, 5],
+    ])
+      b.orb(u, 2.2, v, 3.4, 1.5, 3.4, 0x3f8f4a, 7, 2)
+  // A pale path runs in from the west point and sweeps once round the
+  // court, the way the lawn climbs around the real roof. Three rows of
+  // solar panels lie almost flat: the roof may not rise above its
+  // collision height.
+  b.quad([-100, 3.63, -9.2], [-32.5, 3.63, -9.2], [-32.5, 3.63, -5.8], [-100, 3.63, -5.8], paving)
+  if (!far) {
+    const arc = (wide: number): V[] =>
+      Array.from({ length: 15 }, (_, i): V => {
+        const t = PI - (i / 14) * PI * 1.25
+        return [16.5 + Math.cos(t) * (49 + wide), 3.63, -7.5 + Math.sin(t) * (38 + wide)]
+      })
+    b.skin(arc(1.7), arc(-1.7), paving)
+  }
+  for (const v of [-24, -4, 16]) {
+    const apron = (u0: number, u1: number, y0: number, y1: number, color: number) =>
+      b.quad([u0, y0, v + 4.6], [u1, y0, v + 4.6], [u1, y1, v - 4.6], [u0, y1, v - 4.6], color)
+    apron(70, 106, 3.62, 3.62, granite)
+    apron(72, 104, 3.68, 3.9, 0x243b5e)
   }
 }
 

@@ -188,13 +188,15 @@ export function walls(b: Batch, plan: Pt[], y0: number, y1: number, color: numbe
   })
 }
 
-export function deck(b: Batch, plan: Pt[], y: number, color: number) {
+// A flat top, optionally with an opening such as a courtyard.
+export function deck(b: Batch, plan: Pt[], y: number, color: number, hole: Pt[] = []) {
   const faces = ShapeUtils.triangulateShape(
     plan.map(([u, v]) => new Vector2(u, v)),
-    [],
+    hole.length ? [hole.map(([u, v]) => new Vector2(u, v))] : [],
   )
+  const all = [...plan, ...hole]
   for (const [i, j, k] of faces) {
-    const [a, c, d] = [plan[i], plan[j], plan[k]]
+    const [a, c, d] = [all[i], all[j], all[k]]
     const up = (c[1] - a[1]) * (d[0] - a[0]) - (c[0] - a[0]) * (d[1] - a[1]) > 0
     const p = ([u, v]: Pt): V => [u, y, v]
     if (up) b.tri(p(a), p(c), p(d), color)
