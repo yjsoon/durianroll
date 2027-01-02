@@ -94,6 +94,9 @@ if (!mode || mode === '--trips') {
     'walkNetwork',
     'walkNeighbour',
     'walkLate',
+    'walkSlow',
+    'walkSlowBack',
+    'walkChunkFail',
     'parks',
     'kueh',
     'hoops',
@@ -253,7 +256,12 @@ if (mode === 'invalid') {
 }
 const raceMode = mode === 'night-lap'
 const riverMode = mode === 'river'
-const survey = riverMode ? { requested: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() } : undefined
+// Siloso's local survey arrives late, without failing, on a walk link.
+const slowWalk = mode === 'walkSlow' || mode === 'walkSlowBack'
+const survey =
+  riverMode || slowWalk
+    ? { requested: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() }
+    : undefined
 const tripMode = Object.hasOwn(tripCases, mode)
 const standalone = riverMode || Object.hasOwn(solo, mode)
 const custom = solo[mode]
@@ -278,7 +286,8 @@ if (standalone && !raceMode)
     },
   })
 const orchardWalk = ['walkNetwork', 'walkNeighbour', 'walkLate'].includes(mode)
-if (tripMode || orchardWalk) {
+const savedRoll = orchardWalk || slowWalk || mode === 'walkChunkFail'
+if (tripMode || savedRoll) {
   data.set('sgMarketSave', existing)
   data.set('sgSave', 'remember-street-slot')
   data.set('sgTrial', '0')
@@ -327,6 +336,7 @@ HTMLCanvasElement.prototype.getContext = function (kind: string) {
 } as any
 const shortRide = ['train', 'lunch', 'rank', 'troop'].includes(mode)
 const initialQuery =
+  slowWalk || mode === 'walkChunkFail' ? '?walk=siloso&save=street' :
   orchardWalk ? '?walk=orchard&save=street' :
   mode === 'nightVisit' ? '?at=1.2914905,103.8642718&heading=27.85&d=1.8&night=1' :
   mode === 'nightLink' ? '?night=1' :
@@ -434,6 +444,7 @@ class Worker {
       (mode === 'network' && name === 'overview') ||
       (mode === 'walkNetwork' && name.startsWith('streets/')) ||
       (mode === 'walkNeighbour' && (name === 'streets/-2_-1' || name === 'passages')) ||
+      (mode === 'walkChunkFail' && name === '-3_1') ||
       // Orchard keeps only the walkers of the next street. The rest stream in.
       (mode === 'walkLate' && (name === 'streets/-2_-1' || name === 'habitats/0_-1'))
     ) {
@@ -441,6 +452,11 @@ class Worker {
       return
     }
     const data = JSON.parse(gunzipSync(readFileSync('public/map/' + name + '.bin')).toString())
+    if (slowWalk && name === 'streets/-3_1') {
+      survey!.requested.resolve()
+      void survey!.release.promise.then(() => this.onmessage({ data: { name, data } }))
+      return
+    }
     setImmediate(() => this.onmessage({ data: { name, data } }))
   }
 }
@@ -588,6 +604,32 @@ if (survey) {
   mock.timers.tick(1)
   assert.deepEqual(choices(), ['Back to my roll', 'Try again'])
   assert.equal(changed, '')
+  if (mode === 'walkSlowBack') {
+    // Retry once, then return. A late survey must not change either roll.
+    const before = [...data.entries()]
+    $('retry').click()
+    $('retry').click()
+    assert.equal(changed, 'replay', 'a second retry changed the destination')
+    assert.equal(callbacks.length, 0, 'retry started a game beside the splash')
+    assert.deepEqual([...data.entries()], before, 'retry changed the saves')
+    $('launchBack').click()
+    assert.equal(changed, 'https://game.invalid/?save=street')
+    assert(!data.has('sgTrial'))
+    const left = [...data.entries()]
+    mock.timers.reset()
+    survey.release.resolve()
+    // The harness page lives on after leaving, so the late survey can finish
+    // its launch here. Neither saved roll nor a walk stamp may change.
+    for (let n = 0; n < 200 && !callbacks.length; n++) await wait()
+    for (let n = 0; n < 30; n++) {
+      for (const fn of callbacks.splice(0)) fn(performance.now())
+      await wait()
+    }
+    assert.deepEqual([...data.entries()], left, 'a late survey changed the saves')
+    assert(!data.has('sgWalk_siloso'))
+    console.log('Slow walk: one retry, a way back, and a late survey changed nothing')
+    process.exit(0)
+  }
   assert.equal(data.get('sgTrial'), '0')
   mock.timers.reset()
   survey.release.resolve()
@@ -605,7 +647,7 @@ for (const panel of standalone ? [] : ['hud', 'splash']) {
 // for the first frame, including the second scene of the Jewel handoff.
 const launched = async (fromJewel = false) => {
   const deadline = performance.now() + 45000
-  const pending = () => mode === 'network'
+  const pending = () => (mode === 'network' || mode === 'walkChunkFail')
     ? !$('loadtext').textContent.includes('connection')
     : orchardWalk
       ? !callbacks.length && !$('loadtext').textContent.includes('some finds')
@@ -629,6 +671,19 @@ if (mode === 'walkNetwork') {
   assert.equal(data.get('sgMarketSave'), existing)
   assert(!data.has('sgWalk_orchard'))
   console.log('Incomplete walk, retry and return to the saved street roll passed')
+  process.exit(0)
+}
+if (mode === 'walkChunkFail') {
+  // The walk's own map tile failed for good. The saved roll is still a way out.
+  assert(!callbacks.length && $('hud').hidden && !$('splash').hidden)
+  assert.match($('loadtext').textContent, /Couldn’t load Singapore/)
+  assert(!$('retry').hidden && !$('launchBack').hidden && $('firstTip').hidden)
+  assert.equal(changed, '')
+  $('launchBack').click()
+  assert.equal(changed, 'https://game.invalid/?save=street')
+  assert.equal(data.get('sgSave'), 'remember-street-slot')
+  assert.equal(data.get('sgMarketSave'), existing)
+  console.log('A walk whose map fails to load offers a way back')
   process.exit(0)
 }
 if (mode === 'network') {
@@ -656,6 +711,15 @@ if (mode === 'walkNeighbour') {
   assert.match($('timer').textContent, /Shopping spree · 0\/8/)
   assert(!data.has('sgWalk_orchard'))
   console.log('Orchard opened with shoppers from the next street')
+  process.exit(0)
+}
+if (mode === 'walkSlow') {
+  await step(3)
+  assert.match($('timer').textContent, /0\/4/)
+  assert.equal(data.get('sgMarketSave'), existing)
+  assert.equal(data.get('sgSave'), 'remember-street-slot')
+  assert(!data.has('sgWalk_siloso'))
+  console.log('Slow walk opened intact after waiting')
   process.exit(0)
 }
 if (mode === 'walkLate') {
