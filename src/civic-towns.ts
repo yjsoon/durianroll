@@ -411,16 +411,18 @@ export function barrage(b: Batch, far = false) {
   // collision height.
   b.quad([-100, 3.63, -9.2], [-32.5, 3.63, -9.2], [-32.5, 3.63, -5.8], [-100, 3.63, -5.8], paving)
   if (!far) {
-    const arc = (k: number, wide: number): V[] =>
+    const arc = (wide: number): V[] =>
       Array.from({ length: 15 }, (_, i): V => {
         const t = PI - (i / 14) * PI * 1.25
         return [16.5 + Math.cos(t) * (49 + wide), 3.63, -7.5 + Math.sin(t) * (38 + wide)]
       })
-    b.skin(arc(0, 1.7), arc(0, -1.7), paving)
+    b.skin(arc(1.7), arc(-1.7), paving)
   }
   for (const v of [-24, -4, 16]) {
-    b.quad([70, 3.62, v + 4.6], [106, 3.62, v + 4.6], [106, 3.62, v - 4.6], [70, 3.62, v - 4.6], 0xcfc7b8)
-    b.quad([72, 3.68, v + 4.2], [104, 3.68, v + 4.2], [104, 3.9, v - 4.2], [72, 3.9, v - 4.2], 0x243b5e)
+    const apron = (u0: number, u1: number, y0: number, y1: number, color: number) =>
+      b.quad([u0, y0, v + 4.6], [u1, y0, v + 4.6], [u1, y1, v - 4.6], [u0, y1, v - 4.6], color)
+    apron(70, 106, 3.62, 3.62, granite)
+    apron(72, 104, 3.68, 3.9, 0x243b5e)
   }
 }
 
