@@ -56,6 +56,7 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [0ab65b1](https://github.com/yjsoon/durianroll/commit/0ab65b1ce5b8b51192bb8c76d40942733c14d478) | `72f61806-3bb3-40da-813d-c9fc4cdf797e` | The hawker stall Signboard UI ([11ec5d7](https://github.com/yjsoon/durianroll/commit/11ec5d765ceffe3b9fe2fef9c8d1ca57049b961e)) with self-hosted lettering and a size line map on loading, and street pictures and traffic beside the market loaded gradually before the ramp shows them |
 | [088a46f](https://github.com/yjsoon/durianroll/commit/088a46fd938e5fba806c4951516cff523954a112) | `d6440065-a836-45df-bec3-665bbfbc3f43` | City preparation finished before a slow device leaves the market, and the downtown towers' artwork painted on the CPU and uploaded while they are hidden |
 | [fdb4ce8](https://github.com/yjsoon/durianroll/commit/fdb4ce87ceb1e4a17a107af9f28add67f4f63760) | `b6e23c54-fe8b-4549-9e8d-1c81c09318f3` | Three drawing detail levels that step down on slow devices and are remembered for the next visit, and quicker distance tests in collisions |
 | [629298e](https://github.com/yjsoon/durianroll/commit/629298ed1145135034b902b9694c0d3ffc77c59c) | `96ef8175-e8f0-4354-afdf-0a92363d36b6` | Walking crowds sized by LTA ridership and food-centre stalls, busier at Raffles Place, Orchard and interchanges, quieter in estates and parks, and moving to heartland interchanges at night |
