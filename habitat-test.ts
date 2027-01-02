@@ -19,7 +19,7 @@ import {
   communityCats,
   firstRider,
 } from './src/neighbours'
-import { corridor, scenes, type Habitat } from './src/habitats'
+import { addNeighbours, corridor, gather, scenes, type Crowd, type Habitat } from './src/habitats'
 import { Pavements } from './src/pavements'
 import { region } from './src/regions'
 import { Actors } from './src/actors'
@@ -161,6 +161,43 @@ assert.deepEqual(
 )
 assert(b.every((t) => !t.id.startsWith('foot')))
 assert.equal(map.around(-2315, -2029, 25).filter((t) => t.motion).length, 0)
+// Ridership moves people about. It never changes what a pavement is worth or
+// who a saved roll has already met.
+const crowdAt = (x: number, z: number, night: boolean) => {
+  const key = Math.floor(x / 2048) + '_' + Math.floor(z / 2048),
+    { c } = tiles.get(key)!
+  const cells = new Map<string, Crowd[]>(),
+    surveyed = new Map<string, Item>()
+  let j = 0
+  addNeighbours(key, tiles.get(key)!, (u, v, crowd) => {
+    const [i, k] = key.split('_').map((n) => Number(n) * 2048)
+    for (const t of corridor(c, j, i, k)) surveyed.set(t.id, t)
+    j += 5
+    if (Math.hypot(u - x, v - z) > 200) return
+    const cell = Math.floor(u / 96) + '/' + Math.floor(v / 96)
+    cells.set(cell, [...(cells.get(cell) ?? []), crowd])
+  })
+  let people = 0,
+    before = 0
+  for (const crowds of cells.values()) {
+    const walkers = gather(crowds, night).filter((t) => t.k === -4),
+      count = crowds.reduce((n, crowd) => n + crowd.surveyed, 0)
+    assert(Math.abs(walkers.reduce((n, t) => n + t.share!, 0) - count) < 1e-6)
+    assert(walkers.length > 0 || !count)
+    for (const t of walkers) {
+      const known = surveyed.get(t.id)
+      if (known) assert.deepEqual([t.s, t.motion!.walk, t.motion!.path.line], [known.s, known.motion!.walk, known.motion!.path.line])
+    }
+    people += walkers.length
+    before += count
+  }
+  return people / before
+}
+const raffles = crowdAt(-520, 137, false)
+assert(raffles > 2 && raffles > crowdAt(-520, 137, true) * 1.05)
+assert(crowdAt(-2710, -2157, false) > 1.5)
+assert(crowdAt(-855, -8517, false) < 1)
+assert(crowdAt(-7733, -16808, true) > crowdAt(-7733, -16808, false))
 const colourways = new Set<number>()
 for (const t of popular) colourways.add(wardrobe(t.id))
 assert(colourways.size >= 3)

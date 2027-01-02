@@ -1,3 +1,4 @@
+import { crowding } from './busy'
 import { hash, mulberry } from './geo'
 import { makeProp, type Item } from './items'
 import { motor, pathFor, patrol } from './motion'
@@ -54,15 +55,53 @@ const styles = [
 export function addNeighbours(
   key: string,
   { c }: Habitat,
-  add: (x: number, z: number, make: () => Item[]) => void,
+  add: (x: number, z: number, crowd: Crowd) => void,
 ) {
   const [x, z] = key.split('_').map((i) => Number(i) * 2048)
   for (let j = 0; j < c.length; j += 5) {
-    add(x + (c[j] + c[j + 2]) * 0.05, z + (c[j + 1] + c[j + 3]) * 0.05, () => corridor(c, j, x, z))
+    const u = x + (c[j] + c[j + 2]) * 0.05,
+      v = z + (c[j + 1] + c[j + 3]) * 0.05
+    const label = c[j + 4],
+      surveyed = label & 7,
+      pack = (label >> 3) & 7
+    // Leave 3.6 m between people in each lane. A dog needs its walker.
+    const room = (Math.hypot(c[j + 2] - c[j], c[j + 3] - c[j + 1]) * 0.2) / 3.6
+    const most = Math.max(surveyed, Math.min(10, room)),
+      least = pack === pups ? 2 : pack === dog ? 1 : 0
+    add(u, v, {
+      surveyed,
+      wanted: (night) => Math.min(most, Math.max(least, surveyed * crowding(u, v, (label >> 6) & 15, night))),
+      make: (people) => corridor(c, j, x, z, people),
+    })
   }
 }
 
-export function corridor(c: number[], j: number, x: number, z: number) {
+/** One stretch of path: walkers in the survey, and how many to put there. */
+export type Crowd = { surveyed: number; wanted: (night: boolean) => number; make: (people: number) => Item[] }
+
+// People the neighbouring stretches of one pavement cell. A stretch's walkers
+// share the growth the survey gave it, and the cell settles the rounding, so
+// clearing a packed street or a quiet one is worth what it always was.
+export function gather(crowds: Crowd[], night: boolean) {
+  const result: Item[] = []
+  let surveyed = 0,
+    total = 0,
+    spare = 0.99
+  for (const crowd of crowds) {
+    const wanted = crowd.wanted(night),
+      people = Math.floor(wanted + spare)
+    spare += wanted - people
+    surveyed += crowd.surveyed
+    for (const t of crowd.make(people)) {
+      if (t.k === -4) total += t.share = crowd.surveyed / wanted
+      result.push(t)
+    }
+  }
+  for (const t of result) if (t.k === -4) t.share! *= surveyed / total
+  return result
+}
+
+export function corridor(c: number[], j: number, x: number, z: number, people = c[j + 4] & 7) {
   const a = { x: x + c[j] * 0.1, z: z + c[j + 1] * 0.1 },
     b = { x: x + c[j + 2] * 0.1, z: z + c[j + 3] * 0.1 }
   const label = c[j + 4],
@@ -78,24 +117,28 @@ export function corridor(c: number[], j: number, x: number, z: number) {
   const pet = pack === dog || pack === pups
   const side = rand() < 0.5 ? -1 : 1
   const sharedPace = 0.91 + 0.46 * rand()
+  const extra = mulberry(hash(id + 'crowd'))
   // Maintain spacing through turns. Walkers on opposite legs pass on
   // their left. Dog and walker use the same phase at the turnaround.
   let prev = -1
-  for (let n = 0; n < count; n++) {
+  for (let n = 0; n < Math.max(count, people); n++) {
+    // Surveyed walkers keep their own draws, so nobody already met changes.
+    const roll = n < count ? rand : extra
     const leader = pet && n === 0
-    let style = playlist[Math.floor(rand() * playlist.length)]
-    if (style === prev) style = (style + 1 + Math.floor(rand() * 5)) % 6
-    if (leader) style = [0, 3, 5][Math.floor(rand() * 3)]
+    let style = playlist[Math.floor(roll() * playlist.length)]
+    if (style === prev) style = (style + 1 + Math.floor(roll() * 5)) % 6
+    if (leader) style = [0, 3, 5][Math.floor(roll() * 3)]
     prev = style
     const base =
-      style === 1 || style === 4 ? 1.88 + rand() * 0.46 : style === 2 ? 0.89 + rand() * 0.11 : sharedPace
-    const speed = leader || count > 2 ? sharedPace : base
-    const t = patrol(id + n, a, b, style, speed, offset + (step * 2 * n) / count, false)
+      style === 1 || style === 4 ? 1.88 + roll() * 0.46 : style === 2 ? 0.89 + roll() * 0.11 : sharedPace
+    const speed = leader || people > 2 ? sharedPace : base
+    const t = patrol(id + n, a, b, style, speed, offset + (step * 2 * n) / Math.max(1, people), false)
     const m = t.motion!
-    if (!pet) m.passLeft = count > 1 ? 0.298 : 0.13 + rand() * 0.16
+    const lane = !pet && count <= 1 ? 0.13 + roll() * 0.16 : 0.298
+    if (!pet) m.passLeft = people > 1 ? 0.298 : lane
     else if (n === 0) m.path.offset = -side * 0.32
     else m.passLeft = 0.32
-    result.push(t)
+    if (n < people) result.push(t)
   }
   if (!pack) return result
   const size =

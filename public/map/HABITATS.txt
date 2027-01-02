@@ -69,7 +69,8 @@ pace are deterministic. The paths also fill about 257 km of gaps in
 park pavements, park connectors and boardwalks.
 
 These are invented encounters for a game. No individual journeys,
-footfall measurements, wildlife counts or sighting data are used. The
+wildlife counts or sighting data are used. CROWDS.txt explains how LTA
+ridership then sets the number of walkers on each path. The
 game screens short walks against mapped roads, water, building outlines
 and street furniture. Some details are missing or simplified. The park
 symbols, paths and animal groups are unsuitable for navigation. Check

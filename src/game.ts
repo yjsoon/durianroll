@@ -362,6 +362,7 @@ export class Game {
       return
     }
     const { x, z, d } = this
+    this.pavements.setNight(this.night)
     const traffic = this.traffic?.around(x, z, d, this.streetTime, this.taken) || []
     const groves = this.groves?.around(x, z, d) ?? []
     const forest = this.pavements.forest
@@ -828,7 +829,7 @@ export class Game {
       this.lastPickup = this.elapsed
     }
     if (!this.sea) {
-      const add = growth(this.d, t.s) * fillFraction(t.k) * (this.fast ? 1 : this.d < 1.65 ? 0.84 : 0.815)
+      const add = growth(this.d, t.s) * fillFraction(t.k) * (t.share ?? 1) * (this.fast ? 1 : this.d < 1.65 ? 0.84 : 0.815)
       if (this.d < 1.65) {
         // Keep instant small pickups without growing through the end of
         // a row and being ejected through the wall before the next tick.
