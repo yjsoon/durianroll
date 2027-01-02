@@ -99,7 +99,7 @@ function launchScreen(search = '', storage = null) {
   assert(guard)
   const bundle = document.querySelector('script[type="module"][src]')
   assert(bundle)
-  assert.equal(document.querySelectorAll('#waterfront').length, 1)
+  assert.equal(document.querySelectorAll('#waking .board').length, 1)
   const button = document.getElementById('bootRetry')
   assert(button.hidden)
   runInNewContext(guard.textContent, {

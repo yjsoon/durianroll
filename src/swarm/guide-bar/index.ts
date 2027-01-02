@@ -13,13 +13,18 @@ export function sizeGuide(size: HTMLElement, fill: HTMLElement, limit: HTMLEleme
   const number = size.firstChild!, unit = size.firstElementChild!.firstChild!
   const pickup = limit.firstElementChild!.firstChild!, milestone = goal.firstElementChild!.firstChild!
   let lastDiameter: number | undefined, lastRatio: number | undefined, lastNext: number | undefined
+  // The plate around the durian fills with the bar.
+  const dial = fill.closest<HTMLElement>('.plate')
   return (diameter: number, ratio: number, next?: number) => {
     if (diameter !== lastDiameter) {
       const [n, u] = format(diameter).split(' ')
       if (number.nodeValue !== n + ' ') number.nodeValue = n + ' '
       if (unit.nodeValue !== u) unit.nodeValue = u
     }
-    if (ratio !== lastRatio) fill.style.width = 100 * ratio + '%'
+    if (ratio !== lastRatio) {
+      fill.style.width = 100 * ratio + '%'
+      dial?.style.setProperty('--p', String(100 * ratio))
+    }
     if ((next === undefined) !== (lastNext === undefined)) limit.hidden = goal.hidden = next === undefined
     if (next !== undefined) {
       if (next !== lastNext) milestone.nodeValue = requirement(next)

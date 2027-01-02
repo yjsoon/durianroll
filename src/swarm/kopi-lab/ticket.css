@@ -6,17 +6,17 @@
   grid-template-columns: 43px auto;
   align-items: center;
   background: var(--paper);
-  border: 3px solid var(--navy);
+  border: 3px solid var(--ink);
   box-shadow: var(--shadow);
   border-radius: 16px;
   overflow: hidden;
   min-width: 158px;
   padding-top: 5px;
   transform-origin: top right;
-  font: 700 19px/1.1 Fredoka, sans-serif;
+  font: 700 19px/1.1 var(--body);
 }
 #kopiOrder svg { grid-row: span 2; width: 36px; margin-left: 3px }
-#kopiOrder small { font: 900 12px Nunito; text-transform: uppercase; letter-spacing: 1px; white-space: pre }
+#kopiOrder small { font: 900 12px var(--body); text-transform: uppercase; letter-spacing: 1px; white-space: pre }
 #kopiOrder strong { padding: 0 9px 3px 0 }
 #kopiOrder > span {
   grid-column: span 2;
@@ -24,7 +24,7 @@
   align-items: center;
   gap: 7px;
   margin-top: 4px;
-  background: var(--navy);
+  background: var(--ink);
   color: white;
   padding: 5px 11px;
   font-size: 17px;
@@ -47,9 +47,9 @@
 #kopiOrder.hot { min-width: 194px }
 #kopiOrder em {
   grid-column: span 2;
-  font: 800 14px/1.25 Nunito, sans-serif;
+  font: 800 14px/1.25 var(--body);
   padding: 2px 10px 0;
-  color: var(--navy);
+  color: var(--ink);
 }
 #hud:has(#kopiOrder.hot:not([hidden])) #finds { margin-top: 118px }
 #kopiOrder small span:last-child { text-transform: none }

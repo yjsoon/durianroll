@@ -54,7 +54,7 @@ const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventLi
 let hidden = false,
   focused = false
 Object.defineProperty(document, 'hidden', { get: () => hidden })
-Object.assign(document, { fonts: { ready: Promise.resolve() }, hasFocus: () => focused })
+Object.assign(document, { fonts: { ready: Promise.resolve(), load: async () => [] }, hasFocus: () => focused })
 Object.assign(window, { matchMedia, localStorage, sessionStorage, location })
 Object.assign(window.HTMLElement.prototype, {
   showModal() {

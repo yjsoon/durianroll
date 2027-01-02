@@ -9,7 +9,7 @@
 #guideLimit,
 #guideNext {
   display: block;
-  font: 700 16px/16px Nunito, sans-serif;
+  font: 700 16px/16px var(--body);
   white-space: nowrap;
 }
 .guide-scale {
@@ -39,10 +39,5 @@
   .plate:has(#guideNext:not([hidden])) {
     gap: 4px;
     padding-right: 9px;
-    border-radius: 23px;
-  }
-  .plate:has(#guideNext:not([hidden])) .durian {
-    width: 39px;
-    height: 39px;
   }
 }

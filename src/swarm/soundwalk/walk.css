@@ -11,15 +11,14 @@
   gap: 11px;
   padding: 7px 14px 7px 9px;
   color: var(--paper);
-  background: #163649;
+  background: #3a1c10;
   border: 3px solid var(--paper);
   box-shadow:
-    0 4px 0 #143448,
+    0 4px 0 #3a1c10,
     0 6px 16px #11203145;
   border-radius: 33px 18px 18px 33px;
   font:
-    600 18px Fredoka,
-    sans-serif;
+    600 18px var(--body);
   white-space: nowrap;
 }
 #soundwalk .dial {
@@ -28,7 +27,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  color: #163649;
+  color: #3a1c10;
   background: rgb(255 calc(207 + var(--beat) * 46) calc(54 + var(--beat) * 126));
   border-radius: 50%;
   font-size: 26px;
@@ -55,8 +54,7 @@
 #soundwalk small {
   display: block;
   font:
-    800 13px Nunito,
-    sans-serif;
+    800 13px var(--body);
   color: #aeebe1;
 }
 #soundwalk .album {

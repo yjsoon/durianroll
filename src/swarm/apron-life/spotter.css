@@ -6,11 +6,11 @@
 #hud.apron-view :is(#apron-open,#radar,#center,#tips,#score,#challenge,#toasts,#finds) { display: none }
 #apron-live, #apron-desk { position: absolute; background: #133448f5; color: white; border-radius: 20px; box-shadow: 0 4px 12px #1234 }
 #apron-live { left: var(--gap); top: var(--gap); padding: 9px 16px; display: grid }
-#apron-live b { color: var(--gold); font: 600 22px Fredoka }
+#apron-live b { color: var(--gold); font: 600 22px var(--body) }
 #apron-live span { font-variant-numeric: tabular-nums }
 #apron-desk { left: 50%; transform: translateX(-50%); bottom: max(34px, env(safe-area-inset-bottom)); padding: 7px }
 #apron-desk div { display: flex; align-items: center; justify-content: center; gap: 4px }
-#apron-desk button { color: var(--navy); box-shadow: none }
+#apron-desk button { color: var(--ink); box-shadow: none }
 #apron-lenses button:last-child { background: #ffb29b; width: 44px }
 #apron-life button:disabled { opacity: .45; cursor: default }
 #apron-quiz { margin-top: 4px; min-height: 44px }

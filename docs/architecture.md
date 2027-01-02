@@ -179,7 +179,7 @@ The moving shell keeps the resting seat of each piece separate from its landing 
 
 ## Opening the game
 
-The HTML contains the first view of Marina Bay. The buildings, bumboat, Flyer and Supertrees use one inline SVG. The night race and saved night preference change its colours before the game module runs. The main loading screen moves that same node into the trip panel. If the module fails or takes longer than 15 seconds, the page offers a manual retry at the same URL. It never starts a second roll or clears browser storage. After launch, the app owns recovery for missing map files, trip modules and WebGL interruptions.
+The HTML contains the first view: a stall wall, the Durian Roll signboard and the durian on its plate, drawn with inline CSS. The night race and saved night preference change its colours before the game module runs. The main loading screen repeats the same signboard from those inline rules and adds the size line map for a market start. If the module fails or takes longer than 15 seconds, the page offers a manual retry at the same URL. It never starts a second roll or clears browser storage. After launch, the app owns recovery for missing map files, trip modules and WebGL interruptions.
 
 The market loads the overview, building index and traffic network first. After that, `startStreets` asks the worker for the arrival tile or the two home tiles and their local detail. The responses can arrive while the main thread builds the scene. Each saved promise is consumed once, including early failures. `IslandMap` then owns normal tile eviction and retries. A saved roll waits for the destination and canopy together before checking the doorway. Standalone trips like Night Lap skip the island loader.
 

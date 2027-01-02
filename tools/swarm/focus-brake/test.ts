@@ -41,7 +41,7 @@ Object.assign(window, {
     removeItem: (key: string) => storage.delete(key),
   },
 })
-Object.assign(document, { hidden: false, fonts: { ready: Promise.resolve() } })
+Object.assign(document, { hidden: false, fonts: { ready: Promise.resolve(), load: async () => [] } })
 Object.assign(window.HTMLElement.prototype, {
   showModal() { this.open = true },
   close() { this.open = false },

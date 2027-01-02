@@ -241,6 +241,9 @@
     "profile-phone": "node --expose-gc --import tsx tools/swarm/phone-mile/test.ts"
   },
   "dependencies": {
+    "@fontsource/barlow-semi-condensed": "^6.0.3",
+    "@fontsource/bungee": "^6.0.3",
+    "@fontsource/caveat-brush": "^6.0.1",
     "@fontsource/fredoka": "^5.1.0",
     "@fontsource/nunito": "^5.1.0",
     "three": "0.180.0"

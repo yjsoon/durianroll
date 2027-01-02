@@ -155,8 +155,7 @@ registerHooks({
 const html = readFileSync(production ? 'dist/index.html' : 'index.html', 'utf8')
 const { window, document } = parseHTML(html)
 const $ = (id: string) => document.getElementById(id) as any
-const intro = $('waterfront')
-assert(intro && $('waking').contains(intro), 'inline scenery must be available before the game loads')
+assert(document.querySelector('#waking .board .logo'), 'the inline signboard must be available before the game loads')
 const wait = () => new Promise<void>((r) => setImmediate(r))
 const data = new Map<string, string>()
 if (mode === 'paceLaunch') data.set('sgPace', 'free')
@@ -426,7 +425,7 @@ const matchMedia = (query = '') => ({
   removeEventListener() {},
 })
 Object.assign(window, { matchMedia, localStorage: storage, sessionStorage: storage, location })
-Object.assign(document, { fonts: { ready: Promise.resolve() } })
+Object.assign(document, { fonts: { ready: Promise.resolve(), load: async () => [] } })
 Object.assign(window.HTMLElement.prototype, {
   showModal() {
     this.open = true
@@ -635,10 +634,7 @@ if (survey) {
   mock.timers.reset()
   survey.release.resolve()
 }
-if (!standalone) {
-  assert.equal($('waterfront'), intro)
-  assert.equal(intro.parentNode, $('splash'))
-}
+if (!standalone) assert($('splash').querySelector('.board'), 'the loading view repeats the signboard')
 for (const panel of standalone ? [] : ['hud', 'splash']) {
   const brand = $(panel).querySelector('.logo')!
   assert.equal(brand.getAttribute('aria-label'), 'Durian Roll')

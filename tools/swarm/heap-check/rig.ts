@@ -85,7 +85,7 @@ export async function boot(query = '', seed: Record<string, string> = {}, enforc
   }
   const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   Object.assign(window, { matchMedia, localStorage: storage, sessionStorage: storage, location })
-  Object.assign(document, { fonts: { ready: Promise.resolve() } })
+  Object.assign(document, { fonts: { ready: Promise.resolve(), load: async () => [] } })
   Object.assign(window.HTMLElement.prototype, {
     showModal(this: { open: boolean }) {
       this.open = true

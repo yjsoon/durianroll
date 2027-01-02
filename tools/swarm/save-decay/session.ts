@@ -94,7 +94,7 @@ Object.assign(window, {
   sessionStorage: stored(new Map()),
   location,
 })
-Object.assign(document, { fonts: { ready: Promise.resolve() } })
+Object.assign(document, { fonts: { ready: Promise.resolve(), load: async () => [] } })
 Object.assign(window.HTMLElement.prototype, {
   showModal(this: any) {
     this.open = true

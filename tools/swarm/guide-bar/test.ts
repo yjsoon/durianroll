@@ -11,7 +11,7 @@ const milestones = [
 ]
 assert.deepEqual(stages, milestones)
 function test() {
-  const { document } = parseHTML('<main>' + sizeGuideMarkup + '</main>')
+  const { document } = parseHTML('<main class="plate">' + sizeGuideMarkup + '</main>')
   const get = (id: string) => document.getElementById(id)!
   const size = get('size'), bar = get('progress'), limit = get('guideLimit'), goal = get('guideNext')
   const render = sizeGuide(size, bar, limit, goal)
@@ -26,6 +26,7 @@ function test() {
   assert.equal(goal.textContent, 'Next 1 m')
   assert.ok(!limit.hidden && !goal.hidden)
   assert.equal(Math.round(parseFloat(bar.style.width)), 31)
+  assert.equal(Math.round(Number(document.querySelector<HTMLElement>('.plate')!.style.getPropertyValue('--p'))), 31, 'the plate rim fills with the bar')
   update(0.638)
   assert.equal(size.textContent, '64 cm')
   assert.equal(limit.textContent, 'Pick up to 15 cm', 'never promise a pickup that rounds up to 16 cm')

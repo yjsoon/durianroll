@@ -44,7 +44,7 @@ import { Keepsakes } from './swarm/keepsakes/history'
 import { directions, shelf } from './swarm/keepsakes/shelf'
 import { keepGuide } from './swarm/parallel-save'
 import { haul } from './haul'
-import { chit } from './order-chit'
+import { chit, face } from './order-chit'
 import { postcard, savePostcard } from './postcard'
 import type { View } from './view'
 import { IslandMap, type ReturnSpot } from './map'
@@ -69,10 +69,15 @@ import { tables } from './stock'
 import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import '@fontsource/nunito/latin-700.css'
+import '@fontsource/bungee/latin-400.css'
+import '@fontsource/barlow-semi-condensed/latin-600.css'
+import '@fontsource/barlow-semi-condensed/latin-700.css'
+import '@fontsource/caveat-brush/latin-400.css'
 import './style.css'
 import './swarm/touch-launch/style.css'
 import './swarm/keepsakes/style.css'
 import './swarm/guide-bar/style.css'
+import './signboard.css'
 const paths: Record<string, string> = {
   pace: '<path d="M4 7h15l-4-4M20 17H5l4 4"/>',
   sound: '<path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9q3 3 0 6m3-9q6 6 0 12"/>',
@@ -156,7 +161,11 @@ export const el = (id: string) => document.getElementById(id)!
 const escapeHTML = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const btn = (id: string, text: string, k = id) =>
   `<button class="round" id="${id}" aria-label="${text}" title="${text}">${icon(k)}</button>`
-const logo = `<div class="logo" role="img" aria-label="Durian Roll"><span data-text="Durian">Durian</span> <span data-text="Roll">Roll</span><i aria-hidden="true">✦</i><b aria-hidden="true">✦</b></div>`
+const name = `<div class="logo" role="img" aria-label="Durian Roll"><span>Durian</span> <span>Roll</span></div>`
+// The same stall signboard as the first screen in index.html.
+const board = `<div class="board"><p><b>#01-60</b><i lang="zh-Hans">榴莲滚滚来</i><b>Tiong Bahru</b></p>${name}<p>Roll · Chope · Tabao the whole island</p><strong>Open!</strong></div>`
+// The durian's plate. Its rim fills towards the next size.
+const dial = `<svg class="dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49"/><circle cx="50" cy="50" r="43" pathLength="100"/><circle cx="50" cy="50" r="43" pathLength="100"/><circle cx="50" cy="50" r="36"/></svg>`
 const fruit = '<img src="/durian.svg" class="durian" alt="">'
 export function offerRetry(message: string, canReturn: boolean) {
   el('loadtext').textContent = message
@@ -195,10 +204,8 @@ function skyColour(night: boolean) {
   if (bar) bar.content = night ? '#12214a' : '#75d6f4'
 }
 export function setup(opening?: (typeof trips)[number]) {
-  // Move the inline skyline into the loading view. No second image request.
-  const waterfront = document.getElementById('waterfront')
   el('root').innerHTML = `<div id="hud" hidden>
- <section id="score">${logo}<div class="plate">${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="split" hidden></div><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
+ <section id="score">${name.replace('<span>', '<i lang="zh-Hans">榴莲</i><span>')}<div class="plate">${dial}${fruit}<div class="figures">${sizeGuideMarkup}</div></div><div id="count">0 picked up</div><button id="pace" hidden></button><div id="split" hidden></div><div id="combo" hidden><b></b><div><i></i></div></div><canvas id="scaleChart" hidden width="438" height="156" role="img"></canvas><div id="setWin" hidden role="status"></div></section>
  <div id="center"><button id="location" title="Open Singapore map">${icon('pin')}<span id="district">Tiong Bahru Market</span></button><div id="timer"></div><button id="cruise" aria-keyshortcuts="X" hidden></button><button id="slip" aria-keyshortcuts="Z" hidden></button><div id="service" hidden></div><div id="target" hidden></div><button id="detour" hidden></button><div id="impact" role="status" hidden></div></div>
  <nav>${btn('book', 'Collection')}${btn('sound', 'Toggle sound')}${btn('pause', 'Pause (Esc)')}</nav>
  <aside id="finds" aria-label="Recent finds" hidden><div id="findHead">${icon('star')}<b id="findCount"></b></div><div id="findList"></div></aside>
@@ -207,13 +214,16 @@ export function setup(opening?: (typeof trips)[number]) {
  <a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  <div id="tips"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Roll</span><span class="keys">${icon('mouse')} Drag to look</span><span class="keys flick-tip">Hold <kbd>B</kbd> to flick</span><span class="touch">Left to roll · Right to look<br>Hold right to flick</span><span class="pad">Left stick to roll · A to boost · Hold X to flick</span></div>
  <div id="toasts" role="status"></div>
+ <aside id="say" role="status" hidden></aside>
  <div id="stick" hidden><i></i></div>
  <div id="touchLaunch" hidden>Drag to roll</div>
  <div id="chope" hidden></div>
  <button id="challenge">${icon('timer')}<span>Time trials</span></button>
  <div id="wires" hidden><button id="leftWire" aria-label="Hop to left wire">← <span>Left</span></button><div id="wireCue" aria-live="polite"></div><button id="rightWire" aria-label="Hop to right wire"><span>Right</span> →</button></div>
  <div id="pickup"></div></div>
- <div id="splash">${logo}<div class="loading">${fruit}</div>
+ <div id="splash">${board}
+   <ol id="sizes" aria-label="How big the durian gets"><li><b>60 cm</b>Tiong Bahru Market</li><li><b>7.16 m</b>Bus stop queue</li><li><b>34.4 m</b>Merlion</li><li><b>1.36 km</b>Marina Bay Sands</li><li><b>The end</b>Whole island</li></ol>
+   <div class="loading">${fruit}</div>
    <span id="loadtext" role="status">Opening Tiong Bahru Food Centre…</span>
    <p id="firstTip">Start with drinks and tissue packets. Pick up things up to a quarter of your size.</p>
    <button id="launchBack" hidden style="min-height:44px;padding-inline:18px">Back to my roll</button>
@@ -223,8 +233,11 @@ export function setup(opening?: (typeof trips)[number]) {
  <dialog id="menu" aria-labelledby="menuTitle"></dialog>`
   el('launchBack').onclick = () => leaveTrip()
   el('retry').onclick = () => void depart(() => location.reload())
-  if (waterfront) el('splash').prepend(waterfront)
+  // Signs, postcards and the map are painted on canvas in the world's own
+  // faces. No element uses those faces, so ask for them before the first one.
+  for (const face of ['700 1em Fredoka', '900 1em Nunito', '700 1em Nunito']) void document.fonts?.load(face)
   if (opening) {
+    el('sizes').hidden = true
     el('loadtext').textContent = 'Opening ' + opening.title + '…'
     el('firstTip').textContent = opening.caption
     if (opening.id === 'night-lap') el('splash').classList.add('under-lights')
@@ -261,6 +274,7 @@ export class Hud {
   lastModel = 'hero'
   lastGrowth = 0
   lastMessage = 0
+  private saidUntil = 0
   lastMap = -1
   private inStrait = false
   private updateSize = sizeGuide(el('size'), el('progress'), el('guideLimit'), el('guideNext'))
@@ -625,9 +639,19 @@ export class Hud {
     el('toasts').textContent = s
     this.lastMessage = this.g.elapsed + 3.2
   }
+  /** Auntie Gao calls out from her stall, one letter at a time. */
+  say(line: string) {
+    let n = 0
+    const word = (w: string) => '<span>' + [...w].map((c) => `<i style="--i:${n++}">${escapeHTML(c)}</i>`).join('') + '</span>'
+    // Screen readers get the whole line. The letters that pop in are for show.
+    el('say').innerHTML =
+      face + '<p><b>Auntie Gao</b><small>' + escapeHTML(line) + '</small><em aria-hidden="true">' + line.split(' ').map(word).join(' ') + '</em></p>'
+    this.saidUntil = this.g.elapsed + 5 + n * 0.03
+  }
   picked(t: Item) {
     const g = this.g
     this.lastGrowth = g.elapsed
+    if (g.count === 1 && !this.watching && !g.outing && !g.trial) this.say('One only? Later queue very long.')
     if (g.walk?.lastId === t.id && !this.watching) {
       saves.setItem(walkKey(g.walk.name), '1')
       this.notify('Walk complete · Keep rolling or pause for another walk.')
@@ -709,7 +733,10 @@ export class Hud {
       ? nextStage(g.d)
       : undefined
     this.updateSize(g.d, g.cableRide?.ratio ?? progress(g.d), nextSize)
-    if (nextSize !== undefined && this.stage !== undefined && nextSize > this.stage) this.chime()
+    if (nextSize !== undefined && this.stage !== undefined && nextSize > this.stage) {
+      this.chime()
+      if (this.saidUntil <= g.elapsed) this.say('Wah, ' + requirement(this.stage) + ' already. Steady lah!')
+    }
     this.stage = nextSize
     if (g.cableRide) {
       const ride = g.cableRide,
@@ -801,6 +828,7 @@ export class Hud {
     el('touchLaunch').hidden = !(navigator.maxTouchPoints > 0) || g.outing || g.spotting || !!g.trial || g.sea
     el('pickup').hidden = this.ticker.until <= g.elapsed
     el('toasts').hidden = this.lastMessage <= g.elapsed || closeup || this.watching || g.won
+    el('say').hidden = this.saidUntil <= g.elapsed || g.won
     if (g.trial) {
       el('timer').textContent =
         time(Math.max(0, Math.ceil(g.trial.time - g.elapsed))) + '  ·  Reach ' + format(g.trial.target)

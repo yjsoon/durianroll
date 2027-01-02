@@ -4,7 +4,7 @@
 }
 #orchard {
   --accent: #ffcf36;
-  --letter: #163649;
+  --letter: #3a1c10;
   font-size: clamp(15px, 2.6vh, 21px);
 }
 #orchard[data-line='NS22'] {
@@ -23,7 +23,7 @@
 #orchard .next,
 #orchard .notice {
   position: absolute;
-  background: var(--navy);
+  background: var(--ink);
   color: var(--paper);
   border: 2px solid var(--paper);
   border-radius: 17px;
@@ -43,13 +43,13 @@
   color: var(--letter);
   background: var(--accent);
   border-radius: 10px;
-  font: 700 1em/2.45 Fredoka;
+  font: 700 1em/2.45 var(--body);
   min-width: 2.45em;
   padding: 0 0.38em;
   text-align: center;
 }
 #orchard b {
-  font: 700 1.08em Fredoka;
+  font: 700 1.08em var(--body);
 }
 #orchard span {
   color: #ffe796;
@@ -72,7 +72,7 @@
   left: var(--gap);
   top: calc(var(--gap) + 3em + 22px);
   max-width: min(34%, 17em);
-  color: var(--navy);
+  color: var(--ink);
   background: var(--gold);
   padding: 0.27em 0.7em;
   font-size: 0.9em;

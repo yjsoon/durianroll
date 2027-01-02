@@ -2,7 +2,7 @@
   display: none;
 }
 #rally {
-  font: 600 18px/1.12 Fredoka, sans-serif;
+  font: 600 18px/1.12 var(--body);
   text-align: center;
 }
 #rally .route, #rally .controls {
@@ -13,7 +13,7 @@
   max-width: 96vw;
 }
 #rally .route, #rally .detail {
-  background: var(--navy);
+  background: var(--ink);
   color: var(--paper);
   border-radius: 15px;
   box-shadow: 0 3px 0 #0b2336;
@@ -27,7 +27,7 @@
 }
 #rally .route b {
   background: var(--gold);
-  color: var(--navy);
+  color: var(--ink);
   padding: 8px 12px;
   border-radius: 11px;
 }
@@ -49,7 +49,7 @@
   background: #006346;
   color: white;
   border: 3px solid white;
-  box-shadow: 0 0 0 2px var(--navy), 0 5px var(--navy);
+  box-shadow: 0 0 0 2px var(--ink), 0 5px var(--ink);
   gap: 4px;
 }
 #rally .boards strong { font-size: 1.28em }
@@ -57,10 +57,10 @@
   background: #ffe14c;
   color: #092d31;
   padding: 2px 8px;
-  font: 900 0.78em/1 Nunito, sans-serif;
+  font: 900 0.78em/1 var(--body);
 }
 #rally .boards .start, #rally .boards [aria-pressed=true] {
-  color: var(--navy);
+  color: var(--ink);
   background: var(--gold);
 }
 #rally .return { position: absolute; bottom: 31px; right: var(--gap) }

@@ -31,38 +31,35 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Durian Roll</title>
     <style>
+      /* The stall wall, its signboard and the plate paint both this first
+         screen and the game's loading view, so they are here and not in the
+         bundle. */
       #waking, #splash {
-        --distant: #58acca;
-        --near: #2384a5;
-        --windows: #ccf6f6;
-        --lamps: #ffef9d;
-        --crossing: #466d92;
-        --cloud: #fffef6;
-        --sea: #25b2cf;
-        --wake: #85e5e2;
-        isolation: isolate;
+        --wall: #fbf1d6;
+        --ink: #3a1c10;
+        --dado: #17896e;
+        --grout: #0a5f4c;
+        color: var(--ink);
+        background:
+          linear-gradient(var(--wall) 0 64%, var(--ink) 64% calc(64% + 5px), #0000 0),
+          repeating-linear-gradient(90deg, var(--grout) 0 3px, #0000 3px 66px),
+          repeating-linear-gradient(var(--grout) 0 3px, #0000 3px 66px), var(--dado);
       }
       .night-intro #waking, #splash.under-lights, .night-intro #splash {
-        --distant: #35478b;
-        --near: #172d61;
-        --windows: #81d0e8;
-        --lamps: #ffcf68;
-        --crossing: #12214a;
-        --cloud: #5962a1;
-        --sea: #112357;
-        --wake: #344d89;
+        --wall: #2b2547;
+        --ink: #120c1f;
+        --dado: #0f4f49;
+        --grout: #093532;
+        --chain: #7d74a8;
         color: #fffbea;
-        background: radial-gradient(ellipse at 50% 110%, #a8729b, #3f468b 43%, #0c1c45 91%);
       }
       #waking {
         box-sizing: border-box;
         position: fixed;
         inset: 0;
-        padding: 2vh 16px min(15vh, 15vw);
+        padding: 2vh 12px 4vh;
         overflow: auto;
         overflow-x: clip;
-        background: radial-gradient(ellipse at 50% 110%, #fff7cb, #a9ecfa 51%, #67caf1);
-        color: #153649;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -70,56 +67,133 @@
         flex-direction: column;
         gap: 14px;
         text-align: center;
-        font: 700 16px/1.3 system-ui, sans-serif;
       }
-      #waking strong {
-        font-size: clamp(32px, 9vw, 56px);
-        letter-spacing: -0.04em;
-        line-height: 1.05;
-        font-weight: 900;
+      .board {
+        position: relative;
+        flex: none;
+        margin-top: 34px;
+        padding: 10px 28px 12px;
+        background: #d7352b;
+        color: #fff;
+        border: 4px solid #3a1c10;
+        border-radius: 6px;
+        box-shadow: inset 0 0 0 4px #d7352b, inset 0 0 0 7px #fff9, 0 8px 0 #3a1c10;
+        transform: rotate(-1.5deg);
+        font: 700 clamp(11px, 2vw, 17px)/1.2 'Barlow Semi Condensed', system-ui, sans-serif;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .board::before, .board::after {
+        content: '';
+        position: absolute;
+        top: -60px;
+        left: 13%;
+        width: 5px;
+        height: 56px;
+        background: repeating-linear-gradient(var(--chain, #3a1c10) 0 7px, #0000 7px 10px);
+      }
+      .board::after { left: auto; right: 13% }
+      .board p {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        margin: 0;
+      }
+      .board p + .logo + p { justify-content: center; color: #ffd23a; margin-top: 4px }
+      .board i {
+        font: 400 clamp(24px, 5.4vw, 42px)/1.1 'Ma Shan Zheng', cursive;
+        letter-spacing: 0.14em;
+      }
+      .board .logo {
+        font: 400 clamp(40px, min(14vw, 13vh), 112px)/0.98 Bungee, system-ui, sans-serif;
+        letter-spacing: 0;
+        color: #ffd23a;
+        text-shadow: 0 0.07em 0 #3a1c10;
+      }
+      #waking .logo { font-weight: 900 }
+      .board .logo span { display: inline-block }
+      .board strong {
+        position: absolute;
+        right: -52px;
+        top: -44px;
+        width: 82px;
+        height: 82px;
+        display: grid;
+        place-items: center;
+        background: #d9ff3d;
+        color: #1b1b1b;
+        font: 400 24px 'Caveat Brush', cursive;
+        letter-spacing: 0;
+        text-transform: none;
+        transform: rotate(14deg);
+        clip-path: polygon(50% 0%, 58.7% 12%, 71.7% 5%, 74.3% 19.5%, 89.1% 18.8%, 85.1% 33.1%, 98.7% 38.9%, 89% 50%, 98.7% 61.1%, 85.1% 66.9%, 89.1% 81.2%, 74.3% 80.5%, 71.7% 95%, 58.7% 88%, 50% 100%, 41.3% 88%, 28.3% 95%, 25.7% 80.5%, 10.9% 81.2%, 14.9% 66.9%, 1.3% 61.1%, 11% 50%, 1.3% 38.9%, 14.9% 33.1%, 10.9% 18.8%, 25.7% 19.5%, 28.3% 5%, 41.3% 12%);
+      }
+      /* The durian waits on a jade-rimmed kopitiam plate. */
+      .loading {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 118px;
+        height: 118px;
+        border-radius: 50%;
+        border: 3px solid #3a1c10;
+        background: radial-gradient(circle, #fff 0 54%, #dfeee8 55% 57%, #fff 58% 66%, #0f7a62 67% 74%, #fff 75%);
+        box-shadow: 0 6px 0 #3a1c1050;
+      }
+      .loading img { width: 70px; height: 70px }
+      /* The queue-number display above the counter. */
+      #bootStatus, #loadtext {
+        max-width: 90%;
+        background: #1d0d07;
+        color: #ff6a4a;
+        border: 3px solid #3a1c10;
+        border-radius: 4px;
+        padding: 6px 16px 7px;
+        font: 700 16px/1.3 Bungee, system-ui, sans-serif;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      #bootStatus::before, #loadtext::before {
+        content: 'Now serving 0060';
+        display: block;
+        color: #ffd23a;
+        font-size: 11px;
       }
       #bootRetry {
-        color: #163649;
-        font: inherit;
+        color: #3a1c10;
+        font: 700 17px system-ui, sans-serif;
         border: 3px solid;
-        border-radius: 28px;
+        border-radius: 5px;
         padding: 10px 24px;
         min-height: 46px;
-        background: #ffcf36;
-        box-shadow: 0 4px #163649;
+        background: #ffd23a;
+        box-shadow: 0 4px #3a1c10;
         cursor: pointer;
       }
       #bootRetry[hidden] { display: none }
-      #waterfront {
-        position: absolute;
-        pointer-events: none;
-        z-index: -1;
-        bottom: 0;
-        left: 0;
-        width: 100%;
-        height: min(29vh, 25vw);
-        overflow: visible;
-        background: linear-gradient(transparent 84%, var(--sea) 84%);
-      }
-      @media (max-aspect-ratio: 1) {
-        #waterfront { left: 50%; transform: translateX(-50%); width: min(139vw, 112vh); height: min(34.75vw, 28vh) }
+      @media (max-width: 640px) {
+        .board p:first-child b:last-child { display: none }
+        .board p:first-child { justify-content: center }
+        .board strong { right: -14px; top: -30px }
+        #bootStatus, #loadtext { font-size: 13px }
       }
       @media (max-height: 600px) {
-        #waterfront { height: min(17vh,25vw) }
-        #waking { gap: 7px; padding-block: 5px 8vh }
-        #waking img { height: 13vh; width: 13vh }
-        #waking strong { font-size: min(11vw, 13vh) }
-      }
-      @media (max-height: 319px), (max-width: 256px) {
-        #waterfront { display: none }
+        #waking { gap: 7px; padding-block: 5px }
+        .board { margin-top: 12px; padding-block: 5px 6px }
+        .board::before, .board::after { display: none }
+        .board .logo { font-size: min(11vw, 13vh) }
+        .board i { font-size: min(5.4vw, 7vh) }
+        .loading { width: 21vh; height: 21vh; min-width: 56px; min-height: 56px }
+        .loading img { width: 60%; height: 60% }
       }
       @media (prefers-reduced-motion: no-preference) {
-        #waking img {
+        .loading img {
           animation: wake 0.7s ease-in-out infinite alternate;
         }
         @keyframes wake {
           from { transform: rotate(-8deg) }
-          to { transform: translateY(-10px) rotate(8deg) }
+          to { transform: translateY(-7px) rotate(8deg) }
         }
       }
     </style>
@@ -168,74 +242,13 @@
   <body>
     <div id="root">
       <div id="waking">
-        <svg id="waterfront" viewBox="0 0 1000 250" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
-          <defs>
-            <pattern id="wr-tower" patternUnits="userSpaceOnUse" width="11" height="14">
-              <rect width="11" height="14" fill="var(--near)"/>
-              <path fill="var(--windows)" opacity=".66" d="M2 3h5v7H2z"/>
-            </pattern>
-            <g id="wr-fan">
-              <path fill="var(--near)" d="M-2 0q0-19-17-39h38Q1-18 2 0z"/>
-              <path fill="#ab5683" d="M-25-47q25 7 50 0L14-33q-14 5-28 0z"/>
-              <ellipse cy="-47" rx="25" ry="4" fill="#e88886"/>
-              <path d="M-15-43L1-16l14-27M-19-39l15 5 4 8 5-8 14-5" stroke="var(--lamps)" stroke-width="2" fill="none"/>
-            </g>
-            <g id="wr-flat">
-              <path d="M0 0v-46h8v-6h9v6h52v-6h10v6h4V0z" fill="var(--distant)"/>
-              <path d="M5-39h72M5-30h72M5-21h72M5-12h72" stroke="var(--windows)" stroke-width="4" stroke-dasharray="4 2"/>
-            </g>
-            <path id="wr-breeze" d="M0 0c0-10 11-16 20-12 2-20 24-23 32-8 12-6 23 0 24 8 13-3 24 3 25 12z"/>
-          </defs>
-          <g fill="var(--cloud)" opacity=".76">
-            <use href="#wr-breeze" transform="translate(33 94) scale(1.45)"/>
-            <use href="#wr-breeze" transform="translate(395 122) scale(.82)"/>
-            <use href="#wr-breeze" transform="translate(774 76) scale(1.4)"/>
-          </g>
-          <g fill="var(--distant)">
-            <path d="M0 210v-23h102v-35h25v21h27v-53h62v-33h22v61h35v-36h23V88h19v30h15v32h31v16h22v-15h18v26h125v-21h85v-17h39v24h66v-41h42v48h66v-18h42v26h134v32z"/>
-            <use href="#wr-flat" transform="translate(10 188)"/>
-            <use href="#wr-flat" transform="translate(801 192)"/>
-            <use href="#wr-flat" transform="translate(914 187)"/>
-          </g>
-          <g stroke="var(--near)" fill="none" stroke-width="5">
-            <circle cx="731" cy="125" r="64"/>
-            <path d="M692 207l39-82 39 82M667 125h128M731 61v128M686 80l90 90M686 170l90-90" stroke-width="2.5"/>
-            <circle cx="731" cy="125" r="64" stroke-width="9" stroke-linecap="round" stroke-dasharray="1 21.34" stroke="var(--windows)"/>
-            <path d="M708 208l23-83 23 83"/>
-          </g>
-          <g fill="var(--near)">
-            <path d="M110 210v-93h42v93m12 0V59l8-7V37h6V25h8v12h8v15l8 7v151m10 0V92h13V81h37v129m10 0V51l18-12 21 14v157m6 0V98l35-9v121"/>
-            <path fill="url(#wr-tower)" d="M115 121h32v84h-32zM217 99h41v109h-41zM320 107h27v91h-27z"/>
-            <path d="M173 67v107m9-107v107m10-107v107m86-116h27v126h-27z" stroke="var(--windows)" stroke-width="4" stroke-dasharray="7 4"/>
-            <path d="M349 210v-21q27-47 54-11 27-36 55 11v21z"/>
-            <path d="M348 193q27-53 55-7 28-46 57 7" fill="none" stroke="var(--lamps)" stroke-width="5" stroke-dasharray="4 3"/>
-            <path d="M463 207q0-14-12-23l-5-21 12 1 4-16 13 10 7-18 11 18 14-12 2 16 13-1q-4 19-19 27-9 5-8 19z"/>
-            <path d="M530 198q16-42 11-90h26q0 47 10 90h-19l-5-49q-2 26-10 49zm53 0q14-47 9-92h26q0 49 11 92h-18l-7-52q-2 30-9 52zm52 0q12-49 8-96h27q-1 56 11 96h-17l-9-53q-1 28-8 53z"/>
-            <path d="M510 107q2-5 22-6l139-8q20-1 25 2-5 10-23 11l-133 8q-21 1-30-7"/>
-            <path d="M532 100l142-8m-126 24l-1 12m52-15v13m51-15v14" stroke="var(--lamps)" stroke-width="4"/>
-            <path d="M0 207v-13h1000v13z"/>
-          </g>
-          <g fill="none" stroke="var(--near)" stroke-width="6">
-            <path d="M4 189q27 10 54-15 26-18 54 8M776 186q39-11 69-35t74 7"/>
-          </g>
-          <use href="#wr-fan" transform="translate(800 194) scale(1.18)"/>
-          <use href="#wr-fan" transform="translate(847 194) scale(1.8)"/>
-          <use href="#wr-fan" transform="translate(909 194) scale(1.06)"/>
-          <path stroke="var(--crossing)" stroke-width="13" d="M-1600 204H2600"/>
-          <path stroke="var(--lamps)" stroke-width="3" stroke-dasharray="6 10" d="M-1600 203H2600"/>
-          <g stroke="var(--wake)" stroke-width="4" stroke-linecap="round">
-            <path d="M-182 230h87m88-12h56m9 16h123m4-17h63m10 24h47m133-17h37m7 16h101m47-22h53m-6 13h34m67-11h55m30 18h91m15-20h121m13 18h57"/>
-          </g>
-          <g transform="translate(320 207)">
-            <path d="M-2 14h95l-13 12H8z" fill="var(--crossing)"/>
-            <path d="M10 13V1h54l12 12z" fill="#fff8e3"/>
-            <path d="M6 0h60" stroke="#f87556" stroke-width="6"/>
-            <path d="M14 8h45" stroke="#247792" stroke-dasharray="6 3" stroke-width="6"/>
-            <path d="M2 19h84" stroke="#fb8255" stroke-width="4"/>
-          </g>
-        </svg>
-        <img src="/durian.svg" width="88" height="88" alt="" />
-        <strong>Durian Roll</strong>
+        <div class="board">
+          <p><b>#01-60</b><i lang="zh-Hans">榴莲滚滚来</i><b>Tiong Bahru</b></p>
+          <div class="logo" role="img" aria-label="Durian Roll"><span>Durian</span> <span>Roll</span></div>
+          <p>Roll · Chope · Tabao the whole island</p>
+          <strong>Open!</strong>
+        </div>
+        <div class="loading"><img src="/durian.svg" width="70" height="70" alt="" /></div>
         <span role="status" id="bootStatus">Opening Singapore…</span>
         <button id="bootRetry" type="button" hidden>Try again</button>
         <noscript>Enable JavaScript to play Durian Roll.</noscript>

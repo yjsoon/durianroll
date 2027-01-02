@@ -28,7 +28,7 @@ export function facts(g: Game): Facts {
 
 const text = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 // Auntie Gao: visor, bun, an order pencil behind the ear and a stall towel.
-const face =
+export const face =
   '<svg viewBox="0 0 64 64" aria-hidden="true">' +
   '<g stroke="#163649" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">' +
   '<circle cx="32" cy="11" r="7.5" fill="#4a3f4d"/>' +

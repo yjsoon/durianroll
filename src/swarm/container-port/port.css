@@ -36,8 +36,7 @@
 #pt-info b,
 #port h2 {
   font:
-    700 22px/1.12 Fredoka,
-    sans-serif;
+    700 22px/1.12 var(--body);
 }
 #pt-info span {
   color: #096955;
@@ -94,13 +93,13 @@
   bottom: 0;
   left: 0;
   color: white;
-  background: #163649bf;
+  background: #3a1c10bf;
   padding: 1px 6px;
   font-size: 10px;
 }
 #port dialog {
   pointer-events: auto;
-  color: var(--navy);
+  color: var(--ink);
   border: 3px solid;
   border-radius: 24px;
   background: var(--paper);
@@ -151,7 +150,7 @@
   left: 14px;
   width: 106px;
   height: 106px;
-  background: #16364977;
+  background: #3a1c1077;
   border: 3px solid #fffbea99;
   place-items: center;
 }

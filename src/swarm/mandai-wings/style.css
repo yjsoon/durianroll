@@ -25,8 +25,7 @@
 #mandai strong {
   display: block;
   font:
-    700 21px/1.15 Fredoka,
-    sans-serif;
+    700 21px/1.15 var(--body);
 }
 #mandai .log {
   flex-direction: column;
@@ -64,7 +63,7 @@
 }
 #mandai .aim {
   max-width: calc(100% - 76px);
-  background: var(--navy);
+  background: var(--ink);
   color: var(--paper);
   border-color: var(--paper);
   text-align: left;
@@ -85,14 +84,13 @@
 }
 #mandai .aim i {
   font:
-    900 25px/36px Nunito,
-    sans-serif;
+    900 25px/36px var(--body);
   border-radius: 50%;
   width: 36px;
   flex-shrink: 0;
   text-align: center;
   background: var(--gold);
-  color: var(--navy);
+  color: var(--ink);
 }
 #mandai .aim strong {
   color: var(--gold);
@@ -102,7 +100,7 @@
   width: 90px;
   height: 90px;
   margin: -45px;
-  background: #16364977;
+  background: #3a1c1077;
   border: 3px solid white;
   border-radius: 50%;
 }
@@ -118,7 +116,7 @@
   width: min(410px, 95%);
   max-height: 91dvh;
   padding: 18px;
-  color: var(--navy);
+  color: var(--ink);
   background: var(--paper);
   border: 4px solid;
   border-radius: 24px;
@@ -132,8 +130,7 @@
 #mandai h2 {
   margin: 0;
   font:
-    700 26px Fredoka,
-    sans-serif;
+    700 26px var(--body);
 }
 #mandai p {
   margin: 8px 0;

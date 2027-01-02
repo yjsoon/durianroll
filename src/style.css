@@ -3,15 +3,26 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
-  --navy: #163649;
-  --paper: #fffbea;
-  --gold: #ffcf36;
-  --shadow: 0 4px 0 #143448, 0 7px 12px #18324330;
+  /* A hawker stall's materials: brown ink, cream board, enamel and jade. */
+  --ink: #3a1c10;
+  --paper: #fff7e2;
+  --gold: #ffd23a;
+  --red: #d7352b;
+  --jade: #0f7a62;
+  --enamel: #2a57a4;
+  --shadow: 0 3px 0 var(--ink);
+  --display: Bungee, sans-serif;
+  --body: 'Barlow Semi Condensed', sans-serif;
+  --hand: 'Caveat Brush', cursive;
   --gap: clamp(16px, 2vw, 32px);
-  color: var(--navy);
-  font:
-    900 16px Nunito,
-    sans-serif;
+  color: var(--ink);
+  font: 700 16px var(--body);
+}
+/* Only the four characters on the stall sign, cut from Ma Shan Zheng. */
+@font-face {
+  font-family: 'Ma Shan Zheng';
+  src: url('./fonts/ma-shan-zheng-stall.woff2') format('woff2');
+  font-display: swap;
 }
 body {
   margin: 0;
@@ -44,7 +55,7 @@ a {
 button {
   box-shadow: var(--shadow);
   background: var(--paper);
-  border: 3px solid var(--navy);
+  border: 3px solid var(--ink);
   border-radius: 100px;
   display: flex;
   align-items: center;
@@ -62,7 +73,7 @@ button:hover {
 }
 button:active {
   transform: translateY(3px);
-  box-shadow: 0 1px var(--navy);
+  box-shadow: 0 1px var(--ink);
 }
 #tips .pad, #tips.using-pad :is(.touch,.keys){
   display: none;
@@ -121,7 +132,7 @@ nav {
   gap: 12px;
 }
 #location {
-  font: 700 20px Fredoka;
+  font: 700 20px var(--body);
   padding: 10px 20px 10px 14px;
   white-space: nowrap;
   line-height: 1;
@@ -135,7 +146,7 @@ nav {
 #tips,
 #toasts,
 #count {
-  background: #102f43e8;
+  background: #2a130ae8;
   color: white;
   white-space: nowrap;
   border-radius: 30px;
@@ -149,55 +160,13 @@ nav {
   left: var(--gap);
   top: calc(var(--gap) - 5px);
 }
-.logo {
-  font:
-    700 43px/1.08 Fredoka,
-    sans-serif;
-  letter-spacing: -1.55px;
-  transform: rotate(-5deg) skew(-7deg);
-  color: #ffce32;
-  white-space: nowrap;
-  position: relative;
-  width: max-content;
-  filter: drop-shadow(0 4px 0 var(--navy));
-  margin: 0 0 13px 4px;
-}
-.logo span {
-  position: relative;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 8px var(--navy);
-}
-.logo span + span {
-  color: var(--paper);
-}
-.logo span:before {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  -webkit-text-stroke: 0;
-}
-.logo i,
-.logo b {
-  position: absolute;
-  right: -23px;
-  top: 1px;
-  font: 900 26px Nunito;
-  color: #ffce32;
-  -webkit-text-stroke: 4px var(--navy);
-  paint-order: stroke fill;
-}
-.logo b {
-  right: -36px;
-  top: 24px;
-  font-size: 16px;
-}
 .plate {
   display: flex;
   align-items: center;
   height: 68px;
   background: var(--paper);
   border-radius: 40px;
-  border: 3px solid var(--navy);
+  border: 3px solid var(--ink);
   box-shadow: var(--shadow);
   padding: 4px 16px 4px 2px;
   gap: 9px;
@@ -213,7 +182,7 @@ nav {
   margin-bottom: 4px;
 }
 #size {
-  font: 700 34px/1.04 Fredoka;
+  font: 700 34px/1.04 var(--body);
   letter-spacing: -0.6px;
 }
 #size small {
@@ -222,7 +191,7 @@ nav {
 .bar {
   background: #e4ded0;
   height: 13px;
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   border-radius: 10px;
   overflow: hidden;
   margin-top: 3px;
@@ -254,7 +223,7 @@ nav {
 #mini {
   width: 100%;
   border-radius: 50%;
-  border: 1px solid #16364966;
+  border: 1px solid #3a1c1066;
 }
 #map span {
   position: absolute;
@@ -265,19 +234,19 @@ nav {
   display: grid;
   place-items: center;
   background: #fffbea;
-  border: 3px solid var(--navy);
+  border: 3px solid var(--ink);
   border-radius: 50%;
 }
 #map svg {
   width: 21px;
 }
 .osm {
-  font: 700 12px Nunito;
+  font: 700 12px var(--body);
   bottom: 6px;
   left: 10px;
   color: #fff;
   text-shadow: 0 1px 3px #000;
-  background: #102f4394;
+  background: #2a130a94;
   padding: 2px 6px;
   text-decoration: none;
   border-radius: 6px;
@@ -285,7 +254,7 @@ nav {
 #challenge {
   bottom: calc(var(--gap) + 8px);
   right: var(--gap);
-  font: 700 20px Fredoka;
+  font: 700 20px var(--body);
   padding: 13px 20px;
   background: #ffcf36;
 }
@@ -315,9 +284,9 @@ nav {
   gap: 7px;
 }
 kbd {
-  font: 900 14px Nunito;
+  font: 900 14px var(--body);
   background: var(--paper);
-  color: var(--navy);
+  color: var(--ink);
   border-radius: 5px;
   box-shadow: 0 2px #b8b8ae;
   width: 23px;
@@ -330,7 +299,7 @@ kbd:last-child {
 }
 #toasts {
   bottom: 22%;
-  font: 700 20px Fredoka;
+  font: 700 20px var(--body);
 }
 #pickup {
   bottom: 9%;
@@ -354,7 +323,7 @@ kbd:last-child {
   height: 104px;
   margin: -52px;
   border: 3px solid #fff9;
-  background: #13334744;
+  background: #3a1c1044;
   border-radius: 50%;
 }
 #stick i {
@@ -368,7 +337,7 @@ kbd:last-child {
 }
 #stick.boost {
   border-color: var(--gold);
-  box-shadow: 0 0 0 2px var(--navy);
+  box-shadow: 0 0 0 2px var(--ink);
 }
 #stick.boost::after {
   content: 'BOOST';
@@ -376,11 +345,11 @@ kbd:last-child {
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
   background: var(--gold);
-  color: var(--navy);
-  border: 2px solid var(--navy);
+  color: var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 12px;
   padding: 2px 7px;
-  font: 700 14px Fredoka, sans-serif;
+  font: 700 14px var(--body);
 }
 .touch {
   display: none;
@@ -389,48 +358,25 @@ kbd:last-child {
   position: fixed;
   inset: 0;
   box-sizing: border-box;
-  padding: 2vh 12px min(15vh, 15vw);
+  padding: 2vh 12px 4vh;
   overflow: auto;
   overflow-x: hidden;
-  background: radial-gradient(ellipse at bottom, #fcf4bc, #8de3e1 55%, #61c9f2);
   display: flex;
   align-items: center;
   justify-content: center;
   justify-content: safe center;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   text-align: center;
 }
-#splash.under-lights {
-  background:
-    radial-gradient(ellipse at 46% 115%, #54449a, transparent 60%),
-    radial-gradient(ellipse at top, #203673, #07122e);
-  color: var(--paper);
-}
-#splash.under-lights .loading {
-  filter: drop-shadow(0 0 17px #ffdc768e);
-}
 #splash button {
-  color: var(--navy);
-}
-#splash .logo {
-  font-size: clamp(40px, min(14vw, 11vh), 104px);
-  letter-spacing: -0.035em;
-  margin-inline: 0 22px;
-}
-.loading {
-  animation: bob 0.85s alternate infinite ease-in-out;
-}
-@keyframes bob {
-  to {
-    transform: translateY(9px) rotate(30deg);
-  }
+  color: var(--ink);
 }
 #menu {
   background: var(--paper);
-  color: var(--navy);
-  border: 4px solid var(--navy);
-  box-shadow: 0 8px var(--navy);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  box-shadow: 0 8px var(--ink);
   border-radius: 30px;
   width: min(480px, 92vw);
   max-height: 86dvh;
@@ -440,7 +386,7 @@ kbd:last-child {
   touch-action: manipulation;
 }
 #menu::backdrop {
-  background: #102f4377;
+  background: #2a130a77;
   backdrop-filter: blur(5px);
 }
 article {
@@ -453,11 +399,11 @@ article {
   top: 17px;
   width: 37px;
   height: 37px;
-  box-shadow: 0 2px var(--navy);
+  box-shadow: 0 2px var(--ink);
   border-width: 2px;
 }
 #menu h1 {
-  font: 700 34px/1.1 Fredoka;
+  font: 700 34px/1.1 var(--body);
   margin: 0 22px 20px;
 }
 #menu p {
@@ -469,8 +415,8 @@ article {
   margin: 13px 0 0;
   width: 100%;
   padding: 11px;
-  font: 700 19px Fredoka;
-  box-shadow: 0 3px var(--navy);
+  font: 700 19px var(--body);
+  box-shadow: 0 3px var(--ink);
 }
 .volume {
   display: flex;
@@ -478,7 +424,7 @@ article {
   gap: 12px;
   margin: 13px 0 0;
   padding: 6px 12px;
-  font: 700 19px Fredoka;
+  font: 700 19px var(--body);
 }
 .volume input {
   flex: 1;
@@ -492,7 +438,7 @@ article {
   border: 0;
   box-shadow: none;
   background: transparent;
-  font: 900 16px Nunito;
+  font: 900 16px var(--body);
 }
 #menu p.status {
   background: #177e7a12;
@@ -503,12 +449,12 @@ article {
   font-size: 15px;
 }
 .instructions {
-  border-block: 2px solid #16364915;
+  border-block: 2px solid #3a1c1015;
 }
 .instructions summary {
   padding: 14px 8px;
   cursor: pointer;
-  font: 600 19px Fredoka;
+  font: 600 19px var(--body);
 }
 .instructions a {
   color: #135c7b;
@@ -523,7 +469,7 @@ article {
 .destinations {
   padding: 12px;
   border-radius: 15px;
-  background: #1636490d;
+  background: #3a1c100d;
 }
 .manual {
   display: grid;
@@ -541,7 +487,7 @@ article {
   flex-wrap: wrap;
 }
 .split span {
-  font: 900 16px Nunito;
+  font: 900 16px var(--body);
   color: #187779;
 }
 .split small {
@@ -557,7 +503,7 @@ article {
   font-weight: 700;
 }
 .row + .row {
-  border-top: 1px solid #14344825;
+  border-top: 1px solid #3a1c1025;
 }
 .row span {
   margin-left: auto;
@@ -571,7 +517,7 @@ article {
   color: #02796c;
 }
 .large {
-  font: 700 44px Fredoka;
+  font: 700 44px var(--body);
 }
 /* Auntie Gao's order chit on the Countdown result. */
 .chit {
@@ -582,9 +528,9 @@ article {
   padding: 9px 13px 8px 9px;
   text-align: left;
   background: #fff;
-  border: 2px dashed #16364970;
+  border: 2px dashed #3a1c1070;
   border-radius: 7px;
-  box-shadow: 2px 3px #1636491f;
+  box-shadow: 2px 3px #3a1c101f;
   transform: rotate(-0.8deg);
 }
 .chit svg {
@@ -598,21 +544,21 @@ article {
   min-width: 0;
 }
 .chit small {
-  font: 800 11px Nunito;
+  font: 800 11px var(--body);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #145962;
 }
 .chit q {
-  font: 700 17px/1.25 Fredoka;
+  font: 700 17px/1.25 var(--body);
   quotes: none;
 }
 .chit span {
-  font: 700 13px/1.3 Nunito;
+  font: 700 13px/1.3 var(--body);
   color: #3d5866;
 }
 .chit em {
-  font: 800 13px/1.3 Nunito;
+  font: 800 13px/1.3 var(--body);
   color: #b0382c;
 }
 /* Continue and Retry stay on screen while a long chit scrolls above them. */
@@ -703,7 +649,7 @@ article {
   gap: 10px;
 }
 .destinations button {
-  font: 900 15px Nunito;
+  font: 900 15px var(--body);
   margin: 0;
   border-radius: 13px;
   border-width: 2px;
@@ -873,9 +819,6 @@ article {
     width: 36px;
     height: 36px;
   }
-  #score .logo {
-    font-size: 39px;
-  }
   #score {
     transform: scale(0.59);
   }
@@ -892,7 +835,7 @@ article {
   padding: 13px 16px;
 }
 .food b {
-  font: 900 16px Nunito;
+  font: 900 16px var(--body);
 }
 #replay {
   position: absolute;
@@ -901,18 +844,18 @@ article {
   display: flex;
   align-items: center;
   color: white;
-  background: #122f43ed;
+  background: #2a130aed;
   border-radius: 40px;
   padding: 6px 7px 8px 16px;
   gap: 10px;
-  font: 700 17px Fredoka;
+  font: 700 17px var(--body);
   font-variant-numeric: tabular-nums;
 }
 #replay button {
-  font: 700 17px Fredoka;
-  color: var(--navy);
+  font: 700 17px var(--body);
+  color: var(--ink);
   border-width: 2px;
-  box-shadow: 0 2px var(--navy);
+  box-shadow: 0 2px var(--ink);
   padding: 7px 11px;
 }
 #playNow {
@@ -1039,23 +982,21 @@ article {
 #service {
   padding: 4px 13px 4px 5px;
   color: var(--paper);
-  background: #163649f2;
+  background: #3a1c10f2;
   display: flex;
   align-items: center;
   border-radius: 22px;
   gap: 8px;
   font:
-    900 14px Nunito,
-    sans-serif;
+    900 14px var(--body);
   line-height: 1.2;
   white-space: nowrap;
 }
 #service b {
   font:
-    700 18px Fredoka,
-    sans-serif;
+    700 18px var(--body);
   background: #adf05e;
-  color: #153542;
+  color: #3a1c10;
   padding: 1px 8px 2px;
   border-radius: 16px;
 }
@@ -1075,13 +1016,12 @@ article {
 #findPlace,
 #findStop {
   width: 100%;
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   background: white;
-  color: var(--navy);
+  color: var(--ink);
   padding: 12px 15px;
   font:
-    700 16px Nunito,
-    sans-serif;
+    700 16px var(--body);
   margin: 20px 0 3px;
   border-radius: 15px;
   user-select: text;
@@ -1089,20 +1029,19 @@ article {
 .stop small,
 .food small {
   font:
-    700 14px Nunito,
-    sans-serif;
+    700 14px var(--body);
 }
 .entry {
   margin-top: 13px;
   background: #fffdf1;
   border-radius: 19px;
-  box-shadow: 0 3px var(--navy);
-  border: 2px solid var(--navy);
+  box-shadow: 0 3px var(--ink);
+  border: 2px solid var(--ink);
   padding: 0 9px 8px;
 }
 .entry.listing {
-  background: #16364909;
-  border-color: #16364925;
+  background: #3a1c1009;
+  border-color: #3a1c1025;
   box-shadow: none;
 }
 .entry .stop {
@@ -1131,8 +1070,7 @@ article {
 .lines i,
 .lines button {
   font:
-    700 16px Fredoka,
-    sans-serif;
+    700 16px var(--body);
   background: #e0e7e6;
   color: #526876;
   padding: 5px 9px;
@@ -1266,7 +1204,7 @@ article {
   display: block;
   margin: 20px auto 0;
   border-radius: 6px;
-  box-shadow: 0 4px 14px #15324728;
+  box-shadow: 0 4px 14px #3a1c1028;
 }
 #card:not([hidden]):has(+ #paper:not([hidden])) {
   background: var(--paper);
@@ -1277,11 +1215,11 @@ article {
   overflow-wrap: anywhere;
 }
 .displayCase {
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   padding: 0 14px 13px;
   border-radius: 22px;
   background: #caf1e4;
-  box-shadow: 0 3px var(--navy);
+  box-shadow: 0 3px var(--ink);
   margin-bottom: 18px;
 }
 #exhibit canvas {
@@ -1309,17 +1247,15 @@ article {
 .turnBtns strong {
   flex: 1;
   font:
-    700 24px/1.1 Fredoka,
-    sans-serif;
+    700 24px/1.1 var(--body);
 }
 .turnBtns button {
   font:
-    700 28px/1 Fredoka,
-    sans-serif;
+    700 28px/1 var(--body);
   min-width: 40px;
   height: 40px;
   border-width: 2px;
-  box-shadow: 0 2px var(--navy);
+  box-shadow: 0 2px var(--ink);
 }
 #displaySize {
   font-size: 14px;
@@ -1333,8 +1269,7 @@ article {
 }
 .displayCase small {
   font:
-    900 13px Nunito,
-    sans-serif;
+    900 13px var(--body);
   color: #315865;
 }
 button.row {
@@ -1356,8 +1291,7 @@ button.row small {
 }
 button.row span {
   font:
-    700 15px Fredoka,
-    sans-serif;
+    700 15px var(--body);
   padding: 4px 10px;
   background: #fff;
   border-radius: 20px;
@@ -1383,7 +1317,7 @@ button.row span {
 #atlas {
   touch-action: none;
   cursor: grab;
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
 }
 #atlas:active {
   cursor: grabbing;
@@ -1405,13 +1339,12 @@ button.row span {
 .mapTools button,
 #selection button {
   font:
-    700 17px Fredoka,
-    sans-serif;
+    700 17px var(--body);
   min-height: 39px;
   min-width: 40px;
   gap: 4px;
   padding: 4px 13px;
-  box-shadow: 0 2px var(--navy);
+  box-shadow: 0 2px var(--ink);
   border-width: 2px;
 }
 .mapTools button:nth-child(-n + 2) {
@@ -1544,13 +1477,12 @@ button.row span {
 }
 .isleList span {
   font:
-    700 16px Fredoka,
-    sans-serif;
+    700 16px var(--body);
   white-space: nowrap;
 }
 .isleList .eligible {
   background: var(--gold);
-  border-color: var(--navy);
+  border-color: var(--ink);
 }
 @media (max-height: 490px) {
   .watching #pickup,
@@ -1580,18 +1512,11 @@ button.row span {
   }
 }
 
-#splash #loadtext {
-  font:
-    700 20px/1.3 Fredoka,
-    sans-serif;
-  max-width: 90%;
-}
 #firstTip {
   max-width: min(34ch, 86vw);
   margin: 0 auto;
   font:
-    700 1rem/1.45 Nunito,
-    sans-serif;
+    700 1rem/1.45 var(--body);
 }
 #retry,
 #reopen {
@@ -1603,14 +1528,13 @@ button.row span {
   justify-items: center;
   gap: 18px;
   padding: 28px;
-  border: 3px solid var(--navy);
+  border: 3px solid var(--ink);
   border-radius: 24px;
   box-shadow: var(--shadow);
   background: var(--paper);
-  color: var(--navy);
+  color: var(--ink);
   font:
-    700 21px Fredoka,
-    sans-serif;
+    700 21px var(--body);
 }
 #recover::backdrop {
   background: #72dcedd6;
@@ -1618,15 +1542,7 @@ button.row span {
 @media (max-height: 600px) {
   #splash {
     gap: 8px;
-    padding-block: 5px 8vh;
-  }
-  #splash:has(#retry:not([hidden])) #waterfront { display: none }
-  #splash .durian {
-    width: min(56px, 14vh);
-    height: min(56px, 14vh);
-  }
-  #splash .logo {
-    font-size: min(58px, 13vw, 13vh);
+    padding-block: 5px;
   }
 }
 
@@ -1635,8 +1551,8 @@ button.row span {
   margin: 10px 0 0 5px;
   padding: 5px 13px 5px 9px;
   border-width: 2px;
-  font: 700 16px Fredoka;
-  box-shadow: 0 2px 0 var(--navy);
+  font: 700 16px var(--body);
+  box-shadow: 0 2px 0 var(--ink);
 }
 #pace[aria-pressed='true'] {
   background: var(--gold);
@@ -1651,9 +1567,9 @@ button.row span {
   max-width: 155px;
   padding: 4px 10px;
   border-radius: 14px;
-  background: var(--navy);
+  background: var(--ink);
   color: var(--gold);
-  font: 900 15px/1.2 Nunito;
+  font: 900 15px/1.2 var(--body);
   font-variant-numeric: tabular-nums;
 }
 #scaleChart {
@@ -1696,12 +1612,12 @@ button.row span {
   gap: 7px;
 }
 #findHead {
-  font: 700 17px Fredoka;
+  font: 700 17px var(--body);
   color: white;
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--navy);
+  background: var(--ink);
   padding: 4px 14px 5px 8px;
   border-radius: 30px;
 }
@@ -1731,12 +1647,12 @@ button.row span {
   height: 36px;
 }
 .badge {
-  font: 900 15px/1.18 Nunito;
+  font: 900 15px/1.18 var(--body);
   text-align: left;
   justify-content: start;
   padding: 3px 13px 3px 3px;
   border: 0;
-  background: #103146eb;
+  background: #2a130aeb;
   width: clamp(173px, 15vw, 207px);
   color: var(--paper);
   box-shadow: 0 2px 3px #1a2c5142;
@@ -1764,7 +1680,7 @@ button.row span {
 }
 .badge:enabled:hover {
   transform: translateX(-5px);
-  background: var(--navy);
+  background: var(--ink);
 }
 #hud .badge:disabled {
   pointer-events: none;
@@ -1803,9 +1719,9 @@ button.row span {
   font-size: 17px;
 }
 #impact.bonus {
-  color: #163649;
+  color: #3a1c10;
   background: #ffcf36;
-  box-shadow: 0 3px 0 #143448;
+  box-shadow: 0 3px 0 #3a1c10;
 }
 #impact.climb,
 #impact.ready {
@@ -1842,14 +1758,14 @@ button.row span {
   margin: 10px 0;
 }
 #bookFilters button {
-  font: 900 14px Nunito;
+  font: 900 14px var(--body);
   border-width: 1.5px;
   box-shadow: none;
   padding: 4px 9px;
   transition-property: transform;
 }
 #bookFilters [aria-pressed='true'] {
-  background: var(--navy);
+  background: var(--ink);
   color: white;
 }
 #entries .row > b {
@@ -2072,10 +1988,10 @@ button.geocard {
   width: max-content;
   padding: 6px 12px 6px 8px;
   background: var(--gold);
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   border-radius: 24px;
-  box-shadow: 0 2px var(--navy);
-  font: 700 18px Fredoka;
+  box-shadow: 0 2px var(--ink);
+  font: 700 18px var(--body);
   white-space: nowrap;
 }
 #setWin svg {
@@ -2083,7 +1999,7 @@ button.geocard {
   width: 22px;
 }
 #setWin b {
-  font: 900 15px Nunito;
+  font: 900 15px var(--body);
 }
 @media (prefers-reduced-motion: no-preference) {
   #setWin {
@@ -2101,7 +2017,7 @@ button.geocard {
   scroll-margin-top: 18px;
 }
 #setList summary {
-  font: 700 19px Fredoka;
+  font: 700 19px var(--body);
   cursor: pointer;
 }
 #setList > div {
@@ -2110,7 +2026,7 @@ button.geocard {
   gap: 6px;
 }
 #setList button {
-  font: 900 15px Nunito;
+  font: 900 15px var(--body);
   border-width: 2px;
   box-shadow: none;
   justify-content: space-between;
@@ -2122,15 +2038,15 @@ button.geocard {
 }
 #setList button[aria-pressed='true'] {
   color: white;
-  background: var(--navy);
+  background: var(--ink);
 }
 #setClue {
   margin-bottom: 10px;
   padding: 12px 14px;
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   border-radius: 18px;
   background: #cbf2e8;
-  font: 700 15px/1.3 Nunito;
+  font: 700 15px/1.3 var(--body);
 }
 #setClue.complete {
   background: #ffe794;
@@ -2142,7 +2058,7 @@ button.geocard {
   justify-content: center;
   gap: 6px 12px;
   margin-bottom: 6px;
-  font: 700 20px Fredoka;
+  font: 700 20px var(--body);
 }
 #setStamp .tea-tray {
   gap: 5px;
@@ -2173,11 +2089,11 @@ button.geocard {
   min-width: 53px;
   text-align: center;
   padding: 2px 6px 3px;
-  background: var(--navy);
+  background: var(--ink);
   color: white;
   border-radius: 18px;
   font-variant-numeric: tabular-nums;
-  font-family: Nunito;
+  font-family: var(--body);
   font-weight: 900;
 }
 #pace.urgent #clock {
@@ -2209,9 +2125,9 @@ button.geocard {
   margin: 9px 0 0 5px;
   padding: 5px 16px 9px;
   color: white;
-  background: var(--navy);
+  background: var(--ink);
   border-radius: 24px;
-  font: 700 18px Fredoka;
+  font: 700 18px var(--body);
 }
 #combo div {
   margin-top: 4px;
@@ -2245,16 +2161,16 @@ button.geocard {
 }
 #spotLink {
   width: 100%;
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   background: white;
   color: inherit;
   border-radius: 16px;
-  font: 700 16px Nunito;
+  font: 700 16px var(--body);
   padding: 10px;
 }
 #copyState {
   font-weight: 900;
-  color: var(--navy);
+  color: var(--ink);
   margin: 7px;
 }
 
@@ -2319,15 +2235,14 @@ button.geocard {
   display: block;
   scroll-margin-top: 8px;
   width: 100%;
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   border-radius: 16px;
   background: #fffdf0;
   padding: 9px 13px;
   margin: 14px 0 9px;
   font:
-    700 17px Nunito,
-    sans-serif;
-  color: var(--navy);
+    700 17px var(--body);
+  color: var(--ink);
 }
 .place-types {
   display: flex;
@@ -2339,15 +2254,14 @@ button.geocard {
 .place-types button,
 #placeMatches button {
   font:
-    700 15px Nunito,
-    sans-serif;
+    700 15px var(--body);
   min-height: 36px;
   padding: 5px 12px;
   border-width: 2px;
-  box-shadow: 0 2px var(--navy);
+  box-shadow: 0 2px var(--ink);
 }
 .place-types button[aria-pressed='true'] {
-  background: var(--navy);
+  background: var(--ink);
   color: #fffdf0;
 }
 #placeMatches {
@@ -2397,16 +2311,15 @@ button.geocard {
 #slip,
 #cruise {
   font:
-    700 15px Fredoka,
-    sans-serif;
+    700 15px var(--body);
   background: #ffda52;
-  border: 2px solid var(--navy);
-  color: var(--navy);
+  border: 2px solid var(--ink);
+  color: var(--ink);
   padding: 6px 14px;
   white-space: nowrap;
   border-radius: 40px;
   pointer-events: auto;
-  box-shadow: 0 2px var(--navy);
+  box-shadow: 0 2px var(--ink);
 }
 #slip {
   background: var(--paper);
@@ -2435,13 +2348,13 @@ button.geocard {
 }
 
 #timer.fixture:not(:empty) {
-  font: 700 16px/1.15 Fredoka, sans-serif;
+  font: 700 16px/1.15 var(--body);
   padding: 7px 14px;
   background: #136d6b;
-  box-shadow: 0 2px 0 var(--navy);
+  box-shadow: 0 2px 0 var(--ink);
 }
 #timer.fixture.won {
-  color: var(--navy);
+  color: var(--ink);
   background: var(--gold);
 }
 @media (max-width: 640px), (max-height: 510px) {
@@ -2474,7 +2387,7 @@ button.geocard {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font: 700 clamp(15px,2.3vw,24px) Fredoka, sans-serif;
+  font: 700 clamp(15px,2.3vw,24px) var(--body);
 }
 #wires button {
   min-height: 54px;
@@ -2484,7 +2397,7 @@ button.geocard {
 }
 #leftWire, #wireCue.goldLine {
   background: #ffcd2b;
-  color: #183648;
+  color: #3a1c10;
 }
 #rightWire, #wireCue.jadeLine {
   background: #5dedcb;
@@ -2496,16 +2409,16 @@ button.geocard {
 }
 #wireCue {
   padding: 8px 18px;
-  border: 3px solid var(--navy);
-  background: var(--navy);
+  border: 3px solid var(--ink);
+  background: var(--ink);
   color: var(--paper);
   border-radius: 24px;
-  box-shadow: 0 2px 0 var(--navy);
+  box-shadow: 0 2px 0 var(--ink);
   text-align: center;
   white-space: nowrap;
 }
 #hud.cable #center {gap: 7px}
-#hud.cable #target {background: var(--paper);color: var(--navy);font-weight:900}
+#hud.cable #target {background: var(--paper);color: var(--ink);font-weight:900}
 @media (max-width: 590px), (max-height: 490px){
   #wires button { min-height: 44px; font-size: 20px; padding-inline:15px }
   #wires button span { display:none }
@@ -2542,14 +2455,14 @@ button.geocard {
     background: var(--paper);
   }
   #wires .cable-pace button[data-held] {
-    background: var(--navy);
+    background: var(--ink);
     color: var(--paper);
     border-color: var(--paper);
   }
 }
 
 #timer.fixture[data-tray] {
-  background:var(--navy);
+  background:var(--ink);
   gap:7px;
   padding:4px 7px 4px 12px;
   line-height:1.04;
@@ -2610,7 +2523,7 @@ button.geocard {
 }
 .walk-row small {
   display: block;
-  font: 800 14px/1.25 Nunito, sans-serif;
+  font: 800 14px/1.25 var(--body);
   color: #176466;
 }
 .walk-row strong {
@@ -2677,11 +2590,11 @@ button.geocard {
 .trip-filters button {
   min-height: 40px;
   padding: 4px 13px;
-  font: 700 17px Fredoka, sans-serif;
+  font: 700 17px var(--body);
   border-width: 2px;
-  box-shadow: 0 2px var(--navy);
+  box-shadow: 0 2px var(--ink);
 }
-.trip-filters b { font: 900 14px Nunito, sans-serif }
+.trip-filters b { font: 900 14px var(--body) }
 .trip-filters [aria-pressed="true"] { background: #076858; color: white }
 .trip-filters [aria-pressed="true"] b { color: #ffeb84 }
 .trip-filters [disabled] { opacity: 0.55; cursor: default; transform: none }
@@ -2712,31 +2625,31 @@ button.trip-card {
   aspect-ratio: 2.72;
   object-fit: cover;
   background: #cff2e6;
-  border-bottom: 2px solid var(--navy);
+  border-bottom: 2px solid var(--ink);
 }
 .trip-card .day-name { padding: 10px 14px 13px }
 .day-name span, .day-name b, .day-name small { display: block }
 .day-name span {
-  font: 900 11px Nunito, sans-serif;
+  font: 900 11px var(--body);
   color: #00695b;
   text-transform: uppercase;
   letter-spacing: 0.07em;
 }
-.day-name b { font: 700 21px/1.2 Fredoka, sans-serif }
-.day-name small { font: 800 14px/1.28 Nunito, sans-serif; margin-top: 3px }
+.day-name b { font: 700 21px/1.2 var(--body) }
+.day-name small { font: 800 14px/1.28 var(--body); margin-top: 3px }
 .trip-card strong {
   position: absolute;
   top: 9px;
   right: 9px;
   width: 32px;
   height: 32px;
-  border: 2px solid var(--navy);
+  border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--gold);
   text-align: center;
-  font: 700 24px/26px Fredoka, sans-serif;
+  font: 700 24px/26px var(--body);
 }
-.trip-card.explored strong { background: #076858; color: white; font: 900 19px/28px Nunito, sans-serif }
+.trip-card.explored strong { background: #076858; color: white; font: 900 19px/28px var(--body) }
 .trip-card.explored { background: #def7e5 }
 @media (max-width: 652px), (max-height: 510px) {
   .trips-open article { padding: 12px 10px 8px }
@@ -2752,7 +2665,7 @@ button.trip-card {
     align-items: center;
     max-width: none;
   }
-  .trip-card img { height: 100%; aspect-ratio: auto; border: none; border-right: 2px solid var(--navy) }
+  .trip-card img { height: 100%; aspect-ratio: auto; border: none; border-right: 2px solid var(--ink) }
   .trip-card strong { top: 5px; left: 5px; width: 26px; height: 26px; font-size: 20px; line-height: 20px }
   .trip-card.explored strong { font-size: 16px; line-height: 22px }
   .trip-card .day-name { padding: 9px 7px 10px 11px }
@@ -2793,7 +2706,7 @@ button.ride-card {
   width: 100%;
   height: 100%;
   min-height: 102px;
-  border-right: 2px solid var(--navy);
+  border-right: 2px solid var(--ink);
   object-fit: cover;
   background: #cff2e6;
 }

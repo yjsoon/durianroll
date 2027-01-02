@@ -72,7 +72,7 @@ HTMLCanvasElement.prototype.getContext = function (this: any, kind: string) {
 const location = { href: 'https://game.invalid/', search: '', replace() {}, reload() {} }
 const matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
 Object.assign(window, { matchMedia, localStorage: store, sessionStorage: store, location })
-Object.assign(document, { fonts: { ready: Promise.resolve() } })
+Object.assign(document, { fonts: { ready: Promise.resolve(), load: async () => [] } })
 Object.assign(window.HTMLElement.prototype, {
   showModal(this: any) {
     this.open = true
