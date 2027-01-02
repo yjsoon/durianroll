@@ -285,7 +285,15 @@ for (const diameter of [95.99, 96]) {
     const mark = stroll.target(g)
     const toy = g.items.find((t) => t.id === 'siloso/picnic/3/toy')
     const reach = Math.hypot((toy?.x ?? 1e9) - g.x, (toy?.z ?? 1e9) - g.z)
-    if (toy && !g.taken.has(toy.id) && reach < 0.6) parked = true
+    if (toy && !g.taken.has(toy.id) && reach < 0.6 && !parked) {
+      parked = true
+      // Resting under the compass is no sign of a blockage.
+      const guide = mark?.id
+      for (let wait = 0; wait < 6 * 90; wait++) {
+        g.step(1 / 90, 0, 0, false)
+        if (wait % 30 === 0) assert.equal(stroll.target(g)?.id, guide, 'resting moved the compass')
+      }
+    }
     if (parked && toy && !g.taken.has(toy.id) && mark?.id && mark.id !== toy.id) switched = true
     const dx = (mark?.x ?? g.x) - g.x,
       dz = (mark?.z ?? g.z) - g.z,

@@ -353,19 +353,22 @@ export class Walk {
       }
     }
     best ??= extra
-    // Pressing towards a find for four seconds without coming any closer
-    // means something stands in the way. Leave it to contact for a while
-    // and point at another find. Rolling away from it starts the count again.
+    // Pressing for four seconds without coming any closer to a find means
+    // something stands in the way. Point at another find for a while, if there
+    // is one. Resting never counts, and rolling away starts the count again.
     const held = this.held
     this.held = undefined
-    if (best && g.moving) {
+    if (best && !best.motion) {
       const gap = Math.hypot(best.x - g.x, best.z - g.z)
-      let watch = held?.id === best.id ? held : { id: best.id, near: gap, since: g.elapsed }
-      if (gap < watch.near - 0.3 || gap > watch.near + 3)
-        watch = { id: best.id, near: gap, since: g.elapsed }
-      else if (g.elapsed - watch.since > 4) {
+      const fresh = { id: best.id, near: gap, since: g.pressed }
+      let watch = held?.id === best.id ? held : fresh
+      if (gap < watch.near - 0.3 || gap > watch.near + 3) watch = fresh
+      else if (g.pressed - watch.since > 4) {
         this.blocked.set(best.id, g.elapsed + 15)
-        return this.target(g)
+        const other = this.target(g)
+        if (other?.id) return other
+        this.blocked.delete(best.id)
+        watch = fresh
       }
       this.held = watch
     }

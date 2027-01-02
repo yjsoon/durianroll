@@ -218,6 +218,8 @@ export class Game {
   d = 0.6
   count = 0
   elapsed = 0
+  // Seconds the player has held a direction.
+  pressed = 0
   moving = false
   readonly taken = new Inventory()
   private blockRadius = new Float64Array(0)
@@ -1289,6 +1291,7 @@ export class Game {
       return
     }
     this.elapsed += dt
+    if (side || forward) this.pressed += dt
     this.streak.expire(this.elapsed)
     if (this.countdown && !this.trial && this.elapsed >= rollLimit) {
       this.elapsed = rollLimit
