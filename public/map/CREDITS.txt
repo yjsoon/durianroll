@@ -275,6 +275,26 @@ See ROWS.txt for URA conservation and land use data, Fly Around SG
 footprints and SingaRide height estimates. The adapted database is
 rows.bin and the converter is build_rows.py.
 
+Stall, crossing and platform sounds
+Eight clips in /sounds/ come unchanged from Straits Rush by Agrim Singh,
+commit 7e04a303265a1e044304354f55d5739c2e149c65:
+https://github.com/agrimsingh/straits-rush
+That repository has no licence file. The author published it with the
+words "No gatekeeping :) enjoy!" and the game uses the clips on that
+invitation:
+https://x.com/agrimsingh/status/2139022012559610279
+crossing.mp3 (cross/walk.mp3) and chime.mp3 (mrt/chime_1.mp3) are
+synthesised. The chime is the author's own four-note figure, not the
+station recording. wok-1, wok-2, cleaver-1, cleaver-2, dishes-1 and
+dishes-2 (hawker/*_1.mp3 and *_2.mp3) are cut, filtered and mixed by the
+author from four public domain recordings on Wikimedia Commons:
+Sauteing leeks and Chopping leeks by hugh, Metal pot and lid percu by
+stilgar and Cutlery on table by thore, all from PDSounds.
+https://commons.wikimedia.org/wiki/File:Sauteing_leeks.ogg
+https://commons.wikimedia.org/wiki/File:Chopping_leeks.ogg
+https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg
+https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg
+
 Beaches and shallow water
 See BEACHES.txt for ODbL beach data, sources and limitations. The
 adapted database is beaches.bin and the converter is build_beaches.py.
