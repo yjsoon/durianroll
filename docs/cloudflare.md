@@ -56,6 +56,7 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [3388e0e](https://github.com/yjsoon/durianroll/commit/3388e0e1b4eb919dea79041c8596f8f57dcfc651) | `a349a2e7-d768-4d34-a8b0-838492749aa0` | Orchard shop windows painted on the CPU, bougainvillea troughs on overhead bridges and air-con units on HDB flats, and shaders prepared again after a lost WebGL context is restored |
 | [c37530b](https://github.com/yjsoon/durianroll/commit/c37530b1684f37cf7fec23c79586887187772800) | `bef3b575-2a74-4e2a-b085-35b7cb7d1426` | Singapore recordings of a food-court crowd, MRT door warning and a koel, a late save from another tab picked up on arrival, and Dragon Playground pickup-size and offshore foam test coverage |
 | [d4bc877](https://github.com/yjsoon/durianroll/commit/d4bc87716b365bf16daeb7f518168a3b5bb4bce3) | `405ecbbf-de9b-402c-92fc-f31a3023ac56` | Stall, crossing and MRT chime sounds from Straits Rush, gaps closed in the Marina Barrage model, and a walk compass that moves on only while rolling |
 | [b991d9a](https://github.com/yjsoon/durianroll/commit/b991d9a70dc34f0d89019f97e5aee2034d1975e5) | `1439250e-3e2f-4ec1-a6f0-42a23e9a8ac1` | A way back while a walk link is loading, controller paging through every clue, and Marina Barrage's courtyard, path and solar rows |
