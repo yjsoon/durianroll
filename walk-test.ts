@@ -11,6 +11,7 @@ import { surfaces } from './src/contact'
 import { marinaRail, railStyle } from './src/promenade'
 import { clearViewpoint } from './src/location'
 import { isRider } from './src/neighbours'
+import { castle } from './src/beach-finds'
 import { walkName, walkNames, Walk, walkAward, walkRadius } from './src/walks'
 import { objective, place } from './src/guide'
 import { badge } from './src/finds'
@@ -179,6 +180,13 @@ for (const name of walkNames) {
         if (walk.site.souvenirs && !walk.done) {
           // Between size gates, follow smaller finds until the next one fits.
           assert(g.items.some((t) => t.id === mark?.id && g.eligible(t)), name + ' needs an accessible find')
+        }
+        // The last Siloso find lies across the lagoon. A nearer picnic castle
+        // must not turn the compass back while the island castle is in reach.
+        if (name === 'siloso' && walk.count === 3) {
+          const fort = g.items.find((t) => t.k === castle && t.z > z + 55)
+          assert(fort, 'missing sandcastle across the lagoon')
+          if (g.eligible(fort)) assert.equal(mark?.id, fort.id, 'Siloso turned back towards the picnic')
         }
         if (mark?.id) assert(!g.taken.has(mark.id), 'marker points to already collected neighbour')
       }

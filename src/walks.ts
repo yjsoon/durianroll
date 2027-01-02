@@ -321,6 +321,16 @@ export class Walk {
       const dx = t.x - g.x,
         dz = t.z - g.z
       if (Math.abs(dx) > 130 || Math.abs(dz) > 130 || !this.inRange(t.x, t.z)) continue
+      // Point across the lagoon for the last find. The picnic castles still count.
+      if (
+        !repeat &&
+        t.k === castle &&
+        this.count + 1 === this.site.kinds.length &&
+        t.id.startsWith('siloso/fort/')
+      ) {
+        best = t
+        break
+      }
       const forward = dx * this.f - dz * this.c
       const side = Math.abs(dx * this.c + dz * this.f)
       const rank =
