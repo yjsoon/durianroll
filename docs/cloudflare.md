@@ -56,6 +56,8 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [d4bc877](https://github.com/yjsoon/durianroll/commit/d4bc87716b365bf16daeb7f518168a3b5bb4bce3) | `405ecbbf-de9b-402c-92fc-f31a3023ac56` | Stall, crossing and MRT chime sounds from Straits Rush, gaps closed in the Marina Barrage model, and a walk compass that moves on only while rolling |
+| [b991d9a](https://github.com/yjsoon/durianroll/commit/b991d9a70dc34f0d89019f97e5aee2034d1975e5) | `1439250e-3e2f-4ec1-a6f0-42a23e9a8ac1` | A way back while a walk link is loading, controller paging through every clue, and Marina Barrage's courtyard, path and solar rows |
 | [bafc8b8](https://github.com/yjsoon/durianroll/commit/bafc8b8629157f09940b01ca300bdd6bb43ea338) | `92de13e1-e265-432d-805e-38d58a5295b0` | One Good Roar at Merlion Park, a taped-off breakfast row that opens at 2 m, ice cream cart and myna calls on street rolls, a way back when walk pickups fail to load and the last Siloso find pointed across the lagoon |
 | [90a7bf6](https://github.com/yjsoon/durianroll/commit/90a7bf62b667183cfc4050341c3c1e18de8b16d6) | `1038089c-aff4-433e-bddf-ac70018befbb` | Auntie Gao's order chit on the Countdown result, an original soundtrack with a music switch, and frame timings with `?perf` |
 | [77932ae](https://github.com/yjsoon/durianroll/commit/77932ae56f84a8837f7298e82510c5f3f6c790ce) | `6c96b12c-3248-4fa4-8f8f-def852d30d72` | Lau Pa Sat's plaza paving stays drawn in front of the market, and the walk compass stays local through detours and growth gaps |
