@@ -124,6 +124,82 @@ export class Lamps {
   }
 }
 const bridgeCache = new Map<number, T.BufferGeometry>()
+const blossom = [0xde347c, 0xe23273, 0xf45b43, 0xd65eaa],
+  petal = [0xff91bc, 0xff7ca9, 0xff8969, 0xffb5e1]
+// Bougainvillea troughs hang outside the railings of Singapore's overhead
+// bridges. The run parts at mid-span wherever the height limit is posted.
+function planters(
+  b: Batch,
+  a: T.Vector2,
+  u: T.Vector2,
+  out: number,
+  top: number,
+  seed: number,
+  from: number,
+  far: boolean,
+) {
+  const length = a.distanceTo(u),
+    dx = (u.x - a.x) / length,
+    dz = (u.y - a.y) / length,
+    nx = dz * out,
+    nz = -dx * out,
+    yaw = Math.atan2(dz, dx),
+    run = length / 2 - from - 0.3,
+    tone = seed % 4
+  for (const s of [-1, 1]) {
+    const point = (r: number, d: number, y: number): [number, number, number] => [
+      (a.x + u.x) / 2 + dx * r * s + nx * d,
+      top + y,
+      (a.y + u.y) / 2 + dz * r * s + nz * d,
+    ]
+    if (far) {
+      b.quad(
+        point(from, 0.6, -0.05),
+        point(from + run, 0.6, -0.05),
+        point(from + run, 0.6, 0.5),
+        point(from, 0.6, 0.5),
+        0x489150,
+      )
+      b.quad(
+        point(from, 0.62, 0.5),
+        point(from + run, 0.62, 0.5),
+        point(from + run, 0.62, 0.86),
+        point(from, 0.62, 0.86),
+        blossom[tone],
+      )
+      continue
+    }
+    const [x, y, z] = point(from + run / 2, 0.33, -0.05)
+    b.box(x, y, z, run, 0.36, 0.5, 0xa89583, yaw)
+    b.box(x, y + 0.36, z, run + 0.06, 0.07, 0.56, 0xe6daca, yaw)
+    const n = Math.max(1, Math.round(run / 2.3)),
+      w = run / n
+    for (let k = 0; k < n; k++) {
+      const r = from + (k + 0.5) * w,
+        t = Math.abs(Math.sin((k + 1) * 4.711 * s + seed))
+      b.box(...point(r, 0.35, 0.36), w - 0.1, 0.3 + 0.16 * t, 0.62, t > 0.45 ? 0x489150 : 0x347850, yaw)
+      // Small sprays on the crown, with one spilling over the trough.
+      for (let c = 0; c < 3; c++) {
+        const v = Math.abs(Math.sin((k * 3 + c + 1) * 2.399 * s + seed * 1.7))
+        if (v < 0.22) continue
+        const spill = c === 1 && v > 0.6,
+          size = 0.34 + 0.3 * v
+        b.box(
+          ...point(
+            r + (c - 1) * w * 0.31 + (v - 0.5) * 0.3,
+            spill ? 0.5 : 0.36,
+            spill ? 0.1 : 0.5 + 0.18 * t,
+          ),
+          size * 1.3,
+          size * 0.62,
+          size,
+          (c + k) % 2 ? petal[tone] : blossom[tone],
+          yaw,
+        )
+      }
+    }
+  }
+}
 function geometry(o: Overpass, far = false) {
   const special = far ? undefined : featuredSpan(o)
   if (special) return special
@@ -141,11 +217,15 @@ function geometry(o: Overpass, far = false) {
       b.tri(at(i, top + 2.85), at(k, top + 2.85), at(j, top + 2.85), 0xffefcf)
     }
   }
+  const out = T.ShapeUtils.area(list) > 0 ? 1 : -1,
+    style = o.design?.style
   for (const [i, a] of list.entries()) {
     const j = (i + 1) % list.length,
       u = list[j],
       length = a.distanceTo(u)
     b.quad(at(i, deck), at(j, deck), at(j, top), at(i, top), 0xf6e6c8)
+    if (length > 13 && (!style || style === 'walk' || style === 'shelter'))
+      planters(b, a, u, out, top, o.idx, style ? 0 : 1.2, far)
     if (far) {
       b.quad(at(i, top + 0.08), at(j, top + 0.08), at(j, top + 1.05), at(i, top + 1.05), 0x439889)
       if (o.roof) b.quad(at(i, top + 2.8), at(j, top + 2.8), at(j, top + 3.03), at(i, top + 3.03), 0x206c67)
