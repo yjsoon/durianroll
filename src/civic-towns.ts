@@ -374,9 +374,12 @@ export function barrage(b: Batch, far = false) {
   const n = far ? 20 : 40,
     court = ellipse(16.5, -7.5, 33, 22, n),
     rim = ellipse(16.5, -7.5, 35.6, 24.6, n),
+    glazing = barragePlan.map(([u, v]): Pt => [u * 0.982, v * 0.974]),
     at = (ring: Pt[], y: number): V[] => ring.map(([u, v]) => [u, y, v])
   walls(b, barragePlan, 0, 0.5, limestone)
-  walls(b, barragePlan.map(([u, v]): Pt => [u * 0.982, v * 0.974]), 0.4, 3.45, teal)
+  deck(b, barragePlan, 0.5, limestone, glazing)
+  walls(b, glazing, 0.5, 3.6, teal)
+  walls(b, barragePlan, 3.1, 3.6, porcelain)
   if (!far)
     edges(
       barragePlan,
@@ -405,18 +408,18 @@ export function barrage(b: Batch, far = false) {
       [42, 5],
     ])
       b.orb(u, 2.2, v, 3.4, 1.5, 3.4, 0x3f8f4a, 7, 2)
-  // A pale path runs in from the west point and sweeps once round the
+  // A pale path runs in from the west point and curls once round to the
   // court, the way the lawn climbs around the real roof. Three rows of
   // solar panels lie almost flat: the roof may not rise above its
   // collision height.
   b.quad([-100, 3.63, -9.2], [-32.5, 3.63, -9.2], [-32.5, 3.63, -5.8], [-100, 3.63, -5.8], paving)
   if (!far) {
-    const arc = (wide: number): V[] =>
-      Array.from({ length: 15 }, (_, i): V => {
-        const t = PI - (i / 14) * PI * 1.25
-        return [16.5 + Math.cos(t) * (49 + wide), 3.63, -7.5 + Math.sin(t) * (38 + wide)]
-      })
-    b.skin(arc(1.7), arc(-1.7), paving)
+    const curl = (i: number, wide: number): V => {
+      const t = PI - (i / 24) * PI * 2,
+        r = wide - i / 2
+      return [16.5 + Math.cos(t) * (49 + r), 3.63, -7.5 + Math.sin(t) * (38 + r)]
+    }
+    for (let i = 0; i < 24; i++) b.quad(curl(i, 1.7), curl(i + 1, 1.7), curl(i + 1, -1.7), curl(i, -1.7), paving)
   }
   for (const v of [-24, -4, 16]) {
     const apron = (u0: number, u1: number, y0: number, y1: number, color: number) =>
