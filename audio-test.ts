@@ -231,6 +231,7 @@ try {
   engine.update(street, true)
   assert.equal(pans.length, 3, 'the bird calls on takeoff')
   assert(pans[2].value < 0)
+  const firstFlight = bird.motion!.flight
   engine.quiet()
   ctx.currentTime += 5
   engine.update(street, true)
@@ -242,7 +243,54 @@ try {
   Object.assign(street, { x: cart.x, z: cart.z + 2 })
   engine.update(street, true)
   assert.equal(pans.length, 3, 'no calls from the husk')
-  assert.equal(clips.filter((clip) => clip.started && !clip.loop).length, 4, 'one reveal and three street sounds')
+
+  // A muted trip cannot hide a departure from the cart. Sound returning
+  // beside it stays quiet, and the next real approach rings again.
+  street.taken.delete(cart.id)
+  engine.update(street, true)
+  assert.equal(pans.length, 4, 'the same cart rings on a new visit')
+  engine.update(street, false)
+  street.z = cart.z + 14
+  engine.update(street, false)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 4, 'a muted trip within earshot changes nothing')
+  engine.update(street, false)
+  street.z = cart.z + 17
+  engine.update(street, false)
+  street.z = cart.z + 14
+  engine.update(street, true)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 5, 'a muted departure rearms the next approach')
+  engine.update(street, false)
+  street.z = cart.z + 17
+  engine.update(street, false)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 5, 'no bell when sound returns beside the cart')
+  street.z = cart.z + 17
+  engine.update(street, true)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 6, 'the next real approach rings after a silent return')
+  street.taken.add(cart.id)
+
+  // Two birds lifting together share one call. The cooldown ends at 1.5 s.
+  const other = street.actors.find((it) => it.k === mynah && it !== bird)!
+  for (const [gap, calls] of [
+    [0.167, 6],
+    [1.5, 7],
+  ] as const) {
+    const flight = firstFlight + gap
+    Object.assign(street, { x: other.x, z: other.z + 2, streetTime: flight + 0.32 })
+    other.motion!.flight = flight
+    other.lift = 0.4
+    engine.update(street, true)
+    assert.equal(pans.length, calls, 'a second bird lifting ' + gap + ' s after the first')
+  }
+  const played = clips.filter((clip) => clip.started && !clip.loop).length
+  assert.equal(played, 8, 'one reveal and seven street sounds')
 } finally {
   globalThis.fetch = original
 }

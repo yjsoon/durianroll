@@ -164,7 +164,8 @@ export class Ambience {
   private rate = 1
   private tracks = new Map<Bed, GainNode>()
   private fx = new Map<Effect | Call, AudioBuffer>()
-  private cart?: string
+  private cart?: { id: string; x: number; z: number }
+  private left = false
   private lastMyna = -10
   readonly master: GainNode
   private cues = new Cues()
@@ -232,13 +233,19 @@ export class Ambience {
     volume.connect(this.master)
     src.start()
   }
-  private street(g: Game) {
+  private street(g: Game, wake = false) {
+    if (wake && this.left) {
+      // The last cart was left behind while muted. Returning beside it must
+      // not ring; the next real approach can.
+      this.left = false
+      if (this.cart && Math.hypot(this.cart.x - g.x, this.cart.z - g.z) > 10) this.cart = undefined
+    }
     if (!g.moving) {
       this.cart = undefined
       return
     }
     if (g.indoors || g.d > 12 || g.highwayOnly || g.waterContact || g.cableRide || g.soundwalk) return
-    let nearby: string | undefined
+    let nearby: { id: string; x: number; z: number } | undefined
     for (const it of g.items) {
       if (it.k !== 48 && it.k !== mynah) continue
       if (g.taken.has(it.id)) continue
@@ -247,9 +254,9 @@ export class Ambience {
         distance = Math.hypot(dx, dz)
       if (it.k === 48) {
         // Leave the cart well behind before another approach can ring it.
-        const here = it.id === this.cart
+        const here = it.id === this.cart?.id
         if (distance > (here ? 15 : 10)) continue
-        nearby = it.id
+        nearby = { id: it.id, x: it.x, z: it.z }
         if (here) continue
       } else {
         // Stay on the birds' clock so a pause can't replay the same flight.
@@ -274,8 +281,15 @@ export class Ambience {
     this.state(false)
   }
   update(g: Game, on: boolean) {
+    const wake = on && !this.active
     this.state(on)
-    if (!this.active) return
+    if (!this.active) {
+      // Sound is off. Only note when the last cart is left behind, so a
+      // muted trip cannot hide the departure. No street is scanned here.
+      const cart = this.cart
+      if (cart && Math.hypot(cart.x - g.x, cart.z - g.z) > 15) this.left = true
+      return
+    }
     const next = levels(g),
       now = this.ctx.currentTime
     if (g.soundwalk) {
@@ -300,6 +314,6 @@ export class Ambience {
     this.cues.sample(g, now, (id, gain) => {
       if (!g.soundwalk || id !== 'brake') this.once(id, gain)
     })
-    this.street(g)
+    this.street(g, wake)
   }
 }
