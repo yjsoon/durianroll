@@ -218,6 +218,13 @@ function garden(kit: WallKit, u: number, y: number, k: number) {
     if (k % 3 === 1) patch(j % 2 ? 0xff91b5 : 0xe74775, dx, y + 0.354 + t * 0.096, 0.686, 0.16, 0.153)
   }
 }
+// An air-con compressor on its ledge, under the window beside the laundry.
+function cooler(kit: WallKit, u: number, y: number) {
+  const { box, patch } = kit
+  box(0xcfd3cb, u, y, 0.26, 1.02, 0.07, 0.52)
+  box(0xf3f1e6, u, y + 0.32, 0.18, 0.8, 0.56, 0.36)
+  patch(0x5c6f78, u - 0.13, y + 0.32, 0.37, 0.4, 0.4)
+}
 function ledges(
   kit: WallKit,
   p: Pattern,
@@ -433,6 +440,18 @@ export function estateBlock(
       if (corridor || (modern && k % 3 === 1)) garden(kit, u, y, k)
       else drying(kit, u, y, p, k)
       racks++
+      // Flats with bedrooms on this face cool them from the next bay along.
+      if (corridor || count < 3) continue
+      for (const side of [-1, 1]) {
+        const next = bay + side,
+          level = side < 0 ? floor : ((floor + k) % (n - 1)) + 1
+        if (next < 0 || next >= count) continue
+        const v = ((next + 0.5) / count - 0.5) * w,
+          sill = bottom + step * level + 0.3
+        if (p.point && Math.abs(v - (p.scheme % 2 ? 1 : -1) * w * 0.263) < 2.6) continue
+        if (f === gable && end && Math.abs(sill - end.y) < 1.876) continue
+        cooler(kit, v, sill)
+      }
     }
   }
   rooftop(b, p, path, sides, h, id)
