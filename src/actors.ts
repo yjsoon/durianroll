@@ -21,6 +21,7 @@ import type { Game } from './game'
 import { tileLevel } from './rows'
 import type { Item } from './items'
 import { clamp, crossesBox } from './geo'
+import { quality } from './quality'
 import type { Sightline } from './sightline'
 import { Headlamps, isNight, reach } from './swarm/headlamps'
 import { carriageway, onCarriageway } from './swarm/pavement'
@@ -104,7 +105,6 @@ function vehicleInk() {
 }
 export const vehicles = vehicleInk()
 const tint = new T.Color()
-const closeUps = 9
 export class Actors {
   root = new T.Group()
   private wildlife = new WildlifeArt(this.root)
@@ -303,9 +303,9 @@ export class Actors {
       this.shades.setMatrixAt(this.shades.count++, ob.matrix)
     }
     let edge = 0
-    for (let n = 0; edge < 21 && (n += this.crowd[edge]) <= closeUps; ) edge++
+    for (let n = 0; edge < 21 && (n += this.crowd[edge]) <= quality.walkers; ) edge++
     // Ease the edge so nobody flickers between models at the boundary.
-    this.closeUp += clamp(Math.max(8, edge) - this.closeUp, -0.06, 0.06)
+    this.closeUp += clamp(Math.max(quality.near, edge) - this.closeUp, -0.06, 0.06)
     // A trip can visit hundreds of different services. A bus that
     // left the district should not hold a GPU instance buffer forever.
     if (this.routes.size > 20)

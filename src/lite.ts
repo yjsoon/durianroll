@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { paintBox } from './skyline'
 import { bands } from './art'
+import { quality } from './quality'
 
 // Portable CPU triangle path for devices that decline WebGL 2. The game and
 // scene graph remain unchanged. Use reciprocal depth for perspective correction.
@@ -10,13 +11,12 @@ const gamma = Uint8Array.from({ length: 1024 }, (_, i) =>
 )
 // Match the framebuffer's packed RGBA layout. Mip generation and sampling
 // share the same words, so each lookup needs one load and no extra copy.
-type Level = { w: number; h: number; words: Uint32Array; lower?: Level }
+type Level = { w: number; h: number; words: Uint32Array; lower: Level | undefined }
 const samples = new WeakMap<T.Texture, Level>()
 const versions = new WeakMap<T.Texture, number>()
 // The web renderer gets mipmaps from Three. Match them here so rows of HDB
 // windows and tiny shophouse roofs don't sparkle as the camera pulls back.
 function mip(tex: Level) {
-  if (tex.lower) return tex.lower
   const w = tex.w >> 1,
     h = tex.h >> 1
   const arr = tex.words
@@ -33,7 +33,7 @@ function mip(tex: Level) {
       out[j * w + i] = 0xff000000 | (rb & 0xff00ff) | (g & 0xff00)
     }
   }
-  return (tex.lower = { w, h, words: out })
+  return (tex.lower = { w, h, words: out, lower: undefined })
 }
 function texture(map: T.Texture | undefined) {
   if (!map?.image?.getContext) return
@@ -44,7 +44,12 @@ function texture(map: T.Texture | undefined) {
       ctx = c.getContext('2d', { willReadFrequently: true })
     if (!ctx) return
     const { data } = ctx.getImageData(0, 0, c.width, c.height)
-    t = { w: c.width, h: c.height, words: new Uint32Array(data.buffer, data.byteOffset, data.length / 4) }
+    t = {
+      w: c.width,
+      h: c.height,
+      words: new Uint32Array(data.buffer, data.byteOffset, data.length / 4),
+      lower: undefined,
+    }
     samples.set(map, t)
   }
   return t
@@ -211,6 +216,8 @@ export class LiteRenderer {
     } else this.focusReach = Infinity
     if (!geo.boundingSphere) geo.computeBoundingSphere()
     if (m instanceof T.InstancedMesh) {
+      // Leave out anything about three pixels across or smaller.
+      const far = (this.h * 0.58) / quality.fleck
       for (let i = 0; i < m.count; i++) {
         m.getMatrixAt(i, this.instance)
         this.model.multiplyMatrices(m.matrixWorld, this.instance)
@@ -218,7 +225,7 @@ export class LiteRenderer {
         if (this.sphere.radius < 0.0001 || !this.frustum.intersectsSphere(this.sphere)) continue
         const e = this.view.elements,
           p = this.sphere.center
-        if (e[3] * p.x + e[7] * p.y + e[11] * p.z + e[15] > this.sphere.radius * this.h * 0.58) continue
+        if (e[3] * p.x + e[7] * p.y + e[11] * p.z + e[15] > far * this.sphere.radius) continue
         this.tint.copy(material.color)
         if (m.instanceColor) {
           if (material.userData.coverage) {
@@ -546,7 +553,7 @@ export class LiteRenderer {
       let area = sampling * tex.w * tex.h
       if (area > 3.2) area *= (Math.min(a, b, c) / Math.max(a, b, c)) ** 0.49
       while (area > 3.2 && tex.w > 16 && tex.h > 16) {
-        tex = mip(tex)
+        tex = tex.lower ?? mip(tex)
         area *= 0.25
       }
     }

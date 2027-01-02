@@ -87,6 +87,8 @@ import { parkingSouvenir } from './playground'
 import { signKeepsake } from './street-art'
 import { model, bus } from './props'
 import { deck, heading, hallLocal, hallFloor, outsideGate } from './market'
+import { detail, firstDetail, lowest, quality, setQuality } from './quality'
+import { saves } from './saves'
 
 const temp = new T.Vector3()
 export class View {
@@ -148,8 +150,11 @@ export class View {
   fpsTimer = 0
   fpsFrames = 0
   private quickest = Infinity
-  private simplifyShadows = false
   private slowWindows = 0
+  private smoothWindows = 0
+  // Seconds this page's own code took out of the window's frames.
+  busy = 0
+  private presented = 0
   private built = new WeakMap<T.Material, number>() // A bit for each kind of shader below.
   private building: (T.WebGLProgram & { isReady(): boolean })[] = [] // Three's types leave out isReady.
   private unused: typeof this.building = []
@@ -237,6 +242,7 @@ export class View {
     this.waterline.use(this.shell)
     game.delivery.spray = (t) => this.drinks.burst(game, t, true)
     this.renderer = renderer
+    this.ratioCap = quality.sharp
     drawnBy(renderer)
     if (renderer instanceof T.WebGLRenderer) {
       renderer.domElement.addEventListener('webglcontextlost', () => {
@@ -262,6 +268,7 @@ export class View {
     sun.shadow.normalBias = 0.012
     sun.shadow.bias = -0.00028
     this.scene.fog = this.fog
+    this.scene.updateMatrixWorld = (force) => place(this.scene, force)
     this.scene.add(
       sun,
       sun.target,
@@ -555,7 +562,7 @@ export class View {
       this.pendingRatio = 0
     }
     this.renderer.render(this.scene, cam)
-    this.observeFrame(frameTime, d)
+    this.observeFrame(frameTime)
   }
   // Only a presented frame has a wall-clock duration. Replay speed, a
   // paused tab and off-screen captures must not change the quality budget.
@@ -845,7 +852,7 @@ export class View {
     sun.position.set(x - r * 0.84, r * (1.76 - 0.69 * finale), z + r * (2.23 * finale - 0.45))
     this.fill.intensity = 1.93 + 0.34 * finale
     sun.target.position.set(x, 0, z)
-    const shadows = d < 75 && !this.simplifyShadows && !inTube
+    const shadows = d < 75 && quality.shadows && !inTube
     if (sun.castShadow !== shadows) {
       sun.castShadow = shadows
       this.renderer.shadowMap.enabled = sun.castShadow
@@ -1074,13 +1081,13 @@ export class View {
       if (shadows && d > 58) this.warmShaders(this.renderer, 'skyline')
       // Each build holds up a software renderer, so only start after a quick frame.
       else if (frameTime > 0 && frameTime < 1 / 24) {
-        if (shadows && g.indoors) this.warmShaders(this.renderer, 'ramp')
+        if (g.indoors) this.warmShaders(this.renderer, 'ramp')
         else if (!g.sea && d > 1100) this.warmShaders(this.renderer, 'chart')
       }
     }
     // Trips and postcards borrow the shell between frames.
     if (this.railGlow) this.railGlow.mesh.visible = false
-    this.observeFrame(frameTime, d)
+    this.observeFrame(frameTime)
   }
   // The ramp introduces whole batches that aren't in the scene yet. Only
   // their shader features matter here. No vertices or textures are uploaded.
@@ -1137,10 +1144,12 @@ export class View {
       this.building = programs.slice(count)
       return
     }
-    const shadows = phase === 'ramp'
+    const street = phase === 'ramp',
+      before = renderer.shadowMap.enabled,
+      shadows = street && before
     // A shader's first use waits for the graphics card to finish everything sent
     // before it. Do that on the ramp, one per frame, not as the street uploads.
-    if (!shadows) this.unused = []
+    if (!street) this.unused = []
     const unused = !this.map.inAisle && this.unused.shift()
     if (unused) {
       if (programs.includes(unused)) unused.getUniforms()
@@ -1150,12 +1159,12 @@ export class View {
       1 << ((o instanceof T.InstancedMesh ? (o.instanceColor ? 2 : 1) : 0) + (shadows ? 3 : 0))
     const missing = (o: T.Mesh) =>
       // Unlit materials keep the shader they have when shadows stop.
-      [o.material].flat().some((m) => (shadows || 'emissive' in m) && !((this.built.get(m) ?? 0) & kind(o)))
+      [o.material].flat().some((m) => (street || 'emissive' in m) && !((this.built.get(m) ?? 0) & kind(o)))
     const pending: T.Mesh[] = []
     const find = (o: T.Object3D) => {
       if (o instanceof T.Mesh && missing(o)) pending.push(o)
     }
-    if (shadows) {
+    if (street) {
       // Hidden meshes too, apart from landmarks and terrain: most are still
       // being made or downloaded, and the street needs none of their own shaders.
       const later = new Set<T.Object3D | undefined>([...this.map.specials.values(), this.map.relief?.mesh])
@@ -1167,7 +1176,7 @@ export class View {
       visit(this.scene)
       if (!pending.length && this.map.inAisle) {
         const mesh = this.ramp.next().value
-        if (mesh) pending.push(mesh)
+        if (mesh && (shadows || !(mesh.material instanceof T.MeshDepthMaterial))) pending.push(mesh)
       }
     } else this.scene.traverseVisible(find)
     if (!pending.length) return
@@ -1193,21 +1202,22 @@ export class View {
       }
       renderer.compile(batch, this.camera, this.scene)
       this.building = programs.slice(count)
-      if (shadows) this.unused.push(...this.building)
+      if (street) this.unused.push(...this.building)
     } finally {
-      this.sunlight.castShadow = renderer.shadowMap.enabled = true
+      this.sunlight.castShadow = renderer.shadowMap.enabled = before
       if (depth) {
         this.scene.fog = fog
         renderer.setRenderTarget(target)
       }
     }
   }
-  private observeFrame(frameTime: number, d: number) {
+  private observeFrame(frameTime: number) {
     // A single long stall shouldn't determine quality, but consecutive slow
     // presentations on a software renderer should still lower resolution.
     if (!(frameTime > 0) || frameTime > 1.5) return
     this.fpsTimer += Math.min(0.28, frameTime)
     this.fpsFrames++
+    this.presented += frameTime
     this.quickest = Math.min(this.quickest, frameTime)
     // The street compiles its shaders as it appears. Judge sooner in the aisle,
     // so a slow device drops the shadows before then instead of compiling twice.
@@ -1216,24 +1226,74 @@ export class View {
     const window = steady && this.map.inAisle && this.slowWindows < 2 ? 1 : 2
     if (this.fpsTimer > window) {
       const fps = this.fpsFrames / this.fpsTimer
-      this.slowWindows = fps < 24 ? this.slowWindows + 1 : 0
+      const slow = fps < 29
+      this.slowWindows = slow ? this.slowWindows + 1 : 0
       const ratio = this.renderer.getPixelRatio()
-      const minRatio = this.renderer instanceof LiteRenderer ? 0.35 : 0.72
-      if (fps < 29 && ratio > minRatio + 0.01) {
+      // Fewer pixels only help a slow graphics card. While the page's own code
+      // fills the frame, lower the detail first and keep the picture sharp.
+      const lite = this.renderer instanceof LiteRenderer
+      const working = !lite && this.busy > this.presented * 0.6
+      const minRatio = lite ? 0.35 : working ? 0.72 : quality.blunt
+      const pixels = ratio > minRatio + 0.01 && (!working || detail === lowest)
+      if (slow && pixels) {
         this.ratioCap = Math.max(minRatio, ratio * (fps < 18 ? 0.7 : 0.85))
         this.pendingRatio = this.ratioCap
       }
       // Under sustained load retain contact shadows, but drop the dynamic
-      // 1536px depth pass. Avoid toggling it on/off as the view changes.
-      if (this.slowWindows >= 2 && d < 75) this.simplifyShadows = true
-      this.fpsTimer = this.fpsFrames = 0
+      // 1536px depth pass. Detail never comes back during a visit, so the
+      // picture doesn't flicker between two levels as the view changes.
+      if (this.slowWindows >= 2 && detail < lowest && (fps < 24 || !pixels)) {
+        setQuality(detail + 1)
+        // Without shadows the street needs a different set.
+        this.ramp = this.rampShaders()
+        saves.setItem('sgDetail', String(detail))
+        this.slowWindows = this.smoothWindows = 0
+      }
+      // Two minutes of smooth frames earn the next visit another look at the
+      // level above, in case one bad day lowered it.
+      if (detail && fps > 55 && ++this.smoothWindows === 60) saves.setItem('sgDetail', String(detail - 1))
+      this.fpsTimer = this.fpsFrames = this.busy = this.presented = 0
       this.quickest = Infinity
     }
   }
 }
+// Three works out the place of every object before each frame, including the
+// hundreds that are hidden or drawn by the pile. Leave those until they are
+// shown again.
+function place(o: T.Object3D, moved = false) {
+  if (!o.visible || (!o.layers.mask && !o.children.length)) {
+    if (moved) o.matrixWorldNeedsUpdate = true
+    return
+  }
+  if (o.matrixAutoUpdate) o.updateMatrix()
+  if (o.matrixWorldNeedsUpdate || moved) {
+    if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix)
+    else o.matrixWorld.copy(o.matrix)
+    o.matrixWorldNeedsUpdate = false
+    moved = true
+  }
+  for (const child of o.children) place(child, moved)
+}
+// Plain, instanced and tinted objects share most materials, and Three looks
+// the shader up again at every switch between them. Draw each kind together.
+type Drawn = Record<'groupOrder' | 'renderOrder' | 'z' | 'id', number> & { material: { id: number }; object: T.Object3D }
+const kind = ({ object }: Drawn) => (object instanceof T.InstancedMesh ? (object.instanceColor ? 2 : 1) : 0)
+const byShader = (a: Drawn, b: Drawn) =>
+  a.groupOrder - b.groupOrder ||
+  a.renderOrder - b.renderOrder ||
+  a.material.id - b.material.id ||
+  kind(a) - kind(b) ||
+  a.z - b.z ||
+  a.id - b.id
 function makeRenderer() {
+  setQuality(firstDetail(saves.getItem('sgDetail'), navigator))
   try {
-    return new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    const renderer = new T.WebGLRenderer({
+      antialias: quality.antialias,
+      powerPreference: 'high-performance',
+    })
+    renderer.setOpaqueSort(byShader)
+    return renderer
   } catch {
     return new LiteRenderer()
   }

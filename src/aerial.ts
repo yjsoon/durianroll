@@ -4,6 +4,8 @@ import type { Game } from './game'
 import { Art } from './art'
 import { standingBox } from './skyline'
 import { smooth } from './geo'
+import { quality } from './quality'
+import { tintInstance } from './instance-storage'
 import { Peel } from './swarm/peel-island/peel'
 import { routes } from './swarm/peel-island/routes'
 import { coarseFrom, fineShare } from './swarm/scale-bridge'
@@ -101,7 +103,7 @@ function instance(
   v[k + 12] = x
   v[k + 13] = y
   v[k + 14] = z
-  if (c !== undefined) mesh.setColorAt(mesh.count, tone(c))
+  if (c !== undefined) tintInstance(mesh, mesh.count, tone(c))
   mesh.count++
 }
 
@@ -309,7 +311,7 @@ export class AerialCity {
       g.collectedIslands === this.lastIslands &&
       Math.abs(d - this.lastD) < d * 0.054 &&
       change < Math.max(37, d * 0.124) &&
-      (change < Math.min(2, d * 0.013) || g.streetTime - this.lastTime < 0.145)
+      (change < Math.min(2, d * 0.013) || g.streetTime - this.lastTime < quality.canopy)
     )
       return peel.sync(false)
     this.lastX = x
@@ -366,8 +368,14 @@ export class AerialCity {
         if (!list) continue
         for (const index of list) {
           if (peel.bare[index]) continue
-          const [u, v, w, h, green, id] = rows[index]
+          const row = rows[index],
+            u = row[0],
+            v = row[1],
+            id = row[5]
           if (gone[id] || Math.abs(u - x) > window || Math.abs(v - z) > window) continue
+          const w = row[2],
+            h = row[3],
+            green = row[4]
           const distance = d > 175 ? 0 : Math.hypot(u - x, v - z)
           // Fill the horizon first. Keep grouped crowns outside the playable
           // street until individual trees give way to the aerial survey.

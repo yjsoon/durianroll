@@ -1,5 +1,6 @@
 import type { WebGLRenderer } from 'three'
 import type { LiteRenderer } from './lite'
+import { detail } from './quality'
 
 // `?perf` shows what this device actually presents, for phones and tablets
 // without developer tools. It times the gaps between animation frames on its
@@ -35,7 +36,7 @@ export function perfPanel(renderer: WebGLRenderer | LiteRenderer) {
       info
         ? `${info.render.calls} draws · ${(info.render.triangles / 1000).toFixed(0)}k triangles · ${info.programs?.length ?? 0} shaders`
         : 'no GPU counters',
-      `pixel ratio ${renderer.getPixelRatio().toFixed(2)}${gl ? ` · shadows ${gl.shadowMap.enabled ? 'on' : 'off'}` : ''}`,
+      `detail level ${detail} · pixel ratio ${renderer.getPixelRatio().toFixed(2)}${gl ? ` · shadows ${gl.shadowMap.enabled ? 'on' : 'off'}` : ''}`,
       `${hitches.length} frames over ${slow} ms`,
     ].join('\n')
     panel.textContent = [summary, ...hitches.slice(-5), copied > then ? 'Copied' : 'Tap to copy'].join('\n')

@@ -13,6 +13,7 @@ import { walkingLimit } from './rows'
 import { sessions, type Session } from './after-school'
 import { freePass, passTone } from './erp'
 import { Directions, expired } from './directions'
+import { quality } from './quality'
 import { planeHunt as hunt } from './changi'
 import { neighbourhood } from './heritage'
 import { cruiseControl, joinRoad, takeExit, continuation } from './road-level'
@@ -684,7 +685,7 @@ export class Hud {
       this.seenOnWalk = g.walk.count
       this.lastMap = -1
     }
-    if (t - this.lastMap < 0.08 && g.sea === this.inStrait) {
+    if (t - this.lastMap < quality.hud && g.sea === this.inStrait) {
       // Read a charge or a reward on the exact frame it happens.
       if (g.flick.drawing || g.flick.running || (g.flick.scored !== this.flickScore && g.flick.scored >= 0))
         this.updateCombo()

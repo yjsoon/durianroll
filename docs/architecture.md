@@ -223,6 +223,8 @@ Use `npm run build` followed by `npm run test-worker` to compare both paths for 
 
 `src/busy.ts` turns the levels in `src/crowds.json` into a multiplier for the walkers on each surveyed path. `gather` in `src/habitats.ts` rounds them to whole people across a 96 m pavement cell and sets each walker's `share`, so the growth in a cell never changes. Surveyed walkers keep their IDs, looks and order. Extra people continue the numbering, so saved rolls stay valid. `Pavements.setNight` assembles only the walkers again when the lights change.
 
+`src/quality.ts` holds three drawing levels for slow devices. They change shadows, pixel ratio, antialiasing, how many walkers keep the full model, and how often the treetops and HUD catch up. The simulation never reads them, so every device gets the same pickups, crowds, contacts and clocks. Keep it that way: a level that changed a contact would change a time trial. `View.observeFrame` moves down a level after two slow windows and stays there for the visit. The level is saved as `sgDetail`, and two smooth minutes let the next visit try the level above. `?perf` shows the current one.
+
 `src/crowd-draw.ts` keeps all 96 distant walker poses in a texture and draws the far crowd in one call on WebGL. `src/actors.ts` keeps the full model for the nearest nine or so. The Lite renderer still uses a mesh per pose.
 
 ## Harbour and water

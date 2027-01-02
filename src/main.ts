@@ -1085,6 +1085,7 @@ async function launch() {
     t = 0,
     lastSave = 0
   function frame(now: number) {
+    const began = performance.now()
     const realFrame = Math.max(0, (now - then) / 1000)
     const dt = Math.min(0.12, realFrame)
     then = now
@@ -1181,6 +1182,7 @@ async function launch() {
       clear()
       hud.museum?.frame(now)
     }
+    if (!hud.paused) view.busy += (performance.now() - began) / 1000
     requestAnimationFrame(frame)
   }
   if (orchard) orchard.frame(0, 0, 0)

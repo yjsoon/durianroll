@@ -14,6 +14,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { aisle, heading } from './src/market'
+import { firstDetail } from './src/quality'
 const read = (key: string) => JSON.parse(gunzipSync(readFileSync('public/map/' + key + '.bin')).toString())
 class DiskWorker {
   onmessage: any
@@ -289,5 +290,10 @@ console.log('Hood, slide support, run-out and return passed')
   assert(lit)
   present(0.5, 4)
   assert(map.inAisle && !lit, 'simpler before the street appears')
+  present(0.016, 400)
+  assert(!lit, 'quick frames must not bring the shadows back during a visit')
+  assert.equal(firstDetail('2', {}), 2, 'the next visit opens where this one settled')
+  assert.equal(firstDetail('7', { hardwareConcurrency: 4, deviceMemory: 4 }), 1)
+  assert.equal(firstDetail(null, { hardwareConcurrency: 4 }), 0, 'Safari hides its memory, which is no sign of a slow device')
   r.render = initialR
 }
