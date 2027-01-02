@@ -12,7 +12,7 @@ The text in a slot is its own revision. A tab remembers the exact text it last r
 
 1. **An idle tab never writes.** A tab saves only when its roll clock, find count or pace differs from what it last read or wrote. The street clock, bobbing water and ambient actors don't count.
 2. **A reset never removes a roll the tab has not shown.** If the slot moved on, the delete is skipped. The page reloads anyway and shows the newer roll, and a second reset then goes through.
-3. **A returning tab picks the newer roll up.** On focus, on becoming visible and on a page-cache restore, a tab whose slot moved on reloads. The player continues from 90 s in either tab and never plays on from a copy.
+3. **A returning tab picks the newer roll up.** On focus, on becoming visible and on a page-cache restore, a tab whose slot moved on reloads. It checks again if the other tab's save lands just after. The player continues from 90 s in either tab and never plays on from a copy.
 4. **Away from the player, a tab gives way.** If the slot moved on and the document has no focus, the write is skipped. With focus the write goes ahead: input reaches one tab at a time, so the only tab that can have written behind the tab in use is one whose clock runs unattended in another window. Refusing here would lock the player's tab out for as long as that window stays open.
 5. **The guide is a union.** Entries are only ever added, so each save first reads the stored guide, takes its entries, and writes only if this tab knows more. A tab that loses a race puts its finds back on its next save.
 
@@ -22,7 +22,7 @@ A tab on the other slot, a day trip, a replay or a time trial is never reloaded 
 
 Local storage has no lock and no compare and swap, and a save on `pagehide` must finish synchronously, which rules out the asynchronous Web Locks API. A check and its write run in one task a few microseconds apart, but nothing makes them atomic across processes.
 
-A handover can still drop the last stretch since the other tab's autosave, **at most six seconds of roll clock**, the same amount a crash loses today. It happens in two cases. A window that loses focus but stays on screen does not save, so the tab the player moves to picks up its last autosave. And the hide save of the tab the player leaves runs in a different process from the check in the tab they arrive at, in no fixed order, so the check can come first. Everything stored when the player arrived is kept: `test.ts` holds this over 400 random sessions with both orders.
+A handover can still drop the last stretch since the other tab's autosave, **at most six seconds of roll clock**, the same amount a crash loses today. It happens when a window loses focus but stays on screen: it does not save, so the tab the player moves to picks up its last autosave. The hide save of the tab the player leaves can also land after the check in the tab they arrive at. For three seconds the arriving tab checks again on each `storage` event, unless the roll has begun there. Everything stored when the player arrived is kept: `test.ts` holds this over 400 random sessions with both orders.
 
 A tab still running the previous code (open across a deploy) keeps writing unguarded until it reloads. Guarded tabs notice its writes, because the comparison is on content.
 
