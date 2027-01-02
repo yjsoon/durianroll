@@ -239,9 +239,15 @@ export class View {
     this.renderer = renderer
     drawnBy(renderer)
     if (renderer instanceof T.WebGLRenderer) {
-      renderer.domElement.addEventListener('webglcontextlost', () =>
-        releaseBuffers(renderer, this.scene, this.shell),
-      )
+      renderer.domElement.addEventListener('webglcontextlost', () => {
+        releaseBuffers(renderer, this.scene, this.shell)
+        // The shaders went with the context. Prepare them again.
+        this.built = new WeakMap()
+        this.building = []
+        this.unused = []
+        this.ramp = this.rampShaders()
+        this.chart = this.chartShaders()
+      })
       this.pile = new Pile((sheet) => this.waterline.use(sheet))
       this.shell.add(this.pile.root)
     }
