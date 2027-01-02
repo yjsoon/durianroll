@@ -432,6 +432,15 @@ export function vehicle(k: number, route = '80', dest = 'SENGKANG', trim = 0): T
   return b.geo()
 }
 
+// The first traffic comes into view from the ramp, half a dozen kinds at once.
+export function* warmTraffic() {
+  for (const k of [15, 16, 54, 55, 56, 57, 21])
+    for (let trim = 0; trim < (paints[k]?.length ?? 1); trim++) {
+      roadModel(k, trim, true)
+      roadModel(k, trim)
+      yield
+    }
+}
 // A distant model must keep its own paint, number of decks, tyres and taxi
 // roof light. These low-poly profiles also keep the same visual proportions
 // as the detailed model after it has shrunk into the landscape.

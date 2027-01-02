@@ -5,6 +5,7 @@ import { Game } from './src/game.ts'
 import { AerialCity } from './src/aerial'
 import { aisle } from './src/market'
 import { signMaterial, warmSignAtlas } from './src/signs'
+import { warmCbdAtlas } from './src/cbd-atlas'
 import { ExpressView } from './src/express-art'
 import { RadarBase } from './src/radar'
 import { readFileSync } from 'node:fs'
@@ -112,7 +113,7 @@ stats()
   // Eight seconds at 20 frames a second must prepare as much as at 60.
   for (let i = 1; i <= 8 * 20; i++) map.update(i / 20)
   assert(!warmSignAtlas())
-  assert(map.central.sheet, 'the towers must not wait for the exit')
+  assert(!warmCbdAtlas(), 'the towers must not wait for the exit')
   const sheet = (signMaterial() as T.MeshLambertMaterial).map!.image as HTMLCanvasElement
   const ctx = sheet.getContext('2d')!
   assert.deepEqual([...ctx.getImageData(sheet.width - 1, sheet.height - 1, 1, 1).data], [255, 255, 255, 255])

@@ -159,6 +159,7 @@ export class View {
   private building: (T.WebGLProgram & { isReady(): boolean })[] = [] // Three's types leave out isReady.
   private unused: typeof this.building = []
   private ramp = this.rampShaders()
+  private hidden?: ReturnType<IslandMap['exitTextures']>
   private chart = this.chartShaders()
   private ratioCap = 1.7
   private pendingRatio = 0
@@ -253,6 +254,7 @@ export class View {
         this.unused = []
         this.ramp = this.rampShaders()
         this.chart = this.chartShaders()
+        this.hidden = undefined
       })
       this.pile = new Pile((sheet) => this.waterline.use(sheet))
       this.shell.add(this.pile.root)
@@ -573,9 +575,8 @@ export class View {
     this.map.update(t)
     if (this.renderer instanceof T.WebGLRenderer) {
       this.map.relief?.warm(this.renderer, this.camera, g.visual)
-      // The street and the city's towers appear in one frame on leaving the
-      // market. Upload the towers' large sheet while they are still hidden.
-      const sheet = g.indoors && this.map.central.sheet
+      // Upload what the market hides one sheet a frame, not as it all appears.
+      const sheet = g.indoors && (this.hidden ??= this.map.exitTextures()).next().value
       if (sheet) this.renderer.initTexture(sheet)
     }
     this.match.update(g, dt, t)

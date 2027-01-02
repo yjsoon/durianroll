@@ -70,7 +70,7 @@ import { Regions } from './regions'
 import { passengerCar, bodyVariant } from './fleet'
 import { isMatchBall } from './kick'
 import { yardModel, slideSection } from './playground'
-import { roadModel } from './vehicles'
+import { roadModel, warmTraffic } from './vehicles'
 import measured from './street-files.json'
 import { Hall } from './hall'
 import { GroundPaint } from './ground-paint'
@@ -563,6 +563,7 @@ export class IslandMap {
       yield
     }
     while (warmSignAtlas()) yield
+    yield* warmTraffic()
     shelter()
     yield
     for (const k of kinds) {
@@ -572,6 +573,21 @@ export class IslandMap {
     }
     yield* warmRoadside()
     yield* this.airport.warmExit(this.game)
+  }
+  // Everything large the market hides. The towers' sheet comes first, for the
+  // draw behind the loading screen. The blocks next door have a name board on
+  // every stair, and all of them come into view in one frame.
+  *exitTextures() {
+    yield this.central.sheet
+    for (const id of this.neighbourhood.keys()) {
+      const maps: T.Texture[] = []
+      this.specials.get(id)?.traverse((o) => {
+        if (o instanceof T.Mesh) for (const m of [o.material].flat()) if (m.map) maps.push(m.map)
+      })
+      yield* maps
+    }
+    while (warmSignAtlas()) yield
+    yield this.signInk.map
   }
   // Construct detailed buildings one at a time before the player needs
   // them. Only the usual distance check can actually put one in the scene.

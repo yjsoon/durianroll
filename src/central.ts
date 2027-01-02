@@ -32,9 +32,9 @@ export class Central {
       }
     }
   }
-  /** The towers' artwork, once the first of them has been built. */
+  /** The towers' artwork for this time of day, painted now if need be. */
   get sheet() {
-    return this.offices?.map
+    return this.afterDark ? officeAtlas() : cbdMaterial().map
   }
   private buildings = new Map<number, T.Mesh>()
   private civic = new Map<string, T.Group>()
