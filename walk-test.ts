@@ -254,6 +254,99 @@ for (const diameter of [95.99, 96]) {
   assert.equal(g.taken.has('tekong/ferry'), diameter === 96)
 }
 
+// A parasol can stand over a find. Boosting straight back from the Siloso
+// spawn and then following the compass parks the durian on top of a beach
+// ball it cannot reach from there. After four seconds without getting any
+// closer, the compass points at another ball and the walk finishes.
+{
+  const stroll = (g.walk = new Walk('siloso'))
+  const shore = stroll.site.start
+  g.count = g.elapsed = g.bank = g.streetTime = g.points = g.vx = g.vz = 0
+  g.traction.momentum = 0
+  g.moving = false
+  g.book.clear()
+  g.taken.clear()
+  g.d = shore.d
+  g.yaw = shore.yaw
+  await map.jump(shore.x, shore.z, true)
+  await finishTiles()
+  map.update(tick++)
+  for (let i = 0; i < 39 * 90 && Math.hypot(g.x - shore.x, g.z - shore.z) < 50; i++) {
+    g.step(1 / 90, 0, -1, true)
+    if (i % 6 === 0) {
+      await finishTiles()
+      map.update((tick += 0.07))
+    }
+  }
+  let parked = false,
+    switched = false
+  for (let i = 0; i < 39 * 90 && !stroll.done; i++) {
+    // The stick points where the compass does, as a player would hold it.
+    const mark = stroll.target(g)
+    const toy = g.items.find((t) => t.id === 'siloso/picnic/3/toy')
+    const reach = Math.hypot((toy?.x ?? 1e9) - g.x, (toy?.z ?? 1e9) - g.z)
+    if (toy && !g.taken.has(toy.id) && reach < 0.6 && !parked) {
+      parked = true
+      // Resting under the compass is no sign of a blockage.
+      const guide = mark?.id
+      for (let wait = 0; wait < 6 * 90; wait++) {
+        g.step(1 / 90, 0, 0, false)
+        if (wait % 30 === 0) assert.equal(stroll.target(g)?.id, guide, 'resting moved the compass')
+      }
+    }
+    if (parked && toy && !g.taken.has(toy.id) && mark?.id && mark.id !== toy.id) switched = true
+    const dx = (mark?.x ?? g.x) - g.x,
+      dz = (mark?.z ?? g.z) - g.z,
+      length = Math.hypot(dx, dz) || 1
+    const f = Math.sin(g.yaw),
+      c = Math.cos(g.yaw)
+    g.step(1 / 90, (dx * c + dz * f) / length, (dx * f - dz * c) / length, false)
+    if (i % 6 === 0) {
+      await finishTiles()
+      map.update((tick += 0.07))
+    }
+  }
+  assert(parked, 'the detour did not park the durian on the parasol')
+  assert(switched, 'the compass kept pointing at the ball under the parasol')
+  assert(stroll.done, 'the walk did not finish after the compass moved on')
+}
+
+// Rolling away from a find on purpose is a detour, not a blockage. With the
+// island castle left to find, backing away keeps the compass on it.
+{
+  const stroll = (g.walk = new Walk('siloso'))
+  const shore = stroll.site.start
+  g.count = g.elapsed = g.bank = g.streetTime = g.points = g.vx = g.vz = 0
+  g.traction.momentum = 0
+  g.moving = false
+  g.book.clear()
+  g.taken.clear()
+  g.d = shore.d
+  g.yaw = shore.yaw
+  await map.jump(shore.x, shore.z, true)
+  await finishTiles()
+  map.update(tick++)
+  for (let i = 0; i < 5 * 90 && stroll.target(g)?.id !== 'siloso/fort/2'; i++) {
+    g.step(1 / 90, 0, 1, false)
+    if (i % 6 === 0) {
+      await finishTiles()
+      map.update((tick += 0.07))
+    }
+  }
+  assert.equal(stroll.target(g)?.id, 'siloso/fort/2', 'the island castle never became the guide')
+  for (let i = 0; i < 6 * 90; i++) {
+    g.step(1 / 90, 0, -1, false)
+    if (i % 6 === 0) {
+      await finishTiles()
+      map.update((tick += 0.07))
+    }
+    if (i % 90 === 89) {
+      const guide = stroll.target(g)?.id
+      assert.equal(guide, 'siloso/fort/2', 'a detour moved the compass off the island castle')
+    }
+  }
+}
+
 // Orchard's own street and its neighbourhood survey can both fail to load.
 // Seven shoppers stand in the live window at launch and the rest stream in
 // as the roll moves. Count them along the route instead of refusing the walk.
