@@ -165,6 +165,8 @@ const moves: Record<string, (seconds: number) => unknown> = {
     focus(false)
     show(false)
   },
+  // The browser reports a write from another tab.
+  notice: () => window.dispatchEvent(new window.Event('storage')),
   // Another window takes the focus. This one stays on screen.
   blur: () => focus(false),
   // A frozen tab runs no frames, so only the events reach it.

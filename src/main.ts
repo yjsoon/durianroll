@@ -1048,11 +1048,23 @@ async function launch() {
     changing = true
     location.reload()
   }
+  // The tab left behind saves as it hides, and that save can land just after
+  // the check on arrival. Look again when it does, unless the roll has begun.
+  let arrived = -Infinity,
+    resting = 0
+  const arrive = () => {
+    arrived = performance.now()
+    resting = game.elapsed
+    catchUp()
+  }
+  addEventListener('storage', () => {
+    if (performance.now() - arrived < 3000 && game.elapsed === resting) catchUp()
+  })
   addEventListener('focus', () => {
     inFocus = true
-    catchUp()
+    arrive()
   })
-  addEventListener('pageshow', catchUp)
+  addEventListener('pageshow', arrive)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       hud.hush()
@@ -1060,7 +1072,7 @@ async function launch() {
       pad.release()
       if (!watch && !hud.paused && game.moving) pause()
       if (!changing) save()
-    } else catchUp()
+    } else arrive()
   })
   addEventListener('pagehide', (event) => {
     hud.cableTouch?.clear()

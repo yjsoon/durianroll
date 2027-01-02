@@ -531,13 +531,16 @@ try {
   assert.equal(JSON.parse(stored('sgMarketSave')!).elapsed, more.elapsed)
   // Two visible windows: a second tab takes the roll over, and the first
   // tab's unattended clock can't take it back.
-  const b = open()
-  assert.equal((await b.ready).elapsed, more.elapsed)
   await a.tell('arrive')
   await a.tell('roll', 2)
+  const b = open()
+  const { elapsed } = await b.ready
+  // The second tab can open before the first tab's hide save lands.
+  assert.equal((await b.tell('arrive')).navigated, '')
   await a.tell('leave')
   const tail = JSON.parse(stored('sgMarketSave')!).elapsed
-  assert.equal((await b.tell('arrive')).navigated, 'reload', 'the second tab must pick up the hide save')
+  assert(tail > elapsed)
+  assert.equal((await b.tell('notice')).navigated, 'reload', 'the second tab must pick up a late hide save')
   await b.tell('close')
   const c = open()
   assert.equal((await c.ready).elapsed, tail)
