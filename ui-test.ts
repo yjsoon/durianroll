@@ -104,6 +104,7 @@ if (!mode || mode === '--trips') {
     'slide',
     'flick',
     'controller',
+    'controllerClues',
     'haul',
     'streetBoard',
     'electric',
@@ -492,7 +493,7 @@ const gp = {
 }
 let pulses: GamepadEffectParameters[] = []
 const tripQuota = process.argv.includes('--trip-quota')
-if (raceMode || tripQuota || ['controller', 'jewel', 'replay', 'train'].includes(mode)) {
+if (raceMode || tripQuota || ['controller', 'controllerClues', 'jewel', 'replay', 'train'].includes(mode)) {
   Object.defineProperty(navigator, 'getGamepads', { value: () => (gp.connected ? [gp] : []) })
   // LinkeDOM fires focus events but does not track the active element.
   let focused: HTMLElement | undefined
@@ -1525,6 +1526,68 @@ if (mode === 'controller') {
   console.log(
     'Standard pad, turn, phone double tap, pause, menu, map, vibration, analog boost and disconnect passed',
   )
+}
+if (mode === 'controllerClues') {
+  // Clue rows carry no button. A pad must still page to the end of a long set.
+  const menu = $('menu') as HTMLDialogElement
+  const focused = () => document.activeElement as HTMLElement
+  const padFocus = () => document.querySelector('dialog .pad-focus')
+  const tap = async (button: number) => {
+    gp.buttons[button].pressed = true
+    await step(2)
+    gp.buttons[button].pressed = false
+    await step(4)
+  }
+  const reach = async (button: number, text: string, tries = 12) => {
+    for (let i = 0; i < tries && !(focused().textContent || '').includes(text); i++) await tap(button)
+    assert((focused().textContent || '').includes(text), 'the pad did not reach ' + text)
+  }
+  await step(10)
+  await tap(8)
+  assert(menu.open && $('setList'), 'View opens the collection')
+  await reach(13, 'Singapore sets')
+  await tap(0)
+    assert(focused() === $('setList').querySelector('summary'), 'A lands on the summary')
+  // LinkeDOM neither toggles a details element for a summary click nor
+  // reflects its open property to the attribute the pad's selector reads.
+  const details = $('setList') as any
+  Object.defineProperty(details, 'open', {
+    configurable: true,
+    get: () => details.hasAttribute('open'),
+    set: (open: boolean) => (open ? details.setAttribute('open', '') : details.removeAttribute('open')),
+  })
+  details.open = true
+  await reach(13, 'Hawker classics')
+  // The measured layout of a 640 × 320 landscape window for this set.
+  Object.defineProperties(menu, { clientHeight: { value: 267 }, scrollHeight: { value: 1138 } })
+  ;(details as any).scrollIntoView = () => {
+    menu.scrollTop = 692
+  }
+  await tap(0)
+  assert(!($('setClue') as HTMLElement).hidden && !details.open)
+    assert(focused() === details.querySelector('summary'), 'a new selection returns focus to the picker')
+  assert.equal(menu.scrollTop, 692)
+  await tap(13)
+    assert(focused() === details.querySelector('summary'), 'the pad wrapped past the unread clues')
+  assert.equal(menu.scrollTop, 871, 'down pages towards the final clue')
+  await tap(13)
+    assert(focused() === $('close'), 'the pad wraps once the last clue is in view')
+  assert(padFocus() === $('close'), 'the visible focus follows the pad')
+  assert.equal(menu.scrollTop, 871)
+  await tap(12)
+    assert(focused() === $('close'), 'up pages before leaving the top')
+  // One page is three quarters of the window: 267 × 0.75 = 200.25.
+  assert.equal(menu.scrollTop, 670.75)
+  for (let i = 0; i < 5; i++) await tap(12)
+  assert.equal(menu.scrollTop, 0)
+    assert(focused() === details.querySelector('summary'), 'up wraps from the top to the last action')
+  // Leave the set with the pad. The clue closes and focus stays on the choice.
+  await reach(14, 'All')
+  await tap(0)
+  assert(($('setClue') as HTMLElement).hidden)
+  assert((focused().textContent || '').startsWith('All'))
+  console.log('Pad pages to the final clue of a long set and back')
+  process.exit(0)
 }
 if (mode === 'flick') {
   const g = game!,

@@ -189,6 +189,20 @@ export class Controller {
         choices.findIndex((n) => n.classList.contains('primary')),
       )
     if (navigate) {
+      // Clue rows carry no button. Page past the last action before
+      // wrapping, so a pad can read to the end of a long list.
+      const edge = step > 0 ? index === choices.length - 1 : !index
+      const further =
+        step > 0 ? root.scrollTop + root.clientHeight < root.scrollHeight - 1 : root.scrollTop > 1
+      if (edge && further) {
+        root.scrollTop = clamp(
+          root.scrollTop + step * Math.max(96, root.clientHeight * 0.75),
+          0,
+          root.scrollHeight - root.clientHeight,
+        )
+        this.repeat = once ? 0.38 : 0.12
+        return
+      }
       index = (index + step + choices.length) % choices.length
       this.repeat = once ? 0.38 : 0.12
     }
