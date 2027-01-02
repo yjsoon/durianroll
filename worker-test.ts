@@ -11,7 +11,7 @@ import { reviveSky } from './src/sky-wire'
 import { reviveTurns } from './src/turns-wire'
 import type { Overview, Sky, Chunk } from './src/game'
 import type { SurveyData } from './src/survey'
-import { audioFiles } from './src/ambience'
+import { audioFiles, nearbyFiles } from './src/ambience'
 import type { JunctionData } from './src/junctions'
 import type { CornerLayer } from './src/corners'
 import type { Shop } from './src/shopfronts'
@@ -304,8 +304,9 @@ try {
   for (const k of ['island', 'rows', 'hawker', ...atlas])
     assert(statSync('dist/map/atlas/' + k + '.webp').size > 250)
   const files = readdirSync('dist/sounds')
-  assert.deepEqual(files.filter((f) => f.endsWith('.mp3')).sort(), audioFiles.map((id) => id + '.mp3').sort())
-  for (const id of audioFiles) assert(statSync('dist/sounds/' + id + '.mp3').size > 200)
+  const sounds = [...audioFiles, ...nearbyFiles]
+  assert.deepEqual(files.filter((f) => f.endsWith('.mp3')).sort(), sounds.map((id) => id + '.mp3').sort())
+  for (const id of sounds) assert(statSync('dist/sounds/' + id + '.mp3').size > 200)
   const html = readFileSync('dist/index.html', 'utf8')
   for (const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g)) assert(statSync('dist' + match[1]).size > 0)
   console.log(

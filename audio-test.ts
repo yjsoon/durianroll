@@ -2,7 +2,9 @@
  * loop crossfades and resilience to an unavailable sound file. */
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
-import { Ambience, Cues, levels, rolling } from './src/ambience'
+import { Ambience, Cues, Platforms, greenMan, levels, rolling } from './src/ambience'
+import { MRT } from './src/mrt-data'
+import { crossing } from './src/wayfinding'
 import { Mixer } from './src/audio'
 import { Music, arrangement, score } from './src/music'
 import { saves } from './src/saves'
@@ -161,7 +163,8 @@ try {
     engine = new Ambience(ctx as unknown as AudioContext)
   engine.update(player, true)
   await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(new Set(requests).size, 10)
+  // The ten loops and effects, and the six stall clips the food centre asks for.
+  assert.equal(new Set(requests).size, 16)
   assert.equal(mix[0].gain.value, 1)
   assert.equal(clips.length, 3)
   assert(clips.every((c) => c.started && c.loop))
@@ -291,8 +294,145 @@ try {
   }
   const played = clips.filter((clip) => clip.started && !clip.loop).length
   assert.equal(played, 8, 'one reveal and seven street sounds')
+
+  // The stalls clatter every few seconds of street time while the durian is
+  // in the food centre, no louder than the hall around them. A paused street
+  // clock, the street outside and a mute all keep them quiet.
+  const shots = () => clips.filter((clip) => clip.started && !clip.loop).length
+  const diner = new Game()
+  for (let n = 0; n <= 240; n++) {
+    diner.streetTime = 40 + n / 8
+    engine.update(diner, true)
+  }
+  const served = shots() - played
+  assert(served >= 4 && served <= 13, served + ' stall sounds in 30 s')
+  const loudest = Math.max(...mix.slice(-served).map((m) => m.gain.value))
+  assert(loudest > 0.05 && loudest <= 0.127 * 0.72 + 1e-9, 'stall level ' + loudest)
+  for (let n = 0; n < 80; n++) engine.update(diner, true)
+  assert.equal(shots() - played, served, 'a held clock holds the stalls')
+  diner.onDeck = false
+  for (let n = 0; n <= 240; n++) {
+    diner.streetTime = 80 + n / 8
+    engine.update(diner, n > 120)
+  }
+  assert.equal(shots() - played, served, 'no stalls outdoors or while muted')
+  assert(!requests.some((url) => /crossing|chime/.test(url)), 'nothing fetched before it is near')
+
+  // A green man ticks from his own side, as one loop of eighteen whole
+  // ticks, and stops with the red man. The first sighting only downloads it.
+  const walker = new Game()
+  const lamp = makeProp('testCrossing', crossing, 0, 0)
+  Object.assign(walker, { moving: true, onDeck: false, x: 300, z: 300, yaw: Math.PI / 2, streetTime: 2 })
+  Object.assign(lamp, { x: walker.x, z: walker.z - 8, yaw: 0 })
+  walker.items = [lamp]
+  const loops = () => clips.filter((clip) => clip.loop).length
+  const before = loops()
+  engine.update(walker, true)
+  assert.equal(loops(), before)
+  await new Promise((resolve) => setImmediate(resolve))
+  engine.update(walker, true)
+  assert.equal(loops(), before + 1)
+  const ticking = clips[clips.length - 1] as Node & { loopStart: number; loopEnd: number }
+  assert(ticking.started && Math.abs((ticking.loopEnd - ticking.loopStart) / 0.125 - 18) < 1e-9)
+  const level = mix[mix.length - 1]
+  assert(level.gain.value > 0.03 && level.gain.value < 0.08)
+  assert(pans[pans.length - 1].value < -0.5, 'the crossing is on the left')
+  walker.streetTime = 12
+  engine.update(walker, true)
+  assert.equal(level.gain.value, 0, 'red man')
+  walker.streetTime = 29
+  engine.update(walker, true)
+  assert(level.gain.value > 0.03)
+  assert.equal(loops(), before + 1, 'one loop for every crossing')
 } finally {
   globalThis.fetch = original
+}
+// Only the nearest green man within 30 m sounds, at the sizes where he is
+// drawn. Crossings on the other road run fourteen seconds apart.
+{
+  const g = new Game()
+  const lamp = (id: string, z: number, yaw: number) =>
+    Object.assign(makeProp(id, crossing, 0, 0), { x: 300, z: 300 + z, yaw })
+  Object.assign(g, { onDeck: false, x: 300, z: 300, yaw: Math.PI / 2, streetTime: 3 })
+  g.items = [lamp('a', 8, 0)]
+  const right = greenMan(g)!
+  assert(right.pan > 0.5 && right.gain > 0.03 && right.gain < 0.07)
+  g.streetTime = 10.5
+  assert(greenMan(g), 'the flashing green man still ticks')
+  g.streetTime = 11.5
+  assert.equal(greenMan(g), undefined)
+  g.streetTime = 3
+  g.items = [lamp('a', 31, 0)]
+  assert.equal(greenMan(g), undefined, 'out of earshot')
+  g.items = [lamp('a', 6, Math.PI / 2), lamp('b', -20, 0)]
+  const far = greenMan(g)!
+  assert(far.pan < 0 && far.gain < right.gain, 'the nearer red man is passed over')
+  g.streetTime = 15
+  assert(greenMan(g)!.pan > 0, 'the cross street has its turn')
+  g.streetTime = 3
+  g.taken.add('b')
+  assert.equal(greenMan(g), undefined)
+  g.taken.clear()
+  g.d = 14
+  assert.equal(greenMan(g), undefined)
+  g.d = 1
+  g.onDeck = true
+  Object.assign(g, aisle(10, 0))
+  g.items = [lamp('a', 0, 0)]
+  g.items[0].x = g.x
+  g.items[0].z = g.z + 5
+  assert.equal(greenMan(g), undefined, 'not from inside the food centre')
+}
+// A platform chime sounds once, 3.6 s after a train stops at a station, and
+// is over before the eight-second wait ends. Find a real stop on the
+// timetable first, without the code under test.
+{
+  const mrt = new MRT([])
+  const car = mrt.trains[0].cars[2]
+  let stop = -1,
+    held = -1,
+    was = { x: NaN, z: NaN }
+  const atStation = () => mrt.stations.some((s) => Math.hypot(s.x - car.x, s.z - car.z) < 80)
+  for (let t = 0; t < 1500 && (stop < 0 || held < 0); t += 0.125) {
+    mrt.update(t)
+    const moved = Math.hypot(car.x - was.x, car.z - was.z)
+    if (car.active && moved < 1e-6 && stop < 0 && t > 20) stop = t - 0.125
+    if (car.active && moved > 1.5 && held < 0 && !mrt.stations.some((s) => Math.hypot(s.x - car.x, s.z - car.z) < 300))
+      held = t
+    was = { x: car.x, z: car.z }
+  }
+  assert(stop > 0 && held > 0, 'a stop and an open stretch on the first line')
+  mrt.update(stop + 1)
+  assert(atStation(), 'the first halt is at a platform')
+  const g = new Game()
+  Object.assign(g, { onDeck: false, x: car.x + 6, z: car.z + 6, mrt })
+  g.d = 2
+  const platforms = new Platforms()
+  const rings: number[] = []
+  for (let t = stop - 12; t < stop + 7.9; t += 1 / 12) {
+    g.streetTime = t
+    mrt.schedule(t)
+    const gain = platforms.sample(g)
+    if (gain) {
+      assert(gain > 0.05 && gain <= 0.12, 'chime level ' + gain)
+      rings.push(t - stop)
+    }
+  }
+  assert.equal(rings.length, 1, 'one chime for one stop')
+  assert(rings[0] >= 3.6 && rings[0] < 4.1, 'the chime starts ' + rings[0] + ' s into the wait')
+  assert(platforms.trains)
+  // A train held between stations stands just as still and stays silent.
+  mrt.update(held)
+  Object.assign(g, { x: car.x + 6, z: car.z + 6 })
+  const waiting = new Platforms()
+  for (let t = 0; t < 10; t += 1 / 12) {
+    g.streetTime = 2000 + t
+    mrt.schedule(held)
+    assert.equal(waiting.sample(g), 0)
+  }
+  g.d = 60
+  assert.equal(waiting.sample(g), 0)
+  assert(!waiting.trains, 'too large to hear a platform')
 }
 // One shared context: one volume, one mute, cues duck the other buses,
 // and a burst of catches cannot stack more than three phrases.

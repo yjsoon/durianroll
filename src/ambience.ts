@@ -2,6 +2,7 @@ import type { Game } from './game'
 import { hallLocal } from './market'
 import { clamp, smooth } from './geo'
 import { mynah } from './neighbours'
+import { crossing, signalPhase } from './wayfinding'
 
 const beds = ['market', 'street', 'waves'] as const
 type Bed = (typeof beds)[number]
@@ -9,6 +10,11 @@ const effects = ['brake', 'flight', 'pop', 'flyby', 'plunge', 'landing'] as cons
 type Effect = (typeof effects)[number]
 type Call = 'bell' | 'myna'
 export const audioFiles = [...beds, ...effects, 'husk'] as const
+// Stall, crossing and platform sounds from Straits Rush by Agrim Singh. See
+// /map/CREDITS.txt. Each downloads the first time the durian comes near one.
+const stalls = ['wok-1', 'wok-2', 'cleaver-1', 'cleaver-2', 'dishes-1', 'dishes-2'] as const
+export const nearbyFiles = [...stalls, 'crossing', 'chime'] as const
+type Nearby = (typeof nearbyFiles)[number]
 // The rolling bed follows the speed measured after resolving contact,
 // while the pace of each click follows angular velocity.
 export function rolling(g: Game) {
@@ -45,6 +51,77 @@ export function levels(g: Game) {
     market: 0.127 * hall,
     street: g.sea || g.waterContact ? 0 : 0.157 * (1 - hall) * (1 - 0.83 * far),
     waves: 0.143 * shore,
+  }
+}
+// The green man ticks eight times a second for as long as he shows or
+// flashes. Only the nearest one sounds, at the size where he is drawn.
+export function greenMan(g: Game) {
+  if (g.indoors || g.d > 13 || g.sea || g.waterContact || g.cableRide || g.highwayOnly || g.soundwalk || g.won)
+    return
+  let nearest = 30,
+    found: { gain: number; pan: number } | undefined
+  for (const p of g.items) {
+    if (p.k !== crossing || g.taken.has(p.id)) continue
+    const dx = p.x - g.x,
+      dz = p.z - g.z,
+      distance = Math.hypot(dx, dz)
+    if (distance >= nearest || signalPhase(p.yaw, g.streetTime) >= 11) continue
+    nearest = distance
+    const side = (dx * Math.cos(g.yaw) + dz * Math.sin(g.yaw)) / Math.max(1, distance)
+    found = { gain: 0.07 * (1 - smooth(5, 30, distance)), pan: 0.85 * side }
+  }
+  return found
+}
+// A train waits eight seconds at a platform. Watch the nearest set four
+// times a second and answer once it has stood beside a station for 3.6 s,
+// so the chime ends as the train pulls out. A set held between stations
+// stays silent.
+export class Platforms {
+  private set = -1
+  private at = new Map<string, [number, number]>()
+  private since = 0
+  private checked = -1
+  private rung = -100
+  // A train is within earshot, so its chime is worth downloading.
+  get trains() {
+    return this.set >= 0
+  }
+  sample(g: Game) {
+    const t = g.streetTime
+    if (!g.mrt || g.indoors || g.d > 45 || g.sea || g.cableRide || g.soundwalk || g.won) {
+      this.set = -1
+      return 0
+    }
+    if (t >= this.checked && t - this.checked < 0.25) return 0
+    this.checked = t
+    const cars = g.mrt.near(g.x, g.z, 85).filter((it) => it.k === -8 && it.active)
+    let near = cars[0],
+      gap = Infinity
+    for (const it of cars) {
+      const distance = Math.hypot(it.x - g.x, it.z - g.z)
+      if (distance < gap) {
+        gap = distance
+        near = it
+      }
+    }
+    const train = near ? cars.filter((it) => it.set === near.set) : []
+    const still =
+      !!near &&
+      near.set === this.set &&
+      t >= this.since &&
+      train.some((it) => {
+        const was = this.at.get(it.id)
+        return !!was && Math.hypot(it.x - was[0], it.z - was[1]) < 0.02
+      })
+    if (!still) this.since = t
+    this.set = near?.set ?? -1
+    this.at.clear()
+    for (const it of train) this.at.set(it.id, [it.x, it.z])
+    const waited = t - this.since
+    if (!still || waited < 3.6 || waited > 6 || (t >= this.rung && t - this.rung < 12)) return 0
+    if (!g.mrt.stations.some((s) => Math.hypot(s.x - near.x, s.z - near.z) < 80)) return 0
+    this.rung = t
+    return 0.12 / (1 + gap * 0.03)
   }
 }
 // Trigger each event once, using game time for reveals and a real-time
@@ -169,6 +246,11 @@ export class Ambience {
   private lastMyna = -10
   readonly master: GainNode
   private cues = new Cues()
+  private platforms = new Platforms()
+  private nearby = new Map<Nearby, AudioBuffer | null>()
+  private tick?: { gain: AudioParam; pan?: AudioParam; level: number }
+  private dish = 1
+  private nextDish = -Infinity
   private active = false
   private target = { market: 0, street: 0, waves: 0 }
   constructor(
@@ -182,10 +264,25 @@ export class Ambience {
       void this.read(id).catch(() => {})
     }
   }
-  private async read(id: Bed | Effect | 'husk') {
+  private async decode(id: string) {
     const response = await fetch('/sounds/' + id + '.mp3')
-    if (!response.ok) return
-    const clip = await this.ctx.decodeAudioData(await response.arrayBuffer())
+    if (response.ok) return this.ctx.decodeAudioData(await response.arrayBuffer())
+  }
+  // Ask for a nearby sound. The first request starts the download and the
+  // clip plays from the next time it is wanted. A failed one stays silent.
+  private want(id: Nearby) {
+    const clip = this.nearby.get(id)
+    if (clip === undefined) {
+      this.nearby.set(id, null)
+      void this.decode(id)
+        .then((loaded) => loaded && this.nearby.set(id, loaded))
+        .catch(() => {})
+    }
+    return clip ?? undefined
+  }
+  private async read(id: Bed | Effect | 'husk') {
+    const clip = await this.decode(id)
+    if (!clip) return
     if (
       id === 'brake' ||
       id === 'flight' ||
@@ -220,7 +317,9 @@ export class Ambience {
       clip = streetCall(this.ctx, id)
       this.fx.set(id, clip)
     }
-    if (!clip) return
+    if (clip) this.shot(clip, gain, pan)
+  }
+  private shot(clip: AudioBuffer, gain: number, pan?: number) {
     const src = this.ctx.createBufferSource()
     src.buffer = clip
     const volume = this.ctx.createGain()
@@ -272,6 +371,46 @@ export class Ambience {
     }
     this.cart = nearby
   }
+  // Woks, cleavers and cutlery at the stalls, on the street clock so a pause
+  // holds them. They share the hall's level, and its quieter Soundwalk mix.
+  private kitchen(g: Game, level: number) {
+    if (level < 0.02) return
+    for (const id of stalls) this.want(id)
+    const t = g.streetTime
+    if (t < this.nextDish && this.nextDish - t < 9) return
+    const r = (this.dish = (this.dish * 1664525 + 1013904223) >>> 0) / 2 ** 32
+    this.nextDish = t + 2.4 + 4.2 * ((r * 7) % 1)
+    const clip = this.want(stalls[Math.floor(r * stalls.length)])
+    if (clip) this.shot(clip, level * (0.42 + 0.3 * ((r * 13) % 1)), 1.4 * ((r * 29) % 1) - 0.7)
+  }
+  private crossing(g: Game) {
+    const near = greenMan(g)
+    if (!this.tick) {
+      const clip = near && this.want('crossing')
+      if (!clip) return
+      const volume = this.ctx.createGain()
+      volume.gain.value = 0
+      volume.connect(this.master)
+      const source = this.ctx.createBufferSource()
+      source.buffer = clip
+      // Eighteen whole ticks, so the loop keeps time however a browser pads the MP3.
+      source.loop = true
+      source.loopStart = 0.08
+      source.loopEnd = 2.33
+      const stereo = this.ctx.createStereoPanner?.()
+      if (stereo) source.connect(stereo).connect(volume)
+      else source.connect(volume)
+      source.start(0, 0.08)
+      this.tick = { gain: volume.gain, pan: stereo?.pan, level: 0 }
+    }
+    const tick = this.tick,
+      level = near?.gain ?? 0
+    if (near && tick.pan) tick.pan.value = near.pan
+    if (Math.abs(level - tick.level) > 0.002 || (level === 0 && tick.level !== 0)) {
+      tick.gain.setTargetAtTime(level, this.ctx.currentTime, 0.07)
+      tick.level = level
+    }
+  }
   private state(on: boolean) {
     if (this.active === on) return
     this.active = on
@@ -315,5 +454,11 @@ export class Ambience {
       if (!g.soundwalk || id !== 'brake') this.once(id, gain)
     })
     this.street(g, wake)
+    this.kitchen(g, next.market)
+    this.crossing(g)
+    const chime = this.platforms.sample(g)
+    // Ask while a train is in earshot, so the clip is ready before it stops.
+    const bells = this.platforms.trains ? this.want('chime') : undefined
+    if (chime && bells) this.shot(bells, chime)
   }
 }
