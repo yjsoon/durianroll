@@ -1,3 +1,4 @@
+import { streetCall } from '../../ambience'
 import { mulberry } from '../../geo'
 import type { Voice, Sound } from './walk'
 
@@ -10,12 +11,12 @@ const seconds = {
   tick: 0.09,
   echo: 0.42,
   air: 0.96,
-  myna: 0.51,
   bike: 0.69,
   steps: 0.16,
   engine: 0.5,
 }
 function make(ctx: BaseAudioContext, kind: Sound) {
+  if (kind === 'myna') return streetCall(ctx, kind)
   const sampleRate = 24000
   const buffer = ctx.createBuffer(1, Math.round(seconds[kind] * sampleRate), sampleRate)
   const data = buffer.getChannelData(0),
@@ -59,12 +60,6 @@ function make(ctx: BaseAudioContext, kind: Sound) {
       case 'air':
         v = (noise - low) * Math.min(1, t * 18) * hit(0, 4.6) + hit(0.57, 19) * (0.62 * ring(134) + low)
         break
-      case 'myna': {
-        const u = t < 0.23 ? t : t - 0.23
-        const sweep = 2 * Math.PI * u * ((t < 0.23 ? 1680 : 1940) + 2010 * u - 12980 * u * u)
-        v = Math.sin(Math.PI * Math.min(1, u * 5.8)) * (0.61 * Math.sin(sweep) + 0.2 * Math.sin(2 * sweep))
-        break
-      }
       case 'bike': {
         const phase = Math.log(1 + t * 1.8) * 19
         v = Math.exp(-11 * (phase % 1) - t * 2) * (0.68 * noise + 0.31 * ring(2940))

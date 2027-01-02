@@ -10,6 +10,7 @@ import { Game, makeProp } from './src/game'
 import { AirTraffic } from './src/aviation'
 import { aisle } from './src/market'
 import { motor, pathFor } from './src/motion'
+import { mynah } from './src/neighbours'
 const game = new Game()
 assert.deepEqual(levels(game), { market: 0.127, street: 0, waves: 0 })
 Object.assign(game, aisle(37, 0))
@@ -106,10 +107,20 @@ class Node {
 }
 const clips: Node[] = [],
   mix: Node[] = [],
+  pans: { value: number }[] = [],
   requests: string[] = []
 const ctx = {
   currentTime: 0,
   destination: new Node(),
+  createBuffer(_channels: number, length: number) {
+    const samples = new Float32Array(length)
+    return { getChannelData: () => samples }
+  },
+  createStereoPanner() {
+    const pan = { value: 0 }
+    pans.push(pan)
+    return Object.assign(new Node(), { pan })
+  },
   createGain() {
     const gain = new Node()
     mix.push(gain)
@@ -186,6 +197,100 @@ try {
   assert.equal(mix[2].gain.value, 0)
   engine.update(player, false)
   assert.equal(mix[0].gain.value, 0)
+
+  // Face east with the ice cream cart on the left. Staying in earshot
+  // must not keep ringing it. After leaving, approach from the other side.
+  const street = new Game()
+  const cart = street.items.find((it) => it.k === 48)!
+  Object.assign(street, { moving: true, onDeck: false, x: cart.x, z: cart.z + 5, yaw: Math.PI / 2 })
+  engine.update(street, false)
+  assert.equal(pans.length, 0)
+  engine.update(street, true)
+  ctx.currentTime = 20
+  engine.update(street, true)
+  assert.equal(pans.length, 1, 'one bell per visit')
+  assert(pans[0].value < 0)
+  street.z += 30
+  engine.update(street, true)
+  street.z = cart.z - 4
+  engine.update(street, true)
+  assert.equal(pans.length, 2)
+  assert(pans[1].value > 0)
+
+  const bird = street.actors.find((it) => it.k === mynah)!
+  Object.assign(street, { x: bird.x, z: bird.z + 2, streetTime: 3 })
+  engine.update(street, true)
+  assert.equal(pans.length, 2, 'a nearby bird on the ground stays quiet')
+  bird.motion!.flight = 3
+  bird.lift = 0
+  engine.update(street, true)
+  assert.equal(pans.length, 2, 'a startled market bird waits to lift off')
+  // A slow frame can delay the first HUD update after the bird lifts.
+  street.streetTime = 3.32
+  bird.lift = 0.4
+  engine.update(street, true)
+  assert.equal(pans.length, 3, 'the bird calls on takeoff')
+  assert(pans[2].value < 0)
+  const firstFlight = bird.motion!.flight
+  engine.quiet()
+  ctx.currentTime += 5
+  engine.update(street, true)
+  assert.equal(pans.length, 3, 'resuming does not repeat the takeoff')
+  street.taken.add(bird.id)
+  street.taken.add(cart.id)
+  street.streetTime = bird.motion!.flight = 40
+  engine.update(street, true)
+  Object.assign(street, { x: cart.x, z: cart.z + 2 })
+  engine.update(street, true)
+  assert.equal(pans.length, 3, 'no calls from the husk')
+
+  // A muted trip cannot hide a departure from the cart. Sound returning
+  // beside it stays quiet, and the next real approach rings again.
+  street.taken.delete(cart.id)
+  engine.update(street, true)
+  assert.equal(pans.length, 4, 'the same cart rings on a new visit')
+  engine.update(street, false)
+  street.z = cart.z + 14
+  engine.update(street, false)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 4, 'a muted trip within earshot changes nothing')
+  engine.update(street, false)
+  street.z = cart.z + 17
+  engine.update(street, false)
+  street.z = cart.z + 14
+  engine.update(street, true)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 5, 'a muted departure rearms the next approach')
+  engine.update(street, false)
+  street.z = cart.z + 17
+  engine.update(street, false)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 5, 'no bell when sound returns beside the cart')
+  street.z = cart.z + 17
+  engine.update(street, true)
+  street.z = cart.z + 9
+  engine.update(street, true)
+  assert.equal(pans.length, 6, 'the next real approach rings after a silent return')
+  street.taken.add(cart.id)
+
+  // Two birds lifting together share one call. The cooldown ends at 1.5 s.
+  const other = street.actors.find((it) => it.k === mynah && it !== bird)!
+  for (const [gap, calls] of [
+    [0.167, 6],
+    [1.5, 7],
+  ] as const) {
+    const flight = firstFlight + gap
+    Object.assign(street, { x: other.x, z: other.z + 2, streetTime: flight + 0.32 })
+    other.motion!.flight = flight
+    other.lift = 0.4
+    engine.update(street, true)
+    assert.equal(pans.length, calls, 'a second bird lifting ' + gap + ' s after the first')
+  }
+  const played = clips.filter((clip) => clip.started && !clip.loop).length
+  assert.equal(played, 8, 'one reveal and seven street sounds')
 } finally {
   globalThis.fetch = original
 }

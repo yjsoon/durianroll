@@ -1,11 +1,13 @@
 import type { Game } from './game'
 import { hallLocal } from './market'
 import { clamp, smooth } from './geo'
+import { mynah } from './neighbours'
 
 const beds = ['market', 'street', 'waves'] as const
 type Bed = (typeof beds)[number]
 const effects = ['brake', 'flight', 'pop', 'flyby', 'plunge', 'landing'] as const
 type Effect = (typeof effects)[number]
+type Call = 'bell' | 'myna'
 export const audioFiles = [...beds, ...effects, 'husk'] as const
 // The rolling bed follows the speed measured after resolving contact,
 // while the pace of each click follows angular velocity.
@@ -126,6 +128,34 @@ export class Cues {
     }
   }
 }
+
+// Generate each call only on first use. The myna sings the same two
+// rising and falling notes as on the Tiong Bahru Soundwalk.
+export function streetCall(ctx: BaseAudioContext, kind: Call) {
+  const rate = 24000
+  const buffer = ctx.createBuffer(1, (kind === 'myna' ? 0.51 : 0.96) * rate, rate)
+  const data = buffer.getChannelData(0)
+  const delay = 0.225 * rate
+  for (let i = 0; i < data.length; i++) {
+    const t = i / rate
+    let v: number
+    if (kind === 'myna') {
+      const u = t < 0.23 ? t : t - 0.23
+      const sweep = 2 * Math.PI * u * ((t < 0.23 ? 1680 : 1940) + 2010 * u - 12980 * u * u)
+      v = Math.sin(Math.PI * Math.min(1, u * 5.8)) * (0.61 * Math.sin(sweep) + 0.2 * Math.sin(2 * sweep))
+    } else {
+      // Write a quieter second strike ahead of the first, then mix the two.
+      const a = 2 * Math.PI * t
+      const tone = 0.46 * Math.sin(974 * a) + 0.24 * Math.sin(979 * a) + 0.22 * Math.sin(2462 * a) * Math.exp(-9 * t)
+      const strike = Math.min(1, t * 640) * Math.exp(-6 * t) * tone
+      if (i + delay < data.length) data[i + delay] = 0.78 * strike
+      v = data[i] + strike
+    }
+    data[i] = v * Math.min(1, i / 24, (data.length - i - 1) / 96)
+  }
+  return buffer
+}
+
 // Decode the short loops once, after a user gesture. An unavailable
 // sound asset must never delay startup or prevent the game from running.
 export class Ambience {
@@ -133,7 +163,10 @@ export class Ambience {
   private sound = 0
   private rate = 1
   private tracks = new Map<Bed, GainNode>()
-  private fx = new Map<Effect, AudioBuffer>()
+  private fx = new Map<Effect | Call, AudioBuffer>()
+  private cart?: { id: string; x: number; z: number }
+  private left = false
+  private lastMyna = -10
   readonly master: GainNode
   private cues = new Cues()
   private active = false
@@ -181,15 +214,63 @@ export class Ambience {
     this.tracks.set(id, volume)
     volume.gain.setTargetAtTime(this.target[id], this.ctx.currentTime, 0.45)
   }
-  private once(id: Effect, gain: number) {
-    const clip = this.fx.get(id)
+  private once(id: Effect | Call, gain: number, pan?: number) {
+    let clip = this.fx.get(id)
+    if (!clip && (id === 'bell' || id === 'myna')) {
+      clip = streetCall(this.ctx, id)
+      this.fx.set(id, clip)
+    }
     if (!clip) return
     const src = this.ctx.createBufferSource()
     src.buffer = clip
     const volume = this.ctx.createGain()
     volume.gain.value = gain
-    src.connect(volume).connect(this.master)
+    if (pan !== undefined && this.ctx.createStereoPanner) {
+      const stereo = this.ctx.createStereoPanner()
+      stereo.pan.value = pan
+      src.connect(stereo).connect(volume)
+    } else src.connect(volume)
+    volume.connect(this.master)
     src.start()
+  }
+  private street(g: Game, wake = false) {
+    if (wake && this.left) {
+      // The last cart was left behind while muted. Returning beside it must
+      // not ring; the next real approach can.
+      this.left = false
+      if (this.cart && Math.hypot(this.cart.x - g.x, this.cart.z - g.z) > 10) this.cart = undefined
+    }
+    if (!g.moving) {
+      this.cart = undefined
+      return
+    }
+    if (g.indoors || g.d > 12 || g.highwayOnly || g.waterContact || g.cableRide || g.soundwalk) return
+    let nearby: { id: string; x: number; z: number } | undefined
+    for (const it of g.items) {
+      if (it.k !== 48 && it.k !== mynah) continue
+      if (g.taken.has(it.id)) continue
+      const dx = it.x - g.x,
+        dz = it.z - g.z,
+        distance = Math.hypot(dx, dz)
+      if (it.k === 48) {
+        // Leave the cart well behind before another approach can ring it.
+        const here = it.id === this.cart?.id
+        if (distance > (here ? 15 : 10)) continue
+        nearby = { id: it.id, x: it.x, z: it.z }
+        if (here) continue
+      } else {
+        // Stay on the birds' clock so a pause can't replay the same flight.
+        const flight = it.motion?.flight
+        if (!it.lift || flight === undefined || flight - this.lastMyna < 1.5 || distance > 6) continue
+        // Allow 150 ms for the market flock to lift, an 80 ms HUD tick and one slow frame.
+        if (g.streetTime < flight || g.streetTime - flight > 0.35) continue
+        this.lastMyna = flight
+      }
+      const side = (dx * Math.cos(g.yaw) + dz * Math.sin(g.yaw)) / Math.max(1, distance)
+      const gain = (it.k === 48 ? 0.17 : 0.062) / (1 + distance * 0.13)
+      this.once(it.k === 48 ? 'bell' : 'myna', gain, 0.92 * side)
+    }
+    this.cart = nearby
   }
   private state(on: boolean) {
     if (this.active === on) return
@@ -200,8 +281,15 @@ export class Ambience {
     this.state(false)
   }
   update(g: Game, on: boolean) {
+    const wake = on && !this.active
     this.state(on)
-    if (!this.active) return
+    if (!this.active) {
+      // Sound is off. Only note when the last cart is left behind, so a
+      // muted trip cannot hide the departure. No street is scanned here.
+      const cart = this.cart
+      if (cart && Math.hypot(cart.x - g.x, cart.z - g.z) > 15) this.left = true
+      return
+    }
     const next = levels(g),
       now = this.ctx.currentTime
     if (g.soundwalk) {
@@ -226,5 +314,6 @@ export class Ambience {
     this.cues.sample(g, now, (id, gain) => {
       if (!g.soundwalk || id !== 'brake') this.once(id, gain)
     })
+    this.street(g, wake)
   }
 }
