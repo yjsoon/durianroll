@@ -2,6 +2,7 @@ import { beachFlat } from './beach-finds'
 import { sandCrab } from './sand-crab'
 import { gasing, kuti, zeroPoint } from './recess'
 import { ketupat, peanutSauce, satay, satayCart } from './satay'
+import { stoolStack } from './breakfast-lane'
 import { flyerCopy } from './flyer'
 import { lionCopy } from './merlion'
 import { cabinNames, hang } from './ropeway'
@@ -157,6 +158,7 @@ const stories: Record<number, string> = {
   [peanutSauce]: 'Look for the little green bowls between the grills at Lau Pa Sat. Save some sauce for the ketupat!',
   [satay]: 'Grilled over charcoal, served with cucumber. Count the bamboo sticks to see how many you ate.',
   [satayCart]: 'When Boon Tat Street closes to traffic in the evening, the satay sellers wheel out their charcoal grills.',
+  [stoolStack]: 'Stools nested and taped off beside the counters, keeping a row of breakfast orders for later.',
   146: 'Pink bougainvillea on the promenade. The bright papery petals are actually leaves called bracts.',
   141: 'Two eyes on the sail and four bows on the tail. Try rolling along the East Coast Park paths.',
   9: 'The neighbourhood cat knows all the shady spots.',

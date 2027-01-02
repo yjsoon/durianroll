@@ -1,4 +1,5 @@
 import { segDist } from './geo'
+import { gateId, crossesTape } from './breakfast-lane'
 import type { Item } from './items'
 import type { Game } from './game'
 
@@ -80,7 +81,7 @@ export function canPull(g: Game, it: Item, dist: number) {
       continue
     if (segDist(b.x, b.z, [g.x, g.z], [it.x, it.z]) <= Math.max(b.r, 0.51 * b.s) + it.r) return false
   }
-  return true
+  return g.taken.has(gateId) || !crossesTape(g.x, g.z, it.x, it.z)
 }
 
 export function meter(g: Game) {

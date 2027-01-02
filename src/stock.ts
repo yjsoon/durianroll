@@ -5,6 +5,7 @@ import { makeProp, type Item } from './items'
 import { mulberry } from './geo'
 import { pathFor, motor, patrol } from './motion'
 import { counterStop } from './swarm/shop-chope'
+import { laneItems } from './breakfast-lane'
 
 export const tables: { u: number; v: number; turn: number; id: string }[] = []
 for (let i = 0; i < 12; i++) {
@@ -408,5 +409,6 @@ export function opening() {
     pot.pavingY = 0.068
     p.push(pot)
   }
+  p.push(...laneItems(makeProp))
   return p
 }

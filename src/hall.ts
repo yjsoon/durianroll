@@ -7,6 +7,7 @@ import { CeilingFans } from './swarm/kopi-detail'
 import { menus } from './menus'
 import { marketWings, sengPoh } from './market-wings'
 import { returnCounter } from './swarm/tray-art/trolley'
+import { cordon, gateId } from './breakfast-lane'
 import * as T from 'three'
 import { Art, cream, gold, red, teal, ink, mat, gem, white, label } from './art'
 import { aisle, deck, hallYaw, hallLocal, hallFloor } from './market'
@@ -430,11 +431,16 @@ export class Hall {
   boards = new MarketBoards()
   wings = marketWings(deck)
   approach = sengPoh(deck)
+  // Drawn beside the hall, not in it. Like the props it stands among,
+  // the tape is never cut away to clear the view of the fruit.
+  cordon = cordon()
   constructor() {
     const origin = aisle(0, 0)
     this.root.position.set(origin.x, deck + 0.063, origin.z)
     this.root.rotation.y = hallYaw
     this.root.add(this.roof, this.interior, this.wall, this.wings, this.approach)
+    this.cordon.position.copy(this.root.position)
+    this.cordon.rotation.y = hallYaw
     this.vapour.frustumCulled = false
     this.wings.add(this.boards.outer)
     this.root.add(this.vapour, this.boards.inner, this.servings)
@@ -536,6 +542,7 @@ export class Hall {
       this.cutaway = false
     }
     this.root.visible = g.indoors
+    this.cordon.visible = g.indoors && !g.taken.has(gateId)
     if (!this.root.visible) return
     const { u } = hallLocal(g.x, g.z)
     this.servings.update(g, u)
