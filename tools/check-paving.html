@@ -87,12 +87,17 @@
   camera.near = game.visual * 0.039
   camera.far = game.visual * 23
   camera.updateProjectionMatrix()
+  const blank = sample(false, false), samples = gl.getParameter(gl.SAMPLES)
   const inland = sample(true, false), foam = sample(false, true), both = sample(true, true)
+  // Foam this thin can miss the pixel without antialiasing.
+  if (samples > 1 && foam === blank) {
+    document.querySelector('output').textContent = 'No sea foam at the sampled pixel'
+    throw new Error(JSON.stringify({ blank, foam }))
+  }
   if (foam === inland || both !== inland) {
     document.querySelector('output').textContent = 'Sea foam showing through the mainland'
     throw new Error(JSON.stringify({ inland, foam, both }))
   }
-  const samples = gl.getParameter(gl.SAMPLES)
   document.querySelector('output').textContent = samples < 2 ? 'Inconclusive: no antialiasing' :
     `Passed: paving, buried surface, reservoir and offshore foam (${samples} samples).`
 </script>
