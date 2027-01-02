@@ -24,7 +24,9 @@ export function windowMaterial() {
   if (shared) return shared
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = atlasSize
-  const g = canvas.getContext('2d')!
+  // Paint on the CPU. On a cold start the GPU canvas compiled shaders for
+  // this artwork and held up a frame inside the market by about 130 ms.
+  const g = canvas.getContext('2d', { willReadFrequently: true })!
   const box = (c: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = c
     g.fillRect(x, y, w, h)
