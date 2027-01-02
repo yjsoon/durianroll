@@ -56,6 +56,8 @@ These releases went to [durianroll.tk.sg](https://durianroll.tk.sg/) between 31 
 
 | Source | Worker version | What changed |
 | --- | --- | --- |
+| [bafc8b8](https://github.com/yjsoon/durianroll/commit/bafc8b8629157f09940b01ca300bdd6bb43ea338) | `92de13e1-e265-432d-805e-38d58a5295b0` | One Good Roar at Merlion Park, a taped-off breakfast row that opens at 2 m, ice cream cart and myna calls on street rolls, a way back when walk pickups fail to load and the last Siloso find pointed across the lagoon |
+| [90a7bf6](https://github.com/yjsoon/durianroll/commit/90a7bf62b667183cfc4050341c3c1e18de8b16d6) | `1038089c-aff4-433e-bddf-ac70018befbb` | Auntie Gao's order chit on the Countdown result, an original soundtrack with a music switch, and frame timings with `?perf` |
 | [77932ae](https://github.com/yjsoon/durianroll/commit/77932ae56f84a8837f7298e82510c5f3f6c790ce) | `6c96b12c-3248-4fa4-8f8f-def852d30d72` | Lau Pa Sat's plaza paving stays drawn in front of the market, and the walk compass stays local through detours and growth gaps |
 | [21faa05](https://github.com/yjsoon/durianroll/commit/21faa05604deec1c0548366dd3c96ee4918042e8) | `b33c0ec2-8576-426d-b781-1a3c1193c4ff` | Winning postcards keep Singapore and the island ring from the finale, with a paper edge |
 | [b20d2e8](https://github.com/yjsoon/durianroll/commit/b20d2e863955134cc1399e93a11a8f1e009cac2c) | `1855f296-6499-4ece-afc1-e362726c2eea` | Lau Pa Sat's eight illustrated fronts and octagonal edge, a Satay Street supper walk, and island keepsake shaders prepared before the first landing |
