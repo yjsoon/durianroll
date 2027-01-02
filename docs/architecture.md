@@ -219,6 +219,12 @@ Use `npm run build` followed by `npm run test-worker` to compare both paths for 
 - The clearing mask in `src/trail.ts` accumulates 32 m cells as sparse strokes. `src/aerial.ts` groups distant trees and selects a building per 132 m cell. At 5.5 km of **visual** diameter the whole survey fits. The renderer reuses those batches, reducing crown size along the trail and removing taken slots by swapping in the last live instance. This relies on permanent pickups and a trail that only grows. `map-test.ts` compares the result with a fresh build, including colours, rotations and shadows. Changing this into an undoable operation would require invalidating the batches.
 - The post-collection island cutout uses its own material and reuses the original coastline geometry. Keep the landing test, comparison chart and collection tied to measured sizes, independently of the decorative thickness of the cutout.
 
+## Crowds
+
+`src/busy.ts` turns the levels in `src/crowds.json` into a multiplier for the walkers on each surveyed path. `gather` in `src/habitats.ts` rounds them to whole people across a 96 m pavement cell and sets each walker's `share`, so the growth in a cell never changes. Surveyed walkers keep their IDs, looks and order. Extra people continue the numbering, so saved rolls stay valid. `Pavements.setNight` assembles only the walkers again when the lights change.
+
+`src/crowd-draw.ts` keeps all 96 distant walker poses in a texture and draws the far crowd in one call on WebGL. `src/actors.ts` keeps the full model for the nearest nine or so. The Lite renderer still uses a mesh per pose.
+
 ## Harbour and water
 
 `public/map/build_harbour.py` translates the upstream working-port file once. `src/harbour.ts` reconstructs the movable ships, anchorages and cargo rows. A moving hull is sampled directly at the street clock. Its local X axis points to the bow. A container section has at most six bays, and the short final lift may fit earlier. The collision threshold uses each object's real longest axis in metres. Advancing along a route does not change an item's ID or pickup size.

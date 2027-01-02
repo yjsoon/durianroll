@@ -9,6 +9,7 @@ import { roadModel } from './vehicles'
 import { BusDoors, doorFraction } from './bus-body'
 import { Passengers } from './passengers'
 import { dress, wardrobe, walkerPose } from './crowd'
+import { CrowdDraw, crowdLimit } from './crowd-draw'
 import { bird } from './wildlife'
 import { isAnimal } from './neighbours'
 import { animal } from './animals'
@@ -19,7 +20,7 @@ import { hallFloor, hallLocal, local } from './market'
 import type { Game } from './game'
 import { tileLevel } from './rows'
 import type { Item } from './items'
-import { crossesBox } from './geo'
+import { clamp, crossesBox } from './geo'
 import type { Sightline } from './sightline'
 import { Headlamps, isNight, reach } from './swarm/headlamps'
 import { carriageway, onCarriageway } from './swarm/pavement'
@@ -103,6 +104,7 @@ function vehicleInk() {
 }
 export const vehicles = vehicleInk()
 const tint = new T.Color()
+const closeUps = 9
 export class Actors {
   root = new T.Group()
   private wildlife = new WildlifeArt(this.root)
@@ -117,6 +119,12 @@ export class Actors {
   private bounds = new T.Sphere()
   active = new Set<T.InstancedMesh>()
   dummy = new T.Object3D()
+  // Full walkers reach out to 21 m. In a crowd keep them for the nearest few
+  // and let the simple model start closer, so a busy street draws no slower.
+  private crowd = new Uint16Array(21)
+  private closeUp = 21
+  // Only WebGL can draw the distant walkers together.
+  private far?: CrowdDraw
   shades = new T.InstancedMesh(
     new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x302a38, transparent: true, opacity: 0.24, depthWrite: false }),
@@ -136,6 +144,8 @@ export class Actors {
     }
     this.active.clear()
     this.shades.count = 0
+    this.crowd.fill(0)
+    if (this.sightline && !this.far) this.root.add((this.far = new CrowdDraw()).mesh)
     if (isNight(g)) this.headlamps ??= new Headlamps(this.root)
     const lamps = this.headlamps?.begin(g, this.sightline)
     const indoors = g.indoors,
@@ -201,8 +211,9 @@ export class Actors {
         it.s + 0.1 + floorAt(it) > g.d * 0.16 + (behind * cam.y) / len
       )
         continue
-      const simple = r > (it.k === 19 ? 69 : car ? it.s * 10 : pet ? 12 : 21)
-      const choice = person ? wardrobe(it.id) : 0
+      if (person && r < 21) this.crowd[Math.floor(r)]++
+      const simple = r > (it.k === 19 ? 69 : car ? it.s * 10 : pet ? 12 : this.closeUp)
+      const choice = person ? (m.outfit ??= wardrobe(it.id)) : 0
       const frames = person ? (simple ? 4 : 16) : it.k === sandCrab ? scuttleFrames : pawFrames(it.k)
       const flap = pet && !!it.lift && m.flight !== undefined
       const peck = !flap && m.peck ? Math.round(m.peck * 4) : 0
@@ -215,7 +226,8 @@ export class Actors {
       const single = it.k === 19 && it.route && singleDeck(it.route)
       const electric = single && batteryBus(it.route!)
       const atStop = !simple && it.k === 19 && !!it.route && m.boarding !== undefined && r < 64
-      const key = person
+      const packed = person && simple && this.far && this.far.mesh.count < crowdLimit ? this.far : undefined
+      const key = packed ? '' : person
         ? (order ? 'order' : simple ? 'farP' : lunch ? 'lunch' : 'p') + m.walk + '/' + choice + '/' + (gesture ?? frame)
         : simple
           ? 'far' + it.k + '/' + (electric ? 'electric' : single ? 'single' : trim)
@@ -224,7 +236,7 @@ export class Actors {
             : it.route
               ? it.route + '/' + it.dest + (atStop ? '*' : '')
               : 'v' + it.k + '/' + trim
-      let mesh = this.groups.get(key)
+      let mesh = packed?.mesh ?? this.groups.get(key)
       if (!mesh) {
         const geo =
           roadVehicle(it.k) && (!it.route || simple)
@@ -273,6 +285,7 @@ export class Actors {
         mesh.setColorAt(mesh.count, tint.setRGB(m.fade, 1, 1))
         lamps?.place(it, ob.matrix)
       }
+      packed?.pose(mesh.count, m.walk!, choice, frame)
       mesh.setMatrixAt(mesh.count++, ob.matrix)
       if (it === g.wild.dog) dog = true
       if (it === g.wild.walker) walker = true
@@ -289,6 +302,10 @@ export class Actors {
       ob.updateMatrix()
       this.shades.setMatrixAt(this.shades.count++, ob.matrix)
     }
+    let edge = 0
+    for (let n = 0; edge < 21 && (n += this.crowd[edge]) <= closeUps; ) edge++
+    // Ease the edge so nobody flickers between models at the boundary.
+    this.closeUp += clamp(Math.max(8, edge) - this.closeUp, -0.06, 0.06)
     // A trip can visit hundreds of different services. A bus that
     // left the district should not hold a GPU instance buffer forever.
     if (this.routes.size > 20)
@@ -307,5 +324,6 @@ export class Actors {
     this.shades.visible = this.shades.count > 0
     uploadInstances(this.shades)
     for (const mesh of this.active) uploadInstances(mesh)
+    this.far?.upload()
   }
 }

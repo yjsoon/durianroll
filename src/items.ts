@@ -10,6 +10,7 @@ export type Motion = {
   speed: number
   pace: number
   walk?: number
+  outfit?: number
   lunch?: import('./swarm/lunch-rush').Lunch
   passLeft?: number
   foraging?: number
@@ -70,6 +71,8 @@ export type Item = {
   lift?: number
   table?: string
   motion?: Motion
+  /** Growth relative to one surveyed walker, so crowd size never changes the total. */
+  share?: number
   route?: string
   dest?: string
   stop?: string

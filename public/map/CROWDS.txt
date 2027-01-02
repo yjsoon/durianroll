@@ -1,0 +1,66 @@
+Durian Roll | Crowds
+
+src/crowds.json says how busy a place is. The game uses it to decide how
+many people walk on each pavement. People are invented. No individual
+journeys are used and the numbers on screen are not footfall estimates.
+
+Contains information from LTA DataMall transport datasets accessed on
+29 December 2026 from LTA DataMall (Land Transport Authority), made
+available under the terms of the Singapore Open Data Licence version 1.0.
+https://datamall.lta.gov.sg/content/datamall/en/dynamic-data.html
+https://data.gov.sg/open-data-licence
+
+Passenger Volume by Train Stations, November 2026
+From the ridership table packed by Agrim Singh for Straits Rush. Thank you!
+https://github.com/agrimsingh/straits-rush
+https://github.com/agrimsingh/straits-rush/blob/7e04a303265a1e044304354f55d5739c2e149c65/attribution/crowds.md
+Save public/__cursor/assets/geo/global_ridership-439aa47e4e3f.bin
+
+Contains information from LTA DataMall accessed on 2 January 2027 under
+the same licence.
+
+Passenger Volume by Bus Stops, October 2026
+From the unmodified copy in Plentk's LTA_DataMall_API_Output
+https://github.com/Plentk/LTA_DataMall_API_Output
+Save pv_busstops/transport_node_bus_202610.csv
+
+Contains information from LTA MRT Station Exit accessed on 2 January 2027
+from data.gov.sg, made available under the terms of the Singapore Open
+Data Licence version 1.0.
+https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view
+Save as all_exits.geojson
+
+Bus stop positions and NEA hawker centre stall counts come from life.bin.
+See CREDITS.txt. Walking paths come from HABITATS.txt.
+
+From the project root, with Python 3.11+ and nothing to install:
+python3 -B public/map/build_crowds.py \
+  global_ridership-439aa47e4e3f.bin all_exits.geojson \
+  transport_node_bus_202610.csv
+
+How a level is worked out
+
+Each station gets one level for the day and one for the night. Day is the
+average weekday hour from 12 noon to 2 pm, night from 7 pm to 9 pm. The
+level counts everyone tapping in or out, plus a quarter of the people who
+have tapped out there since 4 am and not yet tapped back in. That second
+part is what fills the CBD at lunch and empties it after work. The quarter
+is our guess. A level is the square root of that number on a scale where
+99 is 15,000 people an hour. Exits within 45 m count as one.
+
+The 87 busiest bus stops, mostly interchanges and stops beside stations,
+use the people passing through.
+Hawker centres use their stall count, because nobody publishes diners.
+Centres with no stall count, and stations with only an estimate in the
+source table, keep the ordinary crowd.
+
+src/busy.ts fades each level out over 280 m from an MRT exit, 110 m from
+a bus stop and 160 m from a hawker centre, then combines them. It scales
+the walkers already on each path, from fewer in a back street to several
+times as many by a busy exit. No path holds more than ten people.
+
+Walkers on a busy path share the growth that path always gave, settled in
+each 96 m square. Clearing a square grows the durian by the same amount
+however many people are in it.
+
+No agency endorses this game.

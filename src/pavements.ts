@@ -1,4 +1,4 @@
-import { addNeighbours } from './habitats'
+import { addNeighbours, gather, type Crowd } from './habitats'
 import { lunchRush } from './swarm/lunch-rush'
 import { walkingSigns } from './swarm/sign-trail'
 import { snackTrails } from './swarm/snack-trails'
@@ -21,7 +21,7 @@ const grid = (i: number, j: number) => 1000 * i + j
 const tileAt = (x: number, z: number) => Math.floor(x / 2048) + '_' + Math.floor(z / 2048)
 const cellSize = 96
 type Feature = () => Item[]
-type Bucket = { features: Feature[]; items?: Item[] }
+type Bucket = { features: Feature[]; items?: Item[]; crowds?: Crowd[]; people?: Item[] }
 
 // The survey is already streamed with the nearby map. Keep a spatial
 // index of the raw features and only assemble the closest bits of path.
@@ -32,6 +32,20 @@ export class Pavements {
   readonly junctions = new Junctions()
   readonly gaps = new CityGaps()
   tiles = new Map<string, Map<number, Bucket>>()
+  private night = false
+  // The office crowd goes home once the lights come on. Only the walkers are
+  // assembled again. Props stay where the player left them.
+  setNight(night: boolean) {
+    if (night === this.night) return
+    this.night = night
+    for (const tile of this.tiles.values()) for (const b of tile.values()) b.people = undefined
+  }
+  private items(b: Bucket) {
+    return (b.items ??= b.features.flatMap((fn) => fn()))
+  }
+  private people(b: Bucket) {
+    return (b.people ??= gather(b.crowds ?? [], this.night))
+  }
   private mapped = new Set<string>()
   private exit?: Generator<void>
   hasNeighbours(x: number, z: number) {
@@ -82,11 +96,12 @@ export class Pavements {
     const cells = new Map<number, Bucket>()
     this.exit = undefined
     this.tiles.set(key, cells)
-    const add = (x: number, z: number, make: Feature) => {
+    const bucket = (x: number, z: number) => {
       const i = grid(Math.floor(x / cellSize), Math.floor(z / cellSize))
       if (!cells.has(i)) cells.set(i, { features: [] })
-      cells.get(i)!.features.push(make)
+      return cells.get(i)!
     }
+    const add = (x: number, z: number, make: Feature) => void bucket(x, z).features.push(make)
     if (key === '0_-1') {
       promenadeItems(add)
       flyerItems(add, makeProp)
@@ -138,7 +153,7 @@ export class Pavements {
       }
     if (habitat) {
       this.mapped.add(key)
-      addNeighbours(key, habitat, add)
+      addNeighbours(key, habitat, (x, z, crowd) => void (bucket(x, z).crowds ??= []).push(crowd))
       return
     }
     this.mapped.delete(key)
@@ -188,8 +203,9 @@ export class Pavements {
       for (let j = Math.floor((z - r) / cellSize); j <= Math.floor((z + r) / cellSize); j++)
         for (const tile of this.tiles.values()) {
           const b = tile.get(grid(i, j))
-          if (!b || b.items) continue
-          b.items = b.features.flatMap((fn) => fn())
+          if (!b || (b.items && b.people)) continue
+          this.items(b)
+          this.people(b)
           yield
         }
   }
@@ -207,8 +223,7 @@ export class Pavements {
         for (const tile of this.tiles.values()) {
           const b = tile.get(id)
           if (!b) continue
-          if (!b.items) b.items = b.features.flatMap((fn) => fn())
-          items.push(...b.items)
+          items.push(...this.items(b), ...this.people(b))
         }
       }
     return items
@@ -223,8 +238,19 @@ export class Pavements {
         for (const tile of this.tiles.values()) {
           const b = tile.get(id)
           if (!b) continue
-          if (!b.items) b.items = b.features.flatMap((fn) => fn())
-          for (const item of b.items) {
+          if (d <= 22)
+            for (const item of this.people(b)) {
+              const line = item.motion!.path.line
+              // Walkers are drawn to 43 m. Add half a path and the roll before
+              // the next refresh, so a crowd further off costs nothing.
+              if (
+                item.k === -4 &&
+                Math.hypot((line[0] + line[2]) / 2 - x, (line[1] + line[3]) / 2 - z) > 56 + Math.max(5, d * 0.61)
+              )
+                continue
+              if (Math.abs(line[0] - x) < 69 && Math.abs(line[1] - z) < 69) items.push(item)
+            }
+          for (const item of this.items(b)) {
             if (item.motion) {
               const line = item.motion.path.line
               if (d <= 22 && Math.abs(line[0] - x) < 69 && Math.abs(line[1] - z) < 69) items.push(item)
