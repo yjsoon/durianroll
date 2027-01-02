@@ -55,6 +55,7 @@ Choose **Neighbourhood walks** from Pause or Time trials for twelve short, untim
 | --- | --- |
 | `/` | Continue your roll, or start among the Tiong Bahru food stalls |
 | `/?night=1`, `/?night=0` | Try the usual roll at night or in daylight for this visit |
+| `/?flags=1`, `/?flags=0` | Hang National Day flags along HDB corridors and banners on street lamps, as the game does through August, or take them down for this visit |
 | `/?trip=night-lap` | Start sixth and chase five cars around Marina Bay in a single night lap. Return to your saved roll from the race menu |
 | `/?pace=free` | Explore with a count-up timer |
 | `/?pace=turbo` | Grow and move faster without a time limit |
@@ -342,6 +343,9 @@ The game uses TypeScript, Vite and Three.js. See [how the simulation and rendere
 | `npm run test-container-port`, `npm run test-seletar`, `npm run test-junction-rally` | Crane and tug circuits, flypasts and repeat passes, signed expressway ramps and recovery choices |
 | `npm run test-kopi-lab`, `npm run test-soundwalk`, `npm run test-trick-lines` | Iced and hot orders, sealed cups and resuming, audio and visual routes, kerb jumps and landings |
 | `/?perf` in the browser | Show frame rate, slow frames, draw calls and shader counts on the device you are holding. Tap the panel to copy the readings for a bug report |
+| `npm run cost-check -- 'watch=full&flags=0' 'watch=full&flags=1' 30` | Put a render change behind one switch and load the built game four times: off, on, on, off. Prints mean, 95th percentile and worst frame gaps, the added time per frame and how far two runs of the same side differ. Trust a difference only when it is larger than that spread, and only on a machine with a GPU. This and the next two commands need `agent-browser` and a fresh `npm run build` |
+| `npm run test-shaders` | Watch the first 45 seconds of the guided roll and fail when it links more shader programs than [the recorded budget](tools/shader-budget.json). New content should reuse a material. Run `npm run test-shaders -- --record` to accept a higher count and give the reason in the commit |
+| `npm run look-review -- --before ../old/dist --out /tmp/look` | Capture [six fixed player views](tools/look-views.json) from an older build and this one as shuffled left and right frames. A reviewer who has not seen `key.json` picks the better frame of each pair. Add `--held` at the end for four views nobody tuned on |
 | `npm run profile-roll -- /tmp/durian-roll-pacing full 20` | Capture a guided full roll with per-frame CPU work, deterministic checkpoints, twelve Lite images and counts of work left on first exposure |
 | `npm run test-orchard` | Ride and miss trains in both directions, transfer, take lifts and check doorway, escalator and camera clearance |
 | `npm run test-jewel` | Steer from baggage claim to the waterfall and back out, with normal and oversized cargo, at 12, 30 and 60 Hz |

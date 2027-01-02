@@ -1,0 +1,17 @@
+{
+  "seconds": 32,
+  "tuned": [
+    { "name": "Market aisle", "query": "" },
+    { "name": "Seng Poh Road", "query": "sign=Seng+Poh+Road" },
+    { "name": "Tampines void deck", "query": "postal=521619" },
+    { "name": "Orchard Road", "query": "mall=ION+Orchard" },
+    { "name": "Merlion Park at night", "query": "at=1.2865826,103.8547133&heading=338.801&d=2.85&night=1" },
+    { "name": "Pasir Panjang from the sea", "query": "port=1" }
+  ],
+  "held": [
+    { "name": "Koon Seng Road", "query": "row=Koon+Seng+Road" },
+    { "name": "Bus stop 10141", "query": "bus=33&stop=10141" },
+    { "name": "Pan-Island Expressway", "query": "road=PIE" },
+    { "name": "Bukit Ho Swee", "query": "walk=birds" }
+  ]
+}

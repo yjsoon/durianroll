@@ -5,6 +5,7 @@ import { deckArt } from './deck-art'
 import { soffit, type VoidDeck } from './void-deck'
 import type { Flat } from './housing'
 import { addBlockPlate, type GableNumber } from './block-plate'
+import { festive } from './festive'
 import { bays, panel, strips, solidU, solidV, flatWindows } from './hdb-windows'
 import { landing, precinct } from './swarm/block-stories'
 
@@ -257,6 +258,15 @@ function ledges(
       patch(j % 4 === 1 ? trim : base, 0, y + 0.398, 0.031, w, 0.615)
       patch(j % 4 === 0 ? accent : white, 0, y + 0.711, 0.053, w + 0.044, 0.132)
     }
+    // State flags hang from every other parapet on alternate corridors,
+    // clear of the slab edge so they show from the street below.
+    if (festive && corridor && j && (j + p.scheme) % 2 === 0)
+      for (let u = 3.1 - w / 2 + (j % 4 < 2 ? 0 : 3.09); u < w / 2 - 1; u += 6.18) {
+        patch(0xe2313c, u, y + 0.565, 0.395, 0.93, 0.31)
+        patch(0xffffff, u, y + 0.255, 0.395, 0.93, 0.31)
+        patch(0xffffff, u - 0.27, y + 0.575, 0.405, 0.2, 0.16)
+        patch(0x9aa7a8, u, y + 0.09, 0.395, 0.93, 0.025)
+      }
     if (j === 0) continue
     box(j % 2 || modern ? base : trim, 0, y, 0.109, w + 0.068, thick, modern ? 0.836 : 0.554)
   }

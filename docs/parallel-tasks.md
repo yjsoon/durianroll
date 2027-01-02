@@ -35,3 +35,7 @@ Pick one prompt per agent. Give each a fresh clone. These tasks have independent
 ## Integration
 
 The integrator reviews the branch changes, runs the supplied checks and owns the game hooks. Keep player saves, stable item IDs, current links and the deployment audience intact. Include any licensing and credit requirements alongside your work.
+
+Judge a change to the look from where the player stands. Build the old and new commits, run `npm run look-review -- --before ../old/dist --out /tmp/look`, and give the pairs to a reviewer who has not seen `key.json`. Close-ups flatter: a rebuilt block can win easily at arm's length and barely register from the durian's camera. Tune on the six listed views only, then run once more with `--held` and report those four as well.
+
+Measure what a render change costs before calling it free. Put it behind one switch and run `npm run cost-check` on a machine with a GPU. If it adds a material, `npm run test-shaders` shows whether the guided roll now links more shader programs. The three checks follow [Straits Rush's notes on its build loop](https://github.com/agrimsingh/straits-rush/tree/7e04a303265a1e044304354f55d5739c2e149c65/docs/story).
